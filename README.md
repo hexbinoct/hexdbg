@@ -95,6 +95,34 @@ the hypothesis space, and it also stood up the differential oracle ROADMAP §6.1
 
 S0 is complete. See `../NEXT.md` — the project moves to Phase 0 (`../ROADMAP.md` §6).
 
+## macOS / Apple silicon — prepared, not yet run
+
+`./mac-smoke.sh` from inside this folder. Prepared 2026-08-30 for an M4 MacBook Pro.
+
+**What it is for.** Every ICorDebug vtable, thunk and managed callback here has only ever
+executed on x86-64. On AArch64 `extern "system"` is AAPCS64, and the four
+`ICorDebugManagedCallback` vtables mscordbi calls *into* are exactly where an ABI mismatch
+would surface. A matching checksum (`0x75D522212143DBAA`) settles that question. The run
+also walks into ROADMAP §6.5, macOS signing / entitlements, which gates that platform — a
+permission failure is a **result**, not a broken script.
+
+**What was added for it:** a Darwin branch in `src/proc.rs` (no `/proc` on macOS, so
+`lsof` locates the loaded `libcoreclr.dylib`, with an on-disk runtime scan as fallback, and
+`getrusage(ru_maxrss)` gives peak RSS — already bytes on macOS, unlike Linux); and
+`shim.rs` now derives the .NET RID from the host, so it finds the `osx-arm64` dbgshim. None
+of it is on the measured path. The rest of the arm is unchanged and shared across all three
+platforms.
+
+**Getting the code there:** this repo has **no remote**, so `git clone` is not available —
+copy the `spike-s0/` folder across, or add a remote first. The script needs no git.
+Prerequisites on the Mac: .NET 10 SDK (arm64) and a Rust toolchain; the script checks for
+both and stops with install instructions rather than failing halfway. It downloads only
+`libdbgshim.dylib` and writes everything under `src/harness-rust/target/`.
+
+Timings from that machine are a fresh baseline for it alone — never a comparison against
+the Windows numbers (different OS, ISA and memory system, and see `RESULTS.md` on the ratio
+not being condition-invariant).
+
 ## Findings worth keeping
 
 1. **`dbgshim` stopped shipping in the shared runtime after .NET 6.** On this machine it

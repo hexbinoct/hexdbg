@@ -149,16 +149,107 @@ mod imp {
     }
 }
 
-// ---------------------------------------------------------------------------- other
-// macOS would need a third implementation (no /proc); it is not needed until ROADMAP 10.6.2
-// extends past Linux, and failing loudly beats reporting a silently wrong number.
-#[cfg(not(any(windows, target_os = "linux")))]
+// ---------------------------------------------------------------------------- macOS
+#[cfg(target_os = "macos")]
 mod imp {
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    /// macOS has no `/proc`, and the dyld image-list APIs only describe the *calling*
+    /// process. Reading another process's mappings properly means `proc_pidinfo` region
+    /// walking, which is a lot of unsafe surface for something that runs once at startup
+    /// and is not on the measured path — so this shells out to `lsof`, which lists mapped
+    /// images for a child we own, and falls back to locating the runtime on disk.
+    ///
+    /// Both routes yield the same file. `CreateVersionStringFromModule` takes a path, not a
+    /// live mapping, so the on-disk path of the loaded runtime is equivalent.
+    pub fn find_coreclr(pid: u32) -> Option<String> {
+        lsof_coreclr(pid).or_else(installed_coreclr)
+    }
+
+    fn lsof_coreclr(pid: u32) -> Option<String> {
+        // -Fn gives one field per line, each mapped path prefixed with 'n'.
+        let out = Command::new("lsof").args(["-p", &pid.to_string(), "-Fn"]).output().ok()?;
+        out.stdout
+            .split(|b| *b == b'\n')
+            .filter_map(|line| line.strip_prefix(b"n"))
+            .map(String::from_utf8_lossy)
+            .find(|path| path.ends_with("libcoreclr.dylib"))
+            .map(|path| path.into_owned())
+    }
+
+    /// Newest `libcoreclr.dylib` under a shared-runtime root. Only reached if `lsof` is
+    /// unavailable or told us nothing.
+    fn installed_coreclr() -> Option<String> {
+        let mut roots = vec![PathBuf::from("/usr/local/share/dotnet")];
+        if let Some(home) = std::env::var_os("HOME") {
+            roots.push(PathBuf::from(home).join(".dotnet"));
+        }
+        if let Some(root) = std::env::var_os("DOTNET_ROOT") {
+            roots.push(PathBuf::from(root));
+        }
+
+        let mut found: Vec<PathBuf> = Vec::new();
+        for root in roots {
+            let shared = root.join("shared").join("Microsoft.NETCore.App");
+            let Ok(entries) = std::fs::read_dir(&shared) else { continue };
+            for entry in entries.flatten() {
+                let candidate = entry.path().join("libcoreclr.dylib");
+                if candidate.is_file() {
+                    found.push(candidate);
+                }
+            }
+        }
+        // Directory names are version strings; lexical order is close enough to pick a
+        // recent one, and the harness prints what it chose.
+        found.sort();
+        found.pop().map(|p| p.to_string_lossy().into_owned())
+    }
+
+    #[repr(C)]
+    struct Timeval {
+        tv_sec: i64,
+        tv_usec: i32,
+        _pad: i32,
+    }
+
+    #[repr(C)]
+    struct Rusage {
+        ru_utime: Timeval,
+        ru_stime: Timeval,
+        ru_maxrss: i64,
+        _rest: [i64; 14],
+    }
+
+    const RUSAGE_SELF: i32 = 0;
+
+    extern "C" {
+        fn getrusage(who: i32, usage: *mut Rusage) -> i32;
+    }
+
+    /// `ru_maxrss` is the peak resident set size. On macOS it is already in **bytes**
+    /// (unlike Linux, where the same field is kilobytes), so this matches what
+    /// `PeakWorkingSetSize` and `VmHWM` report on the other two platforms.
+    pub fn peak_rss_bytes() -> u64 {
+        unsafe {
+            let mut usage: Rusage = std::mem::zeroed();
+            if getrusage(RUSAGE_SELF, &mut usage) != 0 {
+                return 0;
+            }
+            usage.ru_maxrss.max(0) as u64
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- other
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+mod imp {
+    // Failing loudly beats reporting a silently wrong number.
     pub fn find_coreclr(_pid: u32) -> Option<String> {
-        unimplemented!("module enumeration is implemented for Windows and Linux only")
+        unimplemented!("module enumeration is implemented for Windows, Linux and macOS")
     }
 
     pub fn peak_rss_bytes() -> u64 {
-        unimplemented!("peak RSS is implemented for Windows and Linux only")
+        unimplemented!("peak RSS is implemented for Windows, Linux and macOS")
     }
 }

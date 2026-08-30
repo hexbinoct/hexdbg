@@ -100,12 +100,26 @@ pub fn locate() -> Option<PathBuf> {
     }
 
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-    let rid = if cfg!(windows) { "win-x64" } else { "linux-x64" };
     let root = PathBuf::from(home)
         .join(".nuget")
         .join("packages")
-        .join(format!("microsoft.diagnostics.dbgshim.{rid}"));
+        .join(format!("microsoft.diagnostics.dbgshim.{}", runtime_identifier()));
     find_file(&root, name, 6)
+}
+
+/// The .NET RID for this host, used to name the dbgshim package directory.
+pub fn runtime_identifier() -> &'static str {
+    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+    if cfg!(windows) {
+        if arch == "arm64" { "win-arm64" } else { "win-x64" }
+    } else if cfg!(target_os = "macos") {
+        // Apple silicon is the only macOS target this project cares about (ROADMAP 0).
+        if arch == "arm64" { "osx-arm64" } else { "osx-x64" }
+    } else if arch == "arm64" {
+        "linux-arm64"
+    } else {
+        "linux-x64"
+    }
 }
 
 fn find_file(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
