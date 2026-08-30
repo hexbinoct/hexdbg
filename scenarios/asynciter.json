@@ -1,0 +1,33 @@
+{
+  "name": "asynciter",
+  "project": "../corpus/AsyncIter",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "iterator"
+    },
+    {
+      "marker": "after_await"
+    }
+  ],
+  "stops": 4,
+  "variables_depth": 3,
+  "evaluate": [
+    "running",
+    "label",
+    "i",
+    "before",
+    "after",
+    "collected.Count"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    }
+  ]
+}

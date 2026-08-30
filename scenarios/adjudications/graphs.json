@@ -1,0 +1,30 @@
+{
+  "rules": [
+    {
+      "pattern": "*.children[*:_stackTrace]*",
+      "verdict": "expected",
+      "note": "Raw native stack-trace bytes inside Exception. Not a debugger contract, and the values differ per run and per runtime, so this can only be judged by path."
+    },
+    {
+      "pattern": "*.children[*:_ipForWatsonBuckets]*",
+      "verdict": "expected",
+      "note": "Native instruction pointer captured for Watson reporting; differs per run."
+    },
+    {
+      "pattern": "*.children[*:TargetSite]*",
+      "verdict": "expected",
+      "note": "MethodBase reflection internals (m_handle, m_reflectedTypeCache). Runtime handles, not values any engine is obliged to reproduce."
+    },
+    {
+      "pattern": "*.children[*:Static members]*",
+      "verdict": "expected",
+      "note": "Exception's static fields were renamed between .NET 9 and .NET 10 (_COMPlusExceptionCode -> EXCEPTION_COMPLUS). A real runtime difference, correctly reported by both arms."
+    },
+    {
+      "pattern": "*.children[*:_exceptionMethod]*",
+      "verdict": "expected",
+      "note": "Backing field of Exception.TargetSite - the same MethodBase reflection internals (m_handle, m_reflectedTypeCache), reached under its private name."
+    }
+  ],
+  "entries": {}
+}

@@ -8,9 +8,8 @@ namespace Basics;
 /// the debuggers. ROADMAP 6.2 lists what the corpus grows into — generics, async state
 /// machines, iterators, Span&lt;T&gt;, DebuggerDisplay, cyclic graphs, paging boundaries.
 ///
-/// The breakpoint line is asserted by scenarios/basics.json. If you edit this file above
-/// the Probe body, update that line number or the scenario will stop somewhere else and
-/// the diff will be meaningless rather than empty.
+/// Breakpoints are placed by `// BREAK: name` markers, which scenarios refer to by name,
+/// so editing this file cannot silently move a scenario's stop somewhere else.
 /// </summary>
 public sealed class Node
 {
@@ -45,7 +44,7 @@ public static class Program
         double ratio,
         string? missing)
     {
-        var total = numbers.Length + names.Count + lookup.Count;
+        var total = numbers.Length + names.Count + lookup.Count; // BREAK: probe
         System.Console.WriteLine($"[basics] total={total} chain={chain.Name} text={text} " +
                                  $"flag={flag} ratio={ratio} missing={missing ?? "(null)"}");
     }

@@ -97,7 +97,11 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         client.request("configurationDone")
         client.await_response(launch, "launch", timeout=60)
 
-        for _ in scenario["breakpoints"]:
+        # A breakpoint inside a loop or an iterator is hit more than once, so the number of
+        # stops to capture is its own knob. Each hit is captured separately, which is what
+        # makes state carried across iterations diffable.
+        expected_stops = scenario.get("stops", len(scenario["breakpoints"]))
+        for _ in range(expected_stops):
             stopped = client.wait_event("stopped", timeout=60)
             capture.data["stops"].append(_capture_stop(client, stopped, scenario))
             client.request("continue", {"threadId": stopped.get("body", {}).get("threadId", 1)},

@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "pattern": "*.children[*:EqualityContract]*",
+      "verdict": "expected",
+      "note": "A record's compiler-synthesised EqualityContract is a System.Type, and Type's internals differ between .NET 9 and .NET 10 (IsInterface -> IsActualInterface, member counts, m_handle). Both arms report their runtime faithfully."
+    }
+  ],
+  "entries": {}
+}

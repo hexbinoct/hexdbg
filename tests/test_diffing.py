@@ -67,8 +67,8 @@ def main() -> int:
     found = diffing.diff(CAPTURE, wrong)
     ok &= check("a changed variable value is caught", len(found) == 1)
     ok &= check(
-        "and the path points at it",
-        found and found[0]["path"] == ".stops[0].scopes[0].variables[0].value",
+        "and the path names what differed",
+        found and found[0]["path"] == ".stops[0].scopes[0:Locals].variables[0:text].value",
     )
 
     # --- a value that is silently absent is just as wrong as one that is different
@@ -127,12 +127,48 @@ def main() -> int:
 
     # --- triage routes judged vs untriaged
     class Store:
+        def __init__(self, rules=()):
+            self.rules = list(rules)
+
         def verdict(self, key):
             return {"verdict": "expected", "note": "known"} if key == diffing.fingerprint(d1, "p") else None
+
+        def rule_for(self, path):
+            for rule in self.rules:
+                if diffing.path_matches(path, rule["pattern"]):
+                    return rule
+            return None
 
     result = diffing.triage([d1, d2], "p", Store())
     ok &= check("a judged divergence is not untriaged", len(result["judged"]) == 1)
     ok &= check("an unjudged one is", len(result["untriaged"]) == 1)
+
+    # --- path rules cover divergences whose values are inherently unstable, which a
+    #     value-keyed fingerprint never could
+    unstable = [
+        {"path": ".a.handle", "kind": "value", "left": "227171032", "right": "-430170688"},
+        {"path": ".a.handle", "kind": "value", "left": "999", "right": "111"},
+    ]
+    rule = [{"pattern": "*.handle", "verdict": "expected", "note": "native handle"}]
+    covered = diffing.triage(unstable, "p", Store(rule))
+    ok &= check("a path rule covers both, despite different values",
+                len(covered["judged"]) == 2 and not covered["untriaged"])
+    ok &= check("and does not cover a different path",
+                len(diffing.triage([{"path": ".a.value", "kind": "value", "left": "1",
+                                     "right": "2"}], "p", Store(rule))["untriaged"]) == 1)
+
+    # --- the bracket trap. Real paths are full of brackets, and fnmatch reads `[...]` as a
+    #     character class, so a rule can match nothing while looking perfectly correct.
+    #     A rule that matches nothing is indistinguishable from a rule that is not needed,
+    #     which is the worst failure an adjudication file can have.
+    real_path = ".stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].value"
+    ok &= check("a bracketed pattern matches a bracketed path",
+                diffing.path_matches(real_path, "*.children[*:EqualityContract]*"))
+    ok &= check("brackets are literal, not a character class",
+                not diffing.path_matches(".stops[0].variables[1:E].value",
+                                         "*.children[*:EqualityContract]*"))
+    ok &= check("a pattern must match the whole path",
+                not diffing.path_matches(".a.b", "*.children[*:X]*"))
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

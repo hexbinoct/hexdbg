@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -38,27 +39,51 @@ def build(project: Path, framework: str) -> Path:
     return dll
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="hexdbg differential correctness harness")
-    parser.add_argument("scenario", help="path to a scenario json")
-    parser.add_argument("--show-captures", action="store_true",
-                        help="print each normalised capture (truncated; prefer --dump)")
-    parser.add_argument("--dump", metavar="DIR",
-                        help="write each full normalised capture to DIR as json")
-    parser.add_argument("--accept", metavar="NOTE",
-                        help="record every untriaged divergence as expected, with this note")
-    parser.add_argument("--adjudications", default=None, help="override adjudications file")
-    args = parser.parse_args(argv)
+BREAK_MARKER = re.compile(r"//\s*BREAK:\s*(\S+)")
 
-    scenario_path = Path(args.scenario).resolve()
+
+def resolve_breakpoints(scenario: dict, project: Path) -> None:
+    """Turn `{"marker": "name"}` breakpoints into line numbers.
+
+    Hardcoded line numbers are a silent-failure mode: edit the corpus program, the
+    scenario stops somewhere else, and the diff comes back empty and green for the wrong
+    reason. A marker comment moves with the statement it is on.
+    """
+    source = project / scenario["source"]
+    lines = source.read_text(encoding="utf-8").splitlines()
+    markers: dict[str, int] = {}
+    for number, text in enumerate(lines, start=1):
+        found = BREAK_MARKER.search(text)
+        if found:
+            name = found.group(1)
+            if name in markers:
+                raise RuntimeError(f"{source.name}: duplicate BREAK marker {name!r}")
+            markers[name] = number
+
+    for breakpoint in scenario["breakpoints"]:
+        if "line" in breakpoint:
+            continue
+        name = breakpoint["marker"]
+        if name not in markers:
+            known = ", ".join(sorted(markers)) or "(none)"
+            raise RuntimeError(
+                f"{source.name}: no `// BREAK: {name}` marker; found: {known}"
+            )
+        breakpoint["line"] = markers[name]
+
+
+def run_one(args, scenario_arg: str) -> int:
+    scenario_path = Path(scenario_arg).resolve()
     scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
     project = (scenario_path.parent / scenario["project"]).resolve()
+    resolve_breakpoints(scenario, project)
 
     arms = scenario["arms"]
     captures = []
     print(f"scenario  : {scenario['name']}")
     print(f"project   : {project}")
     print(f"arms      : {', '.join(a['adapter'] + '/' + a['framework'] for a in arms)}")
+    print(f"breaks    : {', '.join(str(b['line']) + ' (' + b.get('marker', 'line') + ')' for b in scenario['breakpoints'])}")
     print()
 
     for arm in arms:
@@ -119,8 +144,15 @@ def main(argv: list[str] | None = None) -> int:
         result = diffing.triage(divergences, pair, store)
 
         print(f"\n===== {pair} =====")
-        print(f"divergences: {len(divergences)}  "
-              f"judged: {len(result['judged'])}  untriaged: {len(result['untriaged'])}")
+        by_verdict: dict[str, int] = {}
+        for item in result["judged"]:
+            by_verdict[item["verdict"]] = by_verdict.get(item["verdict"], 0) + 1
+        judged_summary = ", ".join(f"{v}={n}" for v, n in sorted(by_verdict.items())) or "none"
+        print(f"divergences: {len(divergences)}  judged: {len(result['judged'])} "
+              f"({judged_summary})  untriaged: {len(result['untriaged'])}")
+        if by_verdict.get("flaky"):
+            print(f"  NOTE {by_verdict['flaky']} divergence(s) quarantined as flaky, "
+                  f"not blessed as correct")
 
         for item in result["judged"]:
             print(f"  [{item['verdict']}] {item['path']}  ({item['note']})")
@@ -145,6 +177,35 @@ def main(argv: list[str] | None = None) -> int:
     print("\nRESULT:", "green (no untriaged divergences)" if exit_code == 0
           else "untriaged divergences present — triage them, do not assume they are bugs")
     return exit_code
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="hexdbg differential correctness harness")
+    parser.add_argument("scenario", nargs="+", help="one or more scenario json files")
+    parser.add_argument("--show-captures", action="store_true",
+                        help="print each normalised capture (truncated; prefer --dump)")
+    parser.add_argument("--dump", metavar="DIR",
+                        help="write each full normalised capture to DIR as json")
+    parser.add_argument("--accept", metavar="NOTE",
+                        help="record every untriaged divergence as expected, with this note")
+    parser.add_argument("--adjudications", default=None, help="override adjudications file")
+    args = parser.parse_args(argv)
+
+    results = {}
+    for scenario_arg in args.scenario:
+        try:
+            results[scenario_arg] = run_one(args, scenario_arg)
+        except Exception as exc:
+            print(f"!! {scenario_arg}: {type(exc).__name__}: {exc}")
+            results[scenario_arg] = 3
+        print()
+
+    if len(args.scenario) > 1:
+        print("=" * 62)
+        label = {0: "green", 1: "untriaged", 2: "unavailable", 3: "error"}
+        for name, code in results.items():
+            print(f"  {label.get(code, code):12} {Path(name).stem}")
+    return max(results.values()) if results else 3
 
 
 if __name__ == "__main__":

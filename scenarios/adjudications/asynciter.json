@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "pattern": "*.children[*:Item]*",
+      "verdict": "flaky",
+      "note": "netcoredbg func-evaluates the List<T>.Item indexer during variable expansion with no index argument, so the getter throws TargetParameterCountException ('Parameter count mismatch'). Whether that func-eval runs at all depends on thread state after `await Task.Yield()`, so the two arms disagree by timing, roughly 1 run in 8. Quarantined as flaky rather than expected: the divergence is timing noise, but the underlying behaviour is a real netcoredbg limitation and our engine should not copy it. ROADMAP 6.4 anticipates this ('debugger tests are racy by nature')."
+    }
+  ],
+  "entries": {}
+}

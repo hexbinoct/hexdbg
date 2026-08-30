@@ -2,7 +2,7 @@
   "name": "basics",
   "project": "../corpus/Basics",
   "source": "Program.cs",
-  "breakpoints": [{ "line": 48 }],
+  "breakpoints": [{ "marker": "probe" }],
   "variables_depth": 3,
   "evaluate": [
     "numbers.Length",
