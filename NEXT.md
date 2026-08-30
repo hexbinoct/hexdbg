@@ -7,23 +7,26 @@ Last session: 2026-08-30. Read this first, then `WHY-RUST.md`, then `ROADMAP.md`
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
 Every validity condition in ROADMAP §10.6 is met, including the Linux smoke test.
 
-**Phase 0 has started.** `difftest/` is a working differential harness (ROADMAP §6.1):
-it drives netcoredbg over DAP, captures stack/scopes/variables/evaluate, normalises,
-diffs, and routes every divergence to triage. `python -m difftest.run scenarios/basics.json`
-is green, and `python tests/test_diffing.py` is the negative control proving the differ
-actually fails when it should.
+**Phase 0 is under way and §6.2 corpus breadth is done.** `difftest/` drives netcoredbg
+over DAP, captures stack/scopes/variables/evaluate, normalises, diffs, and routes every
+divergence to triage. Six scenarios, all green and stable across repeated runs:
 
-Grow it in this order:
+```
+cd difftest
+python -m difftest.run scenarios/*.json     # the suite
+python tests/test_diffing.py                # 23 negative controls on the differ itself
+```
 
-1. **Corpus breadth (§6.2)** — generics, async/await state machines, iterators, records,
-   `Span<T>`, `DebuggerDisplay`/`TypeProxy`, cyclic graphs, large collections at paging
-   boundaries, exceptions in flight. One program covers almost none of this yet.
-2. **Add sharpdbg as a second adapter** — a class in `difftest/adapters.py`. Today's diff
-   is netcoredbg against itself across runtimes, which proves the machinery but not two
-   genuinely different implementations.
-3. **Port netcoredbg's 95-dir suite (§6.3)** — MIT, preserve attribution, MI→DAP. The
+Next, in this order:
+
+1. **Add sharpdbg as a second adapter** — a class in `difftest/adapters.py`. This is the
+   most valuable remaining step: today's diff is netcoredbg against *itself* across
+   runtimes, which proves the machinery but has never been exercised against two genuinely
+   different implementations. The suite being green partly reflects that.
+2. **Port netcoredbg's 95-dir suite (§6.3)** — MIT, preserve attribution, MI→DAP. The
    largest mechanical task in Phase 0 and a good model workload.
-4. **CI matrix (§6.4).**
+3. **Stepping, conditional breakpoints, logpoints, multi-thread** — not covered at all yet.
+4. **CI matrix (§6.4)**, including flake quarantine (one flaky path is already recorded).
 
 Then Phase 1, the engine core. Two things worth doing early there, both argued in
 `WHY-RUST.md`:
@@ -43,7 +46,20 @@ Then Phase 1, the engine core. Two things worth doing early there, both argued i
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux smoke test passed. |
-| Open | Nothing blocking. Phase 0 is next. |
+| Phase 0 | **Under way.** `difftest/` working; §6.2 corpus done; §6.3/§6.4 outstanding. |
+| Open | Nothing blocking. |
+
+## What difftest has already measured
+
+Baseline behaviour of netcoredbg 3.2.0-1092, recorded in `difftest/README.md`:
+
+- **None of `DebuggerDisplay`, `DebuggerBrowsable` or `DebuggerTypeProxy` are honoured.**
+  ROADMAP §4C calls `DebuggerDisplay` the best visible-quality return in the project; this
+  is now a measured baseline rather than an assumption.
+- `numbers.Length` does not evaluate on an array local, though `numbers[2]` does — a
+  concrete instance of the §4B expression-evaluator gap.
+- netcoredbg func-evaluates the `List<T>.Item` indexer during expansion and it throws
+  `TargetParameterCountException`; timing-dependent, quarantined as `flaky`.
 
 ## S0 result in one table
 
