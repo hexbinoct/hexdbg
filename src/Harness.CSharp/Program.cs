@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using ClrDebug;
@@ -31,6 +32,11 @@ internal static class Program
 
     private static int _maxDepth = 64;
     private static bool _breakpointSet;
+
+    // ICorDebug's stop-go model does not tolerate Continue() being called re-entrantly from
+    // inside a managed callback. ClrDebug's e.Continue does exactly that. netcoredbg never
+    // continues inline. We queue the controller and continue from a dedicated pump thread.
+    private static readonly BlockingCollection<CorDebugController> ContinueQueue = new();
 
     private static int Main(string[] args)
     {
@@ -85,16 +91,36 @@ internal static class Program
         _corDebug = shim.CreateDebuggingInterfaceFromVersion(version);
         _corDebug.Initialize();
 
+        var pump = new Thread(() =>
+        {
+            foreach (var controller in ContinueQueue.GetConsumingEnumerable())
+            {
+                try { controller.Continue(false); }
+                catch (Exception ex) { Console.Error.WriteLine($"continue failed: {ex.Message}"); }
+            }
+        }) { IsBackground = true, Name = "continue-pump" };
+        pump.Start();
+
         _callback = new CorDebugManagedCallback();
-        Console.WriteLine("callback implements: " + string.Join(", ",
-            typeof(CorDebugManagedCallback).GetInterfaces()
-                .Where(i => i.Name.Contains("ManagedCallback")).Select(i => i.Name)));
-        // ClrDebug applies Continue after the handlers return, and it defaults to false.
-        // Without this the debuggee freezes permanently on the first unhandled event.
-        _callback.OnAnyEvent += (_, e) => { Console.WriteLine($"  [event] {e.Kind}"); e.Continue = true; };
-        _callback.OnLoadModule += HandleLoadModule;
-        _callback.OnBreakpoint += HandleBreakpoint;
-        _callback.OnExitProcess += (_, _) => Finished.Set();
+
+        // Single dispatch point: guarantees the work for an event happens before that event
+        // is continued, which separate OnAnyEvent/OnXxx subscriptions could not.
+        _callback.OnAnyEvent += (_, e) =>
+        {
+            try
+            {
+                switch (e)
+                {
+                    case LoadModuleCorDebugManagedCallbackEventArgs lm: HandleLoadModule(lm); break;
+                    case BreakpointCorDebugManagedCallbackEventArgs bp: HandleBreakpoint(bp); break;
+                    case ExitProcessCorDebugManagedCallbackEventArgs: Finished.Set(); return;
+                }
+            }
+            catch (Exception ex) { Console.Error.WriteLine($"handler failed: {ex.Message}"); }
+
+            e.Continue = false;
+            ContinueQueue.Add(e.Controller);
+        };
         _corDebug.SetManagedHandler(_callback);
 
         _process = _corDebug.DebugActiveProcess(child.Id, win32Attach: false);
@@ -136,7 +162,7 @@ internal static class Program
         return null;
     }
 
-    private static void HandleLoadModule(object? sender, LoadModuleCorDebugManagedCallbackEventArgs e)
+    private static void HandleLoadModule(LoadModuleCorDebugManagedCallbackEventArgs e)
     {
         if (_breakpointSet) return;
 
@@ -167,7 +193,7 @@ internal static class Program
         }
     }
 
-    private static void HandleBreakpoint(object? sender, BreakpointCorDebugManagedCallbackEventArgs e)
+    private static void HandleBreakpoint(BreakpointCorDebugManagedCallbackEventArgs e)
     {
         try
         {
