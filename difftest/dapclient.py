@@ -1,0 +1,192 @@
+"""A minimal Debug Adapter Protocol client.
+
+Only what the differential harness needs: spawn an adapter, correlate responses to
+requests, and let the caller block on events. Deliberately not a general DAP library —
+every debugger we diff speaks the same wire format, and a small readable client is easier
+to trust than a dependency when the whole point of this harness is to be the thing that
+catches wrong answers.
+"""
+
+from __future__ import annotations
+
+import json
+import queue
+import subprocess
+import threading
+from typing import Any
+
+
+class DapError(RuntimeError):
+    pass
+
+
+class DapTimeout(DapError):
+    pass
+
+
+class DapClient:
+    """Speaks DAP over a child process's stdin/stdout."""
+
+    def __init__(self, argv: list[str], cwd: str | None = None, log: list | None = None):
+        self._proc = subprocess.Popen(
+            argv,
+            cwd=cwd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=0,
+        )
+        self._seq = 0
+        self._lock = threading.Lock()
+        self._pending: dict[int, queue.Queue] = {}
+        self._events: queue.Queue = queue.Queue()
+        # Every event is also kept, so a wait_event() for something that already arrived
+        # does not hang. DAP events are not ordered relative to our requests.
+        self._seen: list[dict] = []
+        self._seen_lock = threading.Lock()
+        self._log = log if log is not None else []
+        self._closed = False
+
+        self._reader = threading.Thread(target=self._read_loop, daemon=True, name="dap-reader")
+        self._reader.start()
+        self._stderr = threading.Thread(target=self._drain_stderr, daemon=True, name="dap-stderr")
+        self._stderr.start()
+
+    # ------------------------------------------------------------------ plumbing
+
+    def _drain_stderr(self) -> None:
+        try:
+            for line in iter(self._proc.stderr.readline, b""):
+                self._log.append(("stderr", line.decode("utf-8", "replace").rstrip()))
+        except Exception:
+            pass
+
+    def _read_loop(self) -> None:
+        stream = self._proc.stdout
+        try:
+            while True:
+                headers = {}
+                while True:
+                    line = stream.readline()
+                    if not line:
+                        return
+                    line = line.strip()
+                    if not line:
+                        break
+                    key, _, value = line.decode("ascii", "replace").partition(":")
+                    headers[key.strip().lower()] = value.strip()
+                length = int(headers.get("content-length", 0))
+                if length <= 0:
+                    continue
+                body = b""
+                while len(body) < length:
+                    chunk = stream.read(length - len(body))
+                    if not chunk:
+                        return
+                    body += chunk
+                self._dispatch(json.loads(body.decode("utf-8")))
+        except Exception as exc:  # reader must never take the process down silently
+            self._log.append(("reader-error", repr(exc)))
+        finally:
+            self._closed = True
+            # Unblock anyone waiting on a response that will now never arrive.
+            for q in list(self._pending.values()):
+                q.put(None)
+            self._events.put(None)
+
+    def _dispatch(self, msg: dict) -> None:
+        self._log.append(("recv", msg))
+        kind = msg.get("type")
+        if kind == "response":
+            q = self._pending.pop(msg.get("request_seq"), None)
+            if q is not None:
+                q.put(msg)
+        elif kind == "event":
+            with self._seen_lock:
+                self._seen.append(msg)
+            self._events.put(msg)
+
+    def _send(self, msg: dict) -> None:
+        body = json.dumps(msg).encode("utf-8")
+        header = f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
+        self._log.append(("send", msg))
+        self._proc.stdin.write(header + body)
+        self._proc.stdin.flush()
+
+    # ------------------------------------------------------------------ api
+
+    def request_async(self, command: str, arguments: dict | None = None) -> queue.Queue:
+        """Send a request and return a queue that will receive its response."""
+        with self._lock:
+            self._seq += 1
+            seq = self._seq
+        q: queue.Queue = queue.Queue()
+        self._pending[seq] = q
+        self._send(
+            {"seq": seq, "type": "request", "command": command, "arguments": arguments or {}}
+        )
+        return q
+
+    def request(
+        self, command: str, arguments: dict | None = None, timeout: float = 30.0, required: bool = True
+    ) -> dict:
+        response = self.await_response(self.request_async(command, arguments), command, timeout)
+        if required and not response.get("success", False):
+            raise DapError(f"{command} failed: {response.get('message')!r}")
+        return response
+
+    def await_response(self, q: queue.Queue, command: str, timeout: float = 30.0) -> dict:
+        try:
+            response = q.get(timeout=timeout)
+        except queue.Empty:
+            raise DapTimeout(f"no response to {command} within {timeout}s") from None
+        if response is None:
+            raise DapError(f"adapter exited before responding to {command}")
+        return response
+
+    def wait_event(self, name: str, timeout: float = 30.0) -> dict:
+        """Block until an event named `name` arrives, including one already received."""
+        with self._seen_lock:
+            for i, event in enumerate(self._seen):
+                if event.get("event") == name:
+                    self._seen.pop(i)
+                    return event
+        deadline = timeout
+        while True:
+            try:
+                event = self._events.get(timeout=deadline)
+            except queue.Empty:
+                raise DapTimeout(f"event {name!r} did not arrive within {timeout}s") from None
+            if event is None:
+                raise DapError(f"adapter exited before event {name!r}")
+            with self._seen_lock:
+                if event in self._seen:
+                    self._seen.remove(event)
+            if event.get("event") == name:
+                return event
+            # Not ours; keep waiting on the remaining budget.
+
+    def body(self, response: dict) -> dict[str, Any]:
+        return response.get("body") or {}
+
+    def close(self) -> None:
+        try:
+            if not self._closed:
+                self.request("disconnect", {"terminateDebuggee": True}, timeout=5, required=False)
+        except Exception:
+            pass
+        for stream in (self._proc.stdin, self._proc.stdout, self._proc.stderr):
+            try:
+                stream.close()
+            except Exception:
+                pass
+        try:
+            self._proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self._proc.kill()
+
+    def __enter__(self) -> "DapClient":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()

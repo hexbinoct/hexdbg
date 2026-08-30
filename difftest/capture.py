@@ -1,0 +1,185 @@
+"""Drive one adapter through one scenario and record what it said.
+
+A capture is the unit the harness diffs. It has to be complete enough to catch a wrong
+value and stable enough that two correct debuggers produce byte-identical output after
+normalisation — anything volatile (handles, ids, absolute paths) is stripped in
+normalize.py rather than here, so a capture stays a faithful record of the exchange.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from .dapclient import DapClient, DapError
+
+# Guard rails so one pathological node cannot produce an unbounded capture. Collection
+# paging is its own scenario (ROADMAP 6.2); here we just record that we stopped.
+MAX_CHILDREN = 50
+DEFAULT_DEPTH = 3
+
+
+class Capture:
+    def __init__(self, scenario: str, adapter: str, target: str):
+        self.data: dict[str, Any] = {
+            "scenario": scenario,
+            "adapter": adapter,
+            "target": target,
+            "stops": [],
+            "errors": [],
+        }
+
+    def error(self, where: str, exc: Exception) -> None:
+        self.data["errors"].append({"where": where, "error": f"{type(exc).__name__}: {exc}"})
+
+
+def _variables(client: DapClient, reference: int, depth: int) -> list[dict]:
+    """Expand a variables reference into a plain tree."""
+    if reference <= 0 or depth <= 0:
+        return []
+    try:
+        response = client.request("variables", {"variablesReference": reference})
+    except DapError as exc:
+        return [{"name": "<error>", "value": str(exc)}]
+
+    out = []
+    children = client.body(response).get("variables", []) or []
+    truncated = len(children) > MAX_CHILDREN
+    for child in children[:MAX_CHILDREN]:
+        node = {
+            "name": child.get("name"),
+            "value": child.get("value"),
+            "type": child.get("type"),
+            "namedVariables": child.get("namedVariables"),
+            "indexedVariables": child.get("indexedVariables"),
+        }
+        nested = child.get("variablesReference", 0) or 0
+        if nested > 0 and depth > 1:
+            node["children"] = _variables(client, nested, depth - 1)
+        out.append(node)
+    if truncated:
+        out.append({"name": "<truncated>", "value": f"{len(children)} children"})
+    return out
+
+
+def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
+    """Launch `program` under `adapter`, hit the scenario's breakpoints, record everything."""
+    capture = Capture(scenario["name"], adapter.name, scenario.get("target", ""))
+    log: list = []
+    client = DapClient(adapter.argv(), cwd=cwd, log=log)
+
+    try:
+        client.request("initialize", adapter.initialize_args(), timeout=30)
+
+        # launch is answered only after configurationDone, so it cannot be awaited inline.
+        launch = client.request_async("launch", adapter.launch_args(program, cwd, scenario))
+        client.wait_event("initialized", timeout=30)
+
+        source_path = os.path.join(cwd, scenario["source"])
+        lines = [bp["line"] for bp in scenario["breakpoints"]]
+        verified = client.request(
+            "setBreakpoints",
+            {
+                "source": {"name": os.path.basename(source_path), "path": source_path},
+                "breakpoints": [{"line": n} for n in lines],
+                "lines": lines,
+            },
+        )
+        capture.data["breakpoints"] = [
+            {
+                "verified": bp.get("verified"),
+                "line": bp.get("line"),
+                "message": bp.get("message"),
+            }
+            for bp in client.body(verified).get("breakpoints", [])
+        ]
+
+        client.request("configurationDone")
+        client.await_response(launch, "launch", timeout=60)
+
+        for _ in scenario["breakpoints"]:
+            stopped = client.wait_event("stopped", timeout=60)
+            capture.data["stops"].append(_capture_stop(client, stopped, scenario))
+            client.request("continue", {"threadId": stopped.get("body", {}).get("threadId", 1)},
+                           required=False)
+
+        try:
+            client.wait_event("terminated", timeout=30)
+        except DapError:
+            pass  # some adapters only emit exited; not worth failing a capture over
+    except Exception as exc:
+        capture.error("run", exc)
+    finally:
+        client.close()
+
+    capture.data["log_tail"] = [
+        entry for kind, entry in log if kind in ("stderr", "reader-error")
+    ][-20:]
+    return capture
+
+
+def _capture_stop(client: DapClient, stopped: dict, scenario: dict) -> dict:
+    body = client.body(stopped)
+    thread_id = body.get("threadId", 1)
+    record: dict[str, Any] = {
+        "reason": body.get("reason"),
+        "frames": [],
+        "scopes": [],
+        "evaluate": {},
+    }
+
+    frames = []
+    try:
+        response = client.request("stackTrace", {"threadId": thread_id, "levels": 20})
+        frames = client.body(response).get("stackFrames", []) or []
+    except DapError as exc:
+        record["frames"] = [{"name": "<error>", "line": str(exc)}]
+        return record
+
+    record["frames"] = [
+        {
+            "name": f.get("name"),
+            "line": f.get("line"),
+            "column": f.get("column"),
+            "source": (f.get("source") or {}).get("name"),
+        }
+        for f in frames
+    ]
+    if not frames:
+        return record
+
+    frame_id = frames[0].get("id")
+    depth = scenario.get("variables_depth", DEFAULT_DEPTH)
+    try:
+        scopes = client.body(client.request("scopes", {"frameId": frame_id})).get("scopes", [])
+    except DapError as exc:
+        scopes = []
+        record["scopes"] = [{"name": "<error>", "variables": str(exc)}]
+
+    for scope in scopes:
+        record["scopes"].append(
+            {
+                "name": scope.get("name"),
+                "expensive": scope.get("expensive"),
+                "variables": _variables(client, scope.get("variablesReference", 0), depth),
+            }
+        )
+
+    for expression in scenario.get("evaluate", []):
+        try:
+            response = client.request(
+                "evaluate",
+                {"expression": expression, "frameId": frame_id, "context": "watch"},
+                required=False,
+            )
+            evaluated = client.body(response)
+            record["evaluate"][expression] = {
+                "success": response.get("success"),
+                "result": evaluated.get("result"),
+                "type": evaluated.get("type"),
+                "message": response.get("message"),
+            }
+        except DapError as exc:
+            record["evaluate"][expression] = {"success": False, "message": str(exc)}
+
+    return record

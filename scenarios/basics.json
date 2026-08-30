@@ -1,0 +1,24 @@
+{
+  "name": "basics",
+  "project": "../corpus/Basics",
+  "source": "Program.cs",
+  "breakpoints": [{ "line": 48 }],
+  "variables_depth": 3,
+  "evaluate": [
+    "numbers.Length",
+    "names.Count",
+    "lookup.Count",
+    "chain.Name",
+    "chain.Next.Name",
+    "text",
+    "flag",
+    "ratio",
+    "missing",
+    "numbers[2]",
+    "total"
+  ],
+  "arms": [
+    { "adapter": "netcoredbg", "framework": "net10.0" },
+    { "adapter": "netcoredbg", "framework": "net9.0" }
+  ]
+}
