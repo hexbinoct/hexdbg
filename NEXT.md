@@ -97,7 +97,12 @@ python tools/bench_ready.py     # must print CLEAN (exit 0)
 ```
 
 Windows `LastBootUpTime` does not move across hibernate, so uptime cannot tell you this —
-the script reads Kernel-Boot 27 and Power-Troubleshooter 1. Variance was ~3% for C#;
+the script reads Kernel-Boot 27 and Power-Troubleshooter 1.
+
+**A single sleep changes the ratio, not just the absolute numbers.** After one resume the
+Rust arm went 35-44 -> 92.7 ms while C# went 252-261 -> 294.9 ms, turning a 5.7-7.5x gap
+into 3.2x. The decision survives (>=2x either way) but never quote a multiple without the
+machine state. Variance was ~3% for C#;
 Rust ran 35.0 / 43.2 / 35.6 / 44.3 ms on Windows (~26% spread), so quote a range,
 not one run. The same binary on Linux was much steadier at 24.8-26.8 ms.
 

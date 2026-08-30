@@ -41,6 +41,13 @@ hibernated constantly and hibernation moves timings by more than the decision th
 same debuggee binary throughout so only the harness varies; 25 breakpoint hits, 5 warmup
 discarded.
 
+Re-measured later the same day after the machine had slept once, the same binaries gave
+92.7 ms and 294.9 ms — a **3.2x** ratio rather than 5.7-7.5x. The Rust arm degrades more
+than the C# one under a dirty machine, for reasons not established. So the multiple is not
+a stable property of the two languages; the *decision* is stable, because the gap clears
+the >=2x threshold in both states. Quote the conditions along with the number
+(`spike-s0/RESULTS.md`).
+
 The pre-registered thresholds (`ROADMAP.md` §10.3) were written *before* the numbers
 existed: within 20% → take C#; 20–100% → judgement call, default C#; **≥2× → Rust is
 justified on evidence**. The result landed in the third row by a wide margin.
