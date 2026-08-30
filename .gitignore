@@ -1,0 +1,15 @@
+# The root repo versions the index and the shared tooling. It deliberately does NOT
+# version the project folders: each is its own independent repo so it can be published,
+# licensed and released on its own (see README.md, "Conventions"). Add a line here for
+# every new project folder.
+spike-s0/
+
+# Fetched, not authored. tools/fetch_idl.py restores it.
+refs/
+
+# Downloaded release binaries (~12 MB). tools/get_netcoredbg.py restores them.
+tools/netcoredbg/
+.netcoredbg_hist
+
+# Local scratch
+*.log

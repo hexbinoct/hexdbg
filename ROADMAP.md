@@ -1,0 +1,569 @@
+# Open .NET Debugger — Plan
+
+Status: planning. Last revised 2026-08-30.
+Previous revision kept at `ROADMAP.prev.md`.
+
+---
+
+## 0. Decision record
+
+Decisions made, with the reasoning, so they don't get re-argued every month.
+
+| # | Decision | Reasoning |
+|---|---|---|
+| D1 | **Own project.** Not a contribution to `sharpdbg`, not a PR stream into `netcoredbg`. | Velocity mismatch. The intended workflow is frontier-model-assisted development with freedom to rewrite any subsystem for performance. Pushing that volume into a one-maintainer repo is antisocial regardless of code quality, and negotiating it would cost more time than the code. |
+| D2 | **Engine written fresh.** `netcoredbg` is an *oracle and test-corpus donor*, not a base. | D1 implies rewriting most of it anyway; inheriting 44k lines of C++ to fight is worse than starting clean. Its 95-dir test suite is the genuinely valuable part and is MIT. |
+| D3 | **Targets: `win-x64`, `linux-x64`, `linux-arm64`, `osx-arm64`.** | Covers the real audience. `linux-arm64` is nearly free once `osx-arm64` works and covers Graviton / Ampere / Docker-on-Apple-Silicon. No 32-bit. No `osx-x64`. |
+| D4 | **Differentiate by architecture, not by feature parity.** Agent-first engine (§5), not another DAP adapter for humans. | Feature-matching vsdbg is a race against a funded team. The in-process / batched / trace-collect design is something a DAP-over-stdio wrapper structurally cannot do. |
+| D5 | **Phase 0 is a differential correctness harness**, ahead of any feature. | Model-written code cannot be manually reviewed at this volume. A debugger that reports a wrong value does not crash — it lies, and the wrong thing gets debugged for an hour. See §6. |
+
+**Docker is a build and CI environment, not a target.** The Linux artifact is a
+native `linux-x64` / `linux-arm64` binary. Debugging *inside* a container needs
+`--cap-add=SYS_PTRACE` (plus `--security-opt seccomp=unconfined` for any native
+interop mode) — document that on day one, it is the #1 support question.
+
+**macOS arm64 carries a hidden cost — budget it in Phase 0, not Phase 8.**
+An ICorDebug-based debugger on macOS needs the debuggee to carry `get-task-allow`,
+and the debugger binary needs the `com.apple.security.cs.debugger` entitlement, a
+hardened-runtime signature, and notarization to be distributable at all. SIP blocks
+`task_for_pid` against system-signed processes. This is the difference between
+"works on my Mac" and "works on a user's Mac."
+
+---
+
+## 1. Landscape (verified 2026-08-30, read from the repos, not assumed)
+
+| Project | Stack | State | Relevance |
+|---|---|---|---|
+| **vsdbg** (Microsoft) | closed | The quality bar | License permits use **only with Microsoft-branded tools** (VS, VS Code, VS for Mac). This restriction is the entire reason this project exists. |
+| **Samsung/netcoredbg** | C++ 44k LOC + 2.8k C# | Mature, ~2 releases/yr, **no public CI**, wiki stale since 2018 | Oracle + test-corpus donor (D2). Strong: hot reload, native/managed interop on Linux, async stepper, JMC. Weak: no `DebuggerDisplay` / `TypeProxy`, no SourceLink, no set-next-statement, hand-rolled expression stack machine. |
+| **MattParkerDev/sharpdbg** | C# / .NET 10, on ClrDebug | ~330★, 876 commits, daily activity, one maintainer | The closest thing to a competitor. Already ships `DebuggerDisplay`, `TypeProxy`, `Browsable`, collection paging, async synthetic frames. Author claims **lambdas in eval** work. Missing: EnC, remote debugging, native interop. |
+| **lordmilko/ClrDebug** | C# | MIT, ~135★, one maintainer | Generated managed wrappers over ICorDebug / IMetaData / ISym / DAC / DbgEng / DIA. A *dependency* option, not a project affiliation. |
+| **Draco.Debugger** | C# | Dormant; author: "filled with bugs since nobody uses it" | Third DAP implementation. Reference only. |
+| **dbgshim** (`dotnet/diagnostics`) | C++ | MIT | The launch/attach shim everyone uses. Open source — the closed part was never the engine, it is the symbol / line-mapping / protocol layer above it. |
+
+**Agent-facing wrappers — the space is crowded, and that is informative:**
+`netcoredbg-mcp`, `magna-nz/aspnetcore-debugger-mcp`, `debugmcp/mcp-debugger`,
+`debug-mcp` (v0.18.0, own domain, appears commercial), `decriptor/SharpDbg.MCP`
+(untested drive-by, sharpdbg issue #8, no maintainer response).
+
+**Every one of them wraps netcoredbg over stdio DAP.** So all of them inherit its
+engine gaps: an agent inspecting a `List<Customer>` gets back the raw type name
+because there is no `DebuggerDisplay`; `Dictionary<,>` comes back as bucket
+internals; lambdas in eval fail. The wrapper layer is commoditized — five people
+built it because it is a weekend of work. **The engine layer is not.** See §5.
+
+---
+
+## 2. Demand evidence
+
+r/dotnet, "If you could change one thing about the .NET ecosystem?"
+(`1vzoecp`, 2026-08-28, post 72 pts / 243 comments). Top 95 comments by score captured.
+
+- **#1 comment in the thread, 180 pts** — 2.5× the post's own score, beating
+  culture-dependent `ToString()` (104), AI-slop docs (91), UI framework sprawl (41):
+  *"Give up the need for selling Visual Studio licenses… Opensource the debugger,
+  migrate the performance tricks of visual studio to the cli, so everyone
+  (agents, cli users) benefit from them."* — u/Plevi1337
+- Separate top-level comment, 14 pts: *"Opensource the debugger — that would be epic."*
+- u/_TIPS (6 pts) states the blocker correctly: vsdbg's license *"prohibits its use
+  outside Microsoft's own products."*
+- u/Kuinox makes the precise distinction: dbgshim is MIT, *"the communication layer
+  between the debugger and the IDE isn't open source… finding pdbs, mapping to code
+  lines"* — i.e. exactly §4C and §4D below.
+- A Microsoft SDK team member replied **in that subthread** about MSBuild server mode
+  and CLI performance, and **did not touch the debugger ask.** No signal of movement.
+- sharpdbg's author posted his project in the thread and got **1 point.**
+
+Read: demand is loud and unmet; awareness of existing options is near zero. That is a
+distribution problem, which is a better problem to have than a demand problem.
+**Note the top comment's exact wording — "(agents, cli users)".** The ask is not
+only humans in Cursor.
+
+---
+
+## 3. netcoredbg baseline facts (verified from source; oracle reference)
+
+| Thing | Value |
+|---|---|
+| Size | ~44k LOC C++ (`src/`), ~2.8k LOC C# (`src/managed`, netstandard2.0) |
+| Pinned runtime | `CORECLR_BRANCH = release/10.0`, `DOTNET_CHANNEL = 10.0` |
+| Protocols | DAP, GDB/MI, CLI (`src/protocols/`) |
+| DAP commands implemented | **23** |
+| Public CI | **None.** `.github/` holds only `pull_request_template.md` |
+| Test suite | 95 dirs, overwhelmingly MI-driven (`MITest*`), 2 CLI tests, no DAP suite |
+
+**Implemented DAP commands:** `initialize, launch, attach, configurationDone,
+disconnect, terminate, threads, stackTrace, scopes, variables, evaluate,
+setExpression, setVariable, continue, pause, next, stepIn, stepOut, setBreakpoints,
+setFunctionBreakpoints, setExceptionBreakpoints, exceptionInfo` (+ `cancel`)
+
+**Advertised capabilities:** `supportsConfigurationDoneRequest,
+supportsFunctionBreakpoints, supportsConditionalBreakpoints, supportTerminateDebuggee,
+supportsSetVariable, supportsSetExpression, supportsTerminateRequest,
+supportsCancelRequest, supportsExceptionInfoRequest, supportsExceptionFilterOptions`
+— plus `supportsExceptionOptions = false // TODO add implementation` (their comment).
+
+**Subsystems worth studying closely before writing our equivalents** — this is where
+the hard-won knowledge sits, and where a from-scratch implementation will get it
+wrong first:
+
+- Hot reload (`ICorDebugModule2::ApplyChanges`, `breakpoint_hotreload.cpp`)
+- Async stepping (`stepper_async.cpp`, `metadata/async_info.cpp`)
+- Just-My-Code (`metadata/jmc.cpp`, honors `DebuggerHidden` / `DebuggerStepThrough`)
+- Interop / mixed native+managed on Linux (ptrace-based)
+- Portable + embedded PDB reading (`SymbolReader.cs`, System.Reflection.Metadata)
+
+---
+
+## 4. The gap, by subsystem
+
+Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known.
+
+### A. Protocol surface (cheap, immediately visible)
+
+| Gap | DAP surface | Notes |
+|---|---|---|
+| Logpoints | `logMessage` on `SourceBreakpoint` | Absent in netcoredbg. High value, low cost. **Also the primitive trace-collect (§5) is built on.** |
+| Hit-count breakpoints | `hitCondition` | Absent. Matters far more for agents than humans — they cannot watch. |
+| Exception options | `supportsExceptionOptions` | Per-type break-on-throw |
+| Source request | `source` | Serve embedded-PDB / decompiled source |
+| Module list | `modules`, `loadedSources` | "Are symbols loaded?" UX |
+| Breakpoint resolution | `breakpointLocations` | Stops silently-misplaced breakpoints |
+| Autocomplete | `completions` | Watch window + REPL |
+| Step-in targets | `stepInTargets` | Choosing which call in `a(b(c()))` |
+| Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |
+| Restart | `restart`, `restartFrame` | |
+| Hover eval | `supportsEvaluateForHovers` | |
+| Value formatting | `supportsValueFormattingOptions` | hex/dec toggle |
+| Paged stacks | `supportsDelayedStackTraceLoading` | Perf on deep/async stacks |
+| Clipboard context | `supportsClipboardContext` | Copy-value without truncation |
+
+### B. Expression evaluator
+
+netcoredbg uses Roslyn **only as a parser** (`CSharpSyntaxTree.ParseText` →
+hand-written walker → C++ stack machine, `src/managed/StackMachine.cs` →
+`src/debugger/evalstackmachine.cpp`). **No `SemanticModel`, no binder, no overload
+resolution, no type inference.** ~78 `SyntaxKind`s handled; verified *not* handled:
+lambdas, LINQ (query and method-chain), string interpolation, tuples,
+ranges / indices, pattern matching, `switch` expressions, anonymous types, `with`,
+array creation, collection expressions, `await`, `default(T)`, `nameof`,
+null-forgiving `!`, `stackalloc`, `throw` expressions.
+
+Three paths, not two:
+
+- **B1 — incremental stack machine.** Cheap per feature. Lambdas and LINQ are
+  effectively unreachable this way; they need a binder and IL emission.
+- **B2 — compile and func-eval.** Real `CSharpCompilation` over the frame's scope,
+  bind, emit IL into a synthetic method, `ICorDebugEval2::CallParameterizedFunction`.
+  What Visual Studio does. Roslyn's expression compiler is MIT and in-repo; the
+  portable Dkm-free core is `src/ExpressionEvaluator/Core/Source/ExpressionCompiler`
+  (the outer shell binds to VS's closed Concord reference assemblies — avoid it).
+- **B3 — compile and *interpret IL* (recommended default).** Same Roslyn front half
+  as B2, but execute the emitted IL in an in-process interpreter, falling back to
+  func-eval only when the expression genuinely calls user code. **Func-eval is the
+  single largest source of both latency and deadlock in a debugger** — every call
+  must resume debuggee threads. sharpdbg appears to have taken this path
+  (`IlInterpreter`, their issue #30) and claims working lambdas-in-eval.
+
+**Spike B3 before committing.** Verification target: set a breakpoint, evaluate
+`list.Where(x => x.Id > 5).Select(x => x.Name).ToList()` in a watch expression.
+
+### C. Value presentation
+
+- **`DebuggerDisplay`** — the difference between a watch window showing `Count = 3`
+  and showing a raw generic type name. Highest visible-quality-per-line item in the
+  plan. Doubly so for agents, which cannot "just expand the node" to recover from a
+  useless summary.
+- **`DebuggerTypeProxy`** — required for sane `Dictionary<,>`, `Lazy<T>`, `Task<T>`,
+  `ImmutableArray<T>`.
+- **`DebuggerBrowsable`** — full `Never` / `Collapsed` / `RootHidden`.
+- Collection & dictionary summaries; lazy / paged child enumeration for large sets
+- "Raw View", static members node, non-public members node
+- Hex / decimal formatting
+- **Return value on step-out** — `ICorDebugILFrame3::GetReturnValueForILOffset`;
+  expose as `$returnValue`
+- `$exception` pseudo-variable
+
+### D. Symbols
+
+- **SourceLink** — without it there is no stepping into BCL or NuGet source. Table stakes.
+- **Symbol servers** — symstore / MSDL client; port from `dotnet/symstore`
+- Symbol search paths / `SymbolOptions`; the naive assumption is "PDB sits beside the DLL"
+- Decompilation fallback for frames without PDBs (ILSpy's `ICSharpCode.Decompiler`, MIT)
+- Windows (full) PDB support — only if .NET Framework ever lands (§F)
+
+### E. Execution control
+
+- **Set next statement** — `SetIP` / `CanSetIP`, DAP `goto` / `gotoTargets`.
+  Frequently the #1 requested debugger feature.
+- Data breakpoints (`dataBreakpointInfo` / `setDataBreakpoints`)
+- Instruction breakpoints, `disassemble`, `readMemory` / `writeMemory`
+- Thread freeze / thaw; thread names
+- Parallel stacks / async causality chains
+- Multi-process: `dotnet run` launching a child, attach-by-name, auto-attach to children
+
+### F. Targets & transports
+
+- **Dump / post-mortem** — a *different engine*. ICorDebug is live-process; dumps go
+  through ClrMD (`microsoft/clrmd`, MIT). Second backend behind the same front end.
+- **.NET Framework / desktop CLR** — needs `mscordbi` + full-PDB reading. Decide
+  whether it is in scope at all. Default: no.
+- **Remote transports** — `pipeTransport`. vsdbg's SSH / docker story is a real reason
+  people stay on it. sharpdbg lacks this too (their issue #14).
+- Startup-suspend / wait-for-debugger (`DOTNET_DefaultDiagnosticPortSuspend`)
+- **Explicitly out of scope**, so nobody wanders in: Mono / Unity (different wire
+  protocol), Blazor WASM (different protocol again).
+
+---
+
+## 5. Engine vs. wrapper — where the agent surface actually lives
+
+**Not a separate project. A second front door on the same engine.**
+
+Five MCP wrappers already exist (§1) and none has a moat, because spawning netcoredbg
+and relaying stdio DAP is a weekend. They are all bottlenecked on engine quality, not
+on wrapper design. So the agent surface ships as a package (in-process host) on our
+engine, and earns its place only by doing what a stdio-DAP wrapper structurally cannot:
+
+1. **No round-trip tax.** DAP expands variables lazily because a human clicks a
+   triangle. An agent wanting a 4-level object graph pays dozens of request/response
+   cycles and re-parses JSON each time. In-process it is one call.
+2. **Token budgeting as a first-class concern.** Render the frame once —
+   `DebuggerDisplay`-formatted, `TypeProxy`-resolved, truncated to a budget, as text
+   the model can read. DAP has no concept of this; it was designed for a treeview.
+3. **Trace-collect instead of stop-and-look.** The highest-value agent operation is
+   not stepping, it is *"hit line 47 four hundred times, give me a table of
+   `order.Total` and `discount`"* — automated printf-debugging with no source edit.
+   Built on logpoints (§4A) + hit counts + collection. No DAP client exposes this as
+   one operation because no human wants it that way.
+
+**Amplification risk.** Rule §8.1 exists because a debugger that reports a wrong value
+lies rather than crashes. Put an agent on the other end and *nobody eyeballs the value
+at all* — the lie propagates into code edits at machine speed. Every argument for
+Phase 0 before features gets stronger here, not weaker.
+
+---
+
+## 6. Phase 0 — differential correctness harness
+
+**The load-bearing phase.** The working method is frontier-model-assisted development
+at a volume that cannot be reviewed line-by-line by one person. The only thing that
+makes that safe is an oracle that catches a wrong value automatically.
+
+**6.1 Differential harness (build this first).** Same test program, same breakpoint,
+same expression → run against **our engine, netcoredbg, and sharpdbg** (both MIT, both
+installable, both wrong in *different* places than we will be) and diff the DAP
+responses: `stackTrace`, `scopes`, `variables` trees, `evaluate` results, breakpoint
+resolution lines. Divergence is a triage item, not automatically a bug — record an
+adjudication per divergence.
+
+This is the pricing-equivalence pattern (differential fuzzer + recorded replay)
+pointed at a debugger. Reuse the shape.
+
+**6.2 Generated corpus.** Programs spanning: generics and nested generics, nullable
+value/reference types, `async`/`await` state machines, iterators,
+`record` / `struct` / `ref struct`, the BCL collections, `Span<T>`, tuples,
+`DebuggerDisplay` / `TypeProxy` / `Browsable`-annotated types, deep and cyclic object
+graphs, large collections (paging boundaries), exceptions in flight.
+
+**6.3 Port netcoredbg's 95-dir suite.** MIT; must preserve their copyright and
+attribution. It is MI-driven — port to DAP assertions. Largest single mechanical task
+in Phase 0 and a good early model workload.
+
+**6.4 CI matrix.** `win-x64`, `linux-x64`, `linux-arm64`, `osx-arm64` × .NET 8/9/10,
+green on every PR. Sanitizers (ASan / TSan / UBSan) if any native code lands. Fuzz the
+DAP JSON front end. Flake quarantine + deterministic timing harness — debugger tests
+are racy by nature.
+
+**6.5 macOS signing / entitlements pipeline** (see §0). Do it now; it gates everything
+on that platform.
+
+**6.6 Release automation**, reproducible builds, signed binaries.
+
+**Legal caution on oracles.** netcoredbg and sharpdbg are MIT — diff against them
+freely, preserve attribution for anything copied. **Read the vsdbg EULA before using
+it as an oracle**; its terms restrict use to Microsoft-branded tools and may restrict
+benchmarking or reverse engineering. Observing it inside VS Code to learn what *good*
+looks like is one thing; wiring it into an automated differential suite is a question
+to answer before, not after. Do not copy or decompile it under any reading.
+
+---
+
+## 7. Sequencing
+
+Each phase is many features, but **one feature at a time**, each with tests.
+
+**Phase 0 — Correctness harness.** §6. No user-visible features. Do not skip.
+
+**Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
+stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
+`breakpointLocations` → `modules` / `loadedSources` → `source` → exception options →
+`completions` → `stepInTargets`.
+
+**Phase 2 — Value presentation.** §4C. `DebuggerDisplay` first — best
+visible-quality return in the project, and the precondition for the agent surface
+being useful at all. Then `TypeProxy`, collection views, hex, `$exception`,
+`$returnValue`.
+
+**Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
+fallback. Gate on the lambda / LINQ watch-expression test in §4B.
+
+**Phase 4 — Agent surface.** §5. In-process host, token-budgeted rendering,
+trace-collect. Only meaningful after Phases 2–3; shipping it earlier means shipping
+the same thing the five existing wrappers already ship.
+
+**Phase 5 — Symbols.** SourceLink → symbol server → search paths → decompilation
+fallback. Turns "can't step into that" into "can."
+
+**Phase 6 — Execution control.** Set next statement → restart frame → data breakpoints
+→ thread freeze → disassembly / memory.
+
+**Phase 7 — Targets.** Pipe / SSH transport → multi-process → dump debugging (ClrMD
+second backend) → optionally .NET Framework.
+
+**Phase 8 — Distribution.** Open VSX extension (where Cursor, Windsurf, Kiro and
+VSCodium install from), AUR / nixpkgs / Scoop, docs site. **launch.json
+compatibility:** match `dotnet/vscode-csharp`'s schema closely enough that migration
+is changing one `"type"` field.
+
+Rationale for the order: Phases 1–2 are what a user notices in the first ten minutes.
+Phase 3 is what actually closes the gap with vsdbg. Phase 4 is the differentiator, and
+it is worthless before Phase 2 — an agent reading a raw generic type name instead of a
+collection summary is an agent reasoning over garbage.
+
+---
+
+## 8. Standing rules
+
+1. **No feature without a test that fails before and passes after.** Non-negotiable;
+   it is the entire safety mechanism for the working method (§6).
+2. **Every value-producing change runs through the differential harness** before merge.
+3. **Performance is measured, not asserted.** The profile is ICorDebug round-trips,
+   PDB parse / line-mapping, and func-eval stalls — *not* SIMD. Optimize what the
+   profiler shows. Benchmark only on a freshly rebooted machine (hibernation skews
+   results badly on this hardware).
+4. Green matrix on all four RIDs × three runtimes at the end of every phase.
+5. **Attribution is mandatory.** Anything derived from netcoredbg (tests included) or
+   ClrDebug keeps its MIT copyright and license text. `NOTICE` records what came from
+   where. Be upfront about lineage in the README — accurate provenance is cheaper than
+   an accusation of hiding it.
+6. Do not copy, decompile, or bundle vsdbg. Ever.
+
+---
+
+## 9. Reference sources to keep checked out
+
+```
+refs/
+├── runtime/          dotnet/runtime @ release/10.0   (sparse checkout)
+│   ├── src/coreclr/inc/cordebug.idl        ← the ICorDebug contract, source of truth
+│   ├── src/coreclr/inc/cordebuginfo.h, corhdr.h
+│   ├── src/coreclr/debug/di/               ← right-side (mscordbi): real API behavior
+│   ├── src/coreclr/debug/ee/               ← left-side, in-process debugger services
+│   ├── src/coreclr/debug/daccess/          ← DAC
+│   └── docs/design/coreclr/botr/           ← Book of the Runtime
+├── diagnostics/      dotnet/diagnostics      dbgshim, SOS, dotnet-dump patterns
+├── netcoredbg/       Samsung/netcoredbg      oracle + test corpus (D2)
+├── sharpdbg/         MattParkerDev/sharpdbg  second oracle; study IlInterpreter
+├── ClrDebug/         lordmilko/ClrDebug      ICorDebug binding reference
+├── clrmd/            microsoft/clrmd         dump-debugging backend (Phase 7)
+├── roslyn/           dotnet/roslyn           src/ExpressionEvaluator/ (Phase 3)
+├── symstore/         dotnet/symstore         symbol server client (Phase 5)
+├── ILSpy/            icsharpcode/ILSpy       decompiler fallback (Phase 5)
+├── vscode-csharp/    dotnet/vscode-csharp    launch.json schema to stay compatible with
+└── dap/              microsoft/debug-adapter-protocol   spec
+```
+
+`dotnet/runtime` is huge — `git clone --filter=blob:none --sparse` then
+`git sparse-checkout set src/coreclr/debug src/coreclr/inc docs/design/coreclr`.
+
+`cordebug.idl` and `src/coreclr/debug/di/` are the two most important entries in this
+list. The IDL is the contract; `di/` is what the API *actually does*, which is
+repeatedly not the same thing.
+
+---
+
+## 10. Language decision — spike S0
+
+> **Outcome: Rust.** The decision and the case for it are recorded permanently in
+> `WHY-RUST.md`; the measurements are in `spike-s0/RESULTS.md`. This section is kept as
+> the process that produced it — the candidates, the pre-registered thresholds, the scope
+> and the validity conditions — because the thresholds were written before the numbers
+> existed and that is what makes the result worth anything.
+
+The one decision not yet made. It gates Phase 1; Phase 0's harness (§6) is
+language-agnostic and can start immediately either way.
+
+### 10.1 Candidates
+
+**Shortlist: Rust, or C# on ClrDebug with NativeAOT. Go is ruled out.**
+
+- **Go — ruled out.** A debugger is FFI-saturated: hundreds of thousands of small
+  calls into COM vtables, because the work happens in the debuggee and in `mscordbi`,
+  not in our process. That is precisely the pattern **cgo** is worst at — tens of
+  nanoseconds per call against ~1 ns for a direct call, plus it blocks the calling
+  goroutine's OS thread and forces scheduler handoffs. Go also has no COM support
+  (hand-rolled vtable dispatch through `unsafe`) and its cgo pointer rules are hostile
+  to holding native handles and receiving callbacks on `mscordbi`'s own threads. Go's
+  real strengths — goroutines, fast builds, trivial deploy — do not touch our
+  bottleneck.
+- **C# / .NET 10 on ClrDebug + NativeAOT.** ClrDebug (MIT) already binds the several
+  hundred ICorDebug/IMetaData/ISym interfaces cross-platform, and it invokes vtable
+  slots directly via `calli` rather than built-in COM interop — which is what makes it
+  NativeAOT-compatible. (Carve-out: the `ClrDebug.DbgEng` namespace is *not*
+  AOT-compatible due to DbgEng's non-conformant COM. We do not need DbgEng.) Using a
+  library is not a project affiliation. Consequence to accept knowingly: same stack as
+  sharpdbg, so differentiation must come from §5 architecture, not the language.
+- **Rust.** Zero-cost FFI — the one language-level property that matters for this
+  profile. `cordebug.idl` is machine-readable, so binding generation is unusually
+  model-tractable, which is the factor that normally kills this option for a human
+  team. **The strongest argument for it is not speed or memory:** ICorDebug objects are
+  invalidated the moment the debuggee resumes — every `ICorDebugValue`, `Frame`, and
+  `Chain` held across a `Continue()` becomes garbage. Use-after-continue is a whole
+  bug class and the classic way debugger engines report nonsense values. Rust can tie
+  handle lifetimes to a "stopped" token and turn that class into compile errors.
+  Nothing in C# or C++ stops you. This is exactly the failure mode a model-written
+  engine is most likely to produce.
+- **C++** — only worth it to reuse netcoredbg's engine, which D2 already declined.
+
+### 10.2 The TypeScript-to-Go analogy does not transfer
+
+Worth recording, because it will come up again. The TS team's stated reasons were
+port fidelity (line-by-line from an existing TypeScript codebase), a huge **mutable
+cyclic** AST↔symbol↔type graph that "clashes fundamentally" with Rust's ownership
+model, and native-first output. **Memory consumption was not among them.**
+
+Both decisive factors are inert here: we are writing fresh, not porting, and a
+debugger has no large cyclic in-process graph — it holds one stack, a few hundred
+variables, and cached metadata. Resident memory is dominated by loaded PDBs and
+metadata, not runtime overhead. The thing that disqualified Rust for TypeScript is
+absent here; the thing that qualified Go for TypeScript is also absent.
+
+### 10.3 The measurement
+
+Decide on numbers, not argument. Build both arms; measure the FFI-saturated operation.
+
+**Workload:** attach to a running debuggee, break, and **expand a 500-node object
+graph** (nested objects, arrays, generic collections, strings — roughly what a watch
+window materializes on a real frame). Report **wall-clock to full expansion** and
+**peak RSS** of the debugger process. 20 runs, report median and p95.
+
+**Pass/fail:**
+
+| Result | Decision |
+|---|---|
+| C#-AOT within **20%** of Rust | **Take C#.** Keep the quarter. Perf difference is inside the noise of what ICorDebug IPC costs anyway. |
+| C#-AOT **20–100%** slower | Judgement call. Weigh against the ~2–3 month delay to first breakpoint. Default still C#. |
+| C#-AOT **≥2×** slower | **Rust is justified on evidence.** Also investigate *why* before committing — it may be a fixable marshalling mistake in our arm rather than a language property. |
+
+### 10.4 Scope — what to deliberately cheat on
+
+The measurement is object-graph expansion. Everything not on that path is out of scope
+for S0:
+
+- **No source-line breakpoints.** Skip PDB line mapping entirely — break by *method*
+  via `IMetaDataImport::EnumMethods` → `ICorDebugFunction::CreateBreakpoint()` at IL
+  offset 0. This removes the single largest chunk of work from both arms and does not
+  touch what is being measured.
+- No DAP layer, no CLI, no expression evaluation, no stepping beyond the one break.
+- Launch-and-attach only; no attach-by-name, no multi-process.
+
+What each arm *must* genuinely implement, because it is on the measured path and is
+where the languages actually differ: **`ICorDebugManagedCallback` as a real callback
+object that `mscordbi` invokes.** In Rust this means producing a vtable the runtime
+calls into — `windows-rs` `#[implement]` on Windows, hand-built vtables elsewhere.
+This is the highest-risk part of the Rust arm; if S0 fails, it fails here.
+
+### 10.5 Sequencing and estimate
+
+**Build the C# arm first.** It yields three things the Rust arm reuses: the debuggee
+test program, the measurement harness, and — most valuable — a known-good trace of
+*which ICorDebug calls in which order* produce a correct expansion. The Rust arm then
+ports a working call sequence instead of exploring blind.
+
+| Step | Estimate |
+|---|---|
+| Debuggee + harness + C# arm | 2–3 days |
+| Rust arm (bindings + callback vtable + port) | 5–8 days |
+| Measurement, Linux smoke test, writeup | 1 day |
+| **Total** | **~1.5–2 weeks** |
+
+### 10.6 Validity conditions
+
+1. **Measure only on a freshly rebooted machine** (rule §8.3). A 20% threshold decides
+   a quarter of work; hibernation-degraded timings on this hardware are large enough
+   to invert the result. Verify boot state before the run, do not assume it.
+2. **Smoke-test the Rust arm on Linux before deciding.** Windows flatters it —
+   `windows-rs` provides real COM support there. On Linux and macOS,
+   `mscordbi.so`/`.dylib` exposes a COM-like ABI with no OS COM runtime, so the
+   callback vtable is hand-rolled. Deciding on Windows numbers alone hides that cost.
+3. Both arms must produce **identical expansion output**, diffed. An arm that is fast
+   because it silently skipped nodes is not a result.
+
+### 10.7 Progress
+
+**Both arms built and measured cold, 2026-08-30.** Full table, method and caveats:
+`spike-s0/RESULTS.md`. `tools/bench_ready.py` printed CLEAN (cold boot, no sleep cycles)
+before every run, per §10.6.1.
+
+All configurations produced the identical graph and the identical checksum
+`0x75D522212143DBAA` — 7,669 values / 512 objects / 4,091 fields / 3,577 elements /
+2,045 strings, 0 failures — so §10.6.3 is satisfied and no arm is fast by skipping work.
+
+| Arm | median | peak RSS |
+|---|---:|---:|
+| C# NativeAOT (the candidate named in §10.1) | 1095.8 ms | 54.3 MB |
+| C# Release JIT | 252.2 ms | 65.4 MB |
+| Rust release | 35.0 ms | 20.1 MB |
+
+**C#-AOT is 25–31× slower than Rust; the best C# configuration is ~6× slower**, at
+2.6–3.3× the resident memory. Against §10.3's table this is the `≥2×` row:
+**Rust is justified on evidence.** The margin is an order of magnitude outside the ±20%
+band that would have kept C#, so it does not turn on measurement precision.
+
+§10.3 also asks *why*, before committing. Two answers, and both correct assumptions made
+earlier in this section:
+
+1. **NativeAOT is 4.3× slower than JIT here, not faster.** Not a PGO effect — disabling
+   `TieredPGO` costs the JIT build only ~25%. Leading hypothesis, *not proven*: ClrDebug
+   0.4.2 emits IL at runtime for vtable dispatch (`DynamicMethod` ×17 in `ClrDebug.dll`),
+   which NativeAOT cannot do, so a fallback path runs instead. §10.1 reasoned that
+   ClrDebug's `calli` dispatch "is what makes it NativeAOT-compatible" — that is true and
+   it does run correctly under AOT, but AOT-compatible turned out not to mean AOT-fast.
+   Confirming the cause means decompiling ClrDebug's dispatch path.
+2. **The workload is not IPC-bound, which §10.7 previously asserted it was.** The walker
+   is a literal port, so every arm hits the same call sites in the same order against the
+   same mscordbi; anything ClrDebug adds underneath moves the C# figure up, not down. The
+   shared cross-process cost is therefore bounded above by the fastest arm: **≤4.6 µs per
+   visit**, not the ~34.5 µs previously attributed to "essentially all ICorDebug
+   round-trip". At least ~86% of the C# JIT arm's time was client-side binding overhead.
+   This removes the argument that language choice cannot matter on this profile — on this
+   workload it dominates.
+
+The Rust arm was a port, not an exploration, and it behaved like one: written against
+`spike-s0/RUST-ARM.md` and correct on its first run, in one session against a 5–8 day
+estimate. The highest-risk item §10.4 identified — `ICorDebugManagedCallback` as a real
+callback object mscordbi invokes — worked first time as four hand-built vtables.
+
+**§10.6.2, the Linux smoke test: PASSED** (`spike-s0/Dockerfile.linux-smoke`, .NET 10 on
+Debian x86-64) — first run, no fixes: median 25.6 ms, peak RSS 13.6 MB, identical
+checksum and counts. The condition existed because Windows flatters a Rust debugger,
+`windows-rs` supplying `#[implement]` where Linux has no COM runtime at all. **The port
+uses no `windows-rs`**, so the callback vtables were already hand-built and Linux ran the
+same files; only `proc.rs` differs, and none of it is on the measured path. Treat this as
+a portability result, not a cross-platform benchmark: the container is on the same host
+under WSL2, and the C# arm was not built for Linux (`.csproj` pins `win-x64`), so the
+C#-vs-Rust ratio stays a Windows-only claim.
+
+**All validity conditions in §10.6 are now met, and the decision is recorded in
+`WHY-RUST.md`.**
+
+### 10.8 Prerequisites — verified present 2026-08-30
+
+`dotnet` SDK 10.0.101 (runtimes 8.0.30 / 9.0.19 / 10.0.1 — the CI matrix, locally);
+`rustc` / `cargo` 1.92.0, target `x86_64-pc-windows-msvc`.
+Add `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin` targets before 10.6.2 — still
+outstanding. The NativeAOT arm additionally needs the MSVC linker: `tools/aot_publish.bat`
+runs the publish under VsDevCmd because ILC cannot find `vswhere.exe` on this machine.
+`mscordbi` and `dbgshim` ship with the installed runtimes. **Nothing to install.**
