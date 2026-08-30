@@ -103,31 +103,49 @@ binding inside that 4.6 µs was not measured, and would need per-call instrument
 This cuts against the reasoning that made language choice look like it did not matter
 here. On this workload it dominates.
 
-## Machine-state sensitivity — the ratio moves too
+## Measurement conditions, and how much they move the numbers
 
-Measured later the same day, after the machine had slept once (`bench_ready.py`: DIRTY,
-1 resume since startup), same binaries, same debuggee:
+**Every number above was taken with Intel Turbo Boost disabled in BIOS** (i7-11800H pinned
+at its 2.30 GHz base), on AC power, after a verified cold boot. Turbo has been off for
+several days, so it was constant across all arms and did not bias the comparison — but it
+means the absolute timings are not reproducible on a machine that boosts to 3 GHz+.
 
-| Arm | cold boot | after one sleep |
+Keeping turbo off is the right call for this kind of measurement: boost decays as the chip
+heats, which makes long runs drift, and a fixed clock is far more reproducible. If it is
+ever re-enabled, re-measure **both** arms in the same session; never compare a number from
+one configuration against a number from the other.
+
+### A re-measurement under bad conditions
+
+Later the same day, both arms were re-run while the machine was **on battery** (mains power
+had failed) *and* after one sleep cycle:
+
+| Arm | cold boot, AC | on battery, post-sleep |
 |---|---:|---:|
 | Rust release | 35-44 ms | 92.7 ms |
 | C# Release JIT | 252-261 ms | 294.9 ms |
 | **ratio** | **5.7x-7.5x** | **3.2x** |
 
-Two things follow, and the second is the one that matters.
+`bench_ready.py` reported the CPU at **~1,105 MHz effective against a 2,304 MHz base —
+48% of nominal**. That alone is most of the Rust arm's slowdown, and it is the likelier
+dominant cause; the sleep is a second, unseparated confound. **The two were not isolated,
+so this is not a characterisation of "a dirty machine"** — it is one badly-conditioned data
+point, kept because of what it shows about the ratio.
 
-**The Rust arm degrades far more than the C# arm** — roughly 2.4x against 1.15x. No cause
-was established; the obvious candidates (cache and TLB state, frequency behaviour after
-resume) were not tested, so this is an observation, not an explanation.
+**The Rust arm degraded far more than the C# arm** — roughly 2.4x against 1.15x. A
+plausible reading is that the Rust arm is closer to core-clock-bound while the C# arm
+spends proportionally more of its time in binding overhead and allocation that does not
+scale with clock, but this was **not** tested and no cause is claimed.
 
-**So the headline multiple is not a stable property — the ratio itself depends on machine
-state, not just the absolute numbers.** That is a stronger caveat than "hibernation makes
-things slow", and it is the real reason ROADMAP 10.6.1 insists on a verified cold boot.
-
-It does not change the decision. The threshold is >=2x (ROADMAP 10.3) and the gap clears it
-in both states, which is the useful form of the result: **the decision is robust to the
+The consequence that matters: **the ratio is not condition-invariant.** It is not enough to
+say the absolute numbers need a clean machine; the multiple itself moves. It does not
+change the decision — the threshold is >=2x (ROADMAP 10.3) and the gap clears it in both
+states — and that is the useful form of the result: **the decision is robust to the
 measurement conditions even though the multiple is not.** Anyone quoting "6x" should quote
 the conditions with it.
+
+This is also why `tools/bench_ready.py` now fails on battery power and reports the
+effective clock: a cold-booted laptop on battery previously passed every check it made.
 
 ## Linux smoke test — ROADMAP §10.6.2 — PASSED
 
