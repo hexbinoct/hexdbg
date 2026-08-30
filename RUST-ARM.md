@@ -1,5 +1,10 @@
 # S0 Rust arm — port spec
 
+> **Status 2026-08-30: BUILT, and it reproduces the expected result exactly.** The port
+> below was followed as written and worked on the first run — identical counts and
+> identical checksum. Measurements and the decision they support: **`RESULTS.md`**.
+> This file is kept as the spec it was, so the port can be re-derived or re-done.
+
 The C# arm works and is validated. **This is a port of a known-good call sequence, not an
 exploration.** Everything below was verified against a live .NET 10 process on
 2026-08-30; anything that differs is a bug in the port, not a discovery.
@@ -151,7 +156,8 @@ otherwise a large fraction of the cost and would not be comparing what we mean t
 
 ## 3. Expected result
 
-Depth 9, `max_depth` 64, 25 hits, 5 warmup discarded. The Rust arm **must** reproduce:
+Depth 9, `max_depth` 64, 25 hits, 5 warmup discarded. The Rust arm **must** reproduce —
+and **did**, on its first run:
 
 ```
 values=7669  objects=512  fields=4091  elements=3577  strings=2045

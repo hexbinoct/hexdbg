@@ -10,33 +10,55 @@ src/Debuggee/        test program: complete binary tree, 2^depth - 1 Node object
 src/Harness.CSharp/  C# arm: dbgshim + ClrDebug + ICorDebug value walk
   Program.cs           start, attach, arm breakpoint, measure
   Walker.cs            the measured operation — expansion with checksum + failure counting
-src/harness-rust/     (not started)
+src/harness-rust/    Rust arm: same sequence, hand-rolled COM, no windows-rs
+  com.rs               ComPtr, Interface trait, HRESULT checking
+  cordebug.rs          interface vtables, slot order generated from cordebug.idl / cor.h
+  callback.rs          the four ICorDebugManagedCallback vtables, hand-built
+  walker.rs            the measured operation — a literal port of Walker.cs
+  shim.rs proc.rs      dbgshim loading; module list + peak RSS (the only platform-specific file)
+Dockerfile.linux-smoke  the ROADMAP 10.6.2 Linux validation run
 ```
 
-Run: `dotnet run --project src/Harness.CSharp -- <Debuggee.exe> <depth> <iterations> <attachDelayMs>`
-
-## Status — 2026-08-30 — C# arm WORKING, first numbers in
+Run either arm with an **absolute** debuggee path (both resolve it against their own
+working directory, not the repo root):
 
 ```
-median         : 264.4 ms      p95 : 320.0 ms      min/max : 257.3 / 320.0 ms
-peak RSS       : 66.1 MB
-graph          : values=7669 objects=512 fields=4091 elements=3577 strings=2045
-                 nulls=512 capped=0 failures=0
-checksum       : 0x75D522212143DBAA — identical across all 25 hits
+dotnet run --project src/Harness.CSharp -- <Debuggee.exe> <depth> <iterations> <attachDelayMs>
+src/harness-rust/target/release/harness-rust.exe <Debuggee.exe> <depth> <iterations> <attachDelayMs>
 ```
 
-20 measured samples, 5 warmup discarded, depth 9 (511 `Node` + 1 `Workspace` = 512
-objects; 512 nulls = the 256 leaves' two null children). Zero failed reads, stable
-checksum: the walk is complete and deterministic, so this is a valid measurement of the
-intended operation.
+## Status — 2026-08-30 — BOTH ARMS BUILT AND MEASURED COLD
 
-**~34.5 us per value visit.** 7,669 visits in 264 ms, and essentially all of it is
-ICorDebug round-trip cost. That is direct evidence for the premise the whole language
-argument rests on (ROADMAP §10.2): this workload is IPC-bound, not allocation-bound.
+Full table and analysis: **`RESULTS.md`**. Headline, cold-booted machine, all arms
+producing the identical graph and the identical checksum `0x75D522212143DBAA`:
 
-**These numbers are provisional.** The machine is in hibernation-degraded state
-(`tools/bench_ready.py` says DIRTY: last startup was a resume from hibernation, 5 resumes
-since). Per ROADMAP §10.6.1 the deciding run must happen after a cold boot.
+| Arm | median | peak RSS |
+|---|---:|---:|
+| C# NativeAOT (the candidate ROADMAP §10.1 names) | 1095.8 ms | 54.3 MB |
+| C# Release JIT | 252.2 ms | 65.4 MB |
+| Rust release | 35.0 ms | 20.1 MB |
+
+**Rust is 25–31× faster than C#-AOT and ~6× faster than the best C# configuration**, at
+~1/3 the resident memory. ROADMAP §10.3's `≥2×` row: *"Rust is justified on evidence."*
+
+Two things that came out of the measurement and were not expected:
+
+1. **NativeAOT is 4.3× slower than JIT**, not faster — and dynamic PGO explains only ~25%
+   of the JIT's advantage. Leading (unproven) cause: ClrDebug emits IL at runtime for
+   vtable dispatch, which NativeAOT cannot do. ClrDebug is AOT-*compatible*, not AOT-*fast*.
+2. **The workload is not IPC-bound.** The earlier "~34.5 µs per visit, essentially all
+   ICorDebug round-trip" reading was wrong: Rust does the same calls in ~4.6 µs per visit,
+   so the shared cross-process cost is bounded by that and the rest was client-side
+   binding overhead.
+
+**Linux smoke test (ROADMAP §10.6.2): PASSED** — first run, no fixes. median 25.6 ms,
+peak RSS 13.6 MB, identical checksum. The condition existed because `windows-rs` gives
+Windows real COM support and Linux has none; this port never used `windows-rs`, so the
+hand-built callback vtables were already the portable path and only `proc.rs` differed.
+Treat it as portability evidence, not a cross-platform benchmark — same host under WSL2,
+and the C# arm was never built for Linux.
+
+**All §10.6 validity conditions are met. The decision is recorded in `../WHY-RUST.md`.**
 
 ### Root cause of the two-day-shaped bug
 
@@ -71,8 +93,7 @@ the hypothesis space, and it also stood up the differential oracle ROADMAP §6.1
 
 ### Next
 
-1. Cold-boot the machine, re-run, record the deciding C# number.
-2. Build the Rust arm against this now-known-good ICorDebug call sequence.
+S0 is complete. See `../NEXT.md` — the project moves to Phase 0 (`../ROADMAP.md` §6).
 
 ## Findings worth keeping
 
