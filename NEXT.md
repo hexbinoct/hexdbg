@@ -133,6 +133,41 @@ Linux: `docker build -f spike-s0/Dockerfile.linux-smoke -t hexdbg-s0-linux spike
 ICorDebug needs ptrace; without those flags the attach fails. The container compiles
 natively, so no `rustup target add` is involved.
 
+## Hardware available
+
+- **Windows** (this box): razer blade, i7-11800H, RTX 3070. Intel Turbo Boost is
+  **disabled in BIOS** (2.30 GHz base) — deliberate, and good for measurement
+  determinism. All S0 numbers were taken here.
+- **M4 MacBook Pro** — available on request, offered 2026-08-30. Not yet used.
+
+**What the Mac is uniquely needed for**, in priority order. Nothing else can substitute,
+because these are properties of the platform and the instruction set, not of the code:
+
+1. **arm64 ABI validation of the hand-built COM layer.** Every ICorDebug vtable, thunk and
+   callback in `spike-s0/src/harness-rust/` has only ever executed on x86-64. `extern
+   "system"` is a different calling convention on AArch64 (AAPCS64), and the four
+   `ICorDebugManagedCallback` vtables mscordbi calls *into* are exactly where an ABI
+   mismatch would land. This is the single highest-value use of that machine, and it is
+   also a ROADMAP §0 target platform (`osx-arm64`).
+2. **ROADMAP §6.5 — macOS signing / entitlements.** §6.5 says do it *now* because it gates
+   everything on that platform: a debugger needs `com.apple.security.cs.debugger` (or
+   root) and `task_for_pid` access. Hitting that wall early is the point — it is a finding,
+   not a failure.
+3. **`linux-arm64` by proxy.** A working AArch64 arm is most of the evidence that the
+   fourth target platform is reachable.
+
+**Not** a reason to use it: comparing M4 timings against the Windows numbers. Different
+OS, different ISA, different memory system — and the ratio is already known not to be
+condition-invariant. Any numbers from there are a fresh baseline, never a comparison.
+
+**Blocked on prep, not on the Mac.** `spike-s0/src/harness-rust/src/proc.rs` has a stub
+that panics on anything that is not Windows or Linux (macOS has no `/proc`), and
+`tools/get_netcoredbg.py` fetches win64 only. Neither is on the measured path; both need
+writing before that machine is worth booting for this.
+
+Working across the two boxes: `python ~/.claude/bin/noted.py push "topic" -f results.md`
+carries results back, per the global instructions.
+
 ## Hard-won facts — do not rediscover these
 
 1. **Never call `Continue` from inside an ICorDebug managed callback.** Re-entrant

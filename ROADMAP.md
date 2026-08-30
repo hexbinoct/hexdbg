@@ -613,3 +613,12 @@ Add `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin` targets before 10.6.2 
 outstanding. The NativeAOT arm additionally needs the MSVC linker: `tools/aot_publish.bat`
 runs the publish under VsDevCmd because ILC cannot find `vswhere.exe` on this machine.
 `mscordbi` and `dbgshim` ship with the installed runtimes. **Nothing to install.**
+
+**An M4 MacBook Pro is available** (offered 2026-08-30, not yet used). It is the only way
+to test two things that x86-64 cannot: the **AArch64 ABI** of the hand-built COM vtables —
+`extern "system"` is AAPCS64 there, and the managed-callback vtables mscordbi calls into
+are where a mismatch would land — and **§6.5's macOS signing / entitlements gate**, which
+§6.5 says to do now because it blocks everything on that platform. Both are §0 target
+platforms (`osx-arm64`, and `linux-arm64` by proxy). Prep needed first: `proc.rs` has no
+Darwin implementation. M4 timings are a fresh baseline, never a comparison against the
+Windows numbers.
