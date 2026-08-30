@@ -5,11 +5,13 @@ using ClrDebug;
 namespace Harness;
 
 /// <summary>
-/// Spike S0, C# arm. Launches the debuggee suspended, attaches via dbgshim, breaks at
-/// IL offset 0 of Debuggee.Program.Probe, and expands the argument's object graph.
+/// Spike S0, C# arm. Starts the debuggee, attaches with ICorDebug, breaks at IL offset 0
+/// of Debuggee.Program.Probe, and expands the argument's object graph.
 ///
 /// Deliberately out of scope (ROADMAP 10.4): source-line breakpoints, PDB line mapping,
-/// DAP, stepping, expression evaluation. We break by metadata token instead.
+/// DAP, stepping, expression evaluation, and launch-under-debugger. We break by metadata
+/// token, and we attach to an already-running process rather than launching it suspended —
+/// the dbgshim launch handshake is not on the measured path.
 /// </summary>
 internal static class Program
 {
@@ -21,17 +23,13 @@ internal static class Program
     private static readonly ManualResetEventSlim Finished = new(false);
     private static readonly List<(int Hit, double Ms, WalkResult Result)> Samples = [];
 
-    // The runtime holds this delegate across a native boundary; it must not be collected.
-    private static RuntimeStartupCallback? _startupCallback;
-    private static CorDebugManagedCallback? _callback;
-
     // These MUST stay rooted. They are RCWs over COM objects that own the attach; if they
-    // are collected the debugger silently detaches and either no events arrive at all or
-    // the debuggee dies during startup. Cost us four runs to find.
+    // are collected the debugger silently detaches and no events are ever delivered.
     private static CorDebug? _corDebug;
     private static CorDebugProcess? _process;
+    private static CorDebugManagedCallback? _callback;
+
     private static int _maxDepth = 64;
-    private static int _pid;
     private static bool _breakpointSet;
 
     private static int Main(string[] args)
@@ -39,85 +37,103 @@ internal static class Program
         var debuggee = args.Length > 0 ? args[0] : DefaultDebuggeePath();
         var depth = args.Length > 1 ? args[1] : "9";
         var iterations = args.Length > 2 ? args[2] : "25";
-        if (args.Length > 3) _maxDepth = int.Parse(args[3]);
+        var delayMs = args.Length > 3 ? args[3] : "3000";
+        if (args.Length > 4) _maxDepth = int.Parse(args[4]);
 
         if (!File.Exists(debuggee))
         {
             Console.Error.WriteLine($"debuggee not found: {debuggee}");
-            Console.Error.WriteLine("build it first:  dotnet build src/Debuggee");
             return 2;
         }
 
         var shimPath = ResolveDbgShim();
         if (shimPath is null)
         {
-            Console.Error.WriteLine("dbgshim not found. It stopped shipping in the shared runtime after .NET 6;");
-            Console.Error.WriteLine("add package Microsoft.Diagnostics.DbgShim.win-x64.");
+            Console.Error.WriteLine("dbgshim not found. It stopped shipping in the shared runtime after");
+            Console.Error.WriteLine(".NET 6; add package Microsoft.Diagnostics.DbgShim.<rid>.");
             return 2;
         }
 
         Console.WriteLine($"harness   : {RuntimeInformation.FrameworkDescription} on {RuntimeInformation.RuntimeIdentifier}");
         Console.WriteLine($"dbgshim   : {shimPath}");
-        Console.WriteLine($"debuggee  : {debuggee} {depth} {iterations}");
+        Console.WriteLine($"debuggee  : {debuggee} depth={depth} iterations={iterations} delay={delayMs}ms");
         Console.WriteLine($"max depth : {_maxDepth}");
         Console.WriteLine();
 
         var shim = new DbgShim(NativeLibrary.Load(shimPath));
 
-        var commandLine = $"\"{debuggee}\" {depth} {iterations}";
-        var launch = shim.CreateProcessForLaunch(commandLine, bSuspendProcess: true,
-            lpEnvironment: IntPtr.Zero, lpCurrentDirectory: Path.GetDirectoryName(debuggee));
-        Console.WriteLine($"launched pid {launch.ProcessId} (suspended)");
+        var psi = new ProcessStartInfo(debuggee) { UseShellExecute = false };
+        psi.ArgumentList.Add(depth);
+        psi.ArgumentList.Add(iterations);
+        psi.ArgumentList.Add(delayMs);
+        using var child = Process.Start(psi)
+            ?? throw new InvalidOperationException("failed to start debuggee");
+        Console.WriteLine($"started pid {child.Id}");
 
-        _pid = launch.ProcessId;
-        _startupCallback = OnRuntimeStarted;
-        var token = Extensions.RegisterForRuntimeStartup(shim, launch.ProcessId, _startupCallback, IntPtr.Zero);
-
-        shim.ResumeProcess(launch.ResumeHandle);
-        shim.CloseResumeHandle(launch.ResumeHandle);
-
-        if (!Finished.Wait(TimeSpan.FromMinutes(3)))
+        var coreclr = WaitForCoreClr(child, TimeSpan.FromSeconds(20));
+        if (coreclr is null)
         {
-            Console.Error.WriteLine("timed out waiting for the debuggee to finish");
+            Console.Error.WriteLine("coreclr never loaded in the debuggee");
+            try { child.Kill(); } catch { }
             return 3;
         }
+        Console.WriteLine($"coreclr   : {coreclr}");
 
-        shim.UnregisterForRuntimeStartup(token);
-        Report();
-        return Samples.Any(s => s.Result.Failures > 0) ? 1 : 0;
-    }
+        var version = shim.CreateVersionStringFromModule(child.Id, coreclr);
+        Console.WriteLine($"version   : {version}");
 
-    private static void OnRuntimeStarted(CorDebug corDebug, IntPtr parameter, HRESULT hr)
-    {
-        if (hr != HRESULT.S_OK)
-        {
-            Console.Error.WriteLine($"runtime startup callback failed: {hr}");
-            Finished.Set();
-            return;
-        }
-
-        _corDebug = corDebug;
-        // NOTE: no Initialize() here. The ICorDebug from RegisterForRuntimeStartup is already
-        // initialized; calling Initialize() again tears the target down during attach.
+        _corDebug = shim.CreateDebuggingInterfaceFromVersion(version);
+        _corDebug.Initialize();
 
         _callback = new CorDebugManagedCallback();
-
+        Console.WriteLine("callback implements: " + string.Join(", ",
+            typeof(CorDebugManagedCallback).GetInterfaces()
+                .Where(i => i.Name.Contains("ManagedCallback")).Select(i => i.Name)));
         // ClrDebug applies Continue after the handlers return, and it defaults to false.
-        // Without this the debuggee freezes on the very first event (CreateProcess),
-        // before any module ever loads.
+        // Without this the debuggee freezes permanently on the first unhandled event.
         _callback.OnAnyEvent += (_, e) => { Console.WriteLine($"  [event] {e.Kind}"); e.Continue = true; };
-
         _callback.OnLoadModule += HandleLoadModule;
         _callback.OnBreakpoint += HandleBreakpoint;
         _callback.OnExitProcess += (_, _) => Finished.Set();
+        _corDebug.SetManagedHandler(_callback);
 
-        corDebug.SetManagedHandler(_callback);
+        _process = _corDebug.DebugActiveProcess(child.Id, win32Attach: false);
+        Console.WriteLine($"attached to pid {child.Id}");
 
-        // RegisterForRuntimeStartup hands back an ICorDebug bound to the runtime, but the
-        // debugger is not actually attached until DebugActiveProcess. Without this no
-        // managed callbacks are ever delivered and the debuggee just runs to completion.
-        _process = corDebug.DebugActiveProcess(_pid, win32Attach: false);
-        Console.WriteLine($"attached to pid {_pid}, waiting for module load");
+        if (!Finished.Wait(TimeSpan.FromMinutes(3)))
+        {
+            Console.Error.WriteLine("timed out");
+            try { child.Kill(); } catch { }
+            Report();
+            return 3;
+        }
+
+        Report();
+        return Samples.Count == 0 || Samples.Any(s => s.Result.Failures > 0) ? 1 : 0;
+    }
+
+    /// <summary>The runtime has to be up before ICorDebug can attach. Poll the child's
+    /// module list rather than guessing a sleep duration.</summary>
+    private static string? WaitForCoreClr(Process child, TimeSpan timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < timeout)
+        {
+            if (child.HasExited) return null;
+            try
+            {
+                child.Refresh();
+                foreach (ProcessModule m in child.Modules)
+                    if (string.Equals(m.ModuleName, "coreclr.dll", StringComparison.OrdinalIgnoreCase))
+                        return m.FileName;
+            }
+            catch
+            {
+                // Module list is not readable while the process is still initialising.
+            }
+            Thread.Sleep(25);
+        }
+        return null;
     }
 
     private static void HandleLoadModule(object? sender, LoadModuleCorDebugManagedCallbackEventArgs e)
@@ -125,9 +141,7 @@ internal static class Program
         if (_breakpointSet) return;
 
         string? name;
-        try { name = e.Module.Name; }
-        catch (Exception ex) { Console.WriteLine($"  module: <Name threw: {ex.GetType().Name}: {ex.Message}>"); return; }
-        Console.WriteLine($"  module: {name}");
+        try { name = e.Module.Name; } catch { return; }
         if (name is null || !name.EndsWith(TargetModule, StringComparison.OrdinalIgnoreCase)) return;
 
         try
@@ -141,7 +155,7 @@ internal static class Program
             breakpoint.Activate(true);
 
             _breakpointSet = true;
-            Console.WriteLine($"breakpoint armed at {TargetType}.{TargetMethod} (token 0x{method.Value:X8})");
+            Console.WriteLine($"breakpoint armed at {TargetType}.{TargetMethod}");
             Console.WriteLine();
             Console.WriteLine("  hit      ms      values   objects    fields  elements   strings  failures");
             Console.WriteLine("  ---  ------  ----------  --------  --------  --------  --------  --------");
@@ -178,7 +192,7 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"walk failed: {ex}");
+            Console.Error.WriteLine($"walk failed: {ex.Message}");
         }
     }
 
@@ -204,13 +218,13 @@ internal static class Program
         Console.WriteLine($"graph          : {Samples[0].Result}");
         Console.WriteLine($"checksum stable: {(checksums.Length == 1 ? "yes" : $"NO — {checksums.Length} distinct values")}");
         if (Samples.Any(s => s.Result.Failures > 0))
-            Console.WriteLine("WARNING        : field reads failed — this measurement is not valid (ROADMAP 10.6.3)");
+            Console.WriteLine("WARNING        : field reads failed — measurement invalid (ROADMAP 10.6.3)");
         Console.WriteLine("========================================================================");
     }
 
     private static string DefaultDebuggeePath()
     {
-        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".."));
         return Path.Combine(root, "src", "Debuggee", "bin", "Debug", "net10.0", "Debuggee.exe");
     }
 
@@ -221,20 +235,17 @@ internal static class Program
                  : OperatingSystem.IsMacOS() ? "libdbgshim.dylib"
                  : "libdbgshim.so";
 
-        var candidates = new[]
+        foreach (var c in new[]
         {
             Path.Combine(AppContext.BaseDirectory, name),
             Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", name),
-        };
-
-        foreach (var c in candidates)
+        })
             if (File.Exists(c)) return c;
 
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                                  ".nuget", "packages", $"microsoft.diagnostics.dbgshim.{rid}");
-        if (Directory.Exists(cache))
-            return Directory.EnumerateFiles(cache, name, SearchOption.AllDirectories).FirstOrDefault();
-
-        return null;
+        return Directory.Exists(cache)
+            ? Directory.EnumerateFiles(cache, name, SearchOption.AllDirectories).FirstOrDefault()
+            : null;
     }
 }

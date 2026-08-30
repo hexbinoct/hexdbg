@@ -47,6 +47,11 @@ public static class Program
         Console.WriteLine($"[debuggee] pid={Environment.ProcessId} depth={depth} nodes={nodes} iterations={iterations}");
         Console.Out.Flush();
 
+        // Give the harness time to attach. The spike measures graph expansion, not the
+        // launch-under-debugger handshake (ROADMAP 10.4), so attach-to-running is fine.
+        var delayMs = args.Length > 2 ? int.Parse(args[2]) : 3000;
+        Thread.Sleep(delayMs);
+
         for (var i = 0; i < iterations; i++)
             Probe(ws, i);
 
