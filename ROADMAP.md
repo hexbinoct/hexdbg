@@ -150,6 +150,13 @@ ranges / indices, pattern matching, `switch` expressions, anonymous types, `with
 array creation, collection expressions, `await`, `default(T)`, `nameof`,
 null-forgiving `!`, `stackalloc`, `throw` expressions.
 
+**Measured live, 2026-08-30 (`difftest/`):** the gap reaches simpler expressions than the
+source reading suggested. `numbers.Length` on an `int[]` local fails outright — *"The name
+'numbers.Length' does not exist in the current context"* — while `numbers[2]` returns `4`
+and `names.Count` returns `2`. So indexing works and a property on a class works, but a
+property on an array local does not resolve. `difftest/scenarios/basics.json` is the
+standing regression case.
+
 Three paths, not two:
 
 - **B1 — incremental stack machine.** Cheap per feature. Lambdas and LINQ are
@@ -178,6 +185,12 @@ Three paths, not two:
 - **`DebuggerTypeProxy`** — required for sane `Dictionary<,>`, `Lazy<T>`, `Task<T>`,
   `ImmutableArray<T>`.
 - **`DebuggerBrowsable`** — full `Never` / `Collapsed` / `RootHidden`.
+- **Measured baseline, 2026-08-30 (`difftest/`, scenario `shapes`): netcoredbg honours
+  none of the three.** `[DebuggerDisplay("{Amount} {Currency,nq}")]` renders as
+  `{Shapes.Money}` rather than `12.5 USD`; `[DebuggerBrowsable(Never)]` does not hide the
+  field; `[DebuggerTypeProxy]` is ignored and the object expands to its real members. This
+  item is therefore greenfield differentiation against the MIT baseline, not catch-up —
+  which is what makes it the best visible-quality return in the plan.
 - Collection & dictionary summaries; lazy / paged child enumeration for large sets
 - "Raw View", static members node, non-public members node
 - Hex / decimal formatting
@@ -247,6 +260,10 @@ Phase 0 before features gets stronger here, not weaker.
 
 ## 6. Phase 0 — differential correctness harness
 
+> **Under way. The harness lives in `difftest/` (own repo); see `difftest/README.md`.**
+> §6.1 is working and §6.2 has a first corpus; §6.3–§6.6 are outstanding. Progress and
+> what it has already measured: §6.7 below.
+
 **The load-bearing phase.** The working method is frontier-model-assisted development
 at a volume that cannot be reviewed line-by-line by one person. The only thing that
 makes that safe is an oracle that catches a wrong value automatically.
@@ -281,6 +298,34 @@ on that platform.
 
 **6.6 Release automation**, reproducible builds, signed binaries.
 
+**6.7 Progress — 2026-08-30.** `difftest/` drives netcoredbg 3.2.0-1092 over DAP
+(`--interpreter=vscode`), captures `stackTrace` / `scopes` / a depth-limited `variables`
+tree / `evaluate` / breakpoint resolution, normalises, diffs and triages. Six scenarios,
+green and stable across repeated runs. `python -m difftest.run scenarios/*.json`.
+
+Done: **§6.1**, and a first pass at **§6.2** — generics and nested generics, nullable
+value/reference types, tuples, iterator and async state machines, records and structs, the
+presentation attributes, BCL collections, `Span<T>` ref structs, paging boundaries, cyclic
+graphs, an exception in flight.
+
+Outstanding: **§6.3** (the 95-dir suite port — still the largest mechanical task here),
+**§6.4** CI, **§6.5**, **§6.6**. Also uncovered: stepping, conditional breakpoints,
+logpoints, multi-thread, multi-process.
+
+**The caveat that matters:** only one adapter exists, so today's diff is netcoredbg against
+*itself* across .NET 9 and .NET 10. That proves the machinery, not netcoredbg's
+correctness, and the suite being green partly reflects it. Adding sharpdbg as a genuine
+second implementation is the highest-value next step.
+
+Two design points worth keeping, both learned the hard way here:
+
+* Adjudications need **path rules** as well as value-keyed fingerprints. Fingerprints key
+  on both values so a changed value stops an old judgement applying — but some divergences
+  are inherently value-unstable (a native handle inside a `System.Type`, the raw bytes
+  behind an `Exception` stack trace) and could never be fingerprinted twice.
+* A verdict of **`flaky`** is distinct from `expected`, and reported separately. One is
+  already recorded, which is §6.4's flake quarantine arriving earlier than planned.
+
 **Legal caution on oracles.** netcoredbg and sharpdbg are MIT — diff against them
 freely, preserve attribution for anything copied. **Read the vsdbg EULA before using
 it as an oracle**; its terms restrict use to Microsoft-branded tools and may restrict
@@ -295,6 +340,7 @@ to answer before, not after. Do not copy or decompile it under any reading.
 Each phase is many features, but **one feature at a time**, each with tests.
 
 **Phase 0 — Correctness harness.** §6. No user-visible features. Do not skip.
+**Started 2026-08-30** — `difftest/`, §6.1 working and §6.2 seeded; see §6.7.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →

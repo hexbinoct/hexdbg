@@ -20,6 +20,7 @@ workaround for. Independent publishing never required the *index* to be unversio
 | `WHY-RUST.md` | **The engine language decision and the evidence for it.** Permanent record; includes what would reverse it. | tracked |
 | `ROADMAP.prev.md` | Previous revision, kept for diffing decisions. Superseded by git history; safe to retire. | tracked |
 | `tools/` | Small cross-project utilities. Not a product. | tracked |
+| `refs/` | Upstream headers fetched for reference (`cordebug.idl`, `cor.h`, `corhdr.h`). Restored by `tools/fetch_idl.py`. | ignored |
 | `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between debuggers; netcoredbg is the first oracle. The thing that makes model-assisted development safe. | own repo |
 | `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. | own repo |
 
@@ -56,3 +57,25 @@ Required before any run whose numbers decide something (ROADMAP §8.3, §10.6.1)
 launching and attaching. Written as a control experiment (is a failure ours or the
 environment's?) and it is the seed of the differential oracle in ROADMAP §6.1. When a
 debugger bug resists more than two or three hypotheses, run this before guessing again.
+
+**`fetch_idl.py`** — downloads the CoreCLR debugging headers (`cordebug.idl`, `cor.h`,
+`corhdr.h`) into `refs/coreclr-inc/`. Fetched, never committed.
+
+**`idl_vtable.py`** / **`idl_sig.py`** — print COM vtable slot order and full method
+signatures for named interfaces, read from those headers.
+
+```
+python tools/idl_vtable.py ICorDebugValue ICorDebugObjectValue
+python tools/idl_sig.py ICorDebugManagedCallback
+python tools/idl_sig.py --cor IMetaDataImport      # read cor.h instead of cordebug.idl
+```
+
+**Slot order is generated, never typed from memory.** A wrong slot is an indirect call to
+the wrong function through a raw pointer, with no compiler to catch it. These two scripts
+are what made the Rust arm's bindings correct on the first run, and they are the seed of
+the binding generator Phase 1 wants (`WHY-RUST.md`, "what this costs us").
+
+**`aot_publish.bat`** — NativeAOT publish of the S0 C# arm. It exists because the plain
+`dotnet publish` cannot do it on this machine: AOT needs a self-contained publish while the
+csproj sets `SelfContained=false`, and ILC shells out to `vswhere.exe`, which is not on
+PATH here — so the script runs the publish under VsDevCmd.
