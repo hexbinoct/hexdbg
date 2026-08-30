@@ -41,11 +41,15 @@ hibernated constantly and hibernation moves timings by more than the decision th
 same debuggee binary throughout so only the harness varies; 25 breakpoint hits, 5 warmup
 discarded.
 
-Re-measured later the same day after the machine had slept once, the same binaries gave
-92.7 ms and 294.9 ms — a **3.2x** ratio rather than 5.7-7.5x. The Rust arm degrades more
-than the C# one under a dirty machine, for reasons not established. So the multiple is not
-a stable property of the two languages; the *decision* is stable, because the gap clears
-the >=2x threshold in both states. Quote the conditions along with the number
+All of it with Intel Turbo Boost disabled in BIOS (2.30 GHz base) — constant across every
+arm, so no bias, but the absolute timings will not reproduce on a machine that boosts.
+
+Re-measured later the same day while on battery *and* after a sleep, with the CPU at 48% of
+nominal, the same binaries gave 92.7 ms and 294.9 ms — a **3.2×** ratio rather than
+5.7–7.5×. The Rust arm degraded far more than the C# one (~2.4× against ~1.15×); the two
+confounds were not isolated and no cause was established. So **the multiple is not a stable
+property of the two languages** — the *decision* is stable, because the gap clears the ≥2×
+threshold in both states. Quote the conditions along with the number
 (`spike-s0/RESULTS.md`).
 
 The pre-registered thresholds (`ROADMAP.md` §10.3) were written *before* the numbers

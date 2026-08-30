@@ -39,7 +39,10 @@ workaround for. Independent publishing never required the *index* to be unversio
 **`bench_ready.py`** — answers whether benchmark numbers from this machine can be
 trusted. Windows `LastBootUpTime` does *not* move across hibernate/resume, so uptime
 alone cannot tell you; this reads Kernel-Boot event 27 (startup type) and
-Power-Troubleshooter event 1 (resumes since startup) instead.
+Power-Troubleshooter event 1 (resumes since startup) instead. It also fails **on battery**
+and reports the *effective* CPU clock from the performance counter — a cold-booted laptop
+on battery passed every earlier check while running at 48% of nominal, which is enough to
+move not just the timings but the ratio between two arms.
 
 ```
 python tools/bench_ready.py [--verbose]
