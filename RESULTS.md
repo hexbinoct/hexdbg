@@ -103,6 +103,32 @@ binding inside that 4.6 µs was not measured, and would need per-call instrument
 This cuts against the reasoning that made language choice look like it did not matter
 here. On this workload it dominates.
 
+## Machine-state sensitivity — the ratio moves too
+
+Measured later the same day, after the machine had slept once (`bench_ready.py`: DIRTY,
+1 resume since startup), same binaries, same debuggee:
+
+| Arm | cold boot | after one sleep |
+|---|---:|---:|
+| Rust release | 35-44 ms | 92.7 ms |
+| C# Release JIT | 252-261 ms | 294.9 ms |
+| **ratio** | **5.7x-7.5x** | **3.2x** |
+
+Two things follow, and the second is the one that matters.
+
+**The Rust arm degrades far more than the C# arm** — roughly 2.4x against 1.15x. No cause
+was established; the obvious candidates (cache and TLB state, frequency behaviour after
+resume) were not tested, so this is an observation, not an explanation.
+
+**So the headline multiple is not a stable property — the ratio itself depends on machine
+state, not just the absolute numbers.** That is a stronger caveat than "hibernation makes
+things slow", and it is the real reason ROADMAP 10.6.1 insists on a verified cold boot.
+
+It does not change the decision. The threshold is >=2x (ROADMAP 10.3) and the gap clears it
+in both states, which is the useful form of the result: **the decision is robust to the
+measurement conditions even though the multiple is not.** Anyone quoting "6x" should quote
+the conditions with it.
+
 ## Linux smoke test — ROADMAP §10.6.2 — PASSED
 
 `spike-s0/Dockerfile.linux-smoke`, .NET 10 on Debian x86-64, first run, no fixes needed:
