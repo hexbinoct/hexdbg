@@ -3,6 +3,7 @@
 # licensed and released on its own (see README.md, "Conventions"). Add a line here for
 # every new project folder.
 spike-s0/
+difftest/
 
 # Fetched, not authored. tools/fetch_idl.py restores it.
 refs/

@@ -7,11 +7,26 @@ Last session: 2026-08-30. Read this first, then `WHY-RUST.md`, then `ROADMAP.md`
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
 Every validity condition in ROADMAP §10.6 is met, including the Linux smoke test.
 
-Next is **Phase 0** — the differential harness in `ROADMAP.md` §6, with netcoredbg
-3.2.0-1092 in `tools/netcoredbg/` as the oracle. It was always language-agnostic and
-unblocked; now the engine language behind it is settled.
+**Phase 0 has started.** `difftest/` is a working differential harness (ROADMAP §6.1):
+it drives netcoredbg over DAP, captures stack/scopes/variables/evaluate, normalises,
+diffs, and routes every divergence to triage. `python -m difftest.run scenarios/basics.json`
+is green, and `python tests/test_diffing.py` is the negative control proving the differ
+actually fails when it should.
 
-Two things worth doing early, both argued in `WHY-RUST.md`:
+Grow it in this order:
+
+1. **Corpus breadth (§6.2)** — generics, async/await state machines, iterators, records,
+   `Span<T>`, `DebuggerDisplay`/`TypeProxy`, cyclic graphs, large collections at paging
+   boundaries, exceptions in flight. One program covers almost none of this yet.
+2. **Add sharpdbg as a second adapter** — a class in `difftest/adapters.py`. Today's diff
+   is netcoredbg against itself across runtimes, which proves the machinery but not two
+   genuinely different implementations.
+3. **Port netcoredbg's 95-dir suite (§6.3)** — MIT, preserve attribution, MI→DAP. The
+   largest mechanical task in Phase 0 and a good model workload.
+4. **CI matrix (§6.4).**
+
+Then Phase 1, the engine core. Two things worth doing early there, both argued in
+`WHY-RUST.md`:
 
 1. **Deliver the `Stopped<'_>` lifetime encoding.** It is the strongest non-performance
    argument for Rust and it is *not yet implemented* — `ComPtr` has no lifetime parameter,

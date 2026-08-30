@@ -20,6 +20,7 @@ workaround for. Independent publishing never required the *index* to be unversio
 | `WHY-RUST.md` | **The engine language decision and the evidence for it.** Permanent record; includes what would reverse it. | tracked |
 | `ROADMAP.prev.md` | Previous revision, kept for diffing decisions. Superseded by git history; safe to retire. | tracked |
 | `tools/` | Small cross-project utilities. Not a product. | tracked |
+| `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between debuggers; netcoredbg is the first oracle. The thing that makes model-assisted development safe. | own repo |
 | `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. | own repo |
 
 ## Conventions
