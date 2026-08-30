@@ -1,0 +1,12 @@
+[package]
+name = "harness-rust"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+libloading = "0.8"
+
+# Keep debug info in release: the walk is the measured operation and we want it profilable
+# without changing the codegen that produced the number.
+[profile.release]
+debug = true

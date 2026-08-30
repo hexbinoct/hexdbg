@@ -1,0 +1,4 @@
+src/harness-rust/target/
+**/bin/
+**/obj/
+.git/
