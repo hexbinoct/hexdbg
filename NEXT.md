@@ -160,10 +160,21 @@ because these are properties of the platform and the instruction set, not of the
 OS, different ISA, different memory system — and the ratio is already known not to be
 condition-invariant. Any numbers from there are a fresh baseline, never a comparison.
 
-**Blocked on prep, not on the Mac.** `spike-s0/src/harness-rust/src/proc.rs` has a stub
-that panics on anything that is not Windows or Linux (macOS has no `/proc`), and
-`tools/get_netcoredbg.py` fetches win64 only. Neither is on the measured path; both need
-writing before that machine is worth booting for this.
+**Prepared and ready to run, 2026-08-30 — `spike-s0/mac-smoke.sh`.** Expected to be run
+on the evening of **2026-08-31**. It checks prerequisites, fetches the `osx-arm64`
+dbgshim, builds both halves, runs the arm, and writes `mac-smoke-result.txt` to push back
+with `noted`. `proc.rs` gained a Darwin branch (`lsof` for the loaded `libcoreclr.dylib`,
+`getrusage` for peak RSS) and `shim.rs` now derives the RID from the host.
+
+**One snag to settle first: `spike-s0/` has no git remote**, so the Mac cannot clone it.
+Copy the folder across, or add a remote. The script itself needs no git.
+
+The single thing to look at in the output: **checksum `0x75D522212143DBAA`**. Identical to
+Windows and Linux means the hand-built COM vtables are correct under AAPCS64 and the arm64
+question is answered. A permission failure instead is ROADMAP §6.5 arriving on schedule.
+
+(`tools/get_netcoredbg.py` is still win64-only, which only matters if difftest is ever run
+there.)
 
 Working across the two boxes: `python ~/.claude/bin/noted.py push "topic" -f results.md`
 carries results back, per the global instructions.
