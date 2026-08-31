@@ -15,17 +15,19 @@ normalises, diffs and routes every divergence to triage. Six scenarios, three ar
 ```
 cd difftest
 python -m difftest.run scenarios/*.json     # the suite, three arms
-python tests/test_diffing.py                # 39 negative controls on the differ itself
+python tests/test_diffing.py                # 43 negative controls on the differ and capture
 ```
 
 `python tools/get_sharpdbg.py` (repo root) clones and builds the second oracle and pins
 its commit in `refs/sharpdbg-version.txt`. `refs/` is fetched, not committed, so on a
 fresh checkout that has to run before the suite will.
 
-**§6.3 is under way.** `difftest/tools/port_netcoredbg.py` generates corpus programs and
-scenarios from netcoredbg's own DAP tests (MIT, Samsung; attribution in
+**§6.3 is ported and triaged.** `difftest/tools/port_netcoredbg.py` generates corpus
+programs and scenarios from netcoredbg's own DAP tests (MIT, Samsung; attribution in
 `difftest/corpus/ported/NOTICE.md`). Six ported, ~980 expressions against the 66 the
-hand-written corpus asks, all six clean on all three arms.
+hand-written corpus asks. All six are green on all three arms: **1,502 divergences, every
+one adjudicated — 1,353 `gap`, 149 `expected`**, in 1,082 fingerprinted entries and 20
+rules. Findings are in `difftest/README.md`; do not re-derive them.
 
 ```
 git clone --depth 1 https://github.com/Samsung/netcoredbg.git refs/netcoredbg
@@ -40,19 +42,14 @@ upstream. Do not re-derive that.
 
 Next, in this order:
 
-1. **Triage the ported scenarios.** 1,375 divergences against sharpdbg, 18 across the
-   runtime axis, none adjudicated. This is analysis, not mechanism, and deserves its own
-   pass -- bulk-accepting them under one note is exactly what the harness warns against.
-   The systematic classes are the same ones already judged in the hand-written suite
-   (`namedVariables`, frame naming, `{X}` bracing, collection views, `nint`/`IntPtr`), so
-   those globs carry over; the `evaluate` divergences are the new material.
-2. **Capture stepping.** Now the single biggest coverage win: netcoredbg's DAP suite has
+1. **Capture stepping.** Now the single biggest coverage win: netcoredbg's DAP suite has
    345 stepping calls and 335 `WasStep` assertions, and the ported corpus programs for
    them are already in place -- there is just nothing in the harness to compare yet.
    `setVariable` (441 uses) is the next surface after that.
-3. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
+2. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
    expression list.
-4. **CI matrix (§6.4)**, including flake quarantine.
+3. **CI matrix (§6.4)**, including flake quarantine. There are now two quarantined flakes
+   to carry: netcoredbg's `List<T>.Item` func-eval and sharpdbg's stray stop below.
 
 Two things the port left open:
 
@@ -71,14 +68,15 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux smoke test passed. |
-| Phase 0 | **Under way.** Two oracles diffed; §6.1/§6.2 done, §6.3 under way (6 tests ported, untriaged); §6.4 outstanding. |
+| Phase 0 | **Under way.** Two oracles diffed; §6.1/§6.2/§6.3 done (6 tests ported and triaged, all green); §6.4 outstanding. |
 | Open | Nothing blocking. |
 
 ## What difftest has already measured
 
-Full write-up in `difftest/README.md`. Adding sharpdbg took the six scenarios from 0
-divergences to **441**, all adjudicated — 197 `gap` (real, one arm worse, deliberately not
-blessed) and 244 `expected`. Do not re-derive these:
+Full write-up in `difftest/README.md`. Adding sharpdbg took the six hand-written scenarios
+from 0 divergences to **441**, all adjudicated — 197 `gap` (real, one arm worse,
+deliberately not blessed) and 244 `expected`. The ported corpus adds **1,502 more**, also
+all adjudicated. Do not re-derive these:
 
 - **`DebuggerDisplay`, `DebuggerBrowsable` and `DebuggerTypeProxy`: sharpdbg honours all
   three, netcoredbg honours none.** ROADMAP §4C calls `DebuggerDisplay` the best
@@ -97,6 +95,33 @@ blessed) and 244 `expected`. Do not re-derive these:
   Both agree on the top frame, so it is the frame *list*, not the stop location.
 - netcoredbg func-evaluates the `List<T>.Item` indexer during expansion and it throws
   `TargetParameterCountException`; timing-dependent, quarantined as `flaky`.
+
+From the ported corpus, triaged 2026-08-31:
+
+- **`error: 0xADDR` is netcoredbg's most common failure message** — 207 divergent paths
+  where both arms fail and only sharpdbg says why. Under §5 that is worse than a wrong
+  answer: an agent cannot tell a syntax error from a type error from an unsupported
+  feature.
+- **netcoredbg stops checking an expression once a `?.` short-circuits.**
+  `methodCallTest2Null?.member.Calc2()` returns `null` for a member that does not exist.
+- **An expression that throws is reported as a successful evaluation** by netcoredbg, with
+  the exception object as the value (52 paths); sharpdbg errors instead. Neither contract
+  is usable — our engine must answer `success: false` with the exception type and message.
+- **Three netcoredbg type errors on values it gets right**: `sizeof(T)` typed `uint`,
+  `1u + 1` typed `long`, and `?.` results not lifted to `Nullable<T>`. Diffing `type` as
+  well as `result` is what caught them.
+- **sharpdbg cannot index a multi-dimensional array at all**, does not substitute type
+  parameters when resolving a generic call, cannot call a method on a string literal, and
+  shows a lambda's captured locals as `CS$<>8__locals0` rather than by the user's names.
+- **A stray `stopped` event with an empty stack, from sharpdbg, roughly 1 run in 8**, was
+  shifting every later stop in `nc-evaluate` by one and making the whole comparison
+  meaningless. `capture.py` now skips such an event and counts it in `stops_without_stack`;
+  the count is part of the capture, so it still diverges exactly once, and it is
+  quarantined as `flaky`. Negative controls in `tests/test_diffing.py`.
+- **A claim in `difftest/README.md` was wrong and is corrected there**: netcoredbg failing
+  `dictis["four"]`, `lists[4.4]` and friends is *not* an evaluator gap widening to
+  indexers. Those are negative tests, both arms fail, and the finding is that only sharpdbg
+  says why.
 
 ## S0 result in one table
 
@@ -238,5 +263,7 @@ carries results back, per the global instructions.
 - `tools/netcoredbg/` holds netcoredbg 3.2.0-1092 (the ROADMAP baseline version). It is
   both the S0 control and the first differential oracle for Phase 0 (`ROADMAP.md` §6.1).
 - The debuggee multi-targets `net10.0;net9.0` so the runtime can be varied.
-- Root is not a git repo by design; `spike-s0/` has its own. `refs/` is fetched, not
+- The root repo versions the index and the shared tooling only; `spike-s0/` and
+  `difftest/` are each their own repo and are gitignored from it, so a change to
+  difftest is committed in `difftest/`, not at the root. `refs/` is fetched, not
   committed.

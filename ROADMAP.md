@@ -261,8 +261,8 @@ Phase 0 before features gets stronger here, not weaker.
 ## 6. Phase 0 — differential correctness harness
 
 > **Under way. The harness lives in `difftest/` (own repo); see `difftest/README.md`.**
-> §6.1 is complete — two independent oracles, netcoredbg and sharpdbg — and §6.2 is done;
-> §6.3–§6.6 are outstanding. Progress and what it has measured: §6.7 below.
+> §6.1 is complete — two independent oracles, netcoredbg and sharpdbg — and §6.2 and
+> §6.3 are done; §6.4–§6.6 are outstanding. Progress and what it has measured: §6.7 below.
 
 **The load-bearing phase.** The working method is frontier-model-assisted development
 at a volume that cannot be reviewed line-by-line by one person. The only thing that
@@ -285,7 +285,7 @@ value/reference types, `async`/`await` state machines, iterators,
 graphs, large collections (paging boundaries), exceptions in flight.
 
 **6.3 Port netcoredbg's test-suite.** MIT; must preserve their copyright and
-attribution. **Under way — see §6.8.** The framing above was wrong on two counts and is
+attribution. **Done for the tests the harness can compare — see §6.8.** The framing above was wrong on two counts and is
 corrected there: it is 86 directories, not 95, and it is not MI-driven — 30 of them are
 already DAP (`VSCodeTest*`), so most of the MI→DAP translation budgeted for here was
 already done upstream. The real work is turning netcoredbg's C# test *scripts* into
@@ -314,9 +314,8 @@ nullable value/reference types, tuples, iterator and async state machines, recor
 structs, the presentation attributes, BCL collections, `Span<T>` ref structs, paging
 boundaries, cyclic graphs, an exception in flight.
 
-Outstanding: **§6.3** (the 95-dir suite port — still the largest mechanical task here),
-**§6.4** CI, **§6.5**, **§6.6**. Also uncovered: stepping, conditional breakpoints,
-logpoints, multi-thread, multi-process.
+Outstanding: **§6.4** CI, **§6.5**, **§6.6**. Also uncovered: stepping, conditional
+breakpoints, logpoints, multi-thread, multi-process.
 
 **The caveat that mattered is closed.** Until 2026-08-31 only one adapter existed, so the
 diff was netcoredbg against *itself* across runtimes — that proved the machinery, not
@@ -372,6 +371,26 @@ programs and scenarios from netcoredbg's own DAP tests. Six ported so far --
 hand-written corpus asks**, all six running clean on all three arms. MIT; attribution in
 `difftest/corpus/ported/NOTICE.md` and in every generated file.
 
+**Triaged 2026-08-31, and now green: 1,502 divergences, every one adjudicated -- 1,353
+`gap` and 149 `expected`**, in 1,082 fingerprinted entries and 20 rules. The findings are
+in `difftest/README.md`; the ones that bear on this document: netcoredbg's most common
+failure message is a bare `error: 0xADDR` with no diagnostic at all (207 paths), it reports
+an expression that *throws* as a successful evaluation with the exception object as the
+value, and it stops checking an expression once a `?.` has short-circuited -- returning
+`null` for a member that does not exist. All three are §5 failures of the exact shape this
+document is about: an agent reads a failure as data. sharpdbg's own §5 failure -- reporting
+a failed `evaluate` as `success: true` -- is confirmed as the default path rather than an
+edge case, at 189 paths.
+
+**One finding was about the harness, not the debuggers.** sharpdbg intermittently announces
+a stop with an empty stack -- roughly one run in eight -- and counted as a stop it shifted
+every later stop in `nc-evaluate` by one, so BREAK4's locals were diffed against BREAK3's.
+The count barely moved (1,064 against 926), which is precisely the trap §6.1's
+"a divergence is a triage item" rule exists to catch: a bulk accept would have blessed
+hundreds of comparisons between unrelated stops. The capture now skips such an event and
+counts it, the count diverges once where it can be judged, and it is quarantined as
+`flaky` for §6.4.
+
 **§6.3's premise was wrong in a way worth recording.** It is 86 directories, not 95, and
 the suite is not MI-driven: 44 are `MITest*`, **30 are already DAP** (`VSCodeTest*`) and 2
 are CLI. 24 MI tests have a DAP twin; of the 20 that do not, 11 are Hot Reload and several
@@ -400,9 +419,9 @@ there is nothing here to compare against yet. **Capturing stepping is now the si
 biggest coverage win left in Phase 0**, and the ported programs for it are already
 in place.
 
-**Status: the ported scenarios are untriaged** -- 1,375 divergences against sharpdbg, 18
-across the runtime axis. The mechanism is finished; the adjudication is its own pass. The
-hand-written suite is unaffected and stays green.
+**Status: the ported scenarios are triaged and green** -- 1,484 divergences against
+sharpdbg and 18 across the runtime axis, all adjudicated (see above). The hand-written
+suite is unaffected and stays green.
 
 **Legal caution on oracles.** netcoredbg and sharpdbg are MIT — diff against them
 freely, preserve attribution for anything copied. **Read the vsdbg EULA before using
@@ -418,8 +437,8 @@ to answer before, not after. Do not copy or decompile it under any reading.
 Each phase is many features, but **one feature at a time**, each with tests.
 
 **Phase 0 — Correctness harness.** §6. No user-visible features. Do not skip.
-**Started 2026-08-30** — `difftest/`; §6.1 and §6.2 done, two oracles diffed and 441
-divergences adjudicated as of 2026-08-31; see §6.7.
+**Started 2026-08-30** — `difftest/`; §6.1, §6.2 and §6.3 done, two oracles diffed and
+441 + 1,502 divergences adjudicated as of 2026-08-31; see §6.7 and §6.8.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
