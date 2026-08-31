@@ -256,9 +256,17 @@ dbgshim, builds both halves, runs the arm, and writes `mac-smoke-result.txt` to 
 with `noted`. `proc.rs` gained a Darwin branch (`lsof` for the loaded `libcoreclr.dylib`,
 `getrusage` for peak RSS) and `shim.rs` now derives the RID from the host.
 
-**One snag to settle first: `spike-s0/` has no git remote**, so the Mac cannot clone it.
-Copy the folder across, or add a remote. The script itself needs no git. Still open as of
-2026-08-31; to be settled before leaving the office that day.
+**The snag is closed.** `spike-s0/` had no git remote, so the Mac could not clone it.
+The three repos were merged into one and pushed on 2026-08-31, so:
+
+```
+git clone https://github.com/hexbinoct/hexdbg.git
+cd hexdbg/spike-s0 && ./mac-smoke.sh
+```
+
+Nothing else needs fetching for this: `mac-smoke.sh` pulls the `osx-arm64` dbgshim itself,
+and neither `refs/` nor `tools/netcoredbg/` is involved. It needs a .NET SDK and a Rust
+toolchain on the Mac; it checks and says so if either is missing.
 
 The single thing to look at in the output: **checksum `0x75D522212143DBAA`**. Identical to
 Windows and Linux means the hand-built COM vtables are correct under AAPCS64 and the arm64

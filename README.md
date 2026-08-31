@@ -2,14 +2,12 @@
 
 Working directory for an open-source .NET debugger and its supporting tools.
 
-**This folder is an index, not a codebase.** It *is* a git repo, but it versions only
-the index, the decision records and `tools/` — never the project folders. Each project
-below is its own independent repo, ignored here, so it can be published, versioned and
-licensed on its own.
-
-That split was reconsidered on 2026-08-30: leaving the root unversioned meant the
-decision records had no history, which `ROADMAP.prev.md` was a hand-maintained
-workaround for. Independent publishing never required the *index* to be unversioned.
+**One repo, holding the decision records, the tools and every project folder.** It was
+three until 2026-08-31 — the root versioned only the index and each project folder was its
+own `git init`, so that any one of them could be published and licensed separately. That
+independence cost three remotes and bought nothing, so they were merged in with their
+histories rather than squashed; see Conventions below for where the pre-merge commits
+went.
 
 ## Contents
 
@@ -20,9 +18,10 @@ workaround for. Independent publishing never required the *index* to be unversio
 | `WHY-RUST.md` | **The engine language decision and the evidence for it.** Permanent record; includes what would reverse it. | tracked |
 | `ROADMAP.prev.md` | Previous revision, kept for diffing decisions. Superseded by git history; safe to retire. | tracked |
 | `tools/` | Small cross-project utilities. Not a product. | tracked |
+| `tools/netcoredbg/` | netcoredbg 3.2.0-1092: the S0 control and the first differential oracle. Restored by `tools/get_netcoredbg.py` (win64 only). | ignored |
 | `refs/` | Upstream headers fetched for reference (`cordebug.idl`, `cor.h`, `corhdr.h`). Restored by `tools/fetch_idl.py`. | ignored |
-| `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between debuggers; netcoredbg is the first oracle. The thing that makes model-assisted development safe. | own repo |
-| `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. | own repo |
+| `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between two independent debuggers over DAP; netcoredbg and sharpdbg are the oracles. The thing that makes model-assisted development safe. | tracked |
+| `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` here is the arm64 run waiting on the M4** — see `NEXT.md`. | tracked |
 
 ## Conventions
 
