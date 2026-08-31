@@ -1,0 +1,46 @@
+# S0 Rust arm — Linux smoke test (ROADMAP 10.6.2).
+#
+# The validity condition this satisfies: the Windows numbers must not decide the language
+# on their own, because Windows has a real COM runtime and Linux does not. On Linux,
+# libmscordbi.so exposes COM-shaped vtables with no OS COM underneath, so a debugger has to
+# hand the runtime a callback vtable it built itself.
+#
+# Note this arm never used `windows-rs`, so the callback vtables in src/callback.rs are
+# already hand-built — the question here is whether that same code works against
+# libmscordbi.so, not whether it can be rewritten to.
+#
+# Build (context is spike-s0/):
+#   docker build -f Dockerfile.linux-smoke -t hexdbg-s0-linux .
+# Run — ICorDebug needs to inspect another process, so the container needs ptrace:
+#   docker run --rm --cap-add=SYS_PTRACE --security-opt seccomp=unconfined hexdbg-s0-linux
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl unzip ca-certificates gcc libc6-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+      | sh -s -- -y --default-toolchain stable --profile minimal
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+WORKDIR /src
+COPY . /src
+
+# dbgshim is not in the shared runtime after .NET 6 and there is no 10.x package; the 9.0
+# shim drives a .NET 10 target correctly. Placed beside the binary, where shim::locate looks
+# first.
+ARG DBGSHIM_VERSION=9.0.661903
+RUN curl -sSL -o /tmp/dbgshim.nupkg \
+      "https://www.nuget.org/api/v2/package/Microsoft.Diagnostics.DbgShim.linux-x64/${DBGSHIM_VERSION}" \
+ && mkdir -p /src/src/harness-rust/target/release \
+ && unzip -o -j /tmp/dbgshim.nupkg 'runtimes/linux-x64/native/libdbgshim.so' \
+      -d /src/src/harness-rust/target/release/ \
+ && rm /tmp/dbgshim.nupkg
+
+RUN dotnet build src/Debuggee -c Debug -v q --nologo
+RUN cargo build --release --manifest-path src/harness-rust/Cargo.toml
+
+# Same parameters as the Windows runs: depth 9, 25 hits, 3s attach delay.
+CMD ["/src/src/harness-rust/target/release/harness-rust", \
+     "/src/src/Debuggee/bin/Debug/net10.0/Debuggee", "9", "25", "3000"]

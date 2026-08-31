@@ -1,9 +1,8 @@
-# The root repo versions the index and the shared tooling. It deliberately does NOT
-# version the project folders: each is its own independent repo so it can be published,
-# licensed and released on its own (see README.md, "Conventions"). Add a line here for
-# every new project folder.
-spike-s0/
-difftest/
+# One repo, as of 2026-08-31. The project folders used to be independent repos, ignored
+# from here so each could be published and licensed on its own; they are now merged in
+# with their histories (`git log -- difftest` still shows them) because keeping three
+# remotes for one project cost more than the independence was worth. Each folder keeps
+# its own .gitignore for its build output.
 
 # Fetched, not authored. tools/fetch_idl.py restores it.
 refs/
