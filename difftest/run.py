@@ -150,24 +150,41 @@ def run_one(args, scenario_arg: str) -> int:
         judged_summary = ", ".join(f"{v}={n}" for v, n in sorted(by_verdict.items())) or "none"
         print(f"divergences: {len(divergences)}  judged: {len(result['judged'])} "
               f"({judged_summary})  untriaged: {len(result['untriaged'])}")
-        if by_verdict.get("flaky"):
-            print(f"  NOTE {by_verdict['flaky']} divergence(s) quarantined as flaky, "
-                  f"not blessed as correct")
+        # `expected` is the only verdict that blesses a divergence as correct. Everything
+        # else — `flaky` timing noise, a `gap` where one arm is genuinely worse, or a
+        # verdict someone typo'd — is called out by name so it cannot quietly become the
+        # norm (ROADMAP 6.4: "debugger tests are racy by nature").
+        for verdict, count in sorted(by_verdict.items()):
+            if verdict != "expected":
+                print(f"  NOTE {count} divergence(s) recorded as '{verdict}', "
+                      f"not blessed as correct")
 
         for item in result["judged"]:
             print(f"  [{item['verdict']}] {item['path']}  ({item['note']})")
 
+        accepted = 0
         for item in result["untriaged"]:
             print(f"  UNTRIAGED {item['path']}")
             print(f"      {base_name}: {item['left']}")
             print(f"      {name}: {item['right']}")
-            if args.accept:
-                store.record(item["key"], item, pair, "expected", args.accept)
+            if not args.accept:
+                continue
+            if args.accept_only and not diffing.path_matches(item["path"], args.accept_only):
+                continue
+            accepted += 1
+            if not args.as_rule:
+                store.record(item["key"], item, pair, args.verdict, args.accept)
+
+        if args.accept and args.as_rule and accepted:
+            store.add_rule(args.accept_only, pair, args.verdict, args.accept)
 
         if result["untriaged"]:
-            if args.accept:
-                print(f"  -> recorded {len(result['untriaged'])} adjudication(s)")
-            else:
+            remaining = len(result["untriaged"]) - accepted
+            if accepted:
+                kind = "rule" if args.as_rule else "adjudication(s)"
+                print(f"  -> recorded {accepted} divergence(s) as {args.verdict!r} ({kind})")
+            if remaining:
+                print(f"  -> {remaining} still untriaged")
                 exit_code = 1
 
     if args.accept:
@@ -187,9 +204,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dump", metavar="DIR",
                         help="write each full normalised capture to DIR as json")
     parser.add_argument("--accept", metavar="NOTE",
-                        help="record every untriaged divergence as expected, with this note")
+                        help="record untriaged divergences with this note (see --accept-only)")
+    parser.add_argument("--accept-only", metavar="GLOB",
+                        help="with --accept, record only divergences whose path matches GLOB. "
+                             "Triage is per-class work: one cause, one note, one verdict. "
+                             "Accepting a whole run under a single note is how a real "
+                             "divergence gets buried under a plausible sentence.")
+    parser.add_argument("--verdict", default="expected",
+                        help="verdict to record (default: expected). `expected` is the only "
+                             "one that blesses a divergence as correct; `flaky` is timing "
+                             "noise; `gap` is a real difference where one arm is worse.")
+    parser.add_argument("--as-rule", action="store_true",
+                        help="record one path rule (pattern = --accept-only, scoped to this "
+                             "arm pairing) instead of a fingerprinted entry per divergence. "
+                             "For a single cause with many or value-unstable instances.")
     parser.add_argument("--adjudications", default=None, help="override adjudications file")
     args = parser.parse_args(argv)
+
+    if args.as_rule and not args.accept_only:
+        parser.error("--as-rule needs --accept-only: a rule without a pattern would match "
+                     "every path in the scenario and blind the harness permanently")
+    if (args.accept_only or args.as_rule) and not args.accept:
+        parser.error("--accept-only/--as-rule only apply with --accept NOTE")
 
     results = {}
     for scenario_arg in args.scenario:

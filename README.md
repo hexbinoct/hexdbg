@@ -16,19 +16,25 @@ nothing differs.
 ```
 python -m difftest.run scenarios/*.json                       # the whole suite
 python -m difftest.run scenarios/graphs.json --dump ./caps    # full captures as json
-python -m difftest.run scenarios/basics.json --accept "why this difference is fine"
 python tests/test_diffing.py                                  # negative controls
+
+# triage one class at a time — one cause, one note, one verdict
+python -m difftest.run scenarios/basics.json \
+    --accept-only "*.evaluate.*" --verdict gap --accept "why these differ"
+python -m difftest.run scenarios/*.json \
+    --accept-only "*.namedVariables" --as-rule --verdict gap --accept "one cause, many hits"
 ```
 
 Exit code 0 = no untriaged divergences, 1 = triage needed, 2 = an arm was unavailable.
 
-`tools/get_netcoredbg.py` (repo root) restores the oracle if it is missing.
+`tools/get_netcoredbg.py` and `tools/get_sharpdbg.py` (repo root) restore the two oracles
+if they are missing.
 
 ## Layout
 
 ```
 difftest/dapclient.py   minimal DAP client: framing, request/response, event waiting
-difftest/adapters.py    one class per debugger under test; netcoredbg today
+difftest/adapters.py    one class per debugger under test; netcoredbg and sharpdbg
 difftest/capture.py     drive one adapter through one scenario, record everything
 difftest/normalize.py   strip what two correct debuggers may legitimately disagree about
 difftest/diffing.py     structural diff, fingerprints, adjudication store
@@ -57,13 +63,27 @@ reason. A scenario may also declare `stops` when a breakpoint is hit more than o
 
 ## Arms
 
-An **arm** is an (adapter, target-framework) pair. `scenarios/basics.json` currently diffs
-netcoredbg against *itself* across net10.0 and net9.0.
+An **arm** is an (adapter, target-framework) pair. Every scenario runs three:
 
-That is deliberate. It is a real differential axis — runtime version genuinely changes
-debugger-visible behaviour — and, more importantly, it lets the harness be built and proven
-*before* our engine exists. When the engine lands it becomes a third arm and nothing else
-here changes. sharpdbg slots in the same way: add a class to `adapters.py`.
+| arm | what it contributes |
+|---|---|
+| `netcoredbg/net10.0` | the base every other arm is diffed against |
+| `netcoredbg/net9.0` | runtime-version axis — the same debugger, a different CLR |
+| `sharpdbg/net10.0` | a genuinely different implementation (C# on ClrDebug) |
+
+The runtime axis came first, deliberately: it is a real differential axis — runtime version
+genuinely changes debugger-visible behaviour — and it let the harness be built and proven
+*before* a second debugger existed. But it can only ever catch netcoredbg disagreeing with
+itself, so a green suite over it alone said little about netcoredbg being *correct*.
+
+sharpdbg is what makes the harness earn its name. It is the second oracle ROADMAP §6.1
+asks for, MIT, and speaks the same DAP dialect (`--interpreter=vscode`), so adding it was a
+class in `adapters.py` and nothing else. `tools/get_sharpdbg.py` (repo root) clones and
+builds it and pins the commit in `refs/sharpdbg-version.txt`; the adapter's `version()`
+reports that, so a judgement is attributable to a build rather than to "sharpdbg". Adding
+it took the suite from 0 divergences to 441 — see Findings.
+
+When our engine lands it becomes a fourth arm and, again, nothing else here changes.
 
 **Legal, carried from ROADMAP §6:** netcoredbg and sharpdbg are MIT, so diffing against
 them is fine as long as attribution is preserved. **vsdbg is not** — read its EULA before
@@ -94,27 +114,113 @@ Two kinds, because one is not enough:
 * **rules** match the path with a glob and ignore values. Some divergences are inherently
   value-unstable — a native handle inside a `System.Type`, the raw bytes behind an
   `Exception`'s stack trace — so a fingerprint for them would never match twice and could
-  never be triaged away. Rules are written by hand, with a note saying why, because a broad
-  pattern hides real divergences.
+  never be triaged away. A rule may carry an optional `pair` glob, and usually should:
+  "sharpdbg never populates `namedVariables`" is a fact about one implementation, and a
+  path-only rule for it would also suppress a genuine `namedVariables` divergence between
+  the two netcoredbg arms. Entries were always keyed on the pair; rules being pair-blind
+  was an asymmetry a broad rule could hide behind.
+
+Triage is per-class work — one cause, one note, one verdict — so `--accept` takes
+`--accept-only GLOB` to record just the divergences matching a pattern, `--verdict` to say
+which verdict, and `--as-rule` to write one rule instead of an entry per divergence.
+Accepting a whole run under a single note is how a real divergence gets buried under a
+plausible sentence.
 
 Divergence paths name what differed rather than just where it is:
 `.stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].children[13:IsActualInterface].name`.
-Elements are still compared *positionally* — ordering is part of what a debugger gets right
-or wrong — the name is only added so a divergence is readable and rules are durable.
+
+Lists are compared **positionally** — ordering is part of what a debugger gets right or
+wrong, so aligning on name would hide a reordering bug. But under `variables`, `children`
+and `scopes` a node's `name` *identifies which member it is*, and there positional descent
+is only credible while the two arms are listing the same members. When they are not, the
+differ reports the membership difference once (`kind: "members"`, or `"order"` when the
+same members appear in a different order) and then descends only into the indices whose
+names agree.
+
+That distinction was not free. netcoredbg expands a `List<string>` into `_items`, `_size`,
+`_version`; sharpdbg shows a collection view `[0]`, `[1]`, `Raw View`. Descending
+positionally through that pairs `_size` with `[1]` and reports `2` vs `"beta"` as a value
+disagreement between two nodes with nothing to do with each other — one structural
+difference becoming forty bogus ones, each needing to be triaged by hand. Adding a second
+implementation is what exposed it; a suite diffing netcoredbg against itself never can.
+
+`frames` is deliberately *not* in that set: a frame's `name` is a rendered display string,
+not an identity, and two correct debuggers format it differently (`Basics.dll!` prefixes,
+full parameter lists). Aligning on it would stop the frame's `line`, `column` and `source`
+being compared at all. `tests/test_diffing.py` holds a control for exactly that.
 
 The glob matcher treats `*` as the only metacharacter. It is deliberately not `fnmatch`:
 paths are full of brackets, `fnmatch` reads `[...]` as a character class, and a rule that
 matches nothing looks exactly like a rule that is not needed. That trap is covered by a
 negative control.
 
-A verdict is free-form. `expected` means judged correct; `flaky` means quarantined as
-timing noise and explicitly *not* blessed as correct — the runner prints those separately
-so they cannot quietly become the norm (ROADMAP 6.4: "debugger tests are racy by nature").
+A verdict is free-form, and **`expected` is the only one that blesses a divergence as
+correct**. Three are in use:
+
+| verdict | meaning |
+|---|---|
+| `expected` | judged correct — both arms are defensible, or the difference is runtime internals |
+| `flaky` | quarantined as timing noise, explicitly *not* blessed (ROADMAP §6.4: "debugger tests are racy by nature") |
+| `gap` | a real difference where one arm is genuinely worse — recorded, attributed, not blessed |
+
+The runner prints a separate `NOTE` line for every verdict that is not `expected`, so a
+quarantine or a known gap cannot quietly become the norm — and so a typo'd verdict gets
+surfaced rather than silently treated as a blessing.
+
+`gap` is what makes the adjudication files worth reading. A second implementation turns
+most of ROADMAP §4B and §4C from assertions into measurements, and each one is a `gap`
+entry naming the expression or the type that exposed it. The files are, in effect, a
+feature backlog derived from evidence rather than from opinion.
 
 ## Findings
 
-All six scenarios are green. Everything below is either baseline behaviour both arms agree
-on, or a recorded judgement — netcoredbg 3.2.0-1092, .NET 10 vs .NET 9:
+All six scenarios are green across all three arms. Everything below is either baseline
+behaviour the arms agree on, or a recorded judgement.
+
+### netcoredbg 3.2.0-1092 vs sharpdbg `c182eb2` (both on .NET 10)
+
+441 divergences, all adjudicated: 197 `gap`, 244 `expected`. The headlines:
+
+- **The three debugger presentation attributes are honoured by sharpdbg and by neither
+  netcoredbg arm.** `[DebuggerDisplay("{Amount} {Currency,nq}")]` renders as `12.5 USD`
+  against `{Shapes.Money}`; `[DebuggerTypeProxy]` gives `bag` a `Total` child instead of
+  the real `Hidden`/`Count`; `[DebuggerBrowsable(Never)]` hides. ROADMAP §4C calls
+  `DebuggerDisplay` the best visible-quality return in the project — it now has a working
+  reference implementation to diff against rather than a baseline of nothing.
+- **The §4B expression-evaluator gap is far wider than `numbers.Length`.** netcoredbg also
+  fails `empty.Length`, `someInt.HasValue`, `noneInt.HasValue`, `named.Name` (a property
+  through a generic), `named.Where.Y` (a nested tuple field) and `span[3]` (which it fails
+  with a bare `error: 0xADDR`). It *does* resolve `names.Count` and `chain.Next.Name`, so
+  it is not "member access is broken" flat — the boundary is the finding.
+- **sharpdbg is not uniformly ahead.** `grid[1,2]` on a 2-D array returns `9` under
+  netcoredbg and fails under sharpdbg with *"CIL execution failed at IL_0004 (call):
+  TypeLoadException"* — its IL interpreter cannot resolve the multi-dim `Get()` call.
+- **sharpdbg reports a failed `evaluate` as `success: true`**, with the error text in
+  `result` rather than `success: false` + `message`. A client cannot tell a lookup failure
+  from a value whose contents happen to be that string. This is exactly the failure
+  ROADMAP §5 is about — put an agent on the other end and the lie propagates into code
+  edits — and our engine must answer `success: false`.
+- **netcoredbg reports already-unwound frames as live.** Stopped inside a `catch` at
+  `Graphs/Program.cs:43`, it returns three frames — `Main:43`, `Boom:55`, `Main:38` —
+  where sharpdbg returns one. `Boom:55` is the throw site and `Main:38` the `Boom(...)`
+  call inside the `try`; both unwound before the catch ran. Both arms agree on the top
+  frame, so this is the frame *list*, not the stop location.
+- **Collection views.** netcoredbg expands `List<T>` into 13 children (`_items`, `_size`,
+  `_version`, `Capacity`, `Item`, every explicit interface member) and `Dictionary<K,V>`
+  into 28. sharpdbg shows elements plus one `Raw View`, and pages at size — a 1000-element
+  list becomes `[0..99]`, `[100..199]`, … where netcoredbg emits 1000 and our 50-child cap
+  truncates.
+- **sharpdbg lists explicit interface implementations as locals.** Inside an iterator's
+  `MoveNext`, netcoredbg reports 4 locals and sharpdbg 6, adding the two `.Current`
+  properties of the compiler-generated state machine. netcoredbg's set looks right here.
+- **sharpdbg never populates `namedVariables`/`indexedVariables`.** One cause, ~64
+  instances, recorded as a pair-scoped rule. It is a paging hint a client acts on, not a
+  rendering preference.
+- Judged `expected`: frame-name rendering (`Basics.dll!Ns.Type.Method(args)` vs
+  `Ns.Type.Method()`), `IntPtr`/`UIntPtr` vs `nint`/`nuint`, and the wording of the
+  pending-breakpoint message.
+
+### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
 - **`numbers.Length` fails to evaluate** — *"The name 'numbers.Length' does not exist in
   the current context"* — while `numbers[2]` returns `4` and `names.Count` returns `2`. So
@@ -153,10 +259,12 @@ on, or a recorded judgement — netcoredbg 3.2.0-1092, .NET 10 vs .NET 9:
 
 ## Known limits
 
-- One adapter exists so far, so today's diff is across runtimes rather than across
-  debuggers. The machinery is the same either way, but it has not yet been exercised
-  against two genuinely different implementations — which is the main reason the suite is
-  green, and should not be mistaken for netcoredbg being verified correct.
+- Two adapters exist. That is enough to make a divergence informative but not enough to
+  adjudicate one: where the arms disagree there is no majority, only two opinions and a
+  judgement call recorded in a file. Several `gap` notes say which arm looks right and
+  why; none of them is proof.
+- 197 divergences are recorded as `gap` — real differences, deliberately not blessed. A
+  green run means every divergence has been *looked at*, not that the debuggers agree.
 - Stepping, `stepInTargets`, conditional breakpoints, logpoints, multi-thread and
   multi-process are not covered at all. ROADMAP §6.3's netcoredbg suite port is the
   largest remaining mechanical task in Phase 0.

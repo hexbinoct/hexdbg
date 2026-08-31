@@ -2,7 +2,11 @@
   "name": "basics",
   "project": "../corpus/Basics",
   "source": "Program.cs",
-  "breakpoints": [{ "marker": "probe" }],
+  "breakpoints": [
+    {
+      "marker": "probe"
+    }
+  ],
   "variables_depth": 3,
   "evaluate": [
     "numbers.Length",
@@ -18,7 +22,17 @@
     "total"
   ],
   "arms": [
-    { "adapter": "netcoredbg", "framework": "net10.0" },
-    { "adapter": "netcoredbg", "framework": "net9.0" }
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
   ]
 }

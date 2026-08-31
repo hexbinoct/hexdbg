@@ -74,7 +74,60 @@ def main() -> int:
     # --- a value that is silently absent is just as wrong as one that is different
     dropped = clone(lambda d: d["stops"][0]["scopes"][0]["variables"].pop(1))
     found = diffing.diff(CAPTURE, dropped)
-    ok &= check("a dropped variable is caught", any(f["kind"] == "length" for f in found))
+    ok &= check("a dropped variable is caught", any(f["kind"] == "members" for f in found))
+    ok &= check("and it says which member went missing",
+                any("numbers" in f["left"] for f in found if f["kind"] == "members"))
+
+    # --- structural difference must be reported once, not cascade into invented pairings.
+    #     netcoredbg expands a List<string> into its private fields; sharpdbg shows a
+    #     collection view. Descending positionally through that pairs `_size` with `[1]`
+    #     and reports `2` vs `"beta"` as a value disagreement between unrelated nodes.
+    raw_fields = {"name": "names", "value": "{List<string>}", "children": [
+        {"name": "_items", "value": "{string[4]}"},
+        {"name": "_size", "value": "2"},
+        {"name": "_version", "value": "2"},
+    ]}
+    view = {"name": "names", "value": "Count = 2", "children": [
+        {"name": "[0]", "value": '"alpha"'},
+        {"name": "[1]", "value": '"beta"'},
+        {"name": "Raw View", "value": ""},
+    ]}
+    found = diffing.diff({"variables": [raw_fields]}, {"variables": [view]})
+    structural = [f for f in found if f["kind"] == "members"]
+    ok &= check("a different member set is one divergence, not one per child",
+                len(structural) == 1)
+    ok &= check("and nothing descends into the invented pairings",
+                not any(f["path"].endswith("[1:_size].value") for f in found))
+    ok &= check("the value difference on the node itself is still reported",
+                any(f["path"].endswith("[0:names].value") for f in found))
+
+    # --- but a member that *does* line up must still have its value compared, or the
+    #     structural report would become a place for real bugs to hide.
+    left = {"variables": [{"name": "a", "value": "1"}, {"name": "b", "value": "2"},
+                          {"name": "c", "value": "3"}]}
+    right = {"variables": [{"name": "a", "value": "1"}, {"name": "x", "value": "9"},
+                           {"name": "c", "value": "WRONG"}]}
+    found = diffing.diff(left, right)
+    ok &= check("a wrong value on an aligned member survives a structural difference",
+                any(f["path"] == ".variables[2:c].value" for f in found))
+
+    # --- ordering is part of what a debugger gets right, so a pure reordering must not be
+    #     silently absorbed by aligning on name
+    shuffled = {"variables": [{"name": "b", "value": "2"}, {"name": "a", "value": "1"},
+                              {"name": "c", "value": "3"}]}
+    found = diffing.diff(left, shuffled)
+    ok &= check("a reordering is caught", any(f["kind"] == "order" for f in found))
+    ok &= check("and is reported as order, not as changed values",
+                all(f["kind"] == "order" for f in found))
+
+    # --- frames are NOT name-keyed: a frame's `name` is a rendered display string, and
+    #     two correct debuggers format it differently ("Basics.dll!" prefixes, parameter
+    #     lists). Aligning on it would stop the rest of the frame being compared at all.
+    frames_left = {"frames": [{"name": "P.Probe()", "line": 48}]}
+    frames_right = {"frames": [{"name": "P.dll!P.Probe(int[] n)", "line": 99}]}
+    found = diffing.diff(frames_left, frames_right)
+    ok &= check("a wrong frame line is caught even when the frame name is formatted differently",
+                any(f["path"] == ".frames[0:P.Probe()].line" for f in found))
 
     # --- nested expansion must be compared, not just the top level
     nested = clone(
@@ -133,10 +186,13 @@ def main() -> int:
         def verdict(self, key):
             return {"verdict": "expected", "note": "known"} if key == diffing.fingerprint(d1, "p") else None
 
-        def rule_for(self, path):
+        def rule_for(self, path, pair=""):
             for rule in self.rules:
-                if diffing.path_matches(path, rule["pattern"]):
-                    return rule
+                if not diffing.path_matches(path, rule["pattern"]):
+                    continue
+                if "pair" in rule and not diffing.path_matches(pair, rule["pair"]):
+                    continue
+                return rule
             return None
 
     result = diffing.triage([d1, d2], "p", Store())
@@ -169,6 +225,26 @@ def main() -> int:
                                          "*.children[*:EqualityContract]*"))
     ok &= check("a pattern must match the whole path",
                 not diffing.path_matches(".a.b", "*.children[*:X]*"))
+
+    # --- a rule scoped to one arm pairing must not suppress the same path elsewhere.
+    #     "sharpdbg never populates namedVariables" is a fact about one implementation;
+    #     a path-only rule for it would also hide a real netcoredbg-vs-netcoredbg
+    #     divergence on that same field. Entries are already keyed on the pair, so rules
+    #     being pair-blind was an asymmetry a broad rule could hide behind.
+    scoped = [{"pattern": "*.namedVariables", "pair": "* vs sharpdbg/*",
+               "verdict": "gap", "note": "sharpdbg omits the DAP paging hint"}]
+    hit = {"path": ".a.namedVariables", "kind": "value", "left": "3", "right": "<absent>"}
+    ok &= check("a pair-scoped rule covers its own pairing",
+                len(diffing.triage([hit], "netcoredbg/net10.0 vs sharpdbg/net10.0",
+                                   Store(scoped))["judged"]) == 1)
+    ok &= check("and leaves the same path untriaged under a different pairing",
+                len(diffing.triage([hit], "netcoredbg/net10.0 vs netcoredbg/net9.0",
+                                   Store(scoped))["untriaged"]) == 1)
+    ok &= check("a rule with no pair pattern still applies to every pairing",
+                len(diffing.triage([hit], "netcoredbg/net10.0 vs netcoredbg/net9.0",
+                                   Store([{"pattern": "*.namedVariables",
+                                           "verdict": "expected",
+                                           "note": "any"}]))["judged"]) == 1)
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

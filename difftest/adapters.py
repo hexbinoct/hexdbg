@@ -1,9 +1,10 @@
 """Adapter definitions — one per debugger under test.
 
-ROADMAP 6.1 wants three of these: our engine, netcoredbg and sharpdbg. netcoredbg exists
-today (tools/netcoredbg/, version 3.2.0-1092, the version ROADMAP 3 baselines against) and
-speaks DAP via `--interpreter=vscode`, so it is the first oracle. The others slot in by
-adding a class here; nothing else in the harness needs to know.
+ROADMAP 6.1 wants three of these: our engine, netcoredbg and sharpdbg. Both oracles exist
+today -- netcoredbg (tools/netcoredbg/, version 3.2.0-1092, the version ROADMAP 3
+baselines against) and sharpdbg (refs/sharpdbg/, built by tools/get_sharpdbg.py). Both
+speak DAP via `--interpreter=vscode`, so each is one class here and nothing else in the
+harness needs to know. Our engine slots in the same way.
 
 Legal note carried from ROADMAP 6: netcoredbg and sharpdbg are MIT, so diffing against
 them is fine with attribution preserved. **vsdbg is not** — read its EULA before wiring it
@@ -59,6 +60,10 @@ class Adapter:
         """Return None if usable, else a human-readable reason it is not."""
         return None
 
+    def version(self) -> str | None:
+        """Identify the exact build, so a judgement can be attributed to one."""
+        return None
+
 
 class NetCoreDbg(Adapter):
     name = "netcoredbg"
@@ -89,8 +94,54 @@ class NetCoreDbg(Adapter):
         return None
 
 
+class SharpDbg(Adapter):
+    """MattParkerDev/sharpdbg — the second oracle ROADMAP 6.1 asks for.
+
+    C# on ClrDebug, and a genuinely different implementation rather than another runtime
+    of the same one, so this is the first arm that can make the suite disagree for a
+    reason that is about a *debugger* being wrong. It speaks the same DAP dialect
+    (`--interpreter=vscode`), so nothing outside this class changes.
+
+    MIT. `tools/get_sharpdbg.py` clones and builds it and records the exact commit in
+    `refs/sharpdbg-version.txt`; `version()` reports that next to a divergence so a
+    judgement is attributable to a build.
+    """
+
+    name = "sharpdbg"
+
+    def __init__(self, path: str | None = None):
+        self.path = path or self._discover()
+
+    @staticmethod
+    def _discover() -> str | None:
+        built = REPO_ROOT / "refs" / "sharpdbg" / "artifacts" / "bin" / "SharpDbg.Cli"
+        # The artifacts layout casing differs between the README ("Debug") and what the
+        # SDK writes here ("debug"), and it is case-sensitive off Windows; glob both.
+        for pattern in ("*/SharpDbg.Cli.exe", "*/SharpDbg.Cli"):
+            for candidate in sorted(built.glob(pattern)):
+                if candidate.is_file():
+                    return str(candidate)
+        return shutil.which("sharpdbg")
+
+    def argv(self) -> list[str]:
+        return [self.path, "--interpreter=vscode"]
+
+    def version(self) -> str | None:
+        stamp = REPO_ROOT / "refs" / "sharpdbg-version.txt"
+        if stamp.is_file():
+            return stamp.read_text(encoding="utf-8").strip()
+        return None
+
+    def available(self) -> str | None:
+        if not self.path or not os.path.isfile(self.path):
+            return ("sharpdbg not found; run `python tools/get_sharpdbg.py` "
+                    "from the repo root (clones and builds it; needs the .NET 10 SDK)")
+        return None
+
+
 REGISTRY: dict[str, type[Adapter]] = {
     "netcoredbg": NetCoreDbg,
+    "sharpdbg": SharpDbg,
 }
 
 

@@ -41,15 +41,83 @@ def _label(item: Any, index: int) -> str:
     return str(index)
 
 
-def diff(left: Any, right: Any, path: str = "") -> list[dict]:
+# Lists under these keys are keyed by member name: `name` identifies *which* member a
+# node is, so two arms listing different names are describing different sets, not
+# disagreeing about a value. Everywhere else (`stops`, `frames`, `breakpoints`) `name` is
+# either absent or a rendered display string, so those stay purely positional.
+NAME_KEYED = ("variables", "children", "scopes")
+
+MAX_NAMES = 10
+
+
+def _all_named(items: list) -> bool:
+    return all(isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"]
+               for item in items)
+
+
+def _names(names: list[str]) -> str:
+    shown = ", ".join(names[:MAX_NAMES])
+    extra = len(names) - MAX_NAMES
+    return f"{shown} (+{extra} more)" if extra > 0 else shown
+
+
+def _membership(mine: list[str], theirs: list[str]) -> str:
+    exclusive = sorted(set(mine) - set(theirs))
+    detail = f"only here: {_names(exclusive)}" if exclusive else _names(mine)
+    return f"{len(mine)} members; {detail}"
+
+
+def _diff_named_list(left: list, right: list, path: str) -> list[dict]:
+    """Diff two lists of named members without inventing pairings.
+
+    Positional descent is right when both arms produced the same members: ordering is part
+    of what a debugger gets right, so `variables[1]` really is comparable to `variables[1]`
+    and a reordering must not be hidden by aligning on name.
+
+    It is wrong the moment the members themselves differ. netcoredbg expands a
+    `List<string>` into `_items, _size, _version, ...` while sharpdbg shows a collection
+    view `[0], [1], Raw View`; descending positionally through that pairs `_size` with
+    `[1]` and reports `2` vs `"beta"` as a value disagreement between two nodes that have
+    nothing to do with each other. One structural difference became forty bogus ones, and
+    each was noise that had to be triaged by hand.
+
+    So: report the structural difference once, then descend only where the pairing is
+    credible — the indices whose names agree. A member present in both at the same
+    position still gets its values compared; a member only one arm has is accounted for by
+    the single `members` divergence rather than by whatever happened to sit opposite it.
+    """
+    names_left = [item["name"] for item in left]
+    names_right = [item["name"] for item in right]
+    out = []
+
+    if names_left != names_right:
+        if sorted(names_left) == sorted(names_right):
+            out.append({"path": path, "kind": "order",
+                        "left": _names(names_left), "right": _names(names_right)})
+        else:
+            out.append({"path": path, "kind": "members",
+                        "left": _membership(names_left, names_right),
+                        "right": _membership(names_right, names_left)})
+
+    for i in range(min(len(left), len(right))):
+        if names_left[i] == names_right[i]:
+            out += diff(left[i], right[i], f"{path}[{_label(left[i], i)}]")
+    return out
+
+
+def diff(left: Any, right: Any, path: str = "", name_keyed: bool = False) -> list[dict]:
     """Every place two normalised captures disagree, as a flat list."""
     if isinstance(left, dict) and isinstance(right, dict):
         out = []
         for key in sorted(set(left) | set(right)):
-            out += diff(left.get(key, MISSING), right.get(key, MISSING), f"{path}.{key}")
+            out += diff(left.get(key, MISSING), right.get(key, MISSING), f"{path}.{key}",
+                        name_keyed=key in NAME_KEYED)
         return out
 
     if isinstance(left, list) and isinstance(right, list):
+        if name_keyed and _all_named(left) and _all_named(right):
+            return _diff_named_list(left, right, path)
+
         out = []
         if len(left) != len(right):
             out.append(
@@ -126,10 +194,22 @@ class Adjudications:
     def verdict(self, key: str) -> dict | None:
         return self.entries.get(key)
 
-    def rule_for(self, path: str) -> dict | None:
+    def rule_for(self, path: str, pair: str = "") -> dict | None:
+        """First rule whose path pattern matches — and whose `pair` pattern does too.
+
+        A rule may carry an optional `pair` glob. Without one it applies to every arm
+        pairing in the scenario, which is rarely what a rule means: "sharpdbg never
+        populates `namedVariables`" is a fact about one implementation, and a path-only
+        rule for it would also suppress a genuine `namedVariables` divergence between the
+        two netcoredbg arms. Entries are already keyed on the pair; rules were not, and
+        that asymmetry was a way for a broad rule to hide a real difference.
+        """
         for rule in self.rules:
-            if path_matches(path, rule["pattern"]):
-                return rule
+            if not path_matches(path, rule["pattern"]):
+                continue
+            if "pair" in rule and not path_matches(pair, rule["pair"]):
+                continue
+            return rule
         return None
 
     def record(self, key: str, divergence: dict, pair: str, verdict: str, note: str) -> None:
@@ -141,6 +221,12 @@ class Adjudications:
             "verdict": verdict,
             "note": note,
         }
+
+    def add_rule(self, pattern: str, pair: str, verdict: str, note: str) -> None:
+        """Add a path rule, scoped to one arm pairing, unless an identical one exists."""
+        rule = {"pattern": pattern, "pair": pair, "verdict": verdict, "note": note}
+        if rule not in self.rules:
+            self.rules.append(rule)
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -156,7 +242,8 @@ def triage(divergences: list[dict], pair: str, adjudications: Adjudications) -> 
     for divergence in divergences:
         key = fingerprint(divergence, pair)
         entry = dict(divergence, key=key)
-        verdict = adjudications.verdict(key) or adjudications.rule_for(divergence["path"])
+        verdict = (adjudications.verdict(key)
+                   or adjudications.rule_for(divergence["path"], pair))
         if verdict is None:
             untriaged.append(entry)
         else:

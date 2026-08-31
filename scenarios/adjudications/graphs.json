@@ -1,30 +1,225 @@
 {
+  "entries": {
+    "0183f5e6423ac94f": {
+      "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[4:Peers].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "10b8876a8f5a71b2": {
+      "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:head].children[4:Peers].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "118e1063eebc3dd2": {
+      "left": "'IntPtr'",
+      "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[11:_xptrs].type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
+    "1c1873d0abf3172c": {
+      "left": "11 members; only here: Count, IsFixedSize, IsReadOnly, IsSynchronized, Item, Keys, SyncRoot, Values, count, head (+1 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[18:Data].children",
+      "right": "1 members; only here: Raw View",
+      "verdict": "gap"
+    },
+    "26f95db59969f117": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "346a25ce76ed84d4": {
+      "left": "'IntPtr'",
+      "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[11:_xptrs].type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
+    "34745dc122c94b8a": {
+      "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[3:Self].children[4:Peers].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "3cef5919d0a67bd8": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:head].children[4:Peers].children",
+      "right": "1 members; only here: Raw View",
+      "verdict": "gap"
+    },
+    "3fd166d9b43854c3": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "Expansion of a null InnerException (and its _innerException backing field). netcoredbg synthesises a single 'Static members' child under the null reference; sharpdbg expands to nothing. Neither is a value error - the exception has no inner exception either way - but the node counts differ, so a client walking the tree sees different shapes. Glob matches both InnerException and _innerException.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[19:InnerException].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "41cc6acdf04d6f60": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "479bc9d227b07f7b": {
+      "left": "3 items",
+      "note": "netcoredbg reports ALREADY-UNWOUND frames as live. Stopped inside a catch block at Program.cs:43, netcoredbg returns three frames - Main:43, Boom:55, Main:38 - where sharpdbg returns one, Main:43. Boom:55 is the throw site and Main:38 is the 'Boom(head.Id)' call inside the try: both were unwound before the catch ran, so they are not on the thread any more. Both arms agree on the top frame, so this is the frame LIST, not the stop location. Recorded as a triage item per ROADMAP 6.1 rather than ruled a netcoredbg defect, but the evidence points that way and our engine should return the live stack.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "1 items",
+      "verdict": "gap"
+    },
+    "4fa1e5266730e8a3": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "Expansion of a null InnerException (and its _innerException backing field). netcoredbg synthesises a single 'Static members' child under the null reference; sharpdbg expands to nothing. Neither is a value error - the exception has no inner exception either way - but the node counts differ, so a client walking the tree sees different shapes. Glob matches both InnerException and _innerException.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[3:_innerException].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "61dbedf7ce8b4322": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[2:_data].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "97a1a56f38be9b11": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[4:Peers].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "995699e2115701c2": {
+      "left": "11 members; only here: Count, IsFixedSize, IsReadOnly, IsSynchronized, Item, Keys, SyncRoot, Values, count, head (+1 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[2:_data].children",
+      "right": "1 members; only here: Raw View",
+      "verdict": "gap"
+    },
+    "9dbed28b29ad02c7": {
+      "left": "11 members; only here: Count, IsFixedSize, IsReadOnly, IsSynchronized, Item, Keys, SyncRoot, Values, count, head (+1 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[18:Data].children",
+      "right": "1 members; only here: Raw View",
+      "verdict": "gap"
+    },
+    "a4f110fe8a74eacd": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].value",
+      "right": "'System.InvalidOperationException: boom from node 1\\r\\n   at Graphs.Program.Boom(Int32 id) in F:/ru/myprojects/Aug/hexdbgProject/difftest/corpus/Graphs/Program.cs:line 55\\r\\n   at Graphs.Program.Main() in F:/ru/myprojects/Aug/hexdbgProject/difftest/corpus/Graphs/Program.cs:line 38'",
+      "verdict": "gap"
+    },
+    "b988c8d806df5f94": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "Expansion of a null InnerException (and its _innerException backing field). netcoredbg synthesises a single 'Static members' child under the null reference; sharpdbg expands to nothing. Neither is a value error - the exception has no inner exception either way - but the node counts differ, so a client walking the tree sees different shapes. Glob matches both InnerException and _innerException.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[3:_innerException].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bbfbae0c841d74e9": {
+      "left": "'{System.InvalidOperationException}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].value",
+      "right": "'System.InvalidOperationException: boom from node 1\\r\\n   at Graphs.Program.Boom(Int32 id) in F:/ru/myprojects/Aug/hexdbgProject/difftest/corpus/Graphs/Program.cs:line 55\\r\\n   at Graphs.Program.Main() in F:/ru/myprojects/Aug/hexdbgProject/difftest/corpus/Graphs/Program.cs:line 38'",
+      "verdict": "gap"
+    },
+    "ce9cafad5af1c7c3": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "Expansion of a null InnerException (and its _innerException backing field). netcoredbg synthesises a single 'Static members' child under the null reference; sharpdbg expands to nothing. Neither is a value error - the exception has no inner exception either way - but the node counts differ, so a client walking the tree sees different shapes. Glob matches both InnerException and _innerException.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[19:InnerException].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d35dee9edb5f503b": {
+      "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[2:Next].children[4:Peers].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "d7e3ee239cf9c749": {
+      "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:head].children[2:Next].children[4:Peers].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    }
+  },
   "rules": [
     {
+      "note": "Raw native stack-trace bytes inside Exception. Not a debugger contract, and the values differ per run and per runtime, so this can only be judged by path.",
       "pattern": "*.children[*:_stackTrace]*",
-      "verdict": "expected",
-      "note": "Raw native stack-trace bytes inside Exception. Not a debugger contract, and the values differ per run and per runtime, so this can only be judged by path."
+      "verdict": "expected"
     },
     {
+      "note": "Native instruction pointer captured for Watson reporting; differs per run.",
       "pattern": "*.children[*:_ipForWatsonBuckets]*",
-      "verdict": "expected",
-      "note": "Native instruction pointer captured for Watson reporting; differs per run."
+      "verdict": "expected"
     },
     {
+      "note": "MethodBase reflection internals (m_handle, m_reflectedTypeCache). Runtime handles, not values any engine is obliged to reproduce.",
       "pattern": "*.children[*:TargetSite]*",
-      "verdict": "expected",
-      "note": "MethodBase reflection internals (m_handle, m_reflectedTypeCache). Runtime handles, not values any engine is obliged to reproduce."
+      "verdict": "expected"
     },
     {
+      "note": "Exception's static fields were renamed between .NET 9 and .NET 10 (_COMPlusExceptionCode -> EXCEPTION_COMPLUS). A real runtime difference, correctly reported by both arms.",
       "pattern": "*.children[*:Static members]*",
-      "verdict": "expected",
-      "note": "Exception's static fields were renamed between .NET 9 and .NET 10 (_COMPlusExceptionCode -> EXCEPTION_COMPLUS). A real runtime difference, correctly reported by both arms."
+      "verdict": "expected"
     },
     {
+      "note": "Backing field of Exception.TargetSite - the same MethodBase reflection internals (m_handle, m_reflectedTypeCache), reached under its private name.",
       "pattern": "*.children[*:_exceptionMethod]*",
-      "verdict": "expected",
-      "note": "Backing field of Exception.TargetSite - the same MethodBase reflection internals (m_handle, m_reflectedTypeCache), reached under its private name."
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
     }
-  ],
-  "entries": {}
+  ]
 }

@@ -27,6 +27,10 @@
     {
       "adapter": "netcoredbg",
       "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
     }
   ]
 }

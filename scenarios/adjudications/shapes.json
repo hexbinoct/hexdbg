@@ -1,10 +1,69 @@
 {
+  "entries": {
+    "342bd16a1991a828": {
+      "left": "'{Shapes.Money}'",
+      "note": "ROADMAP 4C, measured. evaluate() on a DebuggerDisplay-annotated type: netcoredbg returns '{Shapes.Money}', sharpdbg returns '12.5 USD' from [DebuggerDisplay(\"{Amount} {Currency,nq}\")]. On a record, netcoredbg returns '{Shapes.Person}' where sharpdbg returns the synthesised ToString. Same cause as the .value divergences on these locals; recorded separately because a watch expression is the surface an agent actually reads.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.money.result",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
+    "49abc545f6140495": {
+      "left": "2 members; only here: Count, Hidden",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:bag].children",
+      "right": "2 members; only here: Raw View, Total",
+      "verdict": "gap"
+    },
+    "80b7a2bdfde271a7": {
+      "left": "'{Shapes.Money}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:money].value",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
+    "c7fe31069e3cd955": {
+      "left": "'{Shapes.Person}'",
+      "note": "ROADMAP 4C, measured. evaluate() on a DebuggerDisplay-annotated type: netcoredbg returns '{Shapes.Money}', sharpdbg returns '12.5 USD' from [DebuggerDisplay(\"{Amount} {Currency,nq}\")]. On a record, netcoredbg returns '{Shapes.Person}' where sharpdbg returns the synthesised ToString. Same cause as the .value divergences on these locals; recorded separately because a watch expression is the surface an agent actually reads.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.person.result",
+      "right": "'Person { First = Ada, Last = Lovelace, Age = 36, Full = Ada Lovelace }'",
+      "verdict": "gap"
+    },
+    "d1f2bdb5ac0e20ff": {
+      "left": "'{Shapes.Person}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:person].value",
+      "right": "'Person { First = Ada, Last = Lovelace, Age = 36, Full = Ada Lovelace }'",
+      "verdict": "gap"
+    }
+  },
   "rules": [
     {
+      "note": "A record's compiler-synthesised EqualityContract is a System.Type, and Type's internals differ between .NET 9 and .NET 10 (IsInterface -> IsActualInterface, member counts, m_handle). Both arms report their runtime faithfully.",
       "pattern": "*.children[*:EqualityContract]*",
-      "verdict": "expected",
-      "note": "A record's compiler-synthesised EqualityContract is a System.Type, and Type's internals differ between .NET 9 and .NET 10 (IsInterface -> IsActualInterface, member counts, m_handle). Both arms report their runtime faithfully."
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
     }
-  ],
-  "entries": {}
+  ]
 }

@@ -1,10 +1,365 @@
 {
+  "entries": {
+    "0e191558563e6cb9": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.collected.Count.result",
+      "right": "\"error: The name 'collected' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "0eae9fb23b417896": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.after.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "14186fd6e8346a6b": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.after.result",
+      "right": "\"error: The name 'after' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "1a13f4c431d4ddbd": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.collected.Count.result",
+      "right": "\"error: The name 'collected' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "28365c1b0b07b902": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.running.result",
+      "right": "\"error: The name 'running' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "2a61b8ab619b7ac2": {
+      "left": "\"error: The name 'before' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.before.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2cad4854226f7d65": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.label.result",
+      "right": "\"error: The name 'label' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "3b9e548b3b31ca17": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.after.result",
+      "right": "\"error: The name 'after' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "47cd0094b3343a7e": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4867e9983f7f03a0": {
+      "left": "\"error: The name 'label' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.label.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4b7d49c2f6ef2fd1": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.collected.Count.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4cadf540a054c911": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.before.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4f53313bf7a73b8a": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.after.result",
+      "right": "\"error: The name 'after' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "51b5132c3af4b0c7": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.collected.Count.result",
+      "right": "\"error: The name 'collected' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "55388fba3e7869f7": {
+      "left": "4 members; upto, running, i, label",
+      "note": "sharpdbg lists explicit interface implementations as LOCALS. Inside an iterator's MoveNext, netcoredbg reports 4 locals (upto, running, i, label); sharpdbg reports 6, adding System.Collections.Generic.IEnumerator<System.Int32>.Current and System.Collections.IEnumerator.Current. Those are properties of the compiler-generated state machine, not locals of the method the user wrote, so netcoredbg's set looks right here and this is a sharpdbg-side gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables",
+      "right": "6 members; only here: System.Collections.Generic.IEnumerator<System.Int32>.Current, System.Collections.IEnumerator.Current",
+      "verdict": "gap"
+    },
+    "561e4fed983b728a": {
+      "left": "\"error: The name 'collected.Count' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.collected.Count.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5cf94e2860631242": {
+      "left": "4 members; upto, running, i, label",
+      "note": "sharpdbg lists explicit interface implementations as LOCALS. Inside an iterator's MoveNext, netcoredbg reports 4 locals (upto, running, i, label); sharpdbg reports 6, adding System.Collections.Generic.IEnumerator<System.Int32>.Current and System.Collections.IEnumerator.Current. Those are properties of the compiler-generated state machine, not locals of the method the user wrote, so netcoredbg's set looks right here and this is a sharpdbg-side gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables",
+      "right": "6 members; only here: System.Collections.Generic.IEnumerator<System.Int32>.Current, System.Collections.IEnumerator.Current",
+      "verdict": "gap"
+    },
+    "5dcc0c166bce8c1e": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.after.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6c03e212ddd00cea": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.i.result",
+      "right": "\"error: The name 'i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "6da9222d54cb954e": {
+      "left": "\"error: The name 'collected.Count' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.collected.Count.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6ecbd06b436186dc": {
+      "left": "\"error: The name 'after' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.after.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6fde4dd8ac6e9958": {
+      "left": "5 items",
+      "note": "Async/iterator stack composition: at the same stop netcoredbg returns 5 frames and sharpdbg returns 8. sharpdbg surfaces more of the state-machine machinery (ROADMAP 3 notes it ships async synthetic frames); netcoredbg shows fewer. Unlike the graphs case neither list is obviously wrong - what a debugger should show for an await chain is a design decision - so this is recorded as an open question for our engine, not as a defect on either side.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].frames",
+      "right": "8 items",
+      "verdict": "gap"
+    },
+    "71f60f80a628ef93": {
+      "left": "\"error: The name 'running' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.running.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "750f7e7f82e078d5": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[2:collected].children",
+      "right": "4 members; only here: Raw View, [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "93c0dea703a378ed": {
+      "left": "\"error: The name 'after' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.after.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "942991577ae8afc6": {
+      "left": "\"error: The name 'collected.Count' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.collected.Count.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9fb979dd9c995a2d": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.before.result",
+      "right": "\"error: The name 'before' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "b15fe4f67c5d05e4": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.before.result",
+      "right": "\"error: The name 'before' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "b2f2d014a38d50c8": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.running.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b6c83f08c4dea40e": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.before.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "bcbd695f998c401e": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.after.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "be1e50fffda0c14d": {
+      "left": "\"error: The name 'before' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.before.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c92937ae75d3858c": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.collected.Count.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "c9b6d5105d026d36": {
+      "left": "\"error: The name 'after' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.after.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e222ab72f7e5a13d": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[2:collected].value",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "e64ce6b40d1dc798": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.before.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "e836c68db3abc9a0": {
+      "left": "\"error: The name 'before' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.before.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e901013b081d1fc0": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.before.result",
+      "right": "\"error: The name 'before' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "ee730b73dd344605": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.label.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "eec4bfd8352bab2f": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f37427408cf0d235": {
+      "left": "4 members; upto, running, i, label",
+      "note": "sharpdbg lists explicit interface implementations as LOCALS. Inside an iterator's MoveNext, netcoredbg reports 4 locals (upto, running, i, label); sharpdbg reports 6, adding System.Collections.Generic.IEnumerator<System.Int32>.Current and System.Collections.IEnumerator.Current. Those are properties of the compiler-generated state machine, not locals of the method the user wrote, so netcoredbg's set looks right here and this is a sharpdbg-side gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables",
+      "right": "6 members; only here: System.Collections.Generic.IEnumerator<System.Int32>.Current, System.Collections.IEnumerator.Current",
+      "verdict": "gap"
+    },
+    "f91c814c5fb9f623": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.collected.Count.success",
+      "right": "True",
+      "verdict": "gap"
+    }
+  },
   "rules": [
     {
+      "note": "netcoredbg func-evaluates the List<T>.Item indexer during variable expansion with no index argument, so the getter throws TargetParameterCountException ('Parameter count mismatch'). Whether that func-eval runs at all depends on thread state after `await Task.Yield()`, so the two arms disagree by timing, roughly 1 run in 8. Quarantined as flaky rather than expected: the divergence is timing noise, but the underlying behaviour is a real netcoredbg limitation and our engine should not copy it. ROADMAP 6.4 anticipates this ('debugger tests are racy by nature').",
       "pattern": "*.children[*:Item]*",
-      "verdict": "flaky",
-      "note": "netcoredbg func-evaluates the List<T>.Item indexer during variable expansion with no index argument, so the getter throws TargetParameterCountException ('Parameter count mismatch'). Whether that func-eval runs at all depends on thread state after `await Task.Yield()`, so the two arms disagree by timing, roughly 1 run in 8. Quarantined as flaky rather than expected: the divergence is timing noise, but the underlying behaviour is a real netcoredbg limitation and our engine should not copy it. ROADMAP 6.4 anticipates this ('debugger tests are racy by nature')."
+      "verdict": "flaky"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
     }
-  ],
-  "entries": {}
+  ]
 }
