@@ -15,7 +15,7 @@ normalises, diffs and routes every divergence to triage. Six scenarios, three ar
 ```
 cd difftest
 python -m difftest.run scenarios/*.json     # the suite, three arms
-python tests/test_diffing.py                # 34 negative controls on the differ itself
+python tests/test_diffing.py                # 39 negative controls on the differ itself
 ```
 
 `python tools/get_sharpdbg.py` (repo root) clones and builds the second oracle and pins
@@ -34,7 +34,7 @@ python tools/port_netcoredbg.py --list        # what is portable, and how big
 python -m difftest.run scenarios/ported/*.json
 ```
 
-`§6.3's premise was wrong` and ROADMAP §6.8 records the correction: 86 directories not 95,
+**§6.3's premise was wrong** and ROADMAP §6.8 records the correction: 86 directories not 95,
 and 30 of them are *already DAP*, so the MI→DAP translation it budgeted for was mostly done
 upstream. Do not re-derive that.
 
