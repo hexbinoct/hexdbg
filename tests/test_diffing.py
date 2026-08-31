@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from difftest import capture, diffing, normalize  # noqa: E402
+from difftest import capture, dapclient, diffing, normalize  # noqa: E402
 
 # A trimmed but realistic capture, shaped exactly like what netcoredbg actually returns.
 CAPTURE = {
@@ -41,6 +41,73 @@ CAPTURE = {
         }
     ],
 }
+
+
+# --- a scripted DAP peer, so the stop loop can be driven without a debugger ---------
+
+FRAME = {"id": 1, "name": "Ns.Program.Main()", "line": 10, "column": 5,
+         "source": {"name": "Program.cs"}}
+
+
+class _FakeClient:
+    """Answers exactly the requests run_scenario makes, from a script of stop stacks."""
+
+    def __init__(self, stacks):
+        self._stacks = list(stacks)
+        self._pending = []
+
+    def request(self, command, arguments=None, timeout=30, required=True):
+        if command == "setBreakpoints":
+            return {"body": {"breakpoints": [{"verified": True, "line": 10}]}}
+        if command == "stackTrace":
+            return {"body": {"stackFrames": self._pending}}
+        return {"body": {"scopes": []}}
+
+    def request_async(self, command, arguments=None):
+        return object()
+
+    def await_response(self, q, command, timeout=30):
+        return {"body": {}}
+
+    def wait_event(self, name, timeout=30):
+        if name == "stopped":
+            if not self._stacks:
+                raise dapclient.DapTimeout("the script ran out of stops")
+            self._pending = self._stacks.pop(0)
+            return {"body": {"threadId": 1, "reason": "breakpoint"}}
+        return {"body": {}}
+
+    def body(self, response):
+        return response.get("body", {})
+
+    def close(self):
+        pass
+
+
+class _FakeAdapter:
+    name = "fake"
+
+    def argv(self):
+        return []
+
+    def initialize_args(self):
+        return {}
+
+    def launch_args(self, program, cwd, scenario):
+        return {}
+
+
+def _run_fake_scenario(stacks):
+    """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack."""
+    scenario = {"name": "fake", "source": "Program.cs",
+                "breakpoints": [{"line": 10, "marker": "BREAK1"}],
+                "stops": sum(1 for stack in stacks if stack)}
+    real = capture.DapClient
+    capture.DapClient = lambda argv, cwd=None, log=None: _FakeClient(stacks)
+    try:
+        return capture.run_scenario(_FakeAdapter(), scenario, "prog.dll", ".")
+    finally:
+        capture.DapClient = real
 
 
 def clone(mutate):
@@ -268,6 +335,23 @@ def main() -> int:
                                    Store([{"pattern": "*.namedVariables",
                                            "verdict": "expected",
                                            "note": "any"}]))["judged"]) == 1)
+
+    # --- a `stopped` event with no stack must not become a stop.
+    #     sharpdbg intermittently announces one during nc-evaluate. Counted as a stop it
+    #     shifts every later stop by one, and because `stops` are diffed positionally a
+    #     single stray event then diverges at nearly every path below it - ~900 bogus
+    #     divergences from one cause, which is the cascade this harness already had to be
+    #     taught to avoid one level down. It must be skipped, counted, and not swallowed.
+    stray = _run_fake_scenario([[FRAME], [], [FRAME]])
+    ok &= check("a stopped event with no stack is not captured as a stop",
+                len(stray.data["stops"]) == 2)
+    ok &= check("and the stops after it are not shifted",
+                [s["marker"] for s in stray.data["stops"]] == ["BREAK1", "BREAK1"])
+    ok &= check("and it is recorded rather than swallowed",
+                stray.data["stops_without_stack"] == 1)
+    clean = _run_fake_scenario([[FRAME], [FRAME]])
+    ok &= check("a clean run records none",
+                clean.data["stops_without_stack"] == 0 and len(clean.data["stops"]) == 2)
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

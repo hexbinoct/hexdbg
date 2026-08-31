@@ -45,7 +45,7 @@ scenarios/              what to run and what to ask
 scenarios/adjudications/  recorded judgements: fingerprints and path rules
 scenarios/ported/       generated scenarios, with their own adjudications/
 tools/port_netcoredbg.py  the generator (ROADMAP 6.3)
-tests/                  negative controls for the differ itself
+tests/                  negative controls for the differ and the capture loop
 ```
 
 ## Corpus
@@ -157,8 +157,16 @@ value, a dropped variable, a wrong nested child, a wrong `evaluate` result and a
 stop count, and that normalisation removes volatile handles *without* erasing a real
 difference hiding behind them.
 
+It also covers the capture's stop loop, over a scripted DAP peer: a `stopped` event with no
+stack must not be captured as a stop, must not shift the stops after it, and must not be
+swallowed silently. That one was written after a stray event from sharpdbg made a whole
+scenario's comparison meaningless without changing its divergence count much — see
+Findings.
+
 The same discipline is already in this project's history: the S0 spike was unblocked by
-running a control experiment rather than reasoning about a fifth hypothesis.
+running a control experiment rather than reasoning about a fifth hypothesis, and the stray
+stop above was diagnosed by re-running the scenario under one arm with the whole DAP
+conversation kept, rather than by guessing at the differ.
 
 ## Adjudications
 
@@ -276,40 +284,115 @@ behaviour the arms agree on, or a recorded judgement.
   `Ns.Type.Method()`), `IntPtr`/`UIntPtr` vs `nint`/`nuint`, and the wording of the
   pending-breakpoint message.
 
-### The ported corpus (untriaged)
+### The ported corpus, triaged
 
-The six ported scenarios run clean on all three arms -- every declared stop hit, no
-capture errors -- and produce **1,375 divergences against sharpdbg** and 18 across the
-netcoredbg runtime axis. **None of it is triaged yet.** That is the honest state: the
-mechanism is finished and proven, the adjudication is a separate pass, and bulk-accepting
-1,375 divergences under one plausible note is precisely what the Adjudications section
-warns against. The main suite is unaffected -- `scenarios/*.json` stays green.
+All six ported scenarios are green: every divergence is matched to a recorded judgement and
+none is untriaged. **1,502 divergences, all adjudicated — 1,353 `gap` and 149 `expected`**,
+recorded as 1,082 fingerprinted entries and 20 rules, class by class, one cause and one
+note each.
 
-| scenario | vs netcoredbg/net9 | vs sharpdbg |
-|---|---:|---:|
-| `nc-evaluate` | 10 | 817 |
-| `nc-generic` | 0 | 178 |
-| `nc-evalarraysindexers` | 0 | 171 |
-| `nc-asynclambdaevaluate` | 8 | 136 |
-| `nc-sizeof` | 0 | 46 |
-| `nc-extensionmethods` | 0 | 27 |
+| scenario | vs netcoredbg/net9 | vs sharpdbg | verdicts (sharpdbg pair) |
+|---|---:|---:|---|
+| `nc-evaluate` | 10 | 926 | 852 gap, 74 expected |
+| `nc-generic` | 0 | 178 | 173 gap, 5 expected |
+| `nc-evalarraysindexers` | 0 | 171 | 169 gap, 2 expected |
+| `nc-asynclambdaevaluate` | 8 | 136 | 90 gap, 46 expected |
+| `nc-sizeof` | 0 | 46 | 44 gap, 2 expected |
+| `nc-extensionmethods` | 0 | 27 | 25 gap, 2 expected |
 
-Two things already visible in it, both corroborating findings the hand-written corpus
-produced from a single instance each:
+Almost every judgement is `gap` — a real difference where one arm is genuinely worse,
+recorded and *not* blessed. That is not a failure of triage; it is what a second
+implementation is for. The `expected` ones are three causes only: frame-name and
+pending-breakpoint wording, `IntPtr`/`nint` spelling, and the thread-pool frames .NET 9 has
+that .NET 10 does not.
 
-- **sharpdbg cannot index a multi-dimensional array from an expression.**
-  `multi_array2[0,0]` returns `101` under netcoredbg and *"error: CIL execution failed at
-  IL_0004 (call): TypeLoadException"* under sharpdbg -- the same failure the hand-written
-  `grid[1,2]` found, now reproduced on someone else's test at a dozen index combinations.
-- **netcoredbg cannot index a `Dictionary`, `List` or user-defined indexer with anything
-  but a plain int literal.** `dictis["four"]`, `dictsi[4]`, `lists[str[4]]`,
-  `dictmims[myStrings[4]]` and `listms[4.4]` all fail where sharpdbg answers. That widens
-  the 4B gap again, from "member access on a local" to "indexers".
+#### One stray event was corrupting nc-evaluate's comparison
 
-The runtime-axis divergences are all one cause: an async lambda's stop lands on a
-thread-pool thread whose stack includes runtime plumbing that moved between .NET 9 and
-.NET 10 (`TimerQueue.FireNextTimers` vs `PortableThreadPool.WorkerThread.WorkerThreadStart`).
-The debuggee's own frames are identical on both.
+nc-evaluate was reported here as 1,064 divergences against sharpdbg. It is 926, and the
+difference was not a judgement call.
+
+sharpdbg intermittently announces a stop with reason `breakpoint` and **an empty stack**,
+between BREAK2 and BREAK3, in roughly one run in eight. Counted as a stop it shifted every
+later stop by one position: BREAK4's locals were diffed against BREAK3's, and BREAK14 was
+never reached at all. The count barely moved, which is the trap — the divergences were
+about the misalignment rather than about the debuggers, and a bulk `--accept` over them
+would have blessed hundreds of comparisons between unrelated stops. This is the same
+cascade the differ had to be taught to avoid one level down, arriving one level up.
+
+`capture.py` now treats a `stopped` whose `stackTrace` comes back empty as what it is: not
+a stop, because there is no frame, no scope, no variable and no expression to record at it.
+It is skipped, and *counted*, in `stops_without_stack`. The count is part of the capture, so
+an arm that emits one still diverges from an arm that does not — exactly once, where it can
+be judged. It is judged: a `flaky` rule in `scenarios/ported/adjudications/nc-evaluate.json`,
+quarantined and explicitly not blessed, because our engine must not emit such an event and a
+client that trusted one would report a stop it cannot show a stack for. `tests/test_diffing.py`
+holds the negative controls — the stray is not captured, the stops after it are not shifted,
+and it is not swallowed.
+
+#### A claim in this file was wrong
+
+An earlier revision said netcoredbg "cannot index a `Dictionary`, `List` or user-defined
+indexer with anything but a plain int literal — `dictis["four"]`, `dictsi[4]`,
+`lists[str[4]]` … all fail where sharpdbg answers", and read that as widening the §4B
+evaluator gap to indexers. **sharpdbg does not answer them either.** Every one of those
+expressions is a deliberate negative test in netcoredbg's suite — the wrong key type for
+the collection — and both arms fail. What differs is *what they say*: sharpdbg says
+"Argument 1: cannot convert from 'string' to 'int'"; netcoredbg says `error: 0xADDR`. It is
+a diagnostic-quality finding, not an evaluator-gap one — and it is the largest single class
+in the ported corpus.
+
+#### What the triage found, against netcoredbg
+
+- **`error: 0xADDR` is netcoredbg's most common failure message.** 207 divergent paths where
+  both arms fail and netcoredbg's entire explanation is a bare HRESULT, while sharpdbg names
+  the cause. Under ROADMAP §5 this is worse than a wrong answer: an agent given
+  `error: 0xADDR` cannot tell a syntax error from a type error from an unsupported feature,
+  and has nothing to act on.
+- **A `?.` that short-circuits is not checked any further.**
+  `methodCallTest2Null?.member.Calc2()` returns `null`, typed `MethodCallTest2` — and
+  `MethodCallTest2` has no member called `member` at all. sharpdbg correctly answers that it
+  does not exist. An agent that has misremembered a field name is told the answer is null
+  rather than that it asked the wrong question, and null is a plausible-looking answer it
+  will act on.
+- **An expression that throws is reported as a successful evaluation.** `simpleInt[11]`
+  answers `success: true` with result `{System.IndexOutOfRangeException}`. 52 paths, covering
+  `IndexOutOfRange`, `KeyNotFound`, `ArgumentOutOfRange` and `NullReference` through array,
+  `List`, `Dictionary` and `SortedList` indexers. sharpdbg reports an error, over its own
+  wrong transport. Neither contract is usable: our engine must answer `success: false`,
+  naming the exception type and its message.
+- **Three type errors on expressions whose values are right.** `sizeof(T)` is typed `uint`
+  where C# says `int`, on all 24 primitives the ported test asks about; `1u + 1` is typed
+  `long` where the int constant converts to `uint`; and a null-conditional expression is not
+  lifted to `Nullable<T>` — `child?.i_child` is typed `int`, and `sinull?[0]` is typed as the
+  *receiver's* type. Both arms agree on every value. Diffing `type` and not just `result` is
+  what caught all of it.
+- Generic method invocation: `ttt.test3<char>('a',"string",'a')` and the static form fail
+  with `error: 0xADDR` where sharpdbg answers `97 'a'`.
+
+#### What the triage found, against sharpdbg
+
+- **A failed `evaluate` is still reported as `success: true`** with the error text in
+  `result`: 189 divergent paths, against 36 instances in the hand-written suite. It is the
+  default path, not an edge case.
+- **Multi-dimensional array indexing does not work at all**, constant and computed index
+  alike, failing with `TypeLoadException` out of its IL interpreter. The hand-written suite
+  found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature.
+- **Type parameters are not substituted when resolving a generic call.** `test1(5)` on a
+  `TestGeneric<int,string>` fails with "Argument 1: cannot convert from 'int' to 'T'" — it is
+  matching the argument against the open type parameter. The mirror of netcoredbg's generic
+  gap, at a different boundary.
+- **A method call on a string literal fails**: `"string".ToString()` gives "Value 'String' is
+  not a primitive CIL value".
+- **Captured locals are shown as the closure, not as the user's variables.** Inside a lambda,
+  netcoredbg lists `mainVar` and `localVar`; sharpdbg lists `CS$<>8__locals0`, the
+  compiler-generated display class. In the other direction sharpdbg lists `scope_i`, an
+  enclosing-scope variable that is in scope at the stop and that netcoredbg omits — so neither
+  locals set is the right one.
+- **The top frame of an async method is named after the user's method**
+  (`Program.FuncAsync(int arg_i)`) rather than the state machine
+  (`Program.<FuncAsync>d__6.MoveNext()`), which is right — and it is recorded as an *entry*
+  precisely so the broad `*.frames[*].name` rule cannot bless a substantive difference as a
+  naming convention. Entries win over rules in `triage()`; that is what makes it possible.
 
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
@@ -354,8 +437,9 @@ The debuggee's own frames are identical on both.
   adjudicate one: where the arms disagree there is no majority, only two opinions and a
   judgement call recorded in a file. Several `gap` notes say which arm looks right and
   why; none of them is proof.
-- 197 divergences are recorded as `gap` — real differences, deliberately not blessed. A
-  green run means every divergence has been *looked at*, not that the debuggers agree.
+- 197 divergences in the hand-written suite and 1,353 in the ported one are recorded as
+  `gap` — real differences, deliberately not blessed. A green run means every divergence
+  has been *looked at*, not that the debuggers agree.
 - **Nothing here asserts an independently correct value.** Every judgement is relative:
   the arms agree, or a recorded adjudication says which is right. That structurally cannot
   catch both debuggers being wrong the same way — and the ported suite makes the
@@ -374,6 +458,6 @@ The debuggee's own frames are identical on both.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is
   observed at the boundary rather than exhaustively.
 - The end-to-end path (capture → normalise → diff → triage → exit code) is proven on real
-  captures, but only the differ itself has automated negative controls; there is no test
-  that injects a divergence through a live adapter.
+  captures. The differ and the capture's stop loop have automated negative controls; there
+  is still no test that injects a divergence through a live adapter.
 - No CI matrix yet (§6.4).

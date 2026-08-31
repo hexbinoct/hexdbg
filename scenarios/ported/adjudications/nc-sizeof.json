@@ -1,0 +1,368 @@
+{
+  "entries": {
+    "05c24d9e94fa5f17": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int32).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "0a8a48185a5cd990": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(float).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "0a92e596bbeea31f": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc).result",
+      "right": "\"error: 'tc' is a variable but is used like a type\"",
+      "verdict": "gap"
+    },
+    "0c464c4cef6bb26c": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(abcd).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "0d4c861ce753f932": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(decimal).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "0fd28cd05d3b4c26": {
+      "left": "\"error: 'a' is a variable but is used like a type\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(a).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "200a27cf0df9ac66": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt32).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "2ce89e37933b72fc": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(double).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "37d131bac6f1865d": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc.a).result",
+      "right": "\"error: 'tc' is a variable but is used like a type\"",
+      "verdict": "gap"
+    },
+    "3b195f6f87be12c2": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(abcd).result",
+      "right": "\"error: The type or namespace name 'abcd' could not be found (are you missing a using directive or an assembly reference?)\"",
+      "verdict": "gap"
+    },
+    "4300e904b14e7ec0": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4456fe4360b544d2": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt64).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "45e265b60eca7ce9": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(Program).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "475e484257bd7717": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.SByte).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "51169fbfa0bfa12d": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(long).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "5266230f9ef0980a": {
+      "left": "\"error: 'tc' is a variable but is used like a type\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "55f5a4ee3494646a": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(int).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "6507236c50bc084f": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int16).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "752fc9a49bf9af03": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(str1).result",
+      "right": "\"error: 'str1' is a variable but is used like a type\"",
+      "verdict": "gap"
+    },
+    "77c9e9953c681eff": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(a).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "77e7ccf4ddd7379c": {
+      "left": "\"error: The type or namespace name 'abcd' couldn't be found\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(abcd).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "894f640c1b91d6ba": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(sbyte).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "8d632e5db646ff97": {
+      "left": "\"error: 'str1' is a variable but is used like a type\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(str1).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "91208548a1db32cc": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(Program).result",
+      "right": "\"error: CIL opcode 'sizeof' at IL_0000 is not supported yet\"",
+      "verdict": "gap"
+    },
+    "932d883351070bdb": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(uint).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "a8f08c952f926998": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(str1).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "afb370dd0bfb2186": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Decimal).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "b0c9b832b4f49580": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc.a).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b6108317981c6f58": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(Program).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "bc20c8151ef64f52": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Byte).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "bc3c7f30dc81625e": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Single).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "bf24820e4d8b5321": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Boolean).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "bf7ac66215122274": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Char).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "c9d8ed90584aa3f0": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(char).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "d2c1202fa778ccfd": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(ulong).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "ddf6333b5f29e32d": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt16).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "e4d9abdc52d83326": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int64).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "e8b0f71db9540804": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(byte).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "e9beaf44e12ccf52": {
+      "left": "\"error: 'tc.a' is a variable but is used like a type\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc.a).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f1480f3e87da83e8": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(bool).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "f5ae2d8e8326beef": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(a).result",
+      "right": "\"error: 'a' is a variable but is used like a type\"",
+      "verdict": "gap"
+    },
+    "fe5af86b64ba9d24": {
+      "left": "'uint'",
+      "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Double).type",
+      "right": "'int'",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    }
+  ]
+}

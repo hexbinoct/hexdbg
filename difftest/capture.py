@@ -18,6 +18,10 @@ from .dapclient import DapClient, DapError
 MAX_CHILDREN = 50
 DEFAULT_DEPTH = 3
 
+# A debugger that keeps announcing stops it cannot produce a stack for is broken, not
+# noisy; stop waiting rather than spin.
+MAX_STOPS_WITHOUT_STACK = 5
+
 
 class Capture:
     def __init__(self, scenario: str, adapter: str, target: str):
@@ -26,6 +30,7 @@ class Capture:
             "adapter": adapter,
             "target": target,
             "stops": [],
+            "stops_without_stack": 0,
             "errors": [],
         }
 
@@ -128,11 +133,35 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         # stops to capture is its own knob. Each hit is captured separately, which is what
         # makes state carried across iterations diffable.
         expected_stops = scenario.get("stops", len(scenario["breakpoints"]))
-        for _ in range(expected_stops):
+        captured = 0
+        while captured < expected_stops:
             stopped = client.wait_event("stopped", timeout=60)
-            capture.data["stops"].append(_capture_stop(client, stopped, scenario))
-            client.request("continue", {"threadId": stopped.get("body", {}).get("threadId", 1)},
-                           required=False)
+            record = _capture_stop(client, stopped, scenario)
+            thread_id = stopped.get("body", {}).get("threadId", 1)
+
+            if not record["frames"]:
+                # A `stopped` whose stackTrace comes back empty is not a stop: there is no
+                # frame, so no scope, no variable and no expression can be captured at it.
+                # Counting it as one shifts every later stop by one position, and since
+                # `stops` are diffed positionally that turns a single stray event into a
+                # divergence at nearly every path below it -- the same cascade the differ
+                # already had to be taught to avoid one level down (see _diff_named_list).
+                # sharpdbg emits one intermittently during nc-evaluate, which is what made
+                # this visible. So skip it and record that it happened: the count is part
+                # of the capture, so an arm that emits one still diverges from an arm that
+                # does not -- exactly once, where it can be judged.
+                capture.data["stops_without_stack"] += 1
+                if capture.data["stops_without_stack"] > MAX_STOPS_WITHOUT_STACK:
+                    raise RuntimeError(
+                        f"{capture.data['stops_without_stack']} stopped events with no stack; "
+                        "giving up rather than looping"
+                    )
+                client.request("continue", {"threadId": thread_id}, required=False)
+                continue
+
+            capture.data["stops"].append(record)
+            captured += 1
+            client.request("continue", {"threadId": thread_id}, required=False)
 
         try:
             client.wait_event("terminated", timeout=30)
