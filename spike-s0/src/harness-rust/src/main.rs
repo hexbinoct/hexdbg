@@ -42,13 +42,36 @@ fn main() -> std::process::ExitCode {
 
 fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+
+    // `--attach <pid>` debugs a process this harness did NOT start. Everything downstream
+    // is unchanged -- the spawn path has always attached by pid through
+    // DebugActiveProcess -- so the only question it answers is whether the platform lets
+    // us do it to a stranger. On macOS that is the open half of ROADMAP 6.5: managed
+    // debugging goes through $TMPDIR/clr-debug-pipe-<pid>-*, which is same-user file
+    // permissions rather than task_for_pid, so this is expected to work with no
+    // entitlement -- and expected is not measured.
+    let attach_pid: Option<u32> = match args.first().map(String::as_str) {
+        Some("--attach") => match args.get(1).map(|p| p.parse()) {
+            Some(Ok(pid)) => Some(pid),
+            _ => {
+                eprintln!("usage: harness-rust --attach <pid> [max_depth]");
+                return Ok(std::process::ExitCode::from(2));
+            }
+        },
+        _ => None,
+    };
+
     let debuggee = args.first().cloned().unwrap_or_else(default_debuggee_path);
     let depth = args.get(1).cloned().unwrap_or_else(|| "9".into());
     let iterations = args.get(2).cloned().unwrap_or_else(|| "25".into());
     let delay_ms = args.get(3).cloned().unwrap_or_else(|| "3000".into());
-    let max_depth: i32 = args.get(4).map_or(Ok(64), |s| s.parse())?;
+    let max_depth: i32 = if attach_pid.is_some() {
+        args.get(2).map_or(Ok(64), |s| s.parse())?
+    } else {
+        args.get(4).map_or(Ok(64), |s| s.parse())?
+    };
 
-    if !std::path::Path::new(&debuggee).is_file() {
+    if attach_pid.is_none() && !std::path::Path::new(&debuggee).is_file() {
         eprintln!("debuggee not found: {debuggee}");
         return Ok(std::process::ExitCode::from(2));
     }
@@ -66,22 +89,43 @@ fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         std::env::consts::ARCH
     );
     println!("dbgshim   : {}", shim_path.display());
-    println!("debuggee  : {debuggee} depth={depth} iterations={iterations} delay={delay_ms}ms");
+    if let Some(pid) = attach_pid {
+        println!("attaching : running pid {pid} (not started by this harness)");
+    } else {
+        println!("debuggee  : {debuggee} depth={depth} iterations={iterations} delay={delay_ms}ms");
+    }
     println!("max depth : {max_depth}");
     println!();
 
     let shim = shim::DbgShim::load(&shim_path)?;
 
-    let mut child = Command::new(&debuggee)
-        .args([&depth, &iterations, &delay_ms])
-        .stdout(Stdio::inherit())
-        .spawn()?;
-    let pid = child.id();
-    println!("started pid {pid}");
+    // Only the spawn path owns a child to clean up. Killing a process we merely attached
+    // to would be the wrong thing on every axis: it is not ours, and a debugger that
+    // takes its target down on the way out is a bug, not a tidy-up.
+    let mut child = match attach_pid {
+        Some(_) => None,
+        None => Some(
+            Command::new(&debuggee)
+                .args([&depth, &iterations, &delay_ms])
+                .stdout(Stdio::inherit())
+                .spawn()?,
+        ),
+    };
+    let pid = match (&child, attach_pid) {
+        (Some(c), _) => {
+            let pid = c.id();
+            println!("started pid {pid}");
+            pid
+        }
+        (None, Some(pid)) => pid,
+        (None, None) => unreachable!("no child and no --attach pid"),
+    };
 
     let Some(coreclr) = proc::wait_for_coreclr(pid, Duration::from_secs(20)) else {
         eprintln!("coreclr never loaded in the debuggee");
-        let _ = child.kill();
+        if let Some(c) = child.as_mut() {
+            let _ = c.kill();
+        }
         return Ok(std::process::ExitCode::from(3));
     };
     println!("coreclr   : {coreclr}");
@@ -157,9 +201,13 @@ fn run() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
 
     if timed_out {
         eprintln!("timed out");
-        let _ = child.kill();
+        if let Some(c) = child.as_mut() {
+            let _ = c.kill();
+        }
     }
-    let _ = child.wait();
+    if let Some(c) = child.as_mut() {
+        let _ = c.wait();
+    }
 
     let samples = session.samples.lock().unwrap();
     let exit = report(&samples, timed_out);
