@@ -26,9 +26,13 @@ workaround for. Independent publishing never required the *index* to be unversio
 
 ## Conventions
 
-- **One folder per project.** Each gets `git init` of its own, and a line in the root
-  `.gitignore` so the two repos never overlap.
-- The root repo holds the index, the decision records and `tools/` — nothing else.
+- **One folder per project, one repo for all of them.** Until 2026-08-31 each folder was
+  its own `git init`, ignored from the root, so that any one of them could be published
+  and licensed on its own. That independence cost three remotes to maintain and bought
+  nothing, so they were merged in with their histories rather than squashed. The old
+  commits are still reachable — `git log` shows all thirty — but they recorded their paths
+  at the *old* repo root, so `git log -- spike-s0` does not find them; `git log --all` or
+  a plain `git log` does.
 - New project folders get a one-line entry in the table above when created.
 - Downloaded or fetched material (`refs/`, `tools/netcoredbg/`) is ignored; the script
   that restores it is tracked instead.
