@@ -1,0 +1,151 @@
+# ROADMAP §6.4 — the Phase 0 CI matrix.
+#
+# What this does and does not cover, stated up front because a matrix that quietly omits a
+# row is worse than one that admits it:
+#
+#   * Platforms: win-x64, linux-x64, linux-arm64, osx-arm64 — all four ROADMAP §0 targets.
+#     Both oracles run on every one; §6.9 established that the suite and its adjudications
+#     are portable, which is what makes this matrix meaningful rather than four separate
+#     test suites that happen to share a name.
+#   * Runtimes: net10.0 and net9.0, the two the corpus multi-targets. §6.4 asks for
+#     .NET 8 as well; the corpus does not target it, so adding the row here would only
+#     produce a build error. That is a corpus change (`corpus/Directory.Build.props`),
+#     deliberately not smuggled in as a CI change.
+#   * Flakes are handled by adjudication, not by retry. A `flaky` verdict is a recorded
+#     judgement about a known race; re-running until green is how a real regression gets
+#     mistaken for one. If a scenario is red here, read it.
+#
+# Not yet covered, also from §6.4: sanitizers (no native code of ours has landed) and
+# fuzzing the DAP front end (there is no front end of ours to fuzz).
+
+name: difftest
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  controls:
+    # The differ's own negative controls. No debugger, no SDK, seconds to run — so it fails
+    # fast and separately from anything that needs a runtime, and a broken differ never
+    # gets to report a green suite.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: negative controls
+        working-directory: difftest
+        run: python tests/test_diffing.py
+
+  suite:
+    needs: controls
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest,  target: win-x64 }
+          - { os: ubuntu-latest,   target: linux-x64 }
+          - { os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { os: macos-latest,    target: osx-arm64 }
+    runs-on: ${{ matrix.os }}
+    name: suite (${{ matrix.target }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # The SDK builds the corpus for both target frameworks; the .NET 9 *runtime* is what
+      # actually runs the net9.0 arm, and without it that arm reports unavailable rather
+      # than failing — a thinner matrix that still looks green.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: restore netcoredbg (first oracle)
+        run: python tools/get_netcoredbg.py
+
+      - name: build sharpdbg (second oracle)
+        run: python tools/get_sharpdbg.py
+
+      - name: record oracle versions
+        run: |
+          python -c "import pathlib;p=pathlib.Path('refs/sharpdbg-version.txt');print('sharpdbg:',p.read_text().strip() if p.is_file() else 'unknown')"
+
+      - name: suite
+        working-directory: difftest
+        run: python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures
+
+      # The captures are the input to the cross-platform axis below. They are the
+      # normalised comparable form, so they are small and diffable, and each carries a
+      # _meta.json saying which platform produced it.
+      - name: upload captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-${{ matrix.target }}
+          path: difftest/captures
+          if-no-files-found: warn
+
+  crossplatform:
+    # The axis running the suite on four platforms does NOT give you. Each row above proves
+    # its two oracles agree with each other *there*; none of them can see netcoredbg
+    # answering differently on macOS than on Linux, because both arms would have moved
+    # together and still agreed. This compares each arm against ITSELF across platforms.
+    #
+    # Offline: the captures already exist, so nothing is re-run. linux-x64 is the reference
+    # only because something has to be; the comparison is symmetric.
+    needs: suite
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: captures-*
+          path: captures
+      - name: what came back
+        run: ls -R captures | head -40
+      - name: compare each platform against linux-x64
+        working-directory: difftest
+        run: |
+          set -e
+          status=0
+          for target in win-x64 linux-arm64 osx-arm64; do
+            dir="../captures/captures-$target"
+            [ -d "$dir" ] || { echo "no captures for $target; skipping"; continue; }
+            echo "::group::linux-x64 vs $target"
+            python -m difftest.crossdiff ../captures/captures-linux-x64 "$dir" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  spike:
+    # The S0 Rust arm is the only native code in the repo. It is not a benchmark here --
+    # a shared CI runner cannot produce a number worth quoting (ROADMAP §10.7) -- this
+    # only asks whether the hand-built COM layer still compiles for each target's ABI.
+    needs: controls
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: build
+        run: cargo build --release --manifest-path spike-s0/src/harness-rust/Cargo.toml
+      - name: clippy
+        run: cargo clippy --release --manifest-path spike-s0/src/harness-rust/Cargo.toml -- -D warnings

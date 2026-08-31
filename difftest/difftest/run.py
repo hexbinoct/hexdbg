@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import adapters, diffing, normalize
@@ -77,6 +79,136 @@ def resolve_breakpoints(scenario: dict, project: Path) -> None:
         breakpoint["line"] = markers[name]
 
 
+PLATFORM = f"{sys.platform}-{platform.machine()}"
+
+
+def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline",
+                right_name: str = "here") -> int:
+    """Print one pairing's triage and apply any --accept, returning its exit code.
+
+    Shared by both axes -- arm-vs-arm and platform-vs-platform -- so that a divergence is
+    reported, accepted and counted the same way whichever question produced it.
+    """
+    divergences = result["judged"] + result["untriaged"]
+    by_verdict: dict[str, int] = {}
+    for item in result["judged"]:
+        by_verdict[item["verdict"]] = by_verdict.get(item["verdict"], 0) + 1
+    judged_summary = ", ".join(f"{v}={n}" for v, n in sorted(by_verdict.items())) or "none"
+    print(f"divergences: {len(divergences)}  judged: {len(result['judged'])} "
+          f"({judged_summary})  untriaged: {len(result['untriaged'])}")
+    # `expected` is the only verdict that blesses a divergence as correct. Everything
+    # else — `flaky` timing noise, a `gap` where one arm is genuinely worse, or a
+    # verdict someone typo'd — is called out by name so it cannot quietly become the
+    # norm (ROADMAP 6.4: "debugger tests are racy by nature").
+    for verdict, count in sorted(by_verdict.items()):
+        if verdict != "expected":
+            print(f"  NOTE {count} divergence(s) recorded as '{verdict}', "
+                  f"not blessed as correct")
+
+    for item in result["judged"]:
+        print(f"  [{item['verdict']}] {item['path']}  ({item['note']})")
+
+    accepted = 0
+    for item in result["untriaged"]:
+        print(f"  UNTRIAGED {item['path']}")
+        print(f"      {left_name}: {item['left']}")
+        print(f"      {right_name}: {item['right']}")
+        if not args.accept:
+            continue
+        if args.accept_only and not diffing.path_matches(item["path"], args.accept_only):
+            continue
+        accepted += 1
+        if not args.as_rule:
+            store.record(item["key"], item, pair, args.verdict, args.accept)
+
+    if args.accept and args.as_rule and accepted:
+        store.add_rule(args.accept_only, pair, args.verdict, args.accept)
+
+    if result["untriaged"]:
+        remaining = len(result["untriaged"]) - accepted
+        if accepted:
+            kind = "rule" if args.as_rule else "adjudication(s)"
+            print(f"  -> recorded {accepted} divergence(s) as {args.verdict!r} ({kind})")
+        if remaining:
+            print(f"  -> {remaining} still untriaged")
+            return 1
+    return 0
+
+
+def dump_captures(normalised: list, dump_dir: Path, scenario_name: str) -> None:
+    """Write each normalised capture, plus a note of where it was taken.
+
+    The metadata is what makes a dump usable as a *baseline* rather than just as something
+    to read: a capture on its own cannot say which platform produced it, and comparing two
+    of them without knowing that is how you end up attributing a macOS/Windows difference
+    to a debugger.
+    """
+    # One directory per scenario. A flat dump silently overwrites: every scenario writes
+    # `netcoredbg_net10.0.json`, so `--dump d scenarios/*.json` used to leave only the last
+    # one, and a baseline built from it would compare the wrong programs.
+    dump_dir = dump_dir / scenario_name
+    dump_dir.mkdir(parents=True, exist_ok=True)
+    for name, data in normalised:
+        out = dump_dir / (name.replace("/", "_") + ".json")
+        out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        print(f"  dumped {out}")
+    meta = {
+        "scenario": scenario_name,
+        "platform": PLATFORM,
+        "taken": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "arms": [name for name, _ in normalised],
+    }
+    (dump_dir / "_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+
+
+def diff_against_baseline(normalised: list, baseline_dir: Path, store, scenario_name: str,
+                          args) -> int:
+    """Diff each arm against the SAME arm captured on another platform.
+
+    The arm-vs-arm axis asks whether two debuggers agree. This asks something the other
+    axis structurally cannot: whether one debugger answers the same way on two platforms.
+    Running the suite on macOS and on Windows proves each arm is self-consistent *there*;
+    it says nothing about whether netcoredbg answers differently on the two, because both
+    arms would have moved together and still agreed.
+
+    Divergences here are judged in their own adjudications file. A platform difference is a
+    different question from an arm difference and mixing them would let a note written
+    about one silently cover the other.
+    """
+    # Accept either the run's dump root or the scenario's own directory inside it.
+    if not (baseline_dir / "_meta.json").is_file() and (baseline_dir / scenario_name).is_dir():
+        baseline_dir = baseline_dir / scenario_name
+    meta_path = baseline_dir / "_meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+    there = meta.get("platform", baseline_dir.name)
+    if meta.get("scenario") and meta["scenario"] != scenario_name:
+        raise RuntimeError(
+            f"baseline in {baseline_dir} is for scenario {meta['scenario']!r}, "
+            f"not {scenario_name!r} — comparing them would be meaningless"
+        )
+    if there == PLATFORM:
+        print(f"\n  NOTE baseline was taken on {there}, the platform running now. This "
+              f"compares a capture against itself and can only find nondeterminism.")
+
+    exit_code = 0
+    compared = 0
+    for name, data in normalised:
+        path = baseline_dir / (name.replace("/", "_") + ".json")
+        if not path.is_file():
+            print(f"\n===== {name}: no baseline in {baseline_dir} =====")
+            continue
+        compared += 1
+        baseline = json.loads(path.read_text(encoding="utf-8"))
+        pair = f"{name} on {there} vs {PLATFORM}"
+        print(f"\n===== {pair} =====")
+        result = diffing.triage(diffing.diff(baseline, data), pair, store)
+        exit_code |= report_pair(result, pair, store, args, there, PLATFORM)
+    if not compared:
+        print(f"\n  no arm in {baseline_dir} matched this run; nothing compared")
+        return 1
+    return exit_code
+
+
 def run_one(args, scenario_arg: str) -> int:
     scenario_path = Path(scenario_arg).resolve()
     scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
@@ -117,12 +249,7 @@ def run_one(args, scenario_arg: str) -> int:
     ]
 
     if args.dump:
-        dump_dir = Path(args.dump)
-        dump_dir.mkdir(parents=True, exist_ok=True)
-        for name, data in normalised:
-            out = dump_dir / (name.replace("/", "_") + ".json")
-            out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-            print(f"  dumped {out}")
+        dump_captures(normalised, Path(args.dump), scenario["name"])
 
     if args.show_captures:
         for name, data in normalised:
@@ -132,7 +259,9 @@ def run_one(args, scenario_arg: str) -> int:
             if len(text) > 8000:
                 print(f"... truncated at 8000 of {len(text)} bytes; use --dump for all of it")
 
-    if len(normalised) < 2:
+    # One arm is still diffable when there is a baseline to diff it against: the platform
+    # axis compares an arm with itself, so it needs one arm, not two.
+    if len(normalised) < 2 and not args.baseline:
         print("\nonly one arm captured; nothing to diff")
         return 1
 
@@ -140,61 +269,31 @@ def run_one(args, scenario_arg: str) -> int:
         scenario_path.parent / "adjudications" / f"{scenario['name']}.json"
     )
     store = diffing.Adjudications(adjudications_path)
+    # A platform difference is a different question from an arm difference, so it gets its
+    # own file. Sharing one would let a note written about two debuggers disagreeing
+    # silently cover one debugger disagreeing with itself across platforms.
+    platform_store = diffing.Adjudications(
+        scenario_path.parent / "adjudications" / "platform" / f"{scenario['name']}.json"
+    )
 
     exit_code = 0
     base_name, base_data = normalised[0]
     for name, data in normalised[1:]:
         pair = f"{base_name} vs {name}"
-        divergences = diffing.diff(base_data, data)
-        result = diffing.triage(divergences, pair, store)
-
         print(f"\n===== {pair} =====")
-        by_verdict: dict[str, int] = {}
-        for item in result["judged"]:
-            by_verdict[item["verdict"]] = by_verdict.get(item["verdict"], 0) + 1
-        judged_summary = ", ".join(f"{v}={n}" for v, n in sorted(by_verdict.items())) or "none"
-        print(f"divergences: {len(divergences)}  judged: {len(result['judged'])} "
-              f"({judged_summary})  untriaged: {len(result['untriaged'])}")
-        # `expected` is the only verdict that blesses a divergence as correct. Everything
-        # else — `flaky` timing noise, a `gap` where one arm is genuinely worse, or a
-        # verdict someone typo'd — is called out by name so it cannot quietly become the
-        # norm (ROADMAP 6.4: "debugger tests are racy by nature").
-        for verdict, count in sorted(by_verdict.items()):
-            if verdict != "expected":
-                print(f"  NOTE {count} divergence(s) recorded as '{verdict}', "
-                      f"not blessed as correct")
+        result = diffing.triage(diffing.diff(base_data, data), pair, store)
+        exit_code |= report_pair(result, pair, store, args, base_name, name)
 
-        for item in result["judged"]:
-            print(f"  [{item['verdict']}] {item['path']}  ({item['note']})")
-
-        accepted = 0
-        for item in result["untriaged"]:
-            print(f"  UNTRIAGED {item['path']}")
-            print(f"      {base_name}: {item['left']}")
-            print(f"      {name}: {item['right']}")
-            if not args.accept:
-                continue
-            if args.accept_only and not diffing.path_matches(item["path"], args.accept_only):
-                continue
-            accepted += 1
-            if not args.as_rule:
-                store.record(item["key"], item, pair, args.verdict, args.accept)
-
-        if args.accept and args.as_rule and accepted:
-            store.add_rule(args.accept_only, pair, args.verdict, args.accept)
-
-        if result["untriaged"]:
-            remaining = len(result["untriaged"]) - accepted
-            if accepted:
-                kind = "rule" if args.as_rule else "adjudication(s)"
-                print(f"  -> recorded {accepted} divergence(s) as {args.verdict!r} ({kind})")
-            if remaining:
-                print(f"  -> {remaining} still untriaged")
-                exit_code = 1
+    if args.baseline:
+        exit_code |= diff_against_baseline(
+            normalised, Path(args.baseline), platform_store, scenario["name"], args)
 
     if args.accept:
         store.save()
         print(f"\nadjudications written to {adjudications_path}")
+        if args.baseline:
+            platform_store.save()
+            print(f"platform adjudications written to {platform_store.path}")
 
     print("\nRESULT:", "green (no untriaged divergences)" if exit_code == 0
           else "untriaged divergences present — triage them, do not assume they are bugs")
@@ -223,6 +322,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="record one path rule (pattern = --accept-only, scoped to this "
                              "arm pairing) instead of a fingerprinted entry per divergence. "
                              "For a single cause with many or value-unstable instances.")
+    parser.add_argument("--baseline", metavar="DIR",
+                        help="a --dump directory taken on another platform. Diffs each arm "
+                             "against ITSELF there, which is the one question running the "
+                             "suite on both platforms cannot answer: two debuggers that "
+                             "both changed behaviour on a platform still agree with each "
+                             "other. Judged in adjudications/platform/.")
     parser.add_argument("--adjudications", default=None, help="override adjudications file")
     args = parser.parse_args(argv)
 

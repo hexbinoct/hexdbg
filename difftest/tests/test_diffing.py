@@ -9,6 +9,7 @@ evidence the comparison works — these tests are what make that green meaningfu
 
 from __future__ import annotations
 
+import pathlib
 import sys
 from pathlib import Path
 
@@ -488,6 +489,46 @@ def main() -> int:
                 not diffing.path_matches(
                     ".stops[2].scopes[0:Locals].variables[0:System.Threading.Thread].value",
                     threading))
+
+    # --- the platform axis, offline. This is the comparison running the suite on two
+    #     machines cannot make: each arm against ITSELF across platforms. Worth controls
+    #     because the failure mode is silence -- a mismatched layout compares nothing and
+    #     reports green.
+    import json as _json, shutil as _shutil, tempfile as _tempfile
+    from difftest import crossdiff
+
+    def _archive(root, platform, value, scenario="basics"):
+        d = pathlib.Path(root) / scenario
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "_meta.json").write_text(_json.dumps(
+            {"scenario": scenario, "platform": platform}))
+        (d / "netcoredbg_net10.0.json").write_text(_json.dumps(
+            {"stops": [{"marker": "probe", "value": value}]}))
+        return pathlib.Path(root)
+
+    box = _tempfile.mkdtemp()
+    left = _archive(pathlib.Path(box) / "linux", "linux-x86_64", "1")
+    right = _archive(pathlib.Path(box) / "mac", "darwin-arm64", "2")
+    same = _archive(pathlib.Path(box) / "mac2", "darwin-arm64", "1")
+    quiet = crossdiff._Accept()
+
+    import io as _io, contextlib as _ctx
+    def _run(a, b):
+        buf = _io.StringIO()
+        with _ctx.redirect_stdout(buf):
+            code = crossdiff.compare(a, b, str(pathlib.Path(box) / "adj.json"), quiet)
+        return code, buf.getvalue()
+
+    code, out = _run(left, right)
+    ok &= check("a cross-platform divergence in the same arm is caught", code == 1)
+    ok &= check("and each side is named by its platform, not its directory",
+                "linux-x86_64" in out and "darwin-arm64" in out)
+    code, _ = _run(left, same)
+    ok &= check("two platforms that agree are green", code == 0)
+    code, out = _run(left, _archive(pathlib.Path(box) / "other", "linux-x86_64", "1",
+                                    scenario="graphs"))
+    ok &= check("no shared scenario is an error, not a silent green", code == 2)
+    _shutil.rmtree(box, ignore_errors=True)
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1
