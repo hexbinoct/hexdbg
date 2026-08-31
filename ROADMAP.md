@@ -23,11 +23,17 @@ native `linux-x64` / `linux-arm64` binary. Debugging *inside* a container needs
 interop mode) — document that on day one, it is the #1 support question.
 
 **macOS arm64 carries a hidden cost — budget it in Phase 0, not Phase 8.**
-An ICorDebug-based debugger on macOS needs the debuggee to carry `get-task-allow`,
-and the debugger binary needs the `com.apple.security.cs.debugger` entitlement, a
-hardened-runtime signature, and notarization to be distributable at all. SIP blocks
-`task_for_pid` against system-signed processes. This is the difference between
-"works on my Mac" and "works on a user's Mac."
+~~An ICorDebug-based debugger on macOS needs the debuggee to carry `get-task-allow`, and
+the debugger binary needs the `com.apple.security.cs.debugger` entitlement.~~ **Measured
+2026-08-31 and mostly wrong — see §6.9.** Managed debugging needs neither: the CLR
+debugger transport on macOS is a pair of 0600 FIFOs in `$TMPDIR`, so it is gated by
+same-user file permissions and never calls `task_for_pid`. The entitlement, and
+`DevToolsSecurity -enable`, are needed only for native or mixed-mode work that wants the
+task port. What survives of this paragraph is the *distribution* half, which was never in
+doubt: a hardened-runtime signature and notarization are still required to ship a binary
+another person can run, and SIP still blocks `task_for_pid` against system-signed
+processes. That is still the difference between "works on my Mac" and "works on a
+user's Mac" — it is just a release problem, not an attach problem.
 
 ---
 
@@ -298,9 +304,14 @@ DAP JSON front end. Flake quarantine + deterministic timing harness — debugger
 are racy by nature.
 
 **6.5 macOS signing / entitlements pipeline** (see §0). Do it now; it gates everything
-on that platform.
+on that platform. **Attempted 2026-08-31 and the gate is not there — see §6.9.** Attaching
+and driving ICorDebug on macOS/arm64 needs no entitlement, no Developer mode and no root.
+What remains under this heading is genuinely release work, not Phase 0 work: hardened
+runtime, Developer ID signature and notarization so a *distributed* binary runs on someone
+else's Mac. Reclassified to §6.6, and the reason to "do it now" is spent.
 
-**6.6 Release automation**, reproducible builds, signed binaries.
+**6.6 Release automation**, reproducible builds, signed binaries — including the macOS
+hardened runtime, Developer ID signature and notarization reclassified here from §6.5.
 
 **6.7 Progress — 2026-08-31.** `difftest/` drives **two** debuggers over DAP
 (`--interpreter=vscode`) — netcoredbg 3.2.0-1092 and sharpdbg `c182eb2` — capturing
@@ -314,7 +325,7 @@ nullable value/reference types, tuples, iterator and async state machines, recor
 structs, the presentation attributes, BCL collections, `Span<T>` ref structs, paging
 boundaries, cyclic graphs, an exception in flight.
 
-Outstanding: **§6.4** CI, **§6.5**, **§6.6**. Stepping is captured as of 2026-08-31 --
+Outstanding: **§6.4** CI and **§6.6** release automation; **§6.5** is answered by §6.9. Stepping is captured as of 2026-08-31 --
 `scenarios/stepping.json`, a step script per breakpoint, each landing named by its marker
 -- though netcoredbg's own stepping tests are not ported to use it yet. Still uncovered:
 `setVariable`, conditional breakpoints, logpoints, multi-thread, multi-process.
@@ -441,6 +452,67 @@ benchmarking or reverse engineering. Observing it inside VS Code to learn what *
 looks like is one thing; wiring it into an automated differential suite is a question
 to answer before, not after. Do not copy or decompile it under any reading.
 
+**6.9 macOS / arm64, 2026-08-31.** `spike-s0/mac-smoke.sh` ran on an M4 Pro (macOS 26.6.2,
+SIP enabled). Two of the three things that machine was uniquely needed for are now
+answered, and one of them overturns a §0 assumption.
+
+**The AArch64 ABI is correct.** The Rust arm compiles clean for `aarch64-apple-darwin` and
+produces checksum **`0x75D522212143DBAA`** — identical to Windows and Linux — with
+identical counts (`values=7669 objects=512 fields=4091 elements=3577 strings=2045`) and
+`failures=0`, over two runs. `extern "system"` is AAPCS64 there, and the four
+`ICorDebugManagedCallback` vtables mscordbi calls *into* are exactly where a calling-
+convention mismatch would have landed; it did not. **`osx-arm64` is validated**, and
+`linux-arm64` is most of the way there by proxy — Linux's own `find_coreclr` reads
+`/proc/<pid>/maps` and is arch-independent, so little of that risk is left.
+
+Fresh baseline for that machine only, never a comparison against §10's Windows numbers:
+median 150.5 ms, p95 152.1 ms, peak RSS 18.8 MB, taken on battery.
+
+**§6.5's premise was wrong, in the same way §6.3's was.** The gate it says to clear first
+is not on the path. The harness attaches and drives ICorDebug with **no entitlement, no
+`sudo`, no Developer mode**, ad-hoc linker-signed, SIP on. The reason is structural: on
+macOS the CLR debugger transport is a pair of named FIFOs in `$TMPDIR` —
+`clr-debug-pipe-<pid>-<starttime>-{in,out}`, mode 0600 — created by *every* .NET process
+regardless of who started it. **Managed debugging is gated by same-user file permissions,
+not by `task_for_pid`.**
+
+Probed separately, to establish that this is a property of the transport and not luck:
+`task_for_pid` on a foreign same-user process returns `KERN_FAILURE` from an unentitled
+ad-hoc binary; re-signed ad-hoc *with* `com.apple.security.cs.debugger` it does not fail,
+it blocks on an interactive `taskgated` authorization dialog, because
+`DevToolsSecurity -status` reports Developer mode disabled (`sudo DevToolsSecurity -enable`
+is the one-time fix). So the entitlement and Developer mode are prerequisites for **native
+or mixed-mode** work that wants the task port — §4F territory, not Phase 0. §0 and §6.5 are
+corrected in place above; the distribution half of §0's claim (hardened runtime,
+notarization) is untouched and still real.
+
+**Not yet verified, and it is the obvious next question:** the harness only ever *spawns*
+its debuggee. Attaching to an already-running process was not tested. The FIFOs above exist
+for any .NET process, so it is expected to work — but that is a prediction, and §6.5 is
+only fully closed when someone runs it.
+
+**The run found two bugs, in our code, that no other platform can reach.** Both are in the
+Darwin branch of `spike-s0/src/harness-rust/src/proc.rs`, which had never executed
+anywhere. The first attempt failed `CreateVersionStringFromModule: 0x80070002` after naming
+the *8.0.18* runtime for a debuggee running 10.0.11:
+
+* `find_coreclr` was `lsof_coreclr(pid).or_else(installed_coreclr)`, so the on-disk fallback
+  answered the **first** poll of `wait_for_coreclr`'s 20-second loop. The wait never
+  waited, and dbgshim was handed a module that was not in that process. **A fallback must
+  not answer a poll**: *not loaded yet* (keep polling) and *cannot look* (use the fallback)
+  are different answers and now have different types.
+* `installed_coreclr` chose with `sort()` / `pop()` over whole paths, so the **root**
+  decided rather than the version — `/usr/local/share/dotnet/…8.0.18` sorts after
+  `~/.dotnet/…10.0.11`, and "10" sorts before "8" as text anyway. Now sorted on the numeric
+  components of the version directory.
+
+Neither can fire on Windows or Linux, which read the real module list (Toolhelp32,
+`/proc/<pid>/maps`) and have no fallback at all. This is the §6.1 argument applied to a
+platform axis instead of an implementation axis: **the second platform is an oracle for the
+first**, and a code path that exists on one target only gets no differential coverage until
+that target is actually run. §6.4's CI matrix is what makes that permanent — `osx-arm64` is
+already in its list.
+
 ---
 
 ## 7. Sequencing
@@ -449,7 +521,9 @@ Each phase is many features, but **one feature at a time**, each with tests.
 
 **Phase 0 — Correctness harness.** §6. No user-visible features. Do not skip.
 **Started 2026-08-30** — `difftest/`; §6.1, §6.2 and §6.3 done, two oracles diffed and
-441 + 1,502 divergences adjudicated as of 2026-08-31; see §6.7 and §6.8.
+441 + 1,502 divergences adjudicated as of 2026-08-31; see §6.7 and §6.8. **§6.5 is
+answered rather than done** (§6.9): its gate does not exist for managed debugging, and
+`osx-arm64` is validated. That leaves §6.4 as the only Phase 0 item still outstanding.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
@@ -723,11 +797,11 @@ outstanding. The NativeAOT arm additionally needs the MSVC linker: `tools/aot_pu
 runs the publish under VsDevCmd because ILC cannot find `vswhere.exe` on this machine.
 `mscordbi` and `dbgshim` ship with the installed runtimes. **Nothing to install.**
 
-**An M4 MacBook Pro is available** (offered 2026-08-30, not yet used). It is the only way
-to test two things that x86-64 cannot: the **AArch64 ABI** of the hand-built COM vtables —
-`extern "system"` is AAPCS64 there, and the managed-callback vtables mscordbi calls into
-are where a mismatch would land — and **§6.5's macOS signing / entitlements gate**, which
-§6.5 says to do now because it blocks everything on that platform. Both are §0 target
-platforms (`osx-arm64`, and `linux-arm64` by proxy). Prep needed first: `proc.rs` has no
-Darwin implementation. M4 timings are a fresh baseline, never a comparison against the
-Windows numbers.
+**An M4 Pro MacBook Pro was used on 2026-08-31, and both questions it was needed for are
+answered — see §6.9.** The **AArch64 ABI** of the hand-built COM vtables is correct
+(`extern "system"` is AAPCS64 there, and the managed-callback vtables mscordbi calls into
+are where a mismatch would have landed): same checksum as Windows and Linux. **§6.5's
+macOS entitlements gate does not exist** for managed debugging. `osx-arm64` is validated
+and `linux-arm64` is most of the way there by proxy. `proc.rs` gained its Darwin
+implementation for this, and the run found two bugs in it that no other platform could
+reach. M4 timings are a fresh baseline, never a comparison against the Windows numbers.

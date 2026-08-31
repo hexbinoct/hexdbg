@@ -244,8 +244,10 @@ the code:
 2. **ROADMAP §6.5 — macOS signing / entitlements — done 2026-08-31, and §6.5's premise
    was wrong.** It assumed a debugger needs `com.apple.security.cs.debugger` (or root) and
    `task_for_pid`. **Managed debugging needs none of it** — see the run notes below for the
-   FIFO transport that explains why. Correct §6.5 rather than re-deriving this; the
-   entitlement only ever mattered for native/mixed-mode work that wants the task port.
+   FIFO transport that explains why. **ROADMAP is corrected in place: §0, §6.5, §6.6, §7
+   and §10.8 all now say so, and §6.9 records the whole run.** The entitlement only ever
+   mattered for native/mixed-mode work that wants the task port; the hardened-runtime and
+   notarization half of §0's claim survives and moved to §6.6 as release work.
 3. **`linux-arm64` by proxy — mostly answered.** A working AArch64 arm now exists, which
    was the evidence wanted that the fourth target platform is reachable. What it does not
    cover is Linux's own `find_coreclr` path on arm64, which is `/proc/<pid>/maps` and
