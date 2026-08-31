@@ -1,6 +1,6 @@
 # Resume here
 
-Last session: 2026-08-31. Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+Last session: 2026-08-31 (Mac). Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
 ## The answer to "what's next"
 
@@ -77,7 +77,7 @@ Two things the port left open:
 | | |
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
-| Spike S0 | **Complete.** Both arms built, measured cold, Linux smoke test passed. |
+| Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed. |
 | Phase 0 | **Under way.** Two oracles diffed; §6.1/§6.2/§6.3 done (6 tests ported and triaged, all green); §6.4 outstanding. |
 | Open | Nothing blocking. |
 
@@ -228,49 +228,77 @@ natively, so no `rustup target add` is involved.
 - **Windows** (this box): razer blade, i7-11800H, RTX 3070. Intel Turbo Boost is
   **disabled in BIOS** (2.30 GHz base) — deliberate, and good for measurement
   determinism. All S0 numbers were taken here.
-- **M4 MacBook Pro** — available on request, offered 2026-08-30. Not yet used.
+- **M4 Pro MacBook Pro** — 14 cores, 48 GB, macOS 26.6.2, SIP on. Used 2026-08-31 for
+  the arm64 ABI validation below; that question is now closed.
 
-**What the Mac is uniquely needed for**, in priority order. Nothing else can substitute,
-because these are properties of the platform and the instruction set, not of the code:
+**What the Mac was uniquely needed for**, and what came back. Nothing else could
+substitute, because these are properties of the platform and the instruction set, not of
+the code:
 
-1. **arm64 ABI validation of the hand-built COM layer.** Every ICorDebug vtable, thunk and
-   callback in `spike-s0/src/harness-rust/` has only ever executed on x86-64. `extern
-   "system"` is a different calling convention on AArch64 (AAPCS64), and the four
-   `ICorDebugManagedCallback` vtables mscordbi calls *into* are exactly where an ABI
-   mismatch would land. This is the single highest-value use of that machine, and it is
-   also a ROADMAP §0 target platform (`osx-arm64`).
-2. **ROADMAP §6.5 — macOS signing / entitlements.** §6.5 says do it *now* because it gates
-   everything on that platform: a debugger needs `com.apple.security.cs.debugger` (or
-   root) and `task_for_pid` access. Hitting that wall early is the point — it is a finding,
-   not a failure.
-3. **`linux-arm64` by proxy.** A working AArch64 arm is most of the evidence that the
-   fourth target platform is reachable.
+1. **arm64 ABI validation of the hand-built COM layer — done 2026-08-31, PASSED.**
+   Every ICorDebug vtable, thunk and callback in `spike-s0/src/harness-rust/` had only
+   ever executed on x86-64. `extern "system"` is a different calling convention on AArch64
+   (AAPCS64), and the four `ICorDebugManagedCallback` vtables mscordbi calls *into* are
+   exactly where an ABI mismatch would have landed. It did not: same checksum as x86-64.
+   `osx-arm64`, a ROADMAP §0 target platform, is validated.
+2. **ROADMAP §6.5 — macOS signing / entitlements — done 2026-08-31, and §6.5's premise
+   was wrong.** It assumed a debugger needs `com.apple.security.cs.debugger` (or root) and
+   `task_for_pid`. **Managed debugging needs none of it** — see the run notes below for the
+   FIFO transport that explains why. Correct §6.5 rather than re-deriving this; the
+   entitlement only ever mattered for native/mixed-mode work that wants the task port.
+3. **`linux-arm64` by proxy — mostly answered.** A working AArch64 arm now exists, which
+   was the evidence wanted that the fourth target platform is reachable. What it does not
+   cover is Linux's own `find_coreclr` path on arm64, which is `/proc/<pid>/maps` and
+   arch-independent, so the remaining risk there is small.
 
 **Not** a reason to use it: comparing M4 timings against the Windows numbers. Different
 OS, different ISA, different memory system — and the ratio is already known not to be
 condition-invariant. Any numbers from there are a fresh baseline, never a comparison.
 
-**Prepared and ready to run, 2026-08-30 — `spike-s0/mac-smoke.sh`.** Expected to be run
-on the evening of **2026-08-31**. It checks prerequisites, fetches the `osx-arm64`
-dbgshim, builds both halves, runs the arm, and writes `mac-smoke-result.txt` to push back
-with `noted`. `proc.rs` gained a Darwin branch (`lsof` for the loaded `libcoreclr.dylib`,
-`getrusage` for peak RSS) and `shim.rs` now derives the RID from the host.
+**DONE, 2026-08-31 — the arm64 question is answered YES.** `spike-s0/mac-smoke.sh` ran on
+the M4 Pro and produced checksum **`0x75D522212143DBAA`**, identical to Windows and Linux,
+with `values=7669 objects=512 fields=4091 elements=3577 strings=2045 failures=0`. The
+hand-built ICorDebug vtables, thunks and the four managed-callback vtables mscordbi calls
+*into* are correct under AAPCS64. The Rust arm also compiles clean for arm64, no warnings.
+Full output and the two findings below are in `spike-s0/mac-smoke-result.txt`.
 
-**The snag is closed.** `spike-s0/` had no git remote, so the Mac could not clone it.
-The three repos were merged into one and pushed on 2026-08-31, so:
+Fresh baseline for that machine **only** — never compare it with the Windows numbers:
+median 150.5 ms / p95 152.1 ms / peak RSS 18.8 MB, confirmed by a second run at 150.9 ms.
+Taken **on battery**, and note the run is dominated by mscordbi, not by our code.
+
+Two things it turned up, both already acted on:
+
+* **A macOS-only bug in `proc.rs`, fixed in this session.** The first run failed
+  `CreateVersionStringFromModule: 0x80070002` after naming the *8.0.18* runtime for a
+  debuggee running 10.0.11. `find_coreclr` did `lsof_coreclr(pid).or_else(installed_coreclr)`,
+  so the on-disk fallback answered the **first** poll of `wait_for_coreclr`'s 20-second loop
+  — the wait never waited, and dbgshim got a module that was not in that process. Second,
+  `installed_coreclr` sorted whole paths, so the *root* decided instead of the version.
+  Neither could fire on Windows or Linux: both read the real module list and have no
+  fallback. **"Not loaded yet" and "cannot look" must stay distinct.**
+* **ROADMAP §6.5's wall is not where §6.5 expected it.** Managed debugging needs **no
+  entitlement, no sudo, no Developer mode**, ad-hoc linker-signed, SIP enabled. On macOS the
+  CLR debugger transport is a pair of named FIFOs in `$TMPDIR`,
+  `clr-debug-pipe-<pid>-<starttime>-{in,out}`, mode 0600, created by *every* .NET process —
+  so it is gated by same-user file permissions, not by `task_for_pid`. Probed separately,
+  `task_for_pid` on a foreign same-user process returns `KERN_FAILURE` unentitled; re-signed
+  ad-hoc with `com.apple.security.cs.debugger` it *blocks on an interactive taskgated
+  dialog*, because `DevToolsSecurity -status` reports Developer mode disabled
+  (`sudo DevToolsSecurity -enable` is the one-time fix). **Conclusion: the entitlement is
+  needed only for native/mixed-mode work that wants the task port.** Still unverified: the
+  harness only ever *spawns* its debuggee, so attach-to-running is a prediction, not a
+  result.
+
+Setup notes for the next run on that Mac:
 
 ```
-git clone https://github.com/hexbinoct/hexdbg.git
+export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"
 cd hexdbg/spike-s0 && ./mac-smoke.sh
 ```
 
-Nothing else needs fetching for this: `mac-smoke.sh` pulls the `osx-arm64` dbgshim itself,
-and neither `refs/` nor `tools/netcoredbg/` is involved. It needs a .NET SDK and a Rust
-toolchain on the Mac; it checks and says so if either is missing.
-
-The single thing to look at in the output: **checksum `0x75D522212143DBAA`**. Identical to
-Windows and Linux means the hand-built COM vtables are correct under AAPCS64 and the arm64
-question is answered. A permission failure instead is ROADMAP §6.5 arriving on schedule.
+The .NET 10 SDK (10.0.400, arm64) is at `~/.dotnet` and is **not** on `PATH`; the system
+install at `/usr/local/share/dotnet` is 8.0.412 only. `mac-smoke.sh` checks that `dotnet`
+exists but not which version, so without those two exports it builds against the wrong SDK.
 
 (`tools/get_netcoredbg.py` is still win64-only, which only matters if difftest is ever run
 there.)
@@ -293,6 +321,15 @@ carries results back, per the global instructions.
    `tools/fetch_idl.py`). A wrong slot is an indirect call to the wrong function.
 5. **When stuck, run the control experiment before the next guess.** What broke the C#
    arm open was attaching netcoredbg to the same debuggee (`tools/netcoredbg_control.py`).
+6. **A fallback must not answer a poll.** `wait_for_coreclr` polls until the runtime is
+   loaded; macOS's `find_coreclr` had an on-disk fallback behind `or_else`, which answered
+   the first poll and defeated the wait. Distinguish *not ready yet* (`Ok(None)`, keep
+   polling) from *cannot look* (`Err`, use the fallback). Cost an hour on the Mac's first
+   run and cannot reproduce on Windows or Linux.
+7. **On macOS, ICorDebug does not use `task_for_pid`.** The transport is
+   `$TMPDIR/clr-debug-pipe-<pid>-<starttime>-{in,out}`, mode 0600, so managed debugging is
+   gated by same-user file permissions and needs no entitlement, no Developer mode and no
+   root.
 
 ## Also true and easy to forget
 

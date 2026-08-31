@@ -152,7 +152,7 @@ mod imp {
 // ---------------------------------------------------------------------------- macOS
 #[cfg(target_os = "macos")]
 mod imp {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::process::Command;
 
     /// macOS has no `/proc`, and the dyld image-list APIs only describe the *calling*
@@ -163,23 +163,37 @@ mod imp {
     ///
     /// Both routes yield the same file. `CreateVersionStringFromModule` takes a path, not a
     /// live mapping, so the on-disk path of the loaded runtime is equivalent.
+    ///
+    /// "Not loaded yet" must stay distinct from "cannot look": the caller polls on `None`,
+    /// so answering the first poll with a guess from disk defeats the wait and hands
+    /// `CreateVersionStringFromModule` a runtime that is not in that process (0x80070002).
     pub fn find_coreclr(pid: u32) -> Option<String> {
-        lsof_coreclr(pid).or_else(installed_coreclr)
+        match lsof_coreclr(pid) {
+            Ok(found) => found,
+            // `lsof` itself would not run. The on-disk scan is the only route left.
+            Err(()) => installed_coreclr(),
+        }
     }
 
-    fn lsof_coreclr(pid: u32) -> Option<String> {
+    /// `Ok(None)` means `lsof` ran and the runtime is not mapped yet; `Err(())` means `lsof`
+    /// could not be run at all.
+    fn lsof_coreclr(pid: u32) -> std::result::Result<Option<String>, ()> {
         // -Fn gives one field per line, each mapped path prefixed with 'n'.
-        let out = Command::new("lsof").args(["-p", &pid.to_string(), "-Fn"]).output().ok()?;
-        out.stdout
+        let out = Command::new("lsof")
+            .args(["-p", &pid.to_string(), "-Fn"])
+            .output()
+            .map_err(|_| ())?;
+        Ok(out
+            .stdout
             .split(|b| *b == b'\n')
             .filter_map(|line| line.strip_prefix(b"n"))
             .map(String::from_utf8_lossy)
             .find(|path| path.ends_with("libcoreclr.dylib"))
-            .map(|path| path.into_owned())
+            .map(|path| path.into_owned()))
     }
 
     /// Newest `libcoreclr.dylib` under a shared-runtime root. Only reached if `lsof` is
-    /// unavailable or told us nothing.
+    /// unavailable.
     fn installed_coreclr() -> Option<String> {
         let mut roots = vec![PathBuf::from("/usr/local/share/dotnet")];
         if let Some(home) = std::env::var_os("HOME") {
@@ -200,10 +214,24 @@ mod imp {
                 }
             }
         }
-        // Directory names are version strings; lexical order is close enough to pick a
-        // recent one, and the harness prints what it chose.
-        found.sort();
+        // Compare the version directories numerically. A lexical sort of whole paths lets
+        // the *root* decide instead of the version -- `/usr/local/share/dotnet/...8.0.18`
+        // sorts after `~/.dotnet/...10.0.11` -- and "10" sorts before "8" as text anyway.
+        found.sort_by_key(|path| version_key(path));
         found.pop().map(|p| p.to_string_lossy().into_owned())
+    }
+
+    /// The numeric components of the runtime's version directory, e.g. `[10, 0, 11]`.
+    fn version_key(path: &Path) -> Vec<u64> {
+        path.parent()
+            .and_then(|dir| dir.file_name())
+            .map(|name| {
+                name.to_string_lossy()
+                    .split(|c: char| !c.is_ascii_digit())
+                    .filter_map(|part| part.parse().ok())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     #[repr(C)]

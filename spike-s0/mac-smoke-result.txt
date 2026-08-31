@@ -1,0 +1,142 @@
+S0 Rust arm — macOS smoke test — 2026-08-31 20:39:28
+
+=== environment ===
+uname      : Darwin LastLaptop.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:17:26 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_T6041 arm64
+arch       : arm64
+on battery : Now drawing from 'Battery Power'
+dotnet     : 10.0.400
+runtimes   :
+             Microsoft.NETCore.App 10.0.11 [/Users/ab/.dotnet/shared/Microsoft.NETCore.App]
+cargo      : cargo 1.89.0 (c24e10642 2025-06-23)
+
+=== dbgshim (osx-arm64, 9.0.661903) ===
+already present: src/harness-rust/target/release/libdbgshim.dylib
+
+=== build ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:00.11
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.00s
+compiled clean for arm64
+
+=== run ===
+debuggee   : /Users/ab/repos/hexdbg/spike-s0/src/Debuggee/bin/Debug/net10.0/Debuggee
+
+harness   : harness-rust 0.1.0 on macos-aarch64
+dbgshim   : /Users/ab/repos/hexdbg/spike-s0/src/harness-rust/target/release/libdbgshim.dylib
+debuggee  : /Users/ab/repos/hexdbg/spike-s0/src/Debuggee/bin/Debug/net10.0/Debuggee depth=9 iterations=25 delay=3000ms
+max depth : 64
+
+started pid 8844
+[debuggee] pid=8844 depth=9 nodes=511 iterations=25
+coreclr   : /Users/ab/.dotnet/shared/Microsoft.NETCore.App/10.0.11/libcoreclr.dylib
+version   : 00000004;0000228c;0000000109BE0000
+attached to pid 8844
+breakpoint armed at Debuggee.Program.Probe
+
+  hit      ms      values   objects    fields  elements   strings  failures
+  ---  ------  ----------  --------  --------  --------  --------  --------
+    0w  167.9        7669       512      4091      3577      2045         0
+    1w  150.7        7669       512      4091      3577      2045         0
+    2w  150.6        7669       512      4091      3577      2045         0
+    3w  151.1        7669       512      4091      3577      2045         0
+    4w  151.7        7669       512      4091      3577      2045         0
+    5   151.1        7669       512      4091      3577      2045         0
+    6   151.8        7669       512      4091      3577      2045         0
+    7   150.4        7669       512      4091      3577      2045         0
+    8   150.3        7669       512      4091      3577      2045         0
+    9   150.0        7669       512      4091      3577      2045         0
+   10   150.5        7669       512      4091      3577      2045         0
+   11   150.8        7669       512      4091      3577      2045         0
+   12   151.1        7669       512      4091      3577      2045         0
+   13   151.1        7669       512      4091      3577      2045         0
+   14   150.2        7669       512      4091      3577      2045         0
+   15   149.9        7669       512      4091      3577      2045         0
+   16   150.2        7669       512      4091      3577      2045         0
+   17   150.4        7669       512      4091      3577      2045         0
+   18   151.2        7669       512      4091      3577      2045         0
+   19   151.6        7669       512      4091      3577      2045         0
+   20   150.3        7669       512      4091      3577      2045         0
+   21   150.5        7669       512      4091      3577      2045         0
+   22   150.1        7669       512      4091      3577      2045         0
+   23   150.4        7669       512      4091      3577      2045         0
+   24   152.1        7669       512      4091      3577      2045         0
+[debuggee] done
+
+============================= S0 / Rust arm =============================
+samples        : 20 measured (5 warmup discarded)
+median         : 150.5 ms
+p95            : 152.1 ms
+min / max      : 149.9 / 152.1 ms
+peak RSS       : 18.8 MB
+graph          : values=7669 objects=512 fields=4091 elements=3577 strings=2045 nulls=512 capped=0 failures=0 checksum=0x75D522212143DBAA
+checksum stable: yes
+========================================================================
+
+=== verdict ===
+exit code  : 0
+
+What matters, in order:
+  1. checksum — MUST be 0x75D522212143DBAA, the same value Windows and Linux
+     produce. Identical checksum means the hand-built COM vtables are correct under
+     AAPCS64 and the whole arm64 question is answered yes.
+  2. counts   — values=7669 objects=512 fields=4091 elements=3577 strings=2045,
+     failures=0.
+  3. timings  — a fresh baseline for this machine ONLY. Do not compare them against
+     the Windows numbers: different OS, ISA and memory system, and the ratio is
+     already known not to be condition-invariant.
+
+
+Everything above is saved in mac-smoke-result.txt. Send it back with:
+  python ~/.claude/bin/noted.py push "S0 mac arm64 smoke" -f mac-smoke-result.txt
+
+=== machine ===
+Apple M4 Pro, 14 cores, 48 GB, macOS 26.6.2 (25G83), arm64.
+ON BATTERY (83%, discharging). SIP enabled. Developer mode disabled.
+dotnet 10.0.400 SDK / 10.0.11 runtime at ~/.dotnet (NOT on PATH by default; the
+system install at /usr/local/share/dotnet is 8.0.412 only, so DOTNET_ROOT and PATH
+had to point at ~/.dotnet).
+Second confirming run: median 150.9 ms, peak RSS 19.1 MB, same checksum.
+
+=== a bug this run found, in the harness, now fixed ===
+First attempt failed with `CreateVersionStringFromModule failed: 0x80070002` after
+naming /usr/local/share/dotnet/.../8.0.18/libcoreclr.dylib as the debuggee's runtime.
+The debuggee was running 10.0.11. Two defects in the macOS branch of proc.rs:
+
+  1. find_coreclr() did `lsof_coreclr(pid).or_else(installed_coreclr)`, so the on-disk
+     fallback answered the FIRST poll of wait_for_coreclr's 20-second loop. The wait
+     never waited; the runtime was not loaded yet, and dbgshim was handed a module that
+     was not in that process. "Not loaded yet" and "cannot look" must stay distinct.
+  2. installed_coreclr() picked with `found.sort(); found.pop()` over whole paths, so the
+     ROOT decided rather than the version: /usr/local/share/dotnet/...8.0.18 sorts after
+     ~/.dotnet/...10.0.11. ("10" also sorts before "8" as text.) Now sorted on the numeric
+     components of the version directory.
+
+Neither could fire on Windows or Linux: both read the real module list (Toolhelp32,
+/proc/<pid>/maps) and have no on-disk fallback. This was a macOS-only code path that had
+never run anywhere.
+
+=== ROADMAP 6.5 — signing / entitlements ===
+The wall is NOT where 6.5 expected it, for managed debugging.
+
+  * The harness attaches and drives ICorDebug with NO entitlements, NO sudo, ad-hoc
+    linker-signed only, SIP enabled. It never needs a task port.
+  * Why: on macOS the CLR debugger transport is a pair of named FIFOs in $TMPDIR,
+    clr-debug-pipe-<pid>-<starttime>-{in,out}, mode 0600, created by EVERY .NET process
+    regardless of who started it. Managed debugging is gated by same-user file
+    permissions, not by task_for_pid.
+  * task_for_pid itself, probed separately: KERN_FAILURE (5) on a foreign same-user
+    process from an ad-hoc binary with no entitlements.
+  * Re-signed ad-hoc WITH com.apple.security.cs.debugger, task_for_pid does not fail --
+    it BLOCKS on an interactive taskgated authorization dialog, because
+    `DevToolsSecurity -status` says "Developer mode is currently disabled".
+    `sudo DevToolsSecurity -enable` is the one-time fix. (The probe was killed; a
+    SecurityAgent password dialog may have appeared on screen.)
+
+So: com.apple.security.cs.debugger + Developer mode are needed only for native or
+mixed-mode work that wants the task port. Nothing in the managed path needs them.
+UNVERIFIED: the harness only ever SPAWNS its debuggee. Attaching to an already-running
+process was not tested; the FIFOs above are present for any .NET process, so it is
+expected to work, but that is a prediction, not a result.
