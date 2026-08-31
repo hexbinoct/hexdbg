@@ -1,0 +1,49 @@
+{
+  "name": "nc-extensionmethods",
+  "ported_from": "netcoredbg test-suite/VSCodeTestExtensionMethods (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestExtensionMethods",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "BREAK1",
+      "evaluate": [
+        "s.WordCount()",
+        "s.WordCount(1)",
+        "s.WordCount(1+1)",
+        "s.WordCount( 1+1)",
+        "s.WordCount(1+1 )",
+        "s.WordCount( 1+1 )",
+        "s.WordCount( 1 + 1 )",
+        "s.WordCount(1,1)",
+        "s.WordCount(1+1,1+1)",
+        "s.WordCount(1,1,1)",
+        "s.WordCount(\"first\")",
+        "s.WordCount(1, \"first\")",
+        "s.WordCount(\"first\", 1)",
+        "lists.ElementAt(0)",
+        "lists.ElementAt(1)",
+        "lists.ElementAt(2)",
+        "lists.ElementAt(3)",
+        "lists.ElementAt(4)",
+        "lists.ElemetAt()",
+        "lists.ElementAt(1,2)",
+        "lists.ElementAt(\"first\")"
+      ]
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from difftest import diffing, normalize  # noqa: E402
+from difftest import capture, diffing, normalize  # noqa: E402
 
 # A trimmed but realistic capture, shaped exactly like what netcoredbg actually returns.
 CAPTURE = {
@@ -128,6 +128,29 @@ def main() -> int:
     found = diffing.diff(frames_left, frames_right)
     ok &= check("a wrong frame line is caught even when the frame name is formatted differently",
                 any(f["path"] == ".frames[0:P.Probe()].line" for f in found))
+
+    # --- per-breakpoint expression routing (ported netcoredbg tests). The silent failure
+    #     here is the dangerous one: if a stop's line matches no declared breakpoint the
+    #     scenario evaluates NOTHING, both arms agree about nothing, and the run is green
+    #     for exactly the wrong reason.
+    scenario = {
+        "evaluate": ["everywhere"],
+        "breakpoints": [
+            {"marker": "BREAK1", "line": 10, "evaluate": ["only_at_1"]},
+            {"marker": "BREAK2", "line": 20, "evaluate": ["only_at_2"]},
+        ],
+    }
+    ok &= check("a stop asks its own breakpoint's expressions",
+                capture._expressions_for(scenario, 20) == ["everywhere", "only_at_2"])
+    ok &= check("and not another breakpoint's",
+                "only_at_1" not in capture._expressions_for(scenario, 20))
+    ok &= check("a scenario-wide list is asked at every stop",
+                capture._expressions_for(scenario, 10)[0] == "everywhere")
+    ok &= check("an unmatched line still asks the scenario-wide list, never nothing",
+                capture._expressions_for(scenario, 999) == ["everywhere"])
+    ok &= check("the stop records which breakpoint it landed on",
+                capture._marker_at(scenario, 20) == "BREAK2"
+                and capture._marker_at(scenario, 999) is None)
 
     # --- nested expansion must be compared, not just the top level
     nested = clone(

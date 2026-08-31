@@ -62,6 +62,33 @@ def _variables(client: DapClient, reference: int, depth: int) -> list[dict]:
     return out
 
 
+def _marker_at(scenario: dict, line: int | None) -> str | None:
+    """Which declared breakpoint this stop is sitting on, by line."""
+    for breakpoint in scenario.get("breakpoints", []):
+        if line is not None and breakpoint.get("line") == line:
+            return breakpoint.get("marker") or f"line {line}"
+    return None
+
+
+def _expressions_for(scenario: dict, line: int | None) -> list[str]:
+    """The expressions to evaluate at this stop.
+
+    A scenario's top-level `evaluate` list is asked at every stop, which is right when one
+    set of expressions is meaningful throughout. It is wrong for a ported netcoredbg test:
+    those declare a dozen breakpoints and a different set of assertions at each, against
+    locals that are not in scope anywhere else. Asking all of them everywhere would produce
+    a wall of "does not exist in the current context" that both arms agree on — green, and
+    meaningless. So a breakpoint may carry its own `evaluate` list, asked only where it
+    stops.
+    """
+    out = list(scenario.get("evaluate", []) or [])
+    for breakpoint in scenario.get("breakpoints", []):
+        if line is not None and breakpoint.get("line") == line:
+            out += breakpoint.get("evaluate", []) or []
+            break
+    return out
+
+
 def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
     """Launch `program` under `adapter`, hit the scenario's breakpoints, record everything."""
     capture = Capture(scenario["name"], adapter.name, scenario.get("target", ""))
@@ -127,6 +154,7 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict) -> dict:
     thread_id = body.get("threadId", 1)
     record: dict[str, Any] = {
         "reason": body.get("reason"),
+        "marker": None,
         "frames": [],
         "scopes": [],
         "evaluate": {},
@@ -152,6 +180,7 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict) -> dict:
     if not frames:
         return record
 
+    record["marker"] = _marker_at(scenario, frames[0].get("line"))
     frame_id = frames[0].get("id")
     depth = scenario.get("variables_depth", DEFAULT_DEPTH)
     try:
@@ -169,7 +198,7 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict) -> dict:
             }
         )
 
-    for expression in scenario.get("evaluate", []):
+    for expression in _expressions_for(scenario, frames[0].get("line")):
         try:
             response = client.request(
                 "evaluate",

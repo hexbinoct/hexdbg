@@ -1,0 +1,123 @@
+{
+  "name": "nc-asynclambdaevaluate",
+  "ported_from": "netcoredbg test-suite/VSCodeTestAsyncLambdaEvaluate (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestAsyncLambdaEvaluate",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "bp12",
+      "evaluate": [
+        "this",
+        "field_i",
+        "arg_i",
+        "local_i",
+        "mainVar",
+        "lambda1",
+        "lambda2",
+        "lambda3",
+        "scope_i",
+        "argVar",
+        "localVar",
+        "i",
+        "test_funct1()",
+        "test_funct2()"
+      ]
+    },
+    {
+      "marker": "bp17",
+      "evaluate": [
+        "this",
+        "field_i",
+        "arg_i",
+        "local_i",
+        "scope_i",
+        "test_funct1()",
+        "test_funct2()"
+      ]
+    },
+    {
+      "marker": "bp19",
+      "evaluate": [
+        "this",
+        "field_i",
+        "argVar",
+        "arg_i",
+        "lambda2",
+        "lambda3",
+        "lambda4",
+        "mainVar",
+        "localVar",
+        "mainVar2",
+        "local_i",
+        "scope_i",
+        "lambda1",
+        "i",
+        "localVar2",
+        "test_funct1()",
+        "test_funct2()"
+      ]
+    },
+    {
+      "marker": "bp1",
+      "evaluate": [
+        "arg_i",
+        "local_i",
+        "mainVar",
+        "lambda1",
+        "lambda3",
+        "scope_i",
+        "argVar",
+        "localVar",
+        "this",
+        "test_funct1()",
+        "test_funct2()"
+      ]
+    },
+    {
+      "marker": "bp5",
+      "evaluate": [
+        "arg_i",
+        "local_i",
+        "scope_i",
+        "this",
+        "test_funct1()",
+        "test_funct2()"
+      ]
+    },
+    {
+      "marker": "bp7",
+      "evaluate": [
+        "arg_i",
+        "argVar",
+        "lambda2",
+        "lambda3",
+        "mainVar",
+        "localVar",
+        "mainVar2",
+        "local_i",
+        "scope_i",
+        "lambda1",
+        "i",
+        "localVar2",
+        "this",
+        "test_funct1()",
+        "test_funct2()"
+      ]
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

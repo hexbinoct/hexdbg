@@ -40,8 +40,11 @@ difftest/normalize.py   strip what two correct debuggers may legitimately disagr
 difftest/diffing.py     structural diff, fingerprints, adjudication store
 difftest/run.py         CLI
 corpus/                 test programs, one project per shape-family
+corpus/ported/          generated from netcoredbg's suite (MIT, Samsung) -- see NOTICE.md
 scenarios/              what to run and what to ask
 scenarios/adjudications/  recorded judgements: fingerprints and path rules
+scenarios/ported/       generated scenarios, with their own adjudications/
+tools/port_netcoredbg.py  the generator (ROADMAP 6.3)
 tests/                  negative controls for the differ itself
 ```
 
@@ -60,6 +63,59 @@ Breakpoints are placed by `// BREAK: name` markers in the source and referred to
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
 scenario stops somewhere else, and the diff comes back empty and green for the wrong
 reason. A scenario may also declare `stops` when a breakpoint is hit more than once.
+
+## Ported corpus (ROADMAP §6.3)
+
+`corpus/ported/` and `scenarios/ported/` are **generated** from netcoredbg's own test-suite
+by `tools/port_netcoredbg.py`. MIT, Copyright (c) 2017 Samsung Electronics Co., LTD;
+attribution is in `corpus/ported/NOTICE.md` and in every generated file's header.
+
+```
+git clone --depth 1 https://github.com/Samsung/netcoredbg.git ../refs/netcoredbg
+python tools/port_netcoredbg.py --list            # what is portable, and how big
+python tools/port_netcoredbg.py --all-eval        # port every test that evaluates
+python -m difftest.run scenarios/ported/*.json
+```
+
+**§6.3's framing needed correcting.** The roadmap describes a 95-directory, MI-driven
+suite to be ported to DAP assertions. It is 86 directories, and it is not all MI: 44 are
+`MITest*`, **30 are already `VSCodeTest*` — DAP** — and 2 are CLI. 24 of the MI tests have a
+DAP twin, and of the 20 that do not, 11 are Hot Reload and several more (`MITestGDB`,
+`MITestHandshake`, `MITestTarget`) test MI protocol mechanics that have no DAP meaning at
+all. So the MI→DAP translation the roadmap budgeted for is largely already done upstream,
+and the real task was a different and smaller one: turning netcoredbg's *C# test scripts*
+into difftest scenarios.
+
+That turned out to be mechanical because the two projects independently arrived at the
+same idea. A netcoredbg test is one file holding both the debuggee and the test script:
+the program is annotated with `Label.Breakpoint("BREAK1")` — our `// BREAK: name` — and the
+assertions live in `Label.Checkpoint(...)` lambdas inlined into the same method. The port
+strips the lambdas, rewrites the markers, and harvests the expressions.
+
+| ported scenario | expressions | breakpoints driven |
+|---|---:|---:|
+| `nc-evaluate` | 466 | 14 |
+| `nc-evalarraysindexers` | 249 | 1 |
+| `nc-generic` | 143 | 2 |
+| `nc-asynclambdaevaluate` | 70 | 6 |
+| `nc-sizeof` | 31 | 1 |
+| `nc-extensionmethods` | 21 | 1 |
+
+That is roughly 980 expressions against the 66 the hand-written corpus asks — and the
+expressions are the interesting part, being someone else's idea of what a debugger should
+be asked rather than ours.
+
+**Expected values are deliberately not ported.** netcoredbg's expectations are
+netcoredbg's own answers, and adopting them as golden would bake this project's oracle
+bugs into its test suite: `{int[5]}` for an array is an expectation in the source suite
+and a recorded divergence here. difftest asks whether the arms agree and lets an
+adjudication say which is right.
+
+**Per-breakpoint expressions.** A ported test declares many breakpoints and asserts a
+different set of expressions at each, against locals in scope only there — so a breakpoint
+may carry its own `evaluate` list, asked only where it stops, alongside the scenario-wide
+one asked everywhere. Each stop also records the `marker` it landed on, so a stop in the
+wrong place is visible in the diff rather than inferred from a line number.
 
 ## Arms
 
@@ -220,6 +276,41 @@ behaviour the arms agree on, or a recorded judgement.
   `Ns.Type.Method()`), `IntPtr`/`UIntPtr` vs `nint`/`nuint`, and the wording of the
   pending-breakpoint message.
 
+### The ported corpus (untriaged)
+
+The six ported scenarios run clean on all three arms -- every declared stop hit, no
+capture errors -- and produce **1,375 divergences against sharpdbg** and 18 across the
+netcoredbg runtime axis. **None of it is triaged yet.** That is the honest state: the
+mechanism is finished and proven, the adjudication is a separate pass, and bulk-accepting
+1,375 divergences under one plausible note is precisely what the Adjudications section
+warns against. The main suite is unaffected -- `scenarios/*.json` stays green.
+
+| scenario | vs netcoredbg/net9 | vs sharpdbg |
+|---|---:|---:|
+| `nc-evaluate` | 10 | 817 |
+| `nc-generic` | 0 | 178 |
+| `nc-evalarraysindexers` | 0 | 171 |
+| `nc-asynclambdaevaluate` | 8 | 136 |
+| `nc-sizeof` | 0 | 46 |
+| `nc-extensionmethods` | 0 | 27 |
+
+Two things already visible in it, both corroborating findings the hand-written corpus
+produced from a single instance each:
+
+- **sharpdbg cannot index a multi-dimensional array from an expression.**
+  `multi_array2[0,0]` returns `101` under netcoredbg and *"error: CIL execution failed at
+  IL_0004 (call): TypeLoadException"* under sharpdbg -- the same failure the hand-written
+  `grid[1,2]` found, now reproduced on someone else's test at a dozen index combinations.
+- **netcoredbg cannot index a `Dictionary`, `List` or user-defined indexer with anything
+  but a plain int literal.** `dictis["four"]`, `dictsi[4]`, `lists[str[4]]`,
+  `dictmims[myStrings[4]]` and `listms[4.4]` all fail where sharpdbg answers. That widens
+  the 4B gap again, from "member access on a local" to "indexers".
+
+The runtime-axis divergences are all one cause: an async lambda's stop lands on a
+thread-pool thread whose stack includes runtime plumbing that moved between .NET 9 and
+.NET 10 (`TimerQueue.FireNextTimers` vs `PortableThreadPool.WorkerThread.WorkerThreadStart`).
+The debuggee's own frames are identical on both.
+
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
 - **`numbers.Length` fails to evaluate** — *"The name 'numbers.Length' does not exist in
@@ -265,9 +356,21 @@ behaviour the arms agree on, or a recorded judgement.
   why; none of them is proof.
 - 197 divergences are recorded as `gap` — real differences, deliberately not blessed. A
   green run means every divergence has been *looked at*, not that the debuggers agree.
-- Stepping, `stepInTargets`, conditional breakpoints, logpoints, multi-thread and
-  multi-process are not covered at all. ROADMAP §6.3's netcoredbg suite port is the
-  largest remaining mechanical task in Phase 0.
+- **Nothing here asserts an independently correct value.** Every judgement is relative:
+  the arms agree, or a recorded adjudication says which is right. That structurally cannot
+  catch both debuggers being wrong the same way — and the ported suite makes the
+  temptation concrete, since netcoredbg's own expected values were right there and were
+  deliberately left behind (`corpus/ported/NOTICE.md` says why). A golden-value mode is a
+  real and different kind of test, and is not built.
+- **The port covers what difftest can already capture, which is `evaluate` and the
+  variables tree.** netcoredbg's DAP suite also exercises a large surface this harness does
+  not touch at all: `setVariable` (441 uses), stepping (`stepIn`/`stepOver`/`stepOut`, 345
+  uses, with 335 `WasStep` assertions), exception breakpoint filters (77), and
+  `setExpression` (22). Those tests are ported as corpus programs but their assertions are
+  not, because there is nothing here to compare yet. Capturing stepping is the single
+  biggest coverage win left.
+- Conditional breakpoints, logpoints, `stepInTargets`, multi-thread and multi-process are
+  not covered at all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is
   observed at the boundary rather than exhaustively.
 - The end-to-end path (capture → normalise → diff → triage → exit code) is proven on real
