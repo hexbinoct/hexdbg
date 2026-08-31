@@ -1,32 +1,44 @@
 # Resume here
 
-Last session: 2026-08-30. Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+Last session: 2026-08-31. Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
 ## The answer to "what's next"
 
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
 Every validity condition in ROADMAP §10.6 is met, including the Linux smoke test.
 
-**Phase 0 is under way and §6.2 corpus breadth is done.** `difftest/` drives netcoredbg
-over DAP, captures stack/scopes/variables/evaluate, normalises, diffs, and routes every
-divergence to triage. Six scenarios, all green and stable across repeated runs:
+**Phase 0: §6.1 and §6.2 are done.** `difftest/` drives **two** debuggers over DAP,
+netcoredbg 3.2.0-1092 and sharpdbg `c182eb2`, captures stack/scopes/variables/evaluate,
+normalises, diffs and routes every divergence to triage. Six scenarios, three arms
+(netcoredbg/net10, netcoredbg/net9, sharpdbg/net10), green.
 
 ```
 cd difftest
-python -m difftest.run scenarios/*.json     # the suite
-python tests/test_diffing.py                # 23 negative controls on the differ itself
+python -m difftest.run scenarios/*.json     # the suite, three arms
+python tests/test_diffing.py                # 34 negative controls on the differ itself
 ```
+
+`python tools/get_sharpdbg.py` (repo root) clones and builds the second oracle and pins
+its commit in `refs/sharpdbg-version.txt`. `refs/` is fetched, not committed, so on a
+fresh checkout that has to run before the suite will.
 
 Next, in this order:
 
-1. **Add sharpdbg as a second adapter** — a class in `difftest/adapters.py`. This is the
-   most valuable remaining step: today's diff is netcoredbg against *itself* across
-   runtimes, which proves the machinery but has never been exercised against two genuinely
-   different implementations. The suite being green partly reflects that.
-2. **Port netcoredbg's 95-dir suite (§6.3)** — MIT, preserve attribution, MI→DAP. The
-   largest mechanical task in Phase 0 and a good model workload.
-3. **Stepping, conditional breakpoints, logpoints, multi-thread** — not covered at all yet.
-4. **CI matrix (§6.4)**, including flake quarantine (one flaky path is already recorded).
+1. **Port netcoredbg's 95-dir suite (§6.3)** — MIT, preserve attribution, MI→DAP. The
+   largest mechanical task in Phase 0 and a good model workload. Now the highest-value
+   step, since the second-adapter one is finished.
+2. **Stepping, conditional breakpoints, logpoints, multi-thread** — not covered at all
+   yet, and the sharpdbg diff has already shown that stack composition is where the two
+   implementations disagree most sharply (see below), so stepping is likely to be rich.
+3. **CI matrix (§6.4)**, including flake quarantine (one flaky path is already recorded).
+
+Two smaller things the sharpdbg work left open:
+
+* `tools/get_sharpdbg.py` builds from source because sharpdbg publishes no plain zip.
+  That means the second oracle needs a .NET 10 SDK on any machine that runs the suite —
+  worth remembering when §6.4's CI matrix is written.
+* The 197 `gap` adjudications are effectively a measured feature backlog for §4B and §4C.
+  Nothing reads them as such yet.
 
 Then Phase 1, the engine core. Two things worth doing early there, both argued in
 `WHY-RUST.md`:
@@ -46,18 +58,30 @@ Then Phase 1, the engine core. Two things worth doing early there, both argued i
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux smoke test passed. |
-| Phase 0 | **Under way.** `difftest/` working; §6.2 corpus done; §6.3/§6.4 outstanding. |
+| Phase 0 | **Under way.** `difftest/` working, two oracles diffed; §6.1/§6.2 done; §6.3/§6.4 outstanding. |
 | Open | Nothing blocking. |
 
 ## What difftest has already measured
 
-Baseline behaviour of netcoredbg 3.2.0-1092, recorded in `difftest/README.md`:
+Full write-up in `difftest/README.md`. Adding sharpdbg took the six scenarios from 0
+divergences to **441**, all adjudicated — 197 `gap` (real, one arm worse, deliberately not
+blessed) and 244 `expected`. Do not re-derive these:
 
-- **None of `DebuggerDisplay`, `DebuggerBrowsable` or `DebuggerTypeProxy` are honoured.**
-  ROADMAP §4C calls `DebuggerDisplay` the best visible-quality return in the project; this
-  is now a measured baseline rather than an assumption.
-- `numbers.Length` does not evaluate on an array local, though `numbers[2]` does — a
-  concrete instance of the §4B expression-evaluator gap.
+- **`DebuggerDisplay`, `DebuggerBrowsable` and `DebuggerTypeProxy`: sharpdbg honours all
+  three, netcoredbg honours none.** ROADMAP §4C calls `DebuggerDisplay` the best
+  visible-quality return in the project; there is now a working implementation to diff
+  against, not just a baseline of nothing.
+- **The §4B evaluator gap is wider than `numbers.Length`.** netcoredbg also fails
+  `empty.Length`, `Nullable<T>.HasValue`, a property through a generic (`named.Name`), a
+  nested tuple field (`named.Where.Y`) and `span[3]`. It *does* resolve `names.Count` and
+  `chain.Next.Name` — the boundary is the finding, not the headline.
+- **Neither oracle is a ceiling.** sharpdbg fails `grid[1,2]` on a 2-D array (its IL
+  interpreter cannot resolve the multi-dim `Get()`), returns a failed `evaluate` as
+  `success: true` with the error text in `result` (the §5 agent-facing failure mode
+  exactly), and lists a state machine's explicit-interface `.Current` properties as locals.
+- **netcoredbg reports already-unwound frames as live** — stopped inside a `catch` it
+  returns the throw site and the `try` call site as live frames; sharpdbg returns one frame.
+  Both agree on the top frame, so it is the frame *list*, not the stop location.
 - netcoredbg func-evaluates the `List<T>.Item` indexer during expansion and it throws
   `TargetParameterCountException`; timing-dependent, quarantined as `flaky`.
 
@@ -167,7 +191,8 @@ with `noted`. `proc.rs` gained a Darwin branch (`lsof` for the loaded `libcorecl
 `getrusage` for peak RSS) and `shim.rs` now derives the RID from the host.
 
 **One snag to settle first: `spike-s0/` has no git remote**, so the Mac cannot clone it.
-Copy the folder across, or add a remote. The script itself needs no git.
+Copy the folder across, or add a remote. The script itself needs no git. Still open as of
+2026-08-31; to be settled before leaving the office that day.
 
 The single thing to look at in the output: **checksum `0x75D522212143DBAA`**. Identical to
 Windows and Linux means the hand-built COM vtables are correct under AAPCS64 and the arm64

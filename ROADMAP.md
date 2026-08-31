@@ -261,8 +261,8 @@ Phase 0 before features gets stronger here, not weaker.
 ## 6. Phase 0 — differential correctness harness
 
 > **Under way. The harness lives in `difftest/` (own repo); see `difftest/README.md`.**
-> §6.1 is working and §6.2 has a first corpus; §6.3–§6.6 are outstanding. Progress and
-> what it has already measured: §6.7 below.
+> §6.1 is complete — two independent oracles, netcoredbg and sharpdbg — and §6.2 is done;
+> §6.3–§6.6 are outstanding. Progress and what it has measured: §6.7 below.
 
 **The load-bearing phase.** The working method is frontier-model-assisted development
 at a volume that cannot be reviewed line-by-line by one person. The only thing that
@@ -298,33 +298,68 @@ on that platform.
 
 **6.6 Release automation**, reproducible builds, signed binaries.
 
-**6.7 Progress — 2026-08-30.** `difftest/` drives netcoredbg 3.2.0-1092 over DAP
-(`--interpreter=vscode`), captures `stackTrace` / `scopes` / a depth-limited `variables`
-tree / `evaluate` / breakpoint resolution, normalises, diffs and triages. Six scenarios,
-green and stable across repeated runs. `python -m difftest.run scenarios/*.json`.
+**6.7 Progress — 2026-08-31.** `difftest/` drives **two** debuggers over DAP
+(`--interpreter=vscode`) — netcoredbg 3.2.0-1092 and sharpdbg `c182eb2` — capturing
+`stackTrace` / `scopes` / a depth-limited `variables` tree / `evaluate` / breakpoint
+resolution, normalising, diffing and triaging. Six scenarios, three arms
+(netcoredbg/net10, netcoredbg/net9, sharpdbg/net10), green.
+`python -m difftest.run scenarios/*.json`.
 
-Done: **§6.1**, and a first pass at **§6.2** — generics and nested generics, nullable
-value/reference types, tuples, iterator and async state machines, records and structs, the
-presentation attributes, BCL collections, `Span<T>` ref structs, paging boundaries, cyclic
-graphs, an exception in flight.
+Done: **§6.1** including the second oracle, and **§6.2** — generics and nested generics,
+nullable value/reference types, tuples, iterator and async state machines, records and
+structs, the presentation attributes, BCL collections, `Span<T>` ref structs, paging
+boundaries, cyclic graphs, an exception in flight.
 
 Outstanding: **§6.3** (the 95-dir suite port — still the largest mechanical task here),
 **§6.4** CI, **§6.5**, **§6.6**. Also uncovered: stepping, conditional breakpoints,
 logpoints, multi-thread, multi-process.
 
-**The caveat that matters:** only one adapter exists, so today's diff is netcoredbg against
-*itself* across .NET 9 and .NET 10. That proves the machinery, not netcoredbg's
-correctness, and the suite being green partly reflects it. Adding sharpdbg as a genuine
-second implementation is the highest-value next step.
+**The caveat that mattered is closed.** Until 2026-08-31 only one adapter existed, so the
+diff was netcoredbg against *itself* across runtimes — that proved the machinery, not
+netcoredbg's correctness, and the suite being green partly reflected it. Adding sharpdbg
+took the same six scenarios from 0 divergences to **441**, every one adjudicated: 197
+recorded as `gap` (a real difference, one arm genuinely worse, deliberately not blessed)
+and 244 as `expected`. Full write-up in `difftest/README.md`; what it changed here:
 
-Two design points worth keeping, both learned the hard way here:
+* **§4C is measured, not asserted.** sharpdbg honours `DebuggerDisplay`, `DebuggerTypeProxy`
+  and `DebuggerBrowsable`; netcoredbg honours none. `[DebuggerDisplay("{Amount} {Currency,nq}")]`
+  → `12.5 USD` against `{Shapes.Money}`. There is now a working reference implementation
+  to diff our engine against rather than a baseline of nothing.
+* **§4B is wider than believed.** netcoredbg's evaluator fails array `.Length`,
+  `Nullable<T>.HasValue`, a property through a generic, a nested tuple field, and `Span<T>`
+  indexing — while resolving `names.Count` and `chain.Next.Name`. The boundary, not the
+  headline, is the finding.
+* **Neither oracle is a ceiling.** sharpdbg fails `grid[1,2]` on a 2-D array, which
+  netcoredbg gets; it reports a failed `evaluate` as `success: true` with the error text in
+  `result`, which is the §5 agent-facing failure mode exactly; and it lists a state
+  machine's explicit-interface `.Current` properties as locals. netcoredbg, for its part,
+  returns already-unwound exception frames as live frames at a stop inside a `catch`.
+* Two adapters make a divergence informative but cannot adjudicate one — there is no
+  majority, only two opinions and a judgement recorded in a file. Our engine as a third
+  arm is what changes that.
 
-* Adjudications need **path rules** as well as value-keyed fingerprints. Fingerprints key
-  on both values so a changed value stops an old judgement applying — but some divergences
-  are inherently value-unstable (a native handle inside a `System.Type`, the raw bytes
-  behind an `Exception` stack trace) and could never be fingerprinted twice.
-* A verdict of **`flaky`** is distinct from `expected`, and reported separately. One is
-  already recorded, which is §6.4's flake quarantine arriving earlier than planned.
+Three design points worth keeping, all learned the hard way here:
+
+* Adjudications need **path rules** as well as value-keyed fingerprints, and rules need
+  **pair scoping**. Fingerprints key on both values so a changed value stops an old
+  judgement applying — but some divergences are inherently value-unstable (a native handle
+  inside a `System.Type`, the raw bytes behind an `Exception` stack trace) and could never
+  be fingerprinted twice. A rule without a pair glob is worse than it looks: "sharpdbg
+  omits `namedVariables`" is a fact about one implementation, and a path-only rule for it
+  would also suppress a real netcoredbg-vs-netcoredbg divergence on that field.
+* A verdict of **`flaky`** is distinct from `expected`, and so is **`gap`**. `expected` is
+  the only verdict that blesses a divergence as correct; everything else is printed
+  separately so it cannot quietly become the norm. §6.4's flake quarantine arrived early;
+  the `gap` files are now, in effect, a feature backlog derived from measurement.
+* **Structural differences must not cascade.** The differ compared list elements
+  positionally all the way down, so netcoredbg's raw `List<T>` expansion against sharpdbg's
+  collection view paired `_size` with `[1]` and reported `2` vs `"beta"` as a value
+  disagreement — one structural difference becoming forty bogus ones. Under `variables`,
+  `children` and `scopes` the differ now reports the membership difference once and
+  descends only where the names agree; ordering is still checked, and `frames` stays
+  positional because a frame's name is a rendering, not an identity. This cut the raw
+  divergence count by a third and, more to the point, made each remaining one true. Only a
+  second implementation could have exposed it.
 
 **Legal caution on oracles.** netcoredbg and sharpdbg are MIT — diff against them
 freely, preserve attribution for anything copied. **Read the vsdbg EULA before using
@@ -340,7 +375,8 @@ to answer before, not after. Do not copy or decompile it under any reading.
 Each phase is many features, but **one feature at a time**, each with tests.
 
 **Phase 0 — Correctness harness.** §6. No user-visible features. Do not skip.
-**Started 2026-08-30** — `difftest/`, §6.1 working and §6.2 seeded; see §6.7.
+**Started 2026-08-30** — `difftest/`; §6.1 and §6.2 done, two oracles diffed and 441
+divergences adjudicated as of 2026-08-31; see §6.7.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
