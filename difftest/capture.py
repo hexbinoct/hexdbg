@@ -68,9 +68,21 @@ def _variables(client: DapClient, reference: int, depth: int) -> list[dict]:
 
 
 def _marker_at(scenario: dict, line: int | None) -> str | None:
-    """Which declared breakpoint this stop is sitting on, by line."""
+    """Which named line in the source this stop is sitting on.
+
+    Every `// BREAK: name` in the program is consulted, not just the ones the scenario set
+    a breakpoint on, because a *step* lands wherever the debugger decides to land and the
+    interesting question is whether the two arms decided the same thing. Naming that line
+    is what makes the answer durable: `landed on step_func1` survives an edit to the
+    program, `landed on line 372` does not.
+    """
+    if line is None:
+        return None
+    for name, at in (scenario.get("markers") or {}).items():
+        if at == line:
+            return name
     for breakpoint in scenario.get("breakpoints", []):
-        if line is not None and breakpoint.get("line") == line:
+        if breakpoint.get("line") == line:
             return breakpoint.get("marker") or f"line {line}"
     return None
 
@@ -92,6 +104,63 @@ def _expressions_for(scenario: dict, line: int | None) -> list[str]:
             out += breakpoint.get("evaluate", []) or []
             break
     return out
+
+
+# `next` is DAP's name for step-over. The scenario spells the three the way a person says
+# them, because a scenario is read far more often than it is written.
+STEP_REQUESTS = {"over": "next", "in": "stepIn", "out": "stepOut"}
+
+
+def _steps_for(scenario: dict, line: int | None) -> list[str]:
+    """The step script to run from this stop, if the breakpoint here declares one."""
+    for breakpoint in scenario.get("breakpoints", []):
+        if line is not None and breakpoint.get("line") == line:
+            return list(breakpoint.get("steps", []) or [])
+    return []
+
+
+def _landing_line(landing: dict) -> int | None:
+    frames = landing.get("frames") or []
+    return frames[0].get("line") if frames else None
+
+
+def _run_steps(client: DapClient, scenario: dict, thread_id: int, steps: list[str],
+               capture: Capture) -> list[dict]:
+    """Issue a step script from a stop and record where each step landed.
+
+    Where a step lands is a real differentiator and one the variables tree cannot reach:
+    two debuggers agree about the value of `x` and disagree about whether stepping into a
+    property getter enters the getter, whether an `await` resumes in the user's method or
+    in the state machine, and whether a compiler-generated method is stepped over or into.
+    netcoredbg's own suite asserts exactly this and nothing else about a step -- the
+    reason is `step` and the line is the labelled one -- so a landing records the stop
+    reason, the marker and the frames, and not the variables tree: the depth of the frame
+    list is what separates a step-in from a step-over.
+    """
+    landings: list[dict] = []
+    for step in steps:
+        command = STEP_REQUESTS.get(step)
+        if command is None:
+            known = ", ".join(sorted(STEP_REQUESTS))
+            raise RuntimeError(f"unknown step {step!r}; expected one of: {known}")
+
+        client.request(command, {"threadId": thread_id}, required=False)
+        try:
+            stopped = client.wait_event("stopped", timeout=30)
+        except DapError as exc:
+            # Stepping off the end of the program is a legitimate answer to a step script,
+            # and a silent one -- record it and stop, rather than blocking on a stop that
+            # is never coming.
+            landings.append({"request": step, "reason": "<no stop>", "error": str(exc)})
+            break
+
+        thread_id = client.body(stopped).get("threadId", thread_id)
+        landing = _capture_stop(client, stopped, scenario, deep=False)
+        landing["request"] = step
+        if not landing["frames"]:
+            capture.data["stops_without_stack"] += 1
+        landings.append(landing)
+    return landings
 
 
 def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
@@ -133,6 +202,14 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         # stops to capture is its own knob. Each hit is captured separately, which is what
         # makes state carried across iterations diffable.
         expected_stops = scenario.get("stops", len(scenario["breakpoints"]))
+        declared_lines = {bp["line"] for bp in scenario["breakpoints"]}
+        # Breakpoints a step script walked onto. A step can land on a line the run was
+        # still expecting to *reach*: netcoredbg stepping straight past a property getter
+        # lands two statements further on, and execution is then already stopped there, so
+        # continuing will never fire that breakpoint again. Left unaccounted the run waits
+        # out its timeout for a stop that cannot come -- so the budget counts it here, and
+        # the landing itself records where the arm actually went.
+        walked_onto: set[int] = set()
         captured = 0
         while captured < expected_stops:
             stopped = client.wait_event("stopped", timeout=60)
@@ -161,6 +238,17 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
 
             capture.data["stops"].append(record)
             captured += 1
+
+            here = _landing_line(record)
+            steps = _steps_for(scenario, here)
+            if steps:
+                record["steps"] = _run_steps(client, scenario, thread_id, steps, capture)
+                for landing in record["steps"]:
+                    line = _landing_line(landing)
+                    if line in declared_lines and line != here and line not in walked_onto:
+                        walked_onto.add(line)
+                        captured += 1
+
             client.request("continue", {"threadId": thread_id}, required=False)
 
         try:
@@ -178,16 +266,20 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
     return capture
 
 
-def _capture_stop(client: DapClient, stopped: dict, scenario: dict) -> dict:
+def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool = True) -> dict:
+    """Record one stop. `deep=False` records only where it is — reason, marker, frames —
+    which is all a step landing is about, and keeps a long step script from expanding the
+    variables tree once per step."""
     body = client.body(stopped)
     thread_id = body.get("threadId", 1)
     record: dict[str, Any] = {
         "reason": body.get("reason"),
         "marker": None,
         "frames": [],
-        "scopes": [],
-        "evaluate": {},
     }
+    if deep:
+        record["scopes"] = []
+        record["evaluate"] = {}
 
     frames = []
     try:
@@ -210,6 +302,9 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict) -> dict:
         return record
 
     record["marker"] = _marker_at(scenario, frames[0].get("line"))
+    if not deep:
+        return record
+
     frame_id = frames[0].get("id")
     depth = scenario.get("variables_depth", DEFAULT_DEPTH)
     try:

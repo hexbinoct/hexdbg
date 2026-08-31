@@ -50,8 +50,13 @@ class Adapter:
             "program": program,
             "args": scenario.get("args", []),
             "cwd": cwd,
-            "stopAtEntry": False,
-            "justMyCode": True,
+            # Both are scenario knobs rather than constants. `justMyCode` changes where a
+            # step lands -- whether an accessor or a framework frame is stepped into --
+            # so a stepping scenario has to be able to say which policy it is asking
+            # about; netcoredbg's own suite tests both. `stopAtEntry` is what its stepping
+            # tests start from, and is the honest starting point for a ported step chain.
+            "stopAtEntry": scenario.get("stop_at_entry", False),
+            "justMyCode": scenario.get("just_my_code", True),
             "console": "internalConsole",
             "env": {},
         }

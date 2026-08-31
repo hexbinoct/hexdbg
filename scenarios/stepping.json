@@ -1,0 +1,46 @@
+{
+  "name": "stepping",
+  "project": "../corpus/Stepping",
+  "source": "Program.cs",
+  "variables_depth": 1,
+  "breakpoints": [
+    {
+      "marker": "call_add",
+      "steps": ["in", "over", "out"]
+    },
+    {
+      "marker": "read_property",
+      "steps": ["in", "out"]
+    },
+    {
+      "marker": "call_local",
+      "steps": ["in", "over", "out"]
+    },
+    {
+      "marker": "call_async",
+      "steps": ["in", "over"]
+    },
+    {
+      "marker": "before_loop",
+      "steps": ["over", "in"]
+    },
+    {
+      "marker": "call_lambda",
+      "steps": ["in", "out"]
+    }
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

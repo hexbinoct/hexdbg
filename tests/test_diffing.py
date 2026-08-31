@@ -97,11 +97,24 @@ class _FakeAdapter:
         return {}
 
 
-def _run_fake_scenario(stacks):
+def frame_at(line):
+    return dict(FRAME, line=line)
+
+
+MARKERS = {"BREAK1": 10, "INSIDE": 20, "AFTER": 30}
+
+
+def _run_fake_scenario(stacks, steps=None, also_break_at=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack."""
-    scenario = {"name": "fake", "source": "Program.cs",
-                "breakpoints": [{"line": 10, "marker": "BREAK1"}],
-                "stops": sum(1 for stack in stacks if stack)}
+    breakpoint = {"line": 10, "marker": "BREAK1"}
+    if steps:
+        breakpoint["steps"] = steps
+    breakpoints = [breakpoint]
+    for line, marker in (also_break_at or {}).items():
+        breakpoints.append({"line": line, "marker": marker})
+    scenario = {"name": "fake", "source": "Program.cs", "markers": MARKERS,
+                "breakpoints": breakpoints,
+                "stops": len(breakpoints) if steps else sum(1 for stack in stacks if stack)}
     real = capture.DapClient
     capture.DapClient = lambda argv, cwd=None, log=None: _FakeClient(stacks)
     try:
@@ -352,6 +365,71 @@ def main() -> int:
     clean = _run_fake_scenario([[FRAME], [FRAME]])
     ok &= check("a clean run records none",
                 clean.data["stops_without_stack"] == 0 and len(clean.data["stops"]) == 2)
+
+    # --- a step script records one landing per step, in order, named by marker.
+    #     Where a step lands is the answer, so the landings are diffed positionally and
+    #     the marker is what makes a landing legible after the program is edited.
+    stepped = _run_fake_scenario(
+        [[frame_at(10)], [frame_at(20), frame_at(10)], [frame_at(30)]],
+        steps=["in", "out"])
+    landings = stepped.data["stops"][0].get("steps", [])
+    ok &= check("a step script records one landing per step",
+                [l["request"] for l in landings] == ["in", "out"])
+    ok &= check("and names each landing by its marker",
+                [l["marker"] for l in landings] == ["INSIDE", "AFTER"])
+    ok &= check("and records the frame depth, which is what separates in from over",
+                [len(l["frames"]) for l in landings] == [2, 1])
+    ok &= check("a step landing does not expand the variables tree",
+                "scopes" not in landings[0] and "evaluate" not in landings[0])
+
+    # --- a step that produces no stop -- stepping off the end of the program -- is a real
+    #     answer, and must be recorded rather than hung on or dropped.
+    ended = _run_fake_scenario([[frame_at(10)], [frame_at(20)]], steps=["in", "over"])
+    landings = ended.data["stops"][0]["steps"]
+    ok &= check("a step with no stop is recorded, not swallowed",
+                len(landings) == 2 and landings[1]["reason"] == "<no stop>")
+
+    # --- and the differ has to catch a landing that moved
+    moved = _run_fake_scenario(
+        [[frame_at(10)], [frame_at(30), frame_at(10)], [frame_at(30)]],
+        steps=["in", "out"])
+    found = diffing.diff(normalize.normalize(stepped.data["stops"]),
+                         normalize.normalize(moved.data["stops"]))
+    ok &= check("a step that landed somewhere else is caught",
+                any(".steps[0].marker" in item["path"] for item in found))
+
+    bad = _run_fake_scenario([[frame_at(10)], [frame_at(20)]], steps=["sideways"])
+    ok &= check("an unknown step name is an error, not a silently skipped step",
+                any("sideways" in err["error"] for err in bad.data["errors"]))
+
+    # --- stops are keyed on their marker, for the same reason members are keyed on name:
+    #     when the two arms did not stop in the same places, descending positionally
+    #     compares one breakpoint against another and reports a wall of divergences about
+    #     nothing. netcoredbg stepping past a property getter produces exactly that.
+    mine = [{"marker": "a", "reason": "breakpoint"}, {"marker": "b", "reason": "breakpoint"}]
+    theirs = [{"marker": "a", "reason": "breakpoint"}, {"marker": "x", "reason": "step"},
+              {"marker": "b", "reason": "breakpoint"}]
+    found = diffing.diff({"stops": mine}, {"stops": theirs})
+    ok &= check("a differing set of stops is reported once, as membership",
+                len(found) == 1 and found[0]["kind"] == "members")
+    ok &= check("and the stop that is only on one side is named",
+                "x" in found[0]["right"])
+    same = [{"marker": "a", "reason": "breakpoint"}, {"marker": "b", "reason": "step"}]
+    found = diffing.diff({"stops": mine}, {"stops": same})
+    ok &= check("but when both arms stopped in the same places, values are still compared",
+                len(found) == 1 and found[0]["path"] == ".stops[1].reason")
+
+    # --- a step script can walk onto a breakpoint the run had not reached yet. Execution
+    #     is then already stopped there, so continuing never fires it, and the stop budget
+    #     has to account for it or the run waits out a timeout for a stop that cannot come.
+    #     netcoredbg stepping straight past a property getter does exactly this.
+    walked = _run_fake_scenario([[frame_at(10)], [frame_at(20)]],
+                                steps=["over"], also_break_at={20: "INSIDE"})
+    ok &= check("a step that walks onto a later breakpoint does not hang the run",
+                walked.data["errors"] == [])
+    ok &= check("and the breakpoint it walked onto is not captured twice",
+                len(walked.data["stops"]) == 1
+                and walked.data["stops"][0]["steps"][0]["marker"] == "INSIDE")
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

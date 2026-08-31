@@ -41,17 +41,22 @@ def _label(item: Any, index: int) -> str:
     return str(index)
 
 
-# Lists under these keys are keyed by member name: `name` identifies *which* member a
-# node is, so two arms listing different names are describing different sets, not
-# disagreeing about a value. Everywhere else (`stops`, `frames`, `breakpoints`) `name` is
-# either absent or a rendered display string, so those stay purely positional.
-NAME_KEYED = ("variables", "children", "scopes")
+# Lists under these keys carry an identity, so two arms listing different identities are
+# describing different sets rather than disagreeing about a value. For members that is
+# `name`; for `stops` it is `marker` — which declared line the debugger stopped at. Both
+# are identities in the sense that matters: pairing two elements that do not share one
+# produces a comparison about nothing.
+#
+# `frames` and `breakpoints` are deliberately absent. A frame's `name` is a rendered
+# display string, not an identity, and two correct debuggers format it differently;
+# aligning on it would stop a frame's `line` and `source` being compared at all.
+IDENTITY = {"variables": "name", "children": "name", "scopes": "name", "stops": "marker"}
 
 MAX_NAMES = 10
 
 
-def _all_named(items: list) -> bool:
-    return all(isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"]
+def _all_named(items: list, key: str) -> bool:
+    return all(isinstance(item, dict) and isinstance(item.get(key), str) and item[key]
                for item in items)
 
 
@@ -67,8 +72,8 @@ def _membership(mine: list[str], theirs: list[str]) -> str:
     return f"{len(mine)} members; {detail}"
 
 
-def _diff_named_list(left: list, right: list, path: str) -> list[dict]:
-    """Diff two lists of named members without inventing pairings.
+def _diff_named_list(left: list, right: list, path: str, key: str) -> list[dict]:
+    """Diff two lists of identified elements without inventing pairings.
 
     Positional descent is right when both arms produced the same members: ordering is part
     of what a debugger gets right, so `variables[1]` really is comparable to `variables[1]`
@@ -82,12 +87,18 @@ def _diff_named_list(left: list, right: list, path: str) -> list[dict]:
     each was noise that had to be triaged by hand.
 
     So: report the structural difference once, then descend only where the pairing is
-    credible — the indices whose names agree. A member present in both at the same
+    credible — the indices whose identities agree. A member present in both at the same
     position still gets its values compared; a member only one arm has is accounted for by
     the single `members` divergence rather than by whatever happened to sit opposite it.
+
+    The same reasoning reaches `stops`, keyed on `marker`. A step script can walk onto a
+    breakpoint the run had not reached yet — netcoredbg steps straight past a property
+    getter and lands two statements further on — and that arm then captures fewer stops.
+    Descending positionally through that compares `before_loop` against `call_local`: one
+    real behavioural difference reported as a wall of unrelated ones.
     """
-    names_left = [item["name"] for item in left]
-    names_right = [item["name"] for item in right]
+    names_left = [item[key] for item in left]
+    names_right = [item[key] for item in right]
     out = []
 
     if names_left != names_right:
@@ -105,18 +116,18 @@ def _diff_named_list(left: list, right: list, path: str) -> list[dict]:
     return out
 
 
-def diff(left: Any, right: Any, path: str = "", name_keyed: bool = False) -> list[dict]:
+def diff(left: Any, right: Any, path: str = "", identity: str | None = None) -> list[dict]:
     """Every place two normalised captures disagree, as a flat list."""
     if isinstance(left, dict) and isinstance(right, dict):
         out = []
         for key in sorted(set(left) | set(right)):
             out += diff(left.get(key, MISSING), right.get(key, MISSING), f"{path}.{key}",
-                        name_keyed=key in NAME_KEYED)
+                        identity=IDENTITY.get(key))
         return out
 
     if isinstance(left, list) and isinstance(right, list):
-        if name_keyed and _all_named(left) and _all_named(right):
-            return _diff_named_list(left, right, path)
+        if identity and _all_named(left, identity) and _all_named(right, identity):
+            return _diff_named_list(left, right, path, identity)
 
         out = []
         if len(left) != len(right):

@@ -1,0 +1,760 @@
+{
+  "entries": {
+    "0629107a7b2b391e": {
+      "left": "'call_local'",
+      "note": "netcoredbg's stepIn DOES NOT ENTER A PROPERTY GETTER, and it is not a just-my-code policy. Stopped on `total += box.Value;`, a stepIn lands on the NEXT STATEMENT -- marker `call_local` -- having executed `public int Value => seed + 1;` without ever showing it. sharpdbg lands on `inside_property` and the following stepOut returns to `read_property`; netcoredbg's following stepOut instead runs on and hits the `call_async` breakpoint, which is why the two arms disagree about the stop set as well. CONTROL EXPERIMENT: re-run with `justMyCode: false` in the launch arguments, netcoredbg behaves identically -- so this is unconditional, not the configurable policy Visual Studio exposes as \"step into properties\", and a DAP client has no way to ask for the other behaviour. That makes it a gap rather than a preference: an agent that asks to step into an accessor is silently carried past it and told nothing, which is the ROADMAP 5 failure shape. Our engine should step into a property getter in the user's own code, and if it filters accessors it must be because it was asked to.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].marker",
+      "right": "'inside_property'",
+      "verdict": "gap"
+    },
+    "0ce44d003836c434": {
+      "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
+      "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
+      "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "0e940007f483d285": {
+      "left": "4 members; box, total, seen, twice",
+      "note": "sharpdbg lists `n`, the `foreach` iteration variable, as a local of `Main` at stops outside the loop; netcoredbg does not list it at all. C# scopes `n` to the loop body, and the IL hoists it to the method frame, so both arms are describing something real -- but a client shown `n` on the line before the loop is being told about a variable that is not in scope there, and its value is whatever the slot happens to hold. Recorded as an open question: our engine has the debug information to know the lexical scope and should use it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables",
+      "right": "5 members; only here: n",
+      "verdict": "gap"
+    },
+    "0f0f40a3ec2a5ac4": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[10:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "0f89fecfd8c53a5f": {
+      "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "expected"
+    },
+    "12825990f50a3be1": {
+      "left": "12 items",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "12a92fce569c728b": {
+      "left": "<absent>",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[9:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "16579b47afa4f45d": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[9:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "59",
+      "verdict": "expected"
+    },
+    "16cbf68220c6e613": {
+      "left": "5",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "178347f173d9e28e": {
+      "left": "<absent>",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "1c76cd2964031395": {
+      "left": "0",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].line",
+      "right": "27",
+      "verdict": "gap"
+    },
+    "1ebdc66cd36fc440": {
+      "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
+      "verdict": "expected"
+    },
+    "256fb45f1c6ebcc9": {
+      "left": "'call_async'",
+      "note": "netcoredbg's stepIn DOES NOT ENTER A PROPERTY GETTER, and it is not a just-my-code policy. Stopped on `total += box.Value;`, a stepIn lands on the NEXT STATEMENT -- marker `call_local` -- having executed `public int Value => seed + 1;` without ever showing it. sharpdbg lands on `inside_property` and the following stepOut returns to `read_property`; netcoredbg's following stepOut instead runs on and hits the `call_async` breakpoint, which is why the two arms disagree about the stop set as well. CONTROL EXPERIMENT: re-run with `justMyCode: false` in the launch arguments, netcoredbg behaves identically -- so this is unconditional, not the configurable policy Visual Studio exposes as \"step into properties\", and a DAP client has no way to ask for the other behaviour. That makes it a gap rather than a preference: an agent that asks to step into an accessor is silently carried past it and told nothing, which is the ROADMAP 5 failure shape. Our engine should step into a property getter in the user's own code, and if it filters accessors it must be because it was asked to.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].marker",
+      "right": "'read_property'",
+      "verdict": "gap"
+    },
+    "26f3e0c84e860cc7": {
+      "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[10:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "expected"
+    },
+    "2ac6cc8b1d766375": {
+      "left": "59",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "2b9074f2ed7a7197": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "59",
+      "verdict": "expected"
+    },
+    "2b9377221a045669": {
+      "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
+      "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "2e8b3b4f08ec69c6": {
+      "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "expected"
+    },
+    "2f9a1dab3a265a2b": {
+      "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "expected"
+    },
+    "30bfe7b920eddfb4": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[11:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "3336419a91256d04": {
+      "left": "5",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "3417a07137a2d71e": {
+      "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
+      "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
+      "right": "'Stepping.dll!Stepping.Program.Box.get_Value()'",
+      "verdict": "gap"
+    },
+    "38e706383bcadde7": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "59",
+      "verdict": "expected"
+    },
+    "3fb9682f0684767c": {
+      "left": "29",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].frames[0:Stepping.Program.<Main>d__0.MoveNext()].line",
+      "right": "27",
+      "verdict": "gap"
+    },
+    "4223ee5ab74986ca": {
+      "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "expected"
+    },
+    "47a72539e49f5d15": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "59",
+      "verdict": "expected"
+    },
+    "47ca12c248a4be68": {
+      "left": "59",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "48d0fa81a3a8962e": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[11:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "48e33a020f2a05ba": {
+      "left": "<absent>",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].source",
+      "right": "'Program.cs'",
+      "verdict": "gap"
+    },
+    "516156315304b474": {
+      "left": "5",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "53cb7bb3d00438a5": {
+      "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
+      "verdict": "expected"
+    },
+    "58150fe1a5e4711f": {
+      "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
+      "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "59dd3c575a22fd76": {
+      "left": "59",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "5c8f5f499943df48": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "5",
+      "verdict": "expected"
+    },
+    "604f76fccd9cc511": {
+      "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
+      "verdict": "expected"
+    },
+    "6115f1c8f4e7f0ec": {
+      "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
+      "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "6b143a4ee1c8366c": {
+      "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
+      "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].frames[1:Stepping.Program.<Main>d__0.MoveNext()].name",
+      "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "6e14a99ad17b82c8": {
+      "left": "5",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "6e8391ac4350b5f8": {
+      "left": "12 items",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "73aa0e7b5de4f4b0": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "59",
+      "verdict": "expected"
+    },
+    "76ed576683d887d3": {
+      "left": "4 members; call_add, read_property, before_loop, call_lambda",
+      "note": "The two arms stopped in different places, and this is the consequence of the property getter above rather than an independent finding. netcoredbg reached 4 of the 6 declared breakpoints: its step script walked onto `call_local` and then `call_async` while stepping around `box.Value`, and execution being already stopped on those lines means continuing never fires them. sharpdbg reached all 6. Reported once, as membership, because `stops` are keyed on their marker -- descending positionally through this would compare `before_loop` against `call_local` and report a wall of divergences about nothing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "6 members; only here: call_async, call_local",
+      "verdict": "gap"
+    },
+    "7c8b170697626832": {
+      "left": "<absent>",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "7fd5f215cb1264e6": {
+      "left": "0",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].column",
+      "right": "9",
+      "verdict": "gap"
+    },
+    "8367ec1c0eb9119d": {
+      "left": "59",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "86bf490e8093fa35": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[10:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "86e61bfcfa600045": {
+      "left": "12 items",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "885f3de8a188def7": {
+      "left": "5",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "8980cdc4fcbc58ab": {
+      "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
+      "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "8a0861841ad9f2a8": {
+      "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
+      "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
+      "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "8a4ebafb70959464": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "5",
+      "verdict": "expected"
+    },
+    "8a933f6832f68d95": {
+      "left": "'Program.cs'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "8e32f105de84291b": {
+      "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
+      "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[1:Stepping.Program.<Main>d__0.MoveNext()].name",
+      "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "8f0eb7333ff86fcd": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[9:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "5",
+      "verdict": "expected"
+    },
+    "93ac348256850a1c": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "5",
+      "verdict": "expected"
+    },
+    "97b26ec42cbedce1": {
+      "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
+      "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "a02650a9e5e49e2e": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[10:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "a050c51cf212c3ce": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[11:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "a1a1ff9d8c084afe": {
+      "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
+      "verdict": "expected"
+    },
+    "a59850af64b73429": {
+      "left": "5",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "abe1fefcf7e22f64": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "5",
+      "verdict": "expected"
+    },
+    "af5fdb81b4a80445": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[11:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "b3a2d02338dd5a59": {
+      "left": "<absent>",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "b405b2cbc8609644": {
+      "left": "<absent>",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "b495fd9c4ec9c592": {
+      "left": "'breakpoint'",
+      "note": "netcoredbg's stepIn DOES NOT ENTER A PROPERTY GETTER, and it is not a just-my-code policy. Stopped on `total += box.Value;`, a stepIn lands on the NEXT STATEMENT -- marker `call_local` -- having executed `public int Value => seed + 1;` without ever showing it. sharpdbg lands on `inside_property` and the following stepOut returns to `read_property`; netcoredbg's following stepOut instead runs on and hits the `call_async` breakpoint, which is why the two arms disagree about the stop set as well. CONTROL EXPERIMENT: re-run with `justMyCode: false` in the launch arguments, netcoredbg behaves identically -- so this is unconditional, not the configurable policy Visual Studio exposes as \"step into properties\", and a DAP client has no way to ask for the other behaviour. That makes it a gap rather than a preference: an agent that asks to step into an accessor is silently carried past it and told nothing, which is the ROADMAP 5 failure shape. Our engine should step into a property getter in the user's own code, and if it filters accessors it must be because it was asked to.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].reason",
+      "right": "'step'",
+      "verdict": "gap"
+    },
+    "b5813387104e4895": {
+      "left": "13 items",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames",
+      "right": "14 items",
+      "verdict": "expected"
+    },
+    "b85082005fc44d2f": {
+      "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
+      "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
+      "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "befb908b2a42fd27": {
+      "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
+      "verdict": "expected"
+    },
+    "c166492397cd7c38": {
+      "left": "4 items",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames",
+      "right": "5 items",
+      "verdict": "gap"
+    },
+    "c29d57b79ee35808": {
+      "left": "12 items",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "c2da2452b36cd742": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[11:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "c2ed21ebe4de7ab8": {
+      "left": "12 items",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "c7047dfc7a702b24": {
+      "left": "9",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].column",
+      "right": "29",
+      "verdict": "gap"
+    },
+    "c8c99d2d16ada364": {
+      "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[9:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
+      "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "c8f31e9bcf09966b": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[10:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "cb7d5b175a69e281": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[10:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "cf6da00820705de2": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "5",
+      "verdict": "expected"
+    },
+    "d400d8b268d975d7": {
+      "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
+      "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
+      "verdict": "expected"
+    },
+    "dad2833c9ee4033d": {
+      "left": "'Program.cs'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "de4767f4447b3fa7": {
+      "left": "'Program.cs'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "dfcf694e4d31512e": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[11:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "dfe40854b89eda92": {
+      "left": "59",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "ea5f79744d7287e4": {
+      "left": "4 members; box, total, seen, twice",
+      "note": "sharpdbg lists `n`, the `foreach` iteration variable, as a local of `Main` at stops outside the loop; netcoredbg does not list it at all. C# scopes `n` to the loop body, and the IL hoists it to the method frame, so both arms are describing something real -- but a client shown `n` on the line before the loop is being told about a variable that is not in scope there, and its value is whatever the slot happens to hold. Recorded as an open question: our engine has the debug information to know the lexical scope and should use it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables",
+      "right": "5 members; only here: n",
+      "verdict": "gap"
+    },
+    "eab45b9dcd02da51": {
+      "left": "'Program.cs'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "eb169d9a3f12b1c0": {
+      "left": "0",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "59",
+      "verdict": "expected"
+    },
+    "ebe7126854ad0eaf": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[12:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "f4ce6c26d62661cb": {
+      "left": "28",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].line",
+      "right": "74",
+      "verdict": "gap"
+    },
+    "f72b5574e2443ad5": {
+      "left": "'Program.cs'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "fadfd8c8caecf318": {
+      "left": "'Program.cs'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "fc049572d0673e03": {
+      "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name",
+      "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
+      "verdict": "expected"
+    },
+    "fcc555f9f245e62c": {
+      "left": "<absent>",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "ff301a6cbcfae7fe": {
+      "left": "59",
+      "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
+      "right": "0",
+      "verdict": "expected"
+    },
+    "ff829d4bfde8fae8": {
+      "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
+      "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
+      "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible. Async state-machine naming is a separate, substantive difference and is recorded as entries, which win over this rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    }
+  ]
+}

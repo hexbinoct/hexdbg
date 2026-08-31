@@ -60,6 +60,11 @@ def resolve_breakpoints(scenario: dict, project: Path) -> None:
                 raise RuntimeError(f"{source.name}: duplicate BREAK marker {name!r}")
             markers[name] = number
 
+    # Every marker in the source, not just the ones a breakpoint is set on: a step lands
+    # where the debugger decides to land, and naming that line is what lets the diff say
+    # which arm went where.
+    scenario["markers"] = markers
+
     for breakpoint in scenario["breakpoints"]:
         if "line" in breakpoint:
             continue

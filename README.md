@@ -58,11 +58,14 @@ tests/                  negative controls for the differ and the capture loop
 | `Shapes` | `record`, `readonly record struct`, `struct`, `DebuggerDisplay`, `DebuggerTypeProxy`, `DebuggerBrowsable`, boxing |
 | `Collections` | BCL collections, 2-D and jagged arrays, empty array, `Span<T>` / `ReadOnlySpan<T>` (ref structs), 1,000- and 300-element collections at paging boundaries |
 | `Graphs` | deep chain, self-referencing and mutually cyclic graphs, exception in flight (`$exception` and the caught local) |
+| `Stepping` | where a step lands: into a static method, a local function, a lambda, a property getter, an `await`, a `foreach` |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
 scenario stops somewhere else, and the diff comes back empty and green for the wrong
-reason. A scenario may also declare `stops` when a breakpoint is hit more than once.
+reason. A scenario may also declare `stops` when a breakpoint is hit more than once, and a
+breakpoint may carry a `steps` script -- `["in", "over", "out"]` -- to drive stepping from
+it; see Findings > Stepping.
 
 ## Ported corpus (ROADMAP §6.3)
 
@@ -208,10 +211,22 @@ disagreement between two nodes with nothing to do with each other — one struct
 difference becoming forty bogus ones, each needing to be triaged by hand. Adding a second
 implementation is what exposed it; a suite diffing netcoredbg against itself never can.
 
+`stops` are in the set too, keyed on their `marker` rather than on a `name`: which
+declared line an arm stopped at is an identity in exactly the same sense. It has to be. A
+step script can walk onto a breakpoint the run had not reached yet -- netcoredbg steps
+straight past a property getter and lands two statements on -- and that arm then captures
+fewer stops; descending positionally through that compares `before_loop` against
+`call_local`. Keying it cut the stepping scenario from 136 divergences against sharpdbg to
+51, and none of the 85 that went away were about a debugger.
+
 `frames` is deliberately *not* in that set: a frame's `name` is a rendered display string,
 not an identity, and two correct debuggers format it differently (`Basics.dll!` prefixes,
 full parameter lists). Aligning on it would stop the frame's `line`, `column` and `source`
-being compared at all. `tests/test_diffing.py` holds a control for exactly that.
+being compared at all. `tests/test_diffing.py` holds a control for exactly that. The price
+is that a stack whose *composition* differs in the middle -- .NET 9 resuming an async
+continuation through a frame .NET 10 does not have -- cascades positionally through every
+frame below it. That cost is visible in `scenarios/adjudications/stepping.json` and is
+judged worth paying.
 
 The glob matcher treats `*` as the only metacharacter. It is deliberately not `fnmatch`:
 paths are full of brackets, `fnmatch` reads `[...]` as a character class, and a rule that
@@ -394,6 +409,62 @@ in the ported corpus.
   precisely so the broad `*.frames[*].name` rule cannot bless a substantive difference as a
   naming convention. Entries win over rules in `triage()`; that is what makes it possible.
 
+### Stepping
+
+The first surface the harness captures that is not a value. A scenario's breakpoint may
+carry a **step script** — `"steps": ["in", "over", "out"]` — and the capture records where
+each step landed: the stop reason, the frames, and the *marker*, the `// BREAK: name` on
+the line the debugger chose. Naming the landing is what makes it durable; `landed on
+inside_property` survives an edit to the program and `landed on line 74` does not, so every
+line a step can plausibly land on is marked, not just the ones a breakpoint is set on.
+
+A landing records position and not the variables tree. That is what netcoredbg's own suite
+asserts about a step and nothing more — the reason is `step` and the line is the labelled
+one — and the depth of the frame list is what separates a step-in from a step-over.
+
+Two things the first run of it taught, both now in the harness:
+
+* **A step script can walk onto a breakpoint the run has not reached yet.** netcoredbg
+  steps straight past a property getter and lands two statements further on, on a line the
+  run was still expecting to *reach*; execution is then already stopped there, so
+  continuing never fires that breakpoint. Unaccounted, the run waits out its timeout for a
+  stop that cannot come. The stop budget now counts it, and the landing records where the
+  arm actually went.
+* **`stops` are keyed on their `marker`**, the way `variables` and `children` are keyed on
+  their name. When the arms did not stop in the same places, descending positionally
+  compares `before_loop` against `call_local` — one real behavioural difference reported as
+  a wall of divergences about nothing. Keying it cut this scenario from 136 divergences
+  against sharpdbg to 51, and none of the 85 that went away were about a debugger.
+
+#### What it found immediately
+
+- **netcoredbg's `stepIn` does not enter a property getter, and it is not a just-my-code
+  policy.** Stopped on `total += box.Value;`, a stepIn lands on the *next statement*,
+  having executed `public int Value => seed + 1;` without ever showing it. sharpdbg steps
+  into the getter and back out to the same line. The obvious explanation was accessor
+  filtering — Visual Studio has a "step into properties" setting and defaults it off — so
+  the run was repeated with `justMyCode: false` in the launch arguments. **netcoredbg
+  behaves identically.** It is unconditional, and a DAP client has no way to ask for the
+  other behaviour, which makes it a gap rather than a preference: an agent that asks to
+  step into an accessor is carried past it and told nothing, which is the ROADMAP §5
+  failure shape again. (The knob is now a scenario field, `just_my_code`, because
+  netcoredbg's own suite tests both settings and the ported stepping tests will need it.)
+- **The consequence is a different stop set**: netcoredbg reaches 4 of the 6 breakpoints
+  where sharpdbg reaches all 6, because the steps around the getter walk onto two of them.
+  One membership divergence, not a cascade.
+- **sharpdbg lists `n`, a `foreach` iteration variable, as a local of `Main` at stops
+  outside the loop.** C# scopes it to the loop body; the IL hoists it to the method frame.
+  Both are describing something real, but a client shown `n` before the loop is being told
+  about a variable that is not in scope, holding whatever the slot happens to contain.
+- **Both arms agree on everything else**, which is worth saying: a stepIn on a `foreach`
+  header stays on the header on both — neither enters the iterator's `MoveNext` — and a
+  stepIn into a static method, a local function and a lambda lands in the same place on
+  all three arms.
+- On the runtime axis the arms land identically at every step; the only divergences are
+  the composition of the async continuation stack, where .NET 9 goes through
+  `AsyncTaskMethodBuilder<int>.SetResult()` and .NET 10 does not. Judged `expected` — the
+  same netcoredbg build produces both.
+
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
 - **`numbers.Length` fails to evaluate** — *"The name 'numbers.Length' does not exist in
@@ -446,13 +517,13 @@ in the ported corpus.
   temptation concrete, since netcoredbg's own expected values were right there and were
   deliberately left behind (`corpus/ported/NOTICE.md` says why). A golden-value mode is a
   real and different kind of test, and is not built.
-- **The port covers what difftest can already capture, which is `evaluate` and the
-  variables tree.** netcoredbg's DAP suite also exercises a large surface this harness does
-  not touch at all: `setVariable` (441 uses), stepping (`stepIn`/`stepOver`/`stepOut`, 345
-  uses, with 335 `WasStep` assertions), exception breakpoint filters (77), and
-  `setExpression` (22). Those tests are ported as corpus programs but their assertions are
-  not, because there is nothing here to compare yet. Capturing stepping is the single
-  biggest coverage win left.
+- **The harness now captures stepping, but the ported tests do not use it yet.** The
+  `stepping` scenario exercises it against a hand-written program; `port_netcoredbg.py`
+  still harvests only expressions, so netcoredbg's 345 stepping calls and 335 `WasStep`
+  assertions remain corpus programs with their assertions dropped. Teaching the porter to
+  harvest a step script from a `Label.Checkpoint` chain is the next coverage win.
+- **`setVariable` (441 uses), exception breakpoint filters (77) and `setExpression` (22)
+  are still not captured at all**, so those ported tests contribute nothing yet either.
 - Conditional breakpoints, logpoints, `stepInTargets`, multi-thread and multi-process are
   not covered at all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is
