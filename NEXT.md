@@ -336,11 +336,15 @@ is nondeterministic: netcoredbg on .NET 10 sometimes resumes inline
 (`WorkerThreadStart`, 5 frames), and sometimes both take the same branch. All 72 blessed
 runtime-axis divergences in that scenario live in this one region and are keyed on frame
 *values*, so the other branch arrives as 24 untriaged divergences instead of matching.
-**Deliberately not adjudicated**: `diffing.py` says rules are the dangerous kind and this
-one wants a pattern chosen on purpose — frames below an async state machine, not frames
-generally. It is a third flake for §6.4 to carry, and it is an argument that a scenario
-whose judgements are all value-keyed in a racy region is mis-adjudicated rather than
-unlucky.
+**Quarantined as `flaky` by two name-scoped rules** on `System.Threading.*` and
+`System.Runtime.*` frames, scoped to the runtime pairing. The boundary is the point: the
+program's own frames stay value-checked, so a real divergence in the code being debugged is
+still visible, and entries are looked up before rules so the common branch keeps its
+precise judgement. The frame *count* is deliberately left uncovered — a name pattern cannot
+express it, so the race still surfaces once per stop instead of 24 times, which is the same
+design as the sharpdbg stray-stop flake: make it visible exactly once rather than hide it.
+A third flake for §6.4 to carry, and an argument that a scenario whose judgements are all
+value-keyed in a racy region is mis-adjudicated rather than unlucky.
 
 Still open on this axis: the suite *runs* on both platforms, but a macOS capture is never
 compared against a Windows one. Two debuggers that both change behaviour on a platform

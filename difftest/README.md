@@ -570,11 +570,16 @@ Two things the first run of it taught, both now in the harness:
   runs take the same branch on both. Observed once in seven runs, only inside a full-suite
   run rather than in five consecutive runs of `stepping` alone — so it is load-sensitive.
   All 72 of the blessed runtime-axis divergences in that scenario are in this one region
-  and are keyed on frame *values*, which is why the other branch arrives as 24 untriaged
-  divergences rather than matching. This is the case the `rules` mechanism was built for
-  ("inherently value-unstable"), but converting it wants a deliberately chosen pattern —
-  frames below an async state machine, not frames generally — so it is recorded here
-  rather than quietly blessed.
+  and are keyed on frame *values*, which is why the other branch arrived as 24 untriaged
+  divergences rather than matching. **Quarantined as `flaky` by two name-scoped rules** on
+  `System.Threading.*` and `System.Runtime.*` frames, scoped to the runtime pairing. The
+  boundary is deliberate: the frames of the program under test stay value-checked, so a
+  real divergence in the code being debugged is still visible, and only runtime plumbing is
+  quarantined. Entries are looked up before rules, so the common branch keeps its precise
+  judgement and the rule only catches the alternate one. The frame *count* (`12 items` vs
+  `5`) is deliberately left uncovered — a name pattern cannot express it, so when the race
+  hits it still surfaces once per affected stop, the same design as the sharpdbg stray-stop
+  flake. `tests/test_diffing.py` pins all of that, in both directions.
 - No CI matrix yet (§6.4), though the platform half of it is now demonstrated rather than
   assumed: the same suite, oracles and adjudications run on macOS/arm64.
 - **The platform axis is exercised but not yet *diffed*.** Running the suite on macOS

@@ -755,6 +755,18 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.frames[*].name",
       "verdict": "expected"
+    },
+    {
+      "note": "The stack BELOW an async continuation is nondeterministic, so a judgement about it cannot be keyed on frame values. At the call_async stop netcoredbg on .NET 10 sometimes resumes the continuation inline (Task.RunContinuations, 12 frames) while .NET 9 comes back on a thread-pool worker (WorkerThreadStart, 5 frames), and on other runs both take the same branch. Observed once in seven runs, and only inside a full-suite run -- five consecutive runs of `stepping` alone were green -- so it is load-sensitive rather than random. The 72 fingerprinted entries for this region already record the common branch and still win over this rule (an entry is looked up before a rule), so this only catches the alternate branch. SCOPE, chosen deliberately: this matches frames named System.Threading.* and System.Runtime.* only. The user's own frames -- Stepping.Program.* -- stay fully value-checked, so a real divergence in the code under test is still visible; only runtime plumbing is quarantined. It is scoped to the runtime pairing, so nothing about sharpdbg is affected. What it deliberately does NOT cover is the frame-COUNT divergence (`.stops[N].frames`, 12 items vs 5), which a name pattern cannot express: when the race hits, that still surfaces once per affected stop. That is the same design as the sharpdbg stray-stop flake -- make it visible exactly once rather than hide it.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "pattern": "*frames[*:System.Threading.*",
+      "verdict": "flaky"
+    },
+    {
+      "note": "The stack BELOW an async continuation is nondeterministic, so a judgement about it cannot be keyed on frame values. At the call_async stop netcoredbg on .NET 10 sometimes resumes the continuation inline (Task.RunContinuations, 12 frames) while .NET 9 comes back on a thread-pool worker (WorkerThreadStart, 5 frames), and on other runs both take the same branch. Observed once in seven runs, and only inside a full-suite run -- five consecutive runs of `stepping` alone were green -- so it is load-sensitive rather than random. The 72 fingerprinted entries for this region already record the common branch and still win over this rule (an entry is looked up before a rule), so this only catches the alternate branch. SCOPE, chosen deliberately: this matches frames named System.Threading.* and System.Runtime.* only. The user's own frames -- Stepping.Program.* -- stay fully value-checked, so a real divergence in the code under test is still visible; only runtime plumbing is quarantined. It is scoped to the runtime pairing, so nothing about sharpdbg is affected. What it deliberately does NOT cover is the frame-COUNT divergence (`.stops[N].frames`, 12 items vs 5), which a name pattern cannot express: when the race hits, that still surfaces once per affected stop. That is the same design as the sharpdbg stray-stop flake -- make it visible exactly once rather than hide it.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "pattern": "*frames[*:System.Runtime.*",
+      "verdict": "flaky"
     }
   ]
 }

@@ -458,6 +458,37 @@ def main() -> int:
     ok &= check("a value that merely contains a slash is left alone",
                 normalize.normalize({"value": "3/4"}) == {"value": "3/4"})
 
+    # --- the async-continuation flake rule. A rule is the dangerous kind of adjudication,
+    #     so pin what it covers AND what it must not: runtime plumbing is quarantined, the
+    #     frames of the program under test stay value-checked, and the frame COUNT stays
+    #     visible because a name pattern cannot express it.
+    threading = "*frames[*:System.Threading.*"
+    runtime = "*frames[*:System.Runtime.*"
+    ok &= check("the flake rule covers a threading frame's name",
+                diffing.path_matches(
+                    ".stops[2].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
+                    threading))
+    ok &= check("and the same frame reached through a step landing",
+                diffing.path_matches(
+                    ".stops[2].steps[0].frames[4:System.Threading.Tasks.Task.RunContinuations()].name",
+                    threading))
+    ok &= check("and a builder frame under System.Runtime",
+                diffing.path_matches(
+                    ".stops[3].frames[2:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start()].line",
+                    runtime))
+    ok &= check("but NOT a frame of the program under test",
+                not diffing.path_matches(
+                    ".stops[2].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name", threading)
+                and not diffing.path_matches(
+                    ".stops[2].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name", runtime))
+    ok &= check("and NOT the frame count, which stays visible once per stop",
+                not diffing.path_matches(".stops[2].frames", threading)
+                and not diffing.path_matches(".stops[2].frames", runtime))
+    ok &= check("and NOT a variable that merely mentions the namespace",
+                not diffing.path_matches(
+                    ".stops[2].scopes[0:Locals].variables[0:System.Threading.Thread].value",
+                    threading))
+
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1
 
