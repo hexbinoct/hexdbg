@@ -256,6 +256,96 @@ def harvest_by_breakpoint(text: str) -> dict[str, list[str]]:
     return {name: _dedupe(exprs) for name, exprs in grouped.items() if exprs}
 
 
+CHECKPOINT = re.compile(r'Label\.Checkpoint\s*\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,')
+
+# The step vocabulary difftest's capture speaks, keyed by the netcoredbg Context call that
+# issues it. `Continue` is in here because a chain resumes mid-way and then keeps stepping;
+# where the resume lands is as diffable as where a step lands.
+STEP_CALL = re.compile(r"Context\.(StepOver|StepIn|StepOut|Continue)\s*\(")
+STEP_NAME = {"StepOver": "over", "StepIn": "in", "StepOut": "out", "Continue": "continue"}
+
+ADD_BREAKPOINT = re.compile(r'Context\.AddBreakpoint\s*\(\s*[^,]+,\s*"([^"]+)"')
+LAUNCH_FLAG = re.compile(r"launchRequest\.arguments\.(justMyCode|stopAtEntry)\s*=\s*(true|false)")
+
+
+def checkpoint_blocks(text: str) -> list[tuple[str, str, str]]:
+    """Every `Label.Checkpoint(from, to, ...)` as (from, to, body), in source order."""
+    blocks = []
+    for match in CHECKPOINT.finditer(text):
+        open_paren = text.index("(", match.start())
+        close = find_matching(text, open_paren, "(", ")")
+        blocks.append((match.group(1), match.group(2), text[match.end():close]))
+    return blocks
+
+
+def harvest_step_script(text: str) -> list[str]:
+    """The test's whole step chain, flattened into difftest's step vocabulary.
+
+    A netcoredbg stepping test is a linked list, not a sequence: each
+    `Label.Checkpoint(from, to, ...)` block asserts where the previous step landed and then
+    issues the next one, naming its successor. The blocks appear in *program* order, which
+    is not chain order -- the block that runs third can sit last in the file, because it is
+    positioned next to the code it is stepping through. So the chain has to be walked by
+    following `from` -> `to`, and that walk is the script.
+
+    The `WasStep` / `WasBreakpointHit` assertions are deliberately NOT carried across, for
+    the same reason the expected *values* are not: a marker in a `WasStep` is netcoredbg's
+    own answer about where its stepper lands, and this project has already recorded one
+    place where that answer is wrong (its `stepIn` does not enter a property getter). Baking
+    it in as an expectation would make the port agree with the bug. difftest asks instead
+    whether the arms land in the same place, and the capture names each landing from the
+    `// BREAK:` marker on the line it reached, so the assertion content survives without
+    the assertion.
+    """
+    blocks = checkpoint_blocks(text)
+    if not blocks:
+        return []
+    by_name: dict[str, tuple[str, str]] = {}
+    for source, target, body in blocks:
+        # A name defined twice would make the walk ambiguous; first wins and is reported.
+        by_name.setdefault(source, (target, body))
+
+    # The chain starts at the checkpoint nothing else points to.
+    targets = {target for _, target, _ in blocks}
+    starts = [source for source, _, _ in blocks if source not in targets]
+    current = starts[0] if starts else blocks[0][0]
+
+    script: list[str] = []
+    seen: set[str] = set()
+    while current in by_name and current not in seen:
+        seen.add(current)
+        target, body = by_name[current]
+        for call in STEP_CALL.finditer(body):
+            script.append(STEP_NAME[call.group(1)])
+        current = target
+
+    # A walk that silently stops early ports a fraction of the test and still looks like a
+    # success -- the scenario runs, the arms agree on the shorter chain, and the run is
+    # green for the wrong reason. That is the single worst outcome available here, so an
+    # unreachable block is an error rather than a warning.
+    unreachable = sorted({source for source, _, _ in blocks} - seen)
+    if unreachable:
+        raise SystemExit(
+            f"checkpoint chain does not reach {len(unreachable)} block(s) from {starts[0]!r}: "
+            f"{', '.join(unreachable[:8])}{' ...' if len(unreachable) > 8 else ''}"
+        )
+    return script
+
+
+def harvest_launch_flags(text: str) -> dict:
+    """`justMyCode` / `stopAtEntry` as the test itself sets them.
+
+    Not defaults: these tests exist in just-my-code and no-just-my-code pairs, and the
+    whole point of the pair is that the same steps land differently. Porting both with the
+    same flags would produce two identical scenarios.
+    """
+    found = {name: value == "true" for name, value in LAUNCH_FLAG.findall(text)}
+    return {
+        "just_my_code": found.get("justMyCode", True),
+        "stop_at_entry": found.get("stopAtEntry", False),
+    }
+
+
 def strip_checkpoints(text: str) -> str:
     """Remove every `Label.Checkpoint(...);` call, block and all."""
     while True:
@@ -272,6 +362,37 @@ def strip_checkpoints(text: str) -> str:
 
 
 BREAKPOINT = re.compile(r'Label\.Breakpoint\s*\(\s*"([^"]+)"\s*\)\s*;?')
+
+
+def rewrite_markers(body: str) -> str:
+    """Turn each `Label.Breakpoint("X")` into difftest's `// BREAK: X`, at END of line.
+
+    Substituting in place is wrong and was: the stepping tests deliberately put a marker on
+    a closing-brace line -- `Label.Breakpoint("m_3");}` -- because that is where a step-out
+    lands, and a `//` comment substituted in place swallows the brace. Every marker in
+    those four tests is on such a line, so the port did not compile at all.
+
+    The marker must stay on the line it was written on, because that line IS the assertion:
+    it names where a step is expected to land. So the call is removed and the comment
+    appended, which keeps the line number and lets the code on it survive.
+    """
+    out = []
+    for line in body.split("\n"):
+        names = BREAKPOINT.findall(line)
+        if not names:
+            out.append(line)
+            continue
+        if len(names) > 1:
+            # difftest reads one `// BREAK:` name per line, so a second would be dropped --
+            # and a dropped marker is a step landing that can no longer be named.
+            raise SystemExit(
+                f"two breakpoint markers on one line ({', '.join(names)}); "
+                f"difftest names a landing by line, so it can carry only one"
+            )
+        code = BREAKPOINT.sub("", line).rstrip()
+        out.append(f"{code}  // BREAK: {names[0]}" if code.strip()
+                   else f"{code}// BREAK: {names[0]}")
+    return "\n".join(out)
 
 
 HARNESS_USING = ("NetcoreDbgTest", "Newtonsoft.Json")
@@ -316,7 +437,7 @@ def extract_debuggee(text: str, test_name: str) -> str:
     body = "\n\n".join(blocks)
 
     body = strip_checkpoints(body)
-    body = BREAKPOINT.sub(lambda m: f"// BREAK: {m.group(1)}", body)
+    body = rewrite_markers(body)
 
     if "Label." in body or "NetcoreDbgTest" in body:
         leftovers = sorted(set(re.findall(r"Label\.\w+|NetcoreDbgTest[\w.]*", body)))
@@ -353,6 +474,48 @@ def port(test_name: str, force: bool) -> dict | None:
         header + "\n" + usings + "\n\n" + debuggee + "\n", encoding="utf-8")
     (project / f"{test_name}.csproj").write_text(CSPROJ, encoding="utf-8")
 
+    arms = [
+        {"adapter": "netcoredbg", "framework": "net10.0"},
+        {"adapter": "netcoredbg", "framework": "net9.0"},
+        {"adapter": "sharpdbg", "framework": "net10.0"},
+    ]
+
+    step_script = harvest_step_script(text)
+    if step_script:
+        # A stepping test is driven from the entry point, not from a breakpoint: the whole
+        # test is one chain that starts where the runtime stops and walks from there. Its
+        # breakpoints are still declared, because they are part of what is under test --
+        # netcoredbg's own comments say so ("check that step-over and breakpoint inside
+        # method will generate breakpoint and reset step") -- but they are there to
+        # influence stepping, not to be stopped at in their own right, so the stop budget
+        # is the one entry stop.
+        declared = [name for name in _dedupe(ADD_BREAKPOINT.findall(text))
+                    if name in set(markers)]
+        scenario = {
+            "name": scenario_name,
+            "ported_from": f"netcoredbg test-suite/{test_name} (MIT, Samsung Electronics)",
+            "project": f"../../corpus/ported/{test_name}",
+            "source": "Program.cs",
+            "breakpoints": [{"marker": name} for name in declared],
+            "stops": 1,
+            "entry_steps": step_script,
+            "variables_depth": 1,
+            **harvest_launch_flags(text),
+            "arms": arms,
+        }
+        scenario_path.parent.mkdir(parents=True, exist_ok=True)
+        scenario_path.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
+        kinds = ", ".join(f"{n}x{k}" for k, n in
+                          sorted(((k, step_script.count(k)) for k in set(step_script)),
+                                 key=lambda kv: -kv[1]))
+        print(f"  {test_name}: {len(step_script)} steps ({kinds}) from the entry point, "
+              f"{len(declared)} breakpoint(s), {len(markers)} marker(s) "
+              f"-> {scenario_path.relative_to(HERE)}")
+        jmc = scenario["just_my_code"]
+        print(f"       justMyCode={jmc} stopAtEntry={scenario['stop_at_entry']}, "
+              f"as the test sets them")
+        return scenario
+
     # Only breakpoints the test actually asserts something at are driven. The suite
     # declares markers it never stops on (a checkpoint may just continue), and a scenario
     # that waits for a stop which never comes hangs the whole run.
@@ -370,11 +533,7 @@ def port(test_name: str, force: bool) -> dict | None:
         "breakpoints": [{"marker": name, "evaluate": by_breakpoint.get(name, [])}
                         for name in driven],
         "variables_depth": 2,
-        "arms": [
-            {"adapter": "netcoredbg", "framework": "net10.0"},
-            {"adapter": "netcoredbg", "framework": "net9.0"},
-            {"adapter": "sharpdbg", "framework": "net10.0"},
-        ],
+        "arms": arms,
     }
     scenario_path.parent.mkdir(parents=True, exist_ok=True)
     scenario_path.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")

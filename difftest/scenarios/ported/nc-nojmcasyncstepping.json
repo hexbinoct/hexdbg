@@ -1,0 +1,48 @@
+{
+  "name": "nc-nojmcasyncstepping",
+  "ported_from": "netcoredbg test-suite/VSCodeTestNoJMCAsyncStepping (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestNoJMCAsyncStepping",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "test_async_void1"
+    },
+    {
+      "marker": "test_async_void3"
+    }
+  ],
+  "stops": 1,
+  "entry_steps": [
+    "over",
+    "in",
+    "in",
+    "out",
+    "over",
+    "in",
+    "in",
+    "in",
+    "out",
+    "over",
+    "continue",
+    "over",
+    "over",
+    "out"
+  ],
+  "variables_depth": 1,
+  "just_my_code": false,
+  "stop_at_entry": true,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

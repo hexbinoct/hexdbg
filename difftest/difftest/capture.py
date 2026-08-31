@@ -106,13 +106,26 @@ def _expressions_for(scenario: dict, line: int | None) -> list[str]:
     return out
 
 
-# `next` is DAP's name for step-over. The scenario spells the three the way a person says
-# them, because a scenario is read far more often than it is written.
-STEP_REQUESTS = {"over": "next", "in": "stepIn", "out": "stepOut"}
+# `next` is DAP's name for step-over. The scenario spells them the way a person says them,
+# because a scenario is read far more often than it is written. `continue` is not a step,
+# but it belongs in the same vocabulary: netcoredbg's stepping tests resume mid-chain and
+# then keep stepping, and where the resume lands is exactly as diffable as where a step
+# does.
+STEP_REQUESTS = {"over": "next", "in": "stepIn", "out": "stepOut", "continue": "continue"}
 
 
-def _steps_for(scenario: dict, line: int | None) -> list[str]:
-    """The step script to run from this stop, if the breakpoint here declares one."""
+def _steps_for(scenario: dict, line: int | None, reason: str | None = None) -> list[str]:
+    """The step script to run from this stop.
+
+    Two ways to declare one, because the ported tests need the second. A breakpoint may
+    carry its own `steps`, which is how the hand-written `stepping` scenario asks its
+    questions. A scenario may instead declare `entry_steps`, run from the stop at the
+    entry point: netcoredbg's stepping tests launch with `stopAtEntry` and then run one
+    long linear chain that never returns to a breakpoint, so there is no breakpoint to
+    hang the script on. Both produce the same landing records.
+    """
+    if reason == "entry" and scenario.get("entry_steps"):
+        return list(scenario["entry_steps"])
     for breakpoint in scenario.get("breakpoints", []):
         if line is not None and breakpoint.get("line") == line:
             return list(breakpoint.get("steps", []) or [])
@@ -201,7 +214,11 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         # A breakpoint inside a loop or an iterator is hit more than once, so the number of
         # stops to capture is its own knob. Each hit is captured separately, which is what
         # makes state carried across iterations diffable.
-        expected_stops = scenario.get("stops", len(scenario["breakpoints"]))
+        # A scenario driven entirely from the entry point declares no breakpoint it means
+        # to *stop* at -- its breakpoints exist to influence stepping -- so the default
+        # would be a budget it can never spend.
+        default_stops = 1 if scenario.get("entry_steps") else len(scenario["breakpoints"])
+        expected_stops = scenario.get("stops", default_stops)
         declared_lines = {bp["line"] for bp in scenario["breakpoints"]}
         # Breakpoints a step script walked onto. A step can land on a line the run was
         # still expecting to *reach*: netcoredbg stepping straight past a property getter
@@ -240,7 +257,7 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
             captured += 1
 
             here = _landing_line(record)
-            steps = _steps_for(scenario, here)
+            steps = _steps_for(scenario, here, record.get("reason"))
             if steps:
                 record["steps"] = _run_steps(client, scenario, thread_id, steps, capture)
                 for landing in record["steps"]:

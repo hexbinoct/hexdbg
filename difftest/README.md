@@ -30,6 +30,31 @@ Exit code 0 = no untriaged divergences, 1 = triage needed, 2 = an arm was unavai
 `tools/get_netcoredbg.py` and `tools/get_sharpdbg.py` (repo root) restore the two oracles
 if they are missing.
 
+## The platform axis
+
+Running the suite on two platforms proves each arm behaves the same *there*. It cannot see
+one debugger answering differently on macOS than on Linux, because both arms would have
+moved together and still agreed with each other. That needs a different comparison: each
+arm against **itself**, across platforms.
+
+```
+# on each machine
+python -m difftest.run scenarios/*.json --dump captures      # one dir per scenario
+
+# offline, once both exist
+python -m difftest.crossdiff captures-linux-x64 captures-osx-arm64
+```
+
+A dump carries a `_meta.json` naming the platform that produced it, so a comparison can say
+where each side came from rather than trusting a directory name. Judgements live in
+`scenarios/adjudications/platform/`, separate from the arm-vs-arm files: a platform
+difference is a different question, and a note written about two debuggers disagreeing must
+not silently cover one debugger disagreeing with itself.
+
+`run.py --baseline DIR` does the same comparison but captures fresh first, which is the
+developer's version of the question — "does this machine agree with the recorded one?"
+`crossdiff` is CI's version, and re-runs nothing.
+
 ## Platforms
 
 The suite runs on **win-x64** and **osx-arm64**. netcoredbg publishes a build for every
@@ -98,6 +123,42 @@ scenario stops somewhere else, and the diff comes back empty and green for the w
 reason. A scenario may also declare `stops` when a breakpoint is hit more than once, and a
 breakpoint may carry a `steps` script -- `["in", "over", "out"]` -- to drive stepping from
 it; see Findings > Stepping.
+
+## Ported stepping tests
+
+`port_netcoredbg.py` harvests two different things, because netcoredbg's tests assert two
+different kinds of thing. Evaluate tests give up an expression list per breakpoint.
+**Stepping tests give up a step script**, and the script is the `Label.Checkpoint` chain:
+each block asserts where the last step landed and issues the next one, naming its
+successor, so following `from` → `to` *is* the test.
+
+The chain has to be walked, not read in file order — a block sits next to the code it steps
+through, not at its position in the sequence — and a walk that stops early would port a
+fraction of the test and still look green, so an unreachable block is a hard error.
+
+These tests are driven from the **entry point**, not from a breakpoint: they launch with
+`stopAtEntry` and walk from there, which is why a scenario may carry `entry_steps` as well
+as per-breakpoint `steps`. Their breakpoints are still declared, because the interaction is
+itself under test — netcoredbg's own comment says "check that step-over and breakpoint
+inside method will generate breakpoint and reset step" — but they exist to influence
+stepping rather than to be stopped at, so the stop budget is the single entry stop.
+`justMyCode` and `stopAtEntry` are read from the test's own launch request: these tests come
+in JMC and no-JMC pairs, and porting both with the same flags would produce two identical
+scenarios.
+
+**The `WasStep` markers are deliberately not carried across**, for the same reason the
+expected values are not. A marker in a `WasStep` is netcoredbg's own answer about where its
+stepper lands, and this project has already recorded a place where that answer is wrong —
+its `stepIn` does not enter a property getter. Baking it in would make the port agree with
+the bug. The capture names each landing from the `// BREAK:` marker on the line it reached,
+so the assertion content survives without the assertion.
+
+| ported test | steps | markers | justMyCode |
+|---|---:|---:|---|
+| `VSCodeTestStepping` | 131 | 81 | true |
+| `VSCodeTestNoJMCNoFilterStepping` | 152 | 88 | false |
+| `VSCodeTestAsyncStepping` | 45 | 35 | true |
+| `VSCodeTestNoJMCAsyncStepping` | 14 | 11 | false |
 
 ## Ported corpus (ROADMAP §6.3)
 
