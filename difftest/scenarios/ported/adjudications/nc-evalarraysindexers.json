@@ -1,0 +1,1104 @@
+{
+  "entries": {
+    "003f75c8e5008422": {
+      "left": "'101'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[0,0].result",
+      "right": "'error: CIL execution failed at IL_0003 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "033b6fa60b05a947": {
+      "left": "'101'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[ 0 , 0 ].result",
+      "right": "'error: CIL execution failed at IL_0003 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "036ad265c941c8e6": {
+      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:dictsi].children",
+      "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "05cba49e85c54775": {
+      "left": "'{VSCodeTestEvalArraysIndexers.MyInt[6]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:myInts].value",
+      "right": "'VSCodeTestEvalArraysIndexers.MyInt[6]'",
+      "verdict": "gap"
+    },
+    "06582c9e12f0f01e": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myStrings[5]].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "0835b16991a4e851": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i7].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "098fa355c8b49514": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myInts[4]].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0b7aa680cf10e0c6": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[\"four\"].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "0c3804f4a8b54e74": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[4.4].result",
+      "right": "\"error: Argument 1: cannot convert from 'double' to 'int'\"",
+      "verdict": "gap"
+    },
+    "0d923cfad2d914cc": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[str[4]].result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "0ff9384a9dc115e9": {
+      "left": "25 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+15 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:slist].children",
+      "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "104656208723b1ed": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[5]].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "1097ccefe3fbda4e": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[0,1].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "10a974f9b5d84465": {
+      "left": "'{System.Collections.Generic.Dictionary<int, string>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:dictis].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "1203d9bc27204e60": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[4.4].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1224d3d528448485": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1+i4,1].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "178ad2603201cc9f": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "197e449a975c3f06": {
+      "left": "'{int[5, 5]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children[0:ints2dim].value",
+      "right": "'int[5, 5]'",
+      "verdict": "gap"
+    },
+    "1a623d3607955665": {
+      "left": "'{System.NullReferenceException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sinull[0].result",
+      "right": "'error: CIL execution failed at IL_0003 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
+    "1bd282159ddd4eee": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[str[4]].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "210169b91417f88e": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1, i2+i4].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2124d44b41c7917f": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i11].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "22f5da15a1ae6aad": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[\"a string\"].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "232280247f1c74f1": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[myStrings[4]].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "27346353d8cae5db": {
+      "left": "'{System.Collections.Generic.Dictionary<VSCodeTestEvalArraysIndexers.MyString, VSCodeTestEvalArraysIndexers.MyInt>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "2a6a0727880ff775": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2e57512c463ee0ee": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.simpleInt[11].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "31ba133d8b7d1ec1": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myStrings[4]].result",
+      "right": "\"error: Argument 1: cannot convert from 'VSCodeTestEvalArraysIndexers.MyString' to 'VSCodeTestEvalArraysIndexers.MyInt'\"",
+      "verdict": "gap"
+    },
+    "333809e67a5911fd": {
+      "left": "'{System.ArgumentOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[i7].result",
+      "right": "'error: Evaluation threw System.ArgumentOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "342a13683a8ed74b": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[4].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "377116c1a9e23c49": {
+      "left": "'{int[2, 3]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:multiArray].value",
+      "right": "'int[2, 3]'",
+      "verdict": "gap"
+    },
+    "41c04bf1aab21897": {
+      "left": "'{int[2, 3]}'",
+      "note": "Value summary rendering, reached through `evaluate` rather than through the variables tree: netcoredbg returns '{int[2, 3]}' for a 2-D array where sharpdbg returns 'int[2, 3]'. Same cause as the value-render class; recorded separately because a watch expression is the surface an agent actually reads.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray.result",
+      "right": "'int[2, 3]'",
+      "verdict": "gap"
+    },
+    "41ea81412bd4abab": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "43c35415ab911e4e": {
+      "left": "6 members; only here: Item (VSCodeTestEvalArraysIndexers.SimpleInt)",
+      "note": "Overloaded indexers in the variables tree. A type with several `this[...]` overloads gets one child per overload, and netcoredbg disambiguates them by declaring type -- 'Item (VSCodeTestEvalArraysIndexers.SimpleInt)', 'Item (VSCodeTestEvalArraysIndexers.TwoDimInt)' -- where sharpdbg emits several children all named plain 'Item'. A client cannot tell sharpdbg's apart, and DAP gives it nothing else to tell them apart by, so netcoredbg is right here. The member ORDER also differs, which is why this is reported as a membership difference rather than a value one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children",
+      "right": "6 members; ints2dim, intLength, Item, ints, flLength, Item",
+      "verdict": "gap"
+    },
+    "4642ce6427c855a5": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[5].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "4779015aa63c13b5": {
+      "left": "'{System.NullReferenceException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.siq[0].result",
+      "right": "'error: CIL execution failed at IL_0003 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
+    "490de2ed2e003857": {
+      "left": "'{int[10]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children[4:ints].value",
+      "right": "'int[10]'",
+      "verdict": "gap"
+    },
+    "4ed958fe304e615b": {
+      "left": "'System.NullReferenceException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.siq[0].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "544c77d117e0002b": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[myStrings[4]].result",
+      "right": "\"error: Argument 1: cannot convert from 'VSCodeTestEvalArraysIndexers.MyString' to 'int'\"",
+      "verdict": "gap"
+    },
+    "55dc168ee0f7d10a": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:listms].children",
+      "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "5b912da08ffde589": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[4.4].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5c621821aace9f7d": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i7].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5e40b9d192bd7370": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[\"a string\"].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "5e509eb4f2a4b27a": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[4.4].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "5f111cfc3859afcf": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "60e5bb9a9c73d052": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[i4].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "63558cbd544f6421": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.simpleInt[i11].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "64ed507ec07237f7": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray  [ 1,1 ].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "66789066c7bf5aab": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "67039efa57c1fc51": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.simpleInt[11].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "671b01b6ad4064ac": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[1,0].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "683e64e2530e529f": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[4.4].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "69ed0c4a04873824": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[myStrings[4]].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6a0d552c31b5cd37": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[11].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6bc949d9d99a19ef": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i11].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6caab7efc60666ae": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[\"a string\"].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6db9703c51fe64f8": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[i1,i0].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6f01778b07191864": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[\"a string\"].result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'VSCodeTestEvalArraysIndexers.MyInt'\"",
+      "verdict": "gap"
+    },
+    "71794d3c03d6ad4e": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[\"a string\"].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "73670aba8e5e5268": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myStrings[4]].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "744a863400f865af": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myInts[4]].result",
+      "right": "\"error: Argument 1: cannot convert from 'VSCodeTestEvalArraysIndexers.MyInt' to 'VSCodeTestEvalArraysIndexers.MyString'\"",
+      "verdict": "gap"
+    },
+    "769163b4f25d1fcb": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myInts[4]].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "783b85708af02c68": {
+      "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",
+      "note": "The static type reported for an expression whose value is null. For `sinull?[0]` -- a null-conditional index whose indexer returns int -- netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt') and sharpdbg reports 'int?'. C# says the type of `a?[i]` is the nullable-lifted type of the indexer's result, so sharpdbg is right here. On `uninitialized?.test3<string>(...)` sharpdbg falls back to 'object', which is not right either. Recorded rather than blessed: our engine has to report the expression's type, not the receiver's and not object.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sinull?[0].type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
+    "78e65f65c2f743da": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[\"four\"].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "7ce46d03e527b956": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[\"four\"].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7d635f396209a549": {
+      "left": "'{System.Collections.Generic.Dictionary<string, int>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:dictsi].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "7f4f90fb4b54efe4": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myStrings[4]].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "7f88b468a90a2af5": {
+      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:dictis].children",
+      "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "8072340d2c4bea78": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[11].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "8074c0d61a6ab2ec": {
+      "left": "'{System.ArgumentOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[i7].result",
+      "right": "'error: Evaluation threw System.ArgumentOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "828ca47c5c5ab1bc": {
+      "left": "'104'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[1,0].result",
+      "right": "'error: CIL execution failed at IL_0003 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "851a6fb5647e7b68": {
+      "left": "'102'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[i0,i1].result",
+      "right": "'error: CIL execution failed at IL_0005 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "85849fb14876b656": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[\"four\"].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "895373a09f550cd4": {
+      "left": "'105'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[1,1].result",
+      "right": "'error: CIL execution failed at IL_0003 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "8aac6c8211a15c3e": {
+      "left": "'105'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray  [ 1,1 ].result",
+      "right": "'error: CIL execution failed at IL_0003 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "8dacd3901b3cd2ea": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[4.4].result",
+      "right": "\"error: Argument 1: cannot convert from 'double' to 'int'\"",
+      "verdict": "gap"
+    },
+    "915b561b051246ba": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[i0,i1].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "91c97a17a2aed31a": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, str[10]].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "93fcb5be40e2f0ce": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[\"a string\"].result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'VSCodeTestEvalArraysIndexers.MyString'\"",
+      "verdict": "gap"
+    },
+    "96b8a1cb843c4f4b": {
+      "left": "'{int[10]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children[3:ints].value",
+      "right": "'int[10]'",
+      "verdict": "gap"
+    },
+    "9b5b45463d6253bb": {
+      "left": "'System.NullReferenceException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.sinull[0].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9e7b88f2985911a1": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[0,0].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a0625b21925f9aa3": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[4].result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
+    "a1d17297fbb4cc31": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].children[2:Item].value",
+      "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
+      "verdict": "gap"
+    },
+    "a2d0fafab6ebc743": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1, i2+i4].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "a6dca4d1a93e313d": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[i4].result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
+    "aa71595a7d90bdd9": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:lists].children",
+      "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "aa7183e7282ef636": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children[0:Item].value",
+      "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
+      "verdict": "gap"
+    },
+    "ab9ea49241efe523": {
+      "left": "'{System.ArgumentOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[5].result",
+      "right": "'error: Evaluation threw System.ArgumentOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "b93d335dfc83cfc5": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11,str[10]].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "bc48e0f64b39e0ab": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[5]].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bd78623e7910f16a": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[5].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bd790f2f9a933dd4": {
+      "left": "'{int[10]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].children[0:ints].value",
+      "right": "'int[10]'",
+      "verdict": "gap"
+    },
+    "c0921fe881a48fb1": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c1f421cefb01f926": {
+      "left": "'104'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[i1,i0].result",
+      "right": "'error: CIL execution failed at IL_0005 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "c2ad58d40d5b6369": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[\"four\"].result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "c326fd334802a44d": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[5].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c3e257418c246d6f": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i11].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "c430fa9fee08698a": {
+      "left": "'{System.Collections.Generic.SortedList<string, int>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:slist].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "c5958b2fc3e92680": {
+      "left": "6 members; only here: [0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:multiArray].children",
+      "right": "2 members; only here: [0, ...], [1, ...]",
+      "verdict": "gap"
+    },
+    "c630825a3d6653a4": {
+      "left": "'{VSCodeTestEvalArraysIndexers.MyString[6]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:myStrings].value",
+      "right": "'VSCodeTestEvalArraysIndexers.MyString[6]'",
+      "verdict": "gap"
+    },
+    "c8f7084b7759a13c": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[str[4]].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cb5456364c0b5ca8": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[4].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cc4f78bf2a0e5794": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[i7].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cd604a10e857169f": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, str[10]].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "cf631a98a5e794fe": {
+      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].children",
+      "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "d01efe60a38fcdd8": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11,str[10]].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d166c587cd00075f": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[5]].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d6b338d81fc6a0ca": {
+      "left": "'{System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:listms].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "d7f278591e15ba56": {
+      "left": "8 members; only here: Item (VSCodeTestEvalArraysIndexers.SimpleInt), Item (VSCodeTestEvalArraysIndexers.TwoDimInt)",
+      "note": "Overloaded indexers in the variables tree. A type with several `this[...]` overloads gets one child per overload, and netcoredbg disambiguates them by declaring type -- 'Item (VSCodeTestEvalArraysIndexers.SimpleInt)', 'Item (VSCodeTestEvalArraysIndexers.TwoDimInt)' -- where sharpdbg emits several children all named plain 'Item'. A client cannot tell sharpdbg's apart, and DAP gives it nothing else to tell them apart by, so netcoredbg is right here. The member ORDER also differs, which is why this is reported as a membership difference rather than a value one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children",
+      "right": "8 members; Item, ints2dim, intLength, Item, ints, flLength, Item, Static members",
+      "verdict": "gap"
+    },
+    "d9ab2e4ac3c842cb": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.simpleInt[i11].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "daa54af40d296375": {
+      "left": "'{System.ArgumentOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[5].result",
+      "right": "'error: Evaluation threw System.ArgumentOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "dccd7b777862b396": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[i7].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "df2e86ee8f7576f1": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[ 0 , 0 ].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e0978680a7a3394f": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[i4].message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e0b2b4a6a1c83046": {
+      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:dictmims].children",
+      "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "e334553b7b82eb46": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:lists].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "e4553e11b55b8820": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myStrings[5]].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e4d80fa72620fec3": {
+      "left": "'{int[5, 5]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children[1:ints2dim].value",
+      "right": "'int[5, 5]'",
+      "verdict": "gap"
+    },
+    "e6f61eb4b628ccd8": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children[2:Item].value",
+      "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
+      "verdict": "gap"
+    },
+    "ea44cf98e4c14541": {
+      "left": "'102'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[0,1].result",
+      "right": "'error: CIL execution failed at IL_0003 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "ea82731cc8fcc767": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[str[4]].result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "eb251bd3b98fd60b": {
+      "left": "'{System.Collections.Generic.Dictionary<VSCodeTestEvalArraysIndexers.MyInt, VSCodeTestEvalArraysIndexers.MyString>}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:dictmims].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "ed0e81651dd1073a": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[5]].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "f0151c567ce0dd01": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[\"four\"].result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "f2826322a7ceefec": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "f32008a6c1d6681b": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[str[4]].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "f3fdede49e4928ac": {
+      "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",
+      "note": "The static type reported for an expression whose value is null. For `sinull?[0]` -- a null-conditional index whose indexer returns int -- netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt') and sharpdbg reports 'int?'. C# says the type of `a?[i]` is the nullable-lifted type of the indexer's result, so sharpdbg is right here. On `uninitialized?.test3<string>(...)` sharpdbg falls back to 'object', which is not right either. Recorded rather than blessed: our engine has to report the expression's type, not the receiver's and not object.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.siq?[0].type",
+      "right": "'int?'",
+      "verdict": "gap"
+    },
+    "f5111dcbd964dee8": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "fa6aa13ef6e49567": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.multiArray[1,1].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "fad79722d9f8676e": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i11].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "fb9cf057b01915a0": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1+i4,1].result",
+      "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
+      "verdict": "gap"
+    },
+    "fd48205e890f3d1d": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[str[4]].success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "fdca487da6c2a80a": {
+      "left": "'System.ArgumentOutOfRangeException'",
+      "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[5].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    }
+  ]
+}

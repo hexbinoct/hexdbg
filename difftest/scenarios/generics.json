@@ -1,0 +1,43 @@
+{
+  "name": "generics",
+  "project": "../corpus/Generics",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "generics"
+    }
+  ],
+  "variables_depth": 3,
+  "evaluate": [
+    "boxInt.Value",
+    "boxText.Value",
+    "nested.Value.Value",
+    "nested.Value.Label",
+    "deep.Value.Key",
+    "deep.Value.Value.Count",
+    "someInt",
+    "someInt.HasValue",
+    "noneInt",
+    "noneInt.HasValue",
+    "noneText",
+    "point.X",
+    "point.ToString()",
+    "named.Name",
+    "named.Where.Y",
+    "plain.Item2"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

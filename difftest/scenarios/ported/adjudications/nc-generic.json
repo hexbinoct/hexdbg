@@ -1,0 +1,1288 @@
+{
+  "entries": {
+    "00560a7ee75ba527": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>('a', true, 123).result",
+      "right": "\"error: Argument 3: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
+    "08af6860a987c232": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,string,char>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "0b1290b72c337ba1": {
+      "left": "\"error: The name 'uninitialized.uninitialized' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0de33b920e724625": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test1(false).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "0e6443a19022bfd6": {
+      "left": "'\"fifteen\"'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(\"fifteen\").result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'T'\"",
+      "verdict": "gap"
+    },
+    "0fccb46860b9e704": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,string,char>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'string'; Argument 3: cannot convert from 'string' to 'char'\"",
+      "verdict": "gap"
+    },
+    "0fd3ccb48bb20f5b": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<bool>(101,\"string\",'a').result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'string' to 'U'; Argument 3: cannot convert from 'char' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "0ff2eb8ee7a7e2bd": {
+      "left": "'string'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test43<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1282bfd4d3722204": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test1(false).result",
+      "right": "\"error: Argument 1: cannot convert from 'bool' to 'int'\"",
+      "verdict": "gap"
+    },
+    "129d8fc49e0c6388": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<bool>(101,\"string\",'a').result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'string' to 'U'; Argument 3: cannot convert from 'char' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "12cd6d5f1242a330": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_s1.result",
+      "right": "\"error: Member 'Program.TestGeneric<int, string>.static_s1' cannot be accessed with an instance reference; qualify it with a type name instead\"",
+      "verdict": "gap"
+    },
+    "147f1042a4469d30": {
+      "left": "'string'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test21(\"five\",5).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "15e1e252e206bf28": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>(false,456,789).result",
+      "right": "\"error: Argument 1: cannot convert from 'bool' to 'char'\"",
+      "verdict": "gap"
+    },
+    "16530c5b29bfaa61": {
+      "left": "'char'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test41<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "177d6b7023f00096": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "195e604c80afe44c": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1acd04244a6fc21b": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>(123, true, \"abc\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1b19a1420897bb56": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(false).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "1cfed25f2510daf5": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,string,char>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1e1f7fd28114b6d9": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1e28df7574b1ac72": {
+      "left": "'\"five\"'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(\"five\").result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'T'\"",
+      "verdict": "gap"
+    },
+    "213652493c4bbf38": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,string,char>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2286f590bb0d665a": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
+      "verdict": "gap"
+    },
+    "22d7e4d664a7f3ab": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>('c',456,\"abc\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2385a903dddd07ae": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<bool>(101,\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2405e91ae8edf680": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "25fb539e1fb50c96": {
+      "left": "False",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "27ce63ece40c1567": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
+      "note": "The synthetic 'Static members' child. netcoredbg gives a node whose type has static members an extra child holding them; sharpdbg does not, so the same object expands to a different number of children and a client walking the tree sees a different shape. Same cause as the null-InnerException judgement in the hand-written suite, reached here through an uninitialized local.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:uninitialized].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2fe6b8aad3a2a5c1": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>(101,'a','a').result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'char' to 'U'\"",
+      "verdict": "gap"
+    },
+    "3459250b1cd7d0ad": {
+      "left": "'5'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test12(5,\"five\").result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
+      "verdict": "gap"
+    },
+    "346140fb92ef034c": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(false).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "35386af6374bb046": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>(101,'a','a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "368c5fd1e34d3fd4": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test1(\"xyz\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "37c6e4537150be7a": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,string,char>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'string'; Argument 3: cannot convert from 'string' to 'char'; Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "3a1793cb1658abd8": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>(101,'a','a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "3a2ec0c50fecad3e": {
+      "left": "'true'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test42<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "3f7bda93c8022809": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<bool>(101,\"string\",'a').result",
+      "right": "\"error: Argument 3: cannot convert from 'char' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "402b2f8578866e7a": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>('a', true, 123).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "427eff32e6d9a934": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,char,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'char'\"",
+      "verdict": "gap"
+    },
+    "43efa570c1434b6c": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "44ad1a07fde4df10": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "44e28115882046d5": {
+      "left": "'VSCodeTestGeneric.Program.TestNested<char, int>.Nested<char, int>'",
+      "note": "The static type reported for an expression whose value is null. For `sinull?[0]` -- a null-conditional index whose indexer returns int -- netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt') and sharpdbg reports 'int?'. C# says the type of `a?[i]` is the nullable-lifted type of the indexer's result, so sharpdbg is right here. On `uninitialized?.test3<string>(...)` sharpdbg falls back to 'object', which is not right either. Recorded rather than blessed: our engine has to report the expression's type, not the receiver's and not object.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.uninitialized?.test3<string>('c',456,\"cde\").type",
+      "right": "'object'",
+      "verdict": "gap"
+    },
+    "46bf2ecc4a8e2537": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>(false,456,\"cde\").result",
+      "right": "\"error: Argument 1: cannot convert from 'bool' to 'char'\"",
+      "verdict": "gap"
+    },
+    "49770e923b65b7fa": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4c527901abb9e96e": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>(101,'a','a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "50f8a8ecd6b45ee5": {
+      "left": "\"97 'a'\"",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test41<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "510506d44d016a0e": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test1(\"xyz\").result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'char'\"",
+      "verdict": "gap"
+    },
+    "55171386f8ad0697": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_p_i1.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "55ca31074cc5e9c7": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test1(\"xyz\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "56cbee2a8fdbd461": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test12(5,\"five\").type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "57270fd8f45fdd3c": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test1(false).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5834df88000755e2": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(false).result",
+      "right": "\"error: Argument 1: cannot convert from 'bool' to 'T'\"",
+      "verdict": "gap"
+    },
+    "58e1ba35f6a13f4f": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<bool>(101,\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5940b0ec9b2cf5c0": {
+      "left": "'15'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(15).result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "5b01bf49d536f896": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>('c',456,789).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "62fd173e6e032a58": {
+      "left": "'\"string\"'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test43<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "6378dc0040c5a698": {
+      "left": "False",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6504852434e93246": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").result",
+      "right": "'error: CIL execution failed at IL_0002 (ldfld): InvalidOperationException: CorDebugValue is not an CorDebugObjectValue'",
+      "verdict": "gap"
+    },
+    "6546c9f0b34aa6b7": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<bool>(101,\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "668a484a0cbdbab0": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_p_s1.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6842ec73462a1133": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(false).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "68faf5b82867ba32": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6a65663c1842957b": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,char,string>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6a8624efca4bb958": {
+      "left": "\"97 'a'\"",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>(101,\"string\",'a').result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
+      "verdict": "gap"
+    },
+    "6d633ed33ca72d8e": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
+      "verdict": "gap"
+    },
+    "6da33abea60b52da": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>('a', true, 123).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6ea4b18cdca97e86": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>(101,'a','a').result",
+      "right": "\"error: Argument 2: cannot convert from 'char' to 'string'\"",
+      "verdict": "gap"
+    },
+    "72f51477cce6edb9": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<string,char,bool>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "73524b581cf9ab34": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>(101,'a','a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "7749a02091a69cb3": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test1(false).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "77b739042ca90c15": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test1(false).result",
+      "right": "\"error: Argument 1: cannot convert from 'bool' to 'int'\"",
+      "verdict": "gap"
+    },
+    "7829bd1d849ab81e": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,char,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'char'\"",
+      "verdict": "gap"
+    },
+    "78ad03f759957326": {
+      "left": "'string'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test43<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7915b2927f3ae281": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7a5aea0b8566b549": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7bd43cea7c6af532": {
+      "left": "'char'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>(101,\"string\",'a').type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7ddac2be8fd3ff94": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,char,string>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "802ce5995a3a4f43": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8143dbc6df44ee55": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "830c5fe8d4cadf4d": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(false).result",
+      "right": "\"error: Argument 1: cannot convert from 'bool' to 'T'\"",
+      "verdict": "gap"
+    },
+    "8348d1688e80efb6": {
+      "left": "<absent>",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').result",
+      "right": "\"97 'a'\"",
+      "verdict": "gap"
+    },
+    "83fc5d4c40765d0d": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<bool>(101,\"string\",'a').result",
+      "right": "\"error: Argument 3: cannot convert from 'char' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "8661c3153da76037": {
+      "left": "'true'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test42<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "86f91b4537c7de8a": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,string,char>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'string'; Argument 3: cannot convert from 'string' to 'char'; Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "880aa3eb6c328cf8": {
+      "left": "'5'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(5).result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "8b0182581bb36bf7": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<string,char,bool>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'string'; Argument 2: cannot convert from 'bool' to 'char'; Argument 3: cannot convert from 'string' to 'bool'; Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "8b659aa133a66ba7": {
+      "left": "'\"string\"'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test43<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "8b6b9fa1cfd4107b": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>(false,456,\"cde\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "8c3a2cd86aaad833": {
+      "left": "\"97 'a'\"",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>(101,\"string\",'a').result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
+      "verdict": "gap"
+    },
+    "8e78da4ab0c76509": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<bool>(101,\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "8f01c77a8b47bebb": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test1(false).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "90f6ed19ced2fa10": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<bool>(101,\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "98a77790b4e93a11": {
+      "left": "'41'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "99bd7c7af9195e36": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<string,char,bool>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "9ccb742bd96de576": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_p_s1.result",
+      "right": "\"error: Member 'Program.TestGeneric<int, string>.static_p_s1' cannot be accessed with an instance reference; qualify it with a type name instead\"",
+      "verdict": "gap"
+    },
+    "9d64628096056ef9": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>('c',456,\"abc\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9ddebc0c997ee6a2": {
+      "left": "'\"five\"'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test21(\"five\",5).result",
+      "right": "\"error: Argument 1: cannot convert from 'string' to 'U'; Argument 2: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "9def266b060f92d9": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>(101,'a','a').result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'char' to 'U'\"",
+      "verdict": "gap"
+    },
+    "9e888ca5ef9a8ec3": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(5).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9e8c3b47d18e5c40": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,char,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'char'; Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "9efa39cc3511a6d8": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_p_i1.result",
+      "right": "\"error: Member 'Program.TestGeneric<int, string>.static_p_i1' cannot be accessed with an instance reference; qualify it with a type name instead\"",
+      "verdict": "gap"
+    },
+    "a1baf7f09c84712a": {
+      "left": "\"97 'a'\"",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test41<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "a2646b2b3d6f355e": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a3a6385daac27999": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<bool>(101,\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "a6aac5dcedeaa6c8": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>(false,456,789).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "acbb36e694319439": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<string,char,bool>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'string'; Argument 2: cannot convert from 'bool' to 'char'; Argument 3: cannot convert from 'string' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "adad35bc00d956c3": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<string,char,bool>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'string'; Argument 2: cannot convert from 'bool' to 'char'; Argument 3: cannot convert from 'string' to 'bool'; Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "ae5c023860386403": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<bool>(101,\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b17661ab2e0715d1": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b52a1507dc0f3296": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b5d0a419cf007a50": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>(false,456,789).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b702358f71340958": {
+      "left": "'char'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test41<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b817c94d74fedb42": {
+      "left": "'string'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(\"five\").type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bd02ccbebd9b88e4": {
+      "left": "'string'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(\"fifteen\").type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bd1540dfe7f3d85b": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<string,char,bool>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "bdb46b7de4638c73": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bdb772eba6308c04": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,string,char>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'string'; Argument 3: cannot convert from 'string' to 'char'\"",
+      "verdict": "gap"
+    },
+    "be522a3359a55cbf": {
+      "left": "<absent>",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').type",
+      "right": "'char'",
+      "verdict": "gap"
+    },
+    "bfc0b3b70e67b7eb": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>(101,'a','a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c049e057629e33f2": {
+      "left": "\"error: The name 'ttt.static_i1' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_i1.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c0d867ec53225c4d": {
+      "left": "'bool'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test42<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c22ce86085eb796f": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>(123, true, \"abc\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c2e33c11af2d0d1a": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>(101,'a','a').result",
+      "right": "\"error: Argument 2: cannot convert from 'char' to 'string'\"",
+      "verdict": "gap"
+    },
+    "c7ca03a64bc471e7": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c8b01e6ac0439f35": {
+      "left": "'bool'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test42<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c927ff71122a9603": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>(123, true, \"abc\").result",
+      "right": "\"error: Argument 1: cannot convert from 'int' to 'char'\"",
+      "verdict": "gap"
+    },
+    "c94efa110af7463a": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cb18c9fa6b0c5c79": {
+      "left": "<absent>",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').type",
+      "right": "'char'",
+      "verdict": "gap"
+    },
+    "cbed0d90e27236ed": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,char,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'bool'; Argument 2: cannot convert from 'bool' to 'char'; Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "cd17e7e94e26662e": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(false).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cdcd5d55984e415f": {
+      "left": "\"error: The name 'ttt.static_p_s1' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_p_s1.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cec473c1d77cac40": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>('c',456,789).result",
+      "right": "\"error: Argument 3: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
+    "ced5e9881e307417": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_i1.result",
+      "right": "\"error: Member 'Program.TestGeneric<int, string>.static_i1' cannot be accessed with an instance reference; qualify it with a type name instead\"",
+      "verdict": "gap"
+    },
+    "d07ad73fc00d0277": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>(101,'a','a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "d0f2649feabe4bc1": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<bool>(101,\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d7e21f567f0a5817": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>(101,'a','a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d81b509c4881fd8f": {
+      "left": "\"error: The name 'ttt.static_s1' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_s1.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d8912938df1e8bf3": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>(false,456,\"cde\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d8fa5597c9d973f7": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<string,char,bool>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "e27680a61de0c8bc": {
+      "left": "'char'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>(101,\"string\",'a').type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e32f46ca9ff28314": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,char,string>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "e46cb162eca18826": {
+      "left": "'VSCodeTestGeneric.Program.TestNested<char, int>'",
+      "note": "The static type reported for an expression whose value is null. For `sinull?[0]` -- a null-conditional index whose indexer returns int -- netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt') and sharpdbg reports 'int?'. C# says the type of `a?[i]` is the nullable-lifted type of the indexer's result, so sharpdbg is right here. On `uninitialized?.test3<string>(...)` sharpdbg falls back to 'object', which is not right either. Recorded rather than blessed: our engine has to report the expression's type, not the receiver's and not object.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized?.uninitialized?.test3<string>('c',456,\"cde\").type",
+      "right": "'object'",
+      "verdict": "gap"
+    },
+    "e600f7840507e6d4": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>(101,'a','a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e78c8a5f955c8c6e": {
+      "left": "<absent>",
+      "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').result",
+      "right": "\"97 'a'\"",
+      "verdict": "gap"
+    },
+    "e87818faf5d56499": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e9788a41c9cfa869": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>('c',456,\"abc\").result",
+      "right": "\"error: Argument 3: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "ea5e5f198a1ba912": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>('c',456,789).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "eb6226a01d406060": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_i1.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ed8343d36e7edeae": {
+      "left": "'int'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(15).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f03a8410731df43e": {
+      "left": "'41'",
+      "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<char,bool,string>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "f2a6a9cbbda12b18": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,char,string>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "f3ecc3fbfe8b47d7": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,string,char>('a',true,\"string\", 41).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "f5c5f1be6a709d6a": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<string,char,bool>('a',true,\"string\", 41).result",
+      "right": "\"error: Argument 1: cannot convert from 'char' to 'string'; Argument 2: cannot convert from 'bool' to 'char'; Argument 3: cannot convert from 'string' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "f7c3213ed95a8927": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "fcd2fe4a709902dd": {
+      "left": "\"error: The name 'ttt.static_p_i1' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_p_i1.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "fd2fe5e3d33d45d9": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "fdad73c3977d42c3": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.static_s1.success",
+      "right": "True",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    }
+  ]
+}

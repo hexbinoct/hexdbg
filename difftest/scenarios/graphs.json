@@ -1,0 +1,36 @@
+{
+  "name": "graphs",
+  "project": "../corpus/Graphs",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "caught"
+    }
+  ],
+  "variables_depth": 3,
+  "evaluate": [
+    "error.Message",
+    "error.GetType().Name",
+    "head.Id",
+    "head.Next.Next.Id",
+    "cyclic.Id",
+    "cyclic.Self.Id",
+    "cyclic.Self.Self.Id",
+    "cyclic.Peers.Count",
+    "depth"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

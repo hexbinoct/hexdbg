@@ -1,0 +1,784 @@
+{
+  "entries": {
+    "029daaff8b1969e4": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.localVar2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "05f1164894a08120": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.this.result",
+      "right": "\"error: Keyword 'this' is not valid in a static property, static method, or static field initializer\"",
+      "verdict": "gap"
+    },
+    "07e6d62f726f641f": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.scope_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0b003dcb8e4dbcff": {
+      "left": "\"error: The name 'localVar2' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.localVar2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0c3cbc51979b6783": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.localVar.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "0c76c2711c802b98": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "10da121376509047": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.local_i.result",
+      "right": "\"error: The name 'local_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "11982ec3efd3ddf7": {
+      "left": "9 items",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "150a8259e5c443df": {
+      "left": "9 members; only here: localVar, mainVar2",
+      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables",
+      "right": "8 members; only here: CS$<>8__locals0",
+      "verdict": "gap"
+    },
+    "163304be3f2b60c6": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.scope_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "18146eb146c19d3b": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1993a58420bbf871": {
+      "left": "2 members; arg_i, local_i",
+      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables",
+      "right": "3 members; only here: scope_i",
+      "verdict": "gap"
+    },
+    "1d485fb3848bb02d": {
+      "left": "\"error: The name 'local_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.local_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "214c979ed64123e8": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.localVar.result",
+      "right": "\"error: The name 'localVar' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "2458313eeb0089a1": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct2().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "29e19ba27fa4b4b3": {
+      "left": "\"error: The name 'local_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.local_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2edaa70844826fe6": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.lambda1.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "33ae58372450c398": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "34effbde72e79be2": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.scope_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "37bea455abc2a66b": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.scope_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "462630ce59193ec7": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.lambda1.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "46be8c3d688498ed": {
+      "left": "3 members; this, arg_i, local_i",
+      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].scopes[0:Locals].variables",
+      "right": "4 members; only here: scope_i",
+      "verdict": "gap"
+    },
+    "47cd0094b3343a7e": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "48db60f611fafb7e": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.local_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4e81dfaa9a971c0c": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.scope_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "562ebb2760944ec5": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.argVar.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "57a3fc2d530f08de": {
+      "left": "5 members; only here: mainVar",
+      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables",
+      "right": "5 members; only here: CS$<>8__locals0",
+      "verdict": "gap"
+    },
+    "5b8acb1d07cfb5cd": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct2().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5bac016c3ff5c671": {
+      "left": "9 items",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[1].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "5d4a3f39db3c28e3": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.local_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "5e45730b82eaf725": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[1].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "5e6316b938ae82db": {
+      "left": "\"error: The name 'argVar' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.argVar.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5f09f34fdf6bf654": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct2().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "61b24fecbc0c7ee0": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.scope_i.result",
+      "right": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "65dcc7ba68cfff85": {
+      "left": "'VSCodeTestAsyncLambdaEvaluate.Program.<FuncAsync>d__6.MoveNext()'",
+      "note": "The top frame of a stopped async method, recorded as an ENTRY so that the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that. netcoredbg names the top frame after the compiler-generated state machine, 'Program.<FuncAsync>d__6.MoveNext()'; sharpdbg names it after the method the user wrote, 'Program.FuncAsync(int arg_i)'. A user who set a breakpoint in FuncAsync should be told they are in FuncAsync, so sharpdbg is right here, and letting the naming rule cover it would have buried a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames[0:VSCodeTestAsyncLambdaEvaluate.Program.<FuncAsync>d__6.MoveNext()].name",
+      "right": "'VSCodeTestAsyncLambdaEvaluate.dll!VSCodeTestAsyncLambdaEvaluate.Program.FuncAsync(int arg_i)'",
+      "verdict": "gap"
+    },
+    "6a627b80ee757b37": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.this.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6c03e212ddd00cea": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.i.result",
+      "right": "\"error: The name 'i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "6d74dce8adedd7d8": {
+      "left": "'VSCodeTestAsyncLambdaEvaluate.TestWithThis.<FuncAsync>d__7.MoveNext()'",
+      "note": "The top frame of a stopped async method, recorded as an ENTRY so that the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that. netcoredbg names the top frame after the compiler-generated state machine, 'Program.<FuncAsync>d__6.MoveNext()'; sharpdbg names it after the method the user wrote, 'Program.FuncAsync(int arg_i)'. A user who set a breakpoint in FuncAsync should be told they are in FuncAsync, so sharpdbg is right here, and letting the naming rule cover it would have buried a substantive difference under a cosmetic one.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames[0:VSCodeTestAsyncLambdaEvaluate.TestWithThis.<FuncAsync>d__7.MoveNext()].name",
+      "right": "'VSCodeTestAsyncLambdaEvaluate.dll!VSCodeTestAsyncLambdaEvaluate.TestWithThis.FuncAsync(int arg_i)'",
+      "verdict": "gap"
+    },
+    "717e5ab2d97b35cf": {
+      "left": "False",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct2().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "72ef9104e9ed90aa": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct2().result",
+      "right": "\"error: An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\"",
+      "verdict": "gap"
+    },
+    "744367b4116968dd": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames[9:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "76217a901ca9a20a": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.local_i.result",
+      "right": "\"error: The name 'local_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "7c1c236daabcb1bf": {
+      "left": "\"error: The name 'localVar' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.localVar.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8028d4f372e2f03b": {
+      "left": "\"error: The name 'lambda1' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.lambda1.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "84032a11f1c30b88": {
+      "left": "\"error: The name 'argVar' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.argVar.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "84147deacbc17acb": {
+      "left": "7 members; only here: localVar, mainVar2",
+      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables",
+      "right": "6 members; only here: CS$<>8__locals0",
+      "verdict": "gap"
+    },
+    "86b4033176bb4d7a": {
+      "left": "\"error: The name 'localVar2' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.localVar2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8768e57af4f94777": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.scope_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "893bc02f81483815": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.argVar.result",
+      "right": "\"error: The name 'argVar' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "8a1ca654526a3f96": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.scope_i.result",
+      "right": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "8ac9db6c0b4ac1c6": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.this.result",
+      "right": "\"error: Keyword 'this' is not valid in a static property, static method, or static field initializer\"",
+      "verdict": "gap"
+    },
+    "8b8575daba3844a6": {
+      "left": "9 items",
+      "note": "Stack composition on an async continuation running on the thread pool. At the same stop netcoredbg returns 9 or 10 frames and sharpdbg 12 or 13: sharpdbg adds System.Threading.ThreadPoolWorkQueue.Dispatch, System.Threading.Thread.StartCallback and a '[Native to Managed Transition]' marker frame that netcoredbg filters out. What a debugger should show below an await is a design decision rather than a defect on either side, so this is recorded as an open question for our engine. Note that the `*.frames[*].name` rule blesses only the naming convention; the state-machine-vs-user-method difference at the top frame is recorded separately.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "12 items",
+      "verdict": "gap"
+    },
+    "928162a741b935d5": {
+      "left": "\"error: The name 'this' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.this.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9328eb2df4713de0": {
+      "left": "\"error: The name 'this' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.this.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "95a871fb8ca3bf3d": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct2().result",
+      "right": "\"error: An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\"",
+      "verdict": "gap"
+    },
+    "9c21ca6f96484eab": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.lambda1.result",
+      "right": "\"error: The name 'lambda1' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "9ca02fecb2250a4a": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].evaluate.scope_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "a4c99b40c69c08f8": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.scope_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "a57029a3acb67390": {
+      "left": "<absent>",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.this.result",
+      "right": "\"error: Keyword 'this' is not valid in a static property, static method, or static field initializer\"",
+      "verdict": "gap"
+    },
+    "a6d7b5086d79b834": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.argVar.result",
+      "right": "\"error: The name 'argVar' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "a9b248a4dbdbe047": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.localVar2.result",
+      "right": "\"error: The name 'localVar2' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "ace9bfdbadc3ca62": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.this.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "af0d79b3f52e8bc2": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b0a60d96f30d6d8f": {
+      "left": "10 items",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "b1e8829697a1edc3": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b4ee646dad1698e4": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.scope_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b5117bdad2fd2064": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.scope_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b68121e085c426f7": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.localVar.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ba08833830b34012": {
+      "left": "<absent>",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct2().result",
+      "right": "\"error: An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\"",
+      "verdict": "gap"
+    },
+    "bcc9c14bdcf012bd": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.scope_i.result",
+      "right": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "bf0561216feae375": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.localVar.result",
+      "right": "\"error: The name 'localVar' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "c0afdea1eaacb486": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.argVar.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "c464b7411bdcbc95": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct2().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c5634203d4730fc8": {
+      "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames[9:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "c5cf7dc7cc47fc9d": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.localVar2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "c7aa36743802c94b": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.lambda1.result",
+      "right": "\"error: The name 'lambda1' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "cca3766798be0123": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.scope_i.result",
+      "right": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "cf2b11d1f9a6a88a": {
+      "left": "7 members; only here: mainVar",
+      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables",
+      "right": "7 members; only here: CS$<>8__locals0",
+      "verdict": "gap"
+    },
+    "d697121b8b7347eb": {
+      "left": "10 items",
+      "note": "Stack composition on an async continuation running on the thread pool. At the same stop netcoredbg returns 9 or 10 frames and sharpdbg 12 or 13: sharpdbg adds System.Threading.ThreadPoolWorkQueue.Dispatch, System.Threading.Thread.StartCallback and a '[Native to Managed Transition]' marker frame that netcoredbg filters out. What a debugger should show below an await is a design decision rather than a defect on either side, so this is recorded as an open question for our engine. Note that the `*.frames[*].name` rule blesses only the naming convention; the state-machine-vs-user-method difference at the top frame is recorded separately.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].frames",
+      "right": "13 items",
+      "verdict": "gap"
+    },
+    "d900ea613127dcbc": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.scope_i.result",
+      "right": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "d9e2edd642842f5e": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.localVar2.result",
+      "right": "\"error: The name 'localVar2' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "dadc1b1bc412eec3": {
+      "left": "10 items",
+      "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[2].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "e3262bf089e584f6": {
+      "left": "\"error: The name 'lambda1' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.lambda1.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e32c20cf604a2b77": {
+      "left": "'error: 0xADDR'",
+      "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct2().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e3cbadb79b029d8e": {
+      "left": "\"error: The name 'localVar' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.localVar.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e5588919db2737a8": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].evaluate.i.result",
+      "right": "\"error: The name 'i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "e8b5cbee6cb52cc6": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].evaluate.i.result",
+      "right": "\"error: The name 'i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "e9101b850d407c3b": {
+      "left": "False",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.scope_i.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "eec4bfd8352bab2f": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].evaluate.i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f49e997b5924a8ba": {
+      "left": "9 items",
+      "note": "Stack composition on an async continuation running on the thread pool. At the same stop netcoredbg returns 9 or 10 frames and sharpdbg 12 or 13: sharpdbg adds System.Threading.ThreadPoolWorkQueue.Dispatch, System.Threading.Thread.StartCallback and a '[Native to Managed Transition]' marker frame that netcoredbg filters out. What a debugger should show below an await is a design decision rather than a defect on either side, so this is recorded as an open question for our engine. Note that the `*.frames[*].name` rule blesses only the naming convention; the state-machine-vs-user-method difference at the top frame is recorded separately.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "12 items",
+      "verdict": "gap"
+    },
+    "f69e3562e3d0267a": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].evaluate.scope_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f70363ee3f8317a2": {
+      "left": "\"error: The name 'this' does not exist in the current context\"",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.this.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f7792ec946c7e138": {
+      "left": "10 items",
+      "note": "Stack composition on an async continuation running on the thread pool. At the same stop netcoredbg returns 9 or 10 frames and sharpdbg 12 or 13: sharpdbg adds System.Threading.ThreadPoolWorkQueue.Dispatch, System.Threading.Thread.StartCallback and a '[Native to Managed Transition]' marker frame that netcoredbg filters out. What a debugger should show below an await is a design decision rather than a defect on either side, so this is recorded as an open question for our engine. Note that the `*.frames[*].name` rule blesses only the naming convention; the state-machine-vs-user-method difference at the top frame is recorded separately.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "gap"
+    },
+    "f78430682b004d4a": {
+      "left": "<absent>",
+      "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].evaluate.scope_i.result",
+      "right": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "fee796c925ef4d83": {
+      "left": "False",
+      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.this.success",
+      "right": "True",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    }
+  ]
+}

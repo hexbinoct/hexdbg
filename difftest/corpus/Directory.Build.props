@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared by every corpus program. We are diffing debugger behaviour, not codegen, so
+       optimisation is off and PDBs are portable; anything else would make two debuggers
+       disagree for reasons that are not about the debuggers. Multi-targeted so one
+       scenario can be diffed across runtime versions. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net9.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DebugType>portable</DebugType>
+    <Optimize>false</Optimize>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

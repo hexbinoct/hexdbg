@@ -1,0 +1,38 @@
+{
+  "name": "collections",
+  "project": "../corpus/Collections",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "collections"
+    }
+  ],
+  "variables_depth": 2,
+  "evaluate": [
+    "list.Count",
+    "list[999]",
+    "dictionary[\"a\"]",
+    "set.Count",
+    "queue.Count",
+    "grid[1,2]",
+    "jagged[0][1]",
+    "empty.Length",
+    "span[3]",
+    "chars.Length",
+    "many[299]"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

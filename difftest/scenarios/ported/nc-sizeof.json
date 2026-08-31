@@ -1,0 +1,59 @@
+{
+  "name": "nc-sizeof",
+  "ported_from": "netcoredbg test-suite/VSCodeTestSizeof (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestSizeof",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "BREAK1",
+      "evaluate": [
+        "sizeof(bool)",
+        "sizeof(byte)",
+        "sizeof(sbyte)",
+        "sizeof(char)",
+        "sizeof(int)",
+        "sizeof(uint)",
+        "sizeof(long)",
+        "sizeof(ulong)",
+        "sizeof(float)",
+        "sizeof(double)",
+        "sizeof(decimal)",
+        "sizeof(System.Boolean)",
+        "sizeof(System.Byte)",
+        "sizeof(System.Char)",
+        "sizeof(System.Decimal)",
+        "sizeof(System.Double)",
+        "sizeof(System.Int16)",
+        "sizeof(System.Int32)",
+        "sizeof(System.Int64)",
+        "sizeof(System.SByte)",
+        "sizeof(System.Single)",
+        "sizeof(System.UInt16)",
+        "sizeof(System.UInt32)",
+        "sizeof(System.UInt64)",
+        "c",
+        "sizeof(a)",
+        "sizeof(tc)",
+        "sizeof(str1)",
+        "sizeof(abcd)",
+        "sizeof(Program)",
+        "sizeof(tc.a)"
+      ]
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}
