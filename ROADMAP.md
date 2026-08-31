@@ -284,9 +284,13 @@ value/reference types, `async`/`await` state machines, iterators,
 `DebuggerDisplay` / `TypeProxy` / `Browsable`-annotated types, deep and cyclic object
 graphs, large collections (paging boundaries), exceptions in flight.
 
-**6.3 Port netcoredbg's 95-dir suite.** MIT; must preserve their copyright and
-attribution. It is MI-driven — port to DAP assertions. Largest single mechanical task
-in Phase 0 and a good early model workload.
+**6.3 Port netcoredbg's test-suite.** MIT; must preserve their copyright and
+attribution. **Under way — see §6.8.** The framing above was wrong on two counts and is
+corrected there: it is 86 directories, not 95, and it is not MI-driven — 30 of them are
+already DAP (`VSCodeTest*`), so most of the MI→DAP translation budgeted for here was
+already done upstream. The real work is turning netcoredbg's C# test *scripts* into
+difftest scenarios, which is mechanical because both projects independently landed on the
+same "annotate the debuggee with a named breakpoint marker" design.
 
 **6.4 CI matrix.** `win-x64`, `linux-x64`, `linux-arm64`, `osx-arm64` × .NET 8/9/10,
 green on every PR. Sanitizers (ASan / TSan / UBSan) if any native code lands. Fuzz the
@@ -360,6 +364,45 @@ Three design points worth keeping, all learned the hard way here:
   positional because a frame's name is a rendering, not an identity. This cut the raw
   divergence count by a third and, more to the point, made each remaining one true. Only a
   second implementation could have exposed it.
+
+**6.8 The suite port, 2026-08-31.** `difftest/tools/port_netcoredbg.py` generates corpus
+programs and scenarios from netcoredbg's own DAP tests. Six ported so far --
+`nc-evaluate`, `nc-generic`, `nc-evalarraysindexers`, `nc-asynclambdaevaluate`,
+`nc-sizeof`, `nc-extensionmethods` -- about **980 expressions against the 66 the
+hand-written corpus asks**, all six running clean on all three arms. MIT; attribution in
+`difftest/corpus/ported/NOTICE.md` and in every generated file.
+
+**§6.3's premise was wrong in a way worth recording.** It is 86 directories, not 95, and
+the suite is not MI-driven: 44 are `MITest*`, **30 are already DAP** (`VSCodeTest*`) and 2
+are CLI. 24 MI tests have a DAP twin; of the 20 that do not, 11 are Hot Reload and several
+test MI protocol mechanics with no DAP meaning. So the MI→DAP translation budgeted as "the
+largest single mechanical task in Phase 0" was mostly already done upstream. The real task
+was turning their C# test *scripts* into scenarios -- and that was mechanical only because
+both projects independently landed on the same design: annotate the debuggee with a named
+breakpoint marker (`Label.Breakpoint("BREAK1")` against our `// BREAK: name`) and refer to
+it by name.
+
+**The expected values were deliberately not ported.** netcoredbg's expectations are
+netcoredbg's own answers; `{int[5]}` for an array is an expectation in their suite and a
+recorded divergence in ours. Adopting them as golden would bake this project's oracle bugs
+into its own test suite.
+
+That leaves a real hole, and it is the one §6.1 cannot close by construction: **nothing in
+Phase 0 asserts an independently correct value.** Differential testing catches an arm being
+wrong; it cannot catch every arm being wrong the same way. A golden-value mode is a
+distinct kind of test and is not built.
+
+**What the port cannot yet use.** It covers `evaluate` and the variables tree, because
+that is what the harness captures. netcoredbg's DAP suite also exercises `setVariable`
+(441 uses), stepping (345 uses, 335 `WasStep` assertions), exception-breakpoint filters
+(77) and `setExpression` (22) -- ported as corpus programs, assertions dropped, because
+there is nothing here to compare against yet. **Capturing stepping is now the single
+biggest coverage win left in Phase 0**, and the ported programs for it are already
+in place.
+
+**Status: the ported scenarios are untriaged** -- 1,375 divergences against sharpdbg, 18
+across the runtime axis. The mechanism is finished; the adjudication is its own pass. The
+hand-written suite is unaffected and stays green.
 
 **Legal caution on oracles.** netcoredbg and sharpdbg are MIT — diff against them
 freely, preserve attribution for anything copied. **Read the vsdbg EULA before using

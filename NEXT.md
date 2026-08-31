@@ -22,35 +22,48 @@ python tests/test_diffing.py                # 34 negative controls on the differ
 its commit in `refs/sharpdbg-version.txt`. `refs/` is fetched, not committed, so on a
 fresh checkout that has to run before the suite will.
 
+**§6.3 is under way.** `difftest/tools/port_netcoredbg.py` generates corpus programs and
+scenarios from netcoredbg's own DAP tests (MIT, Samsung; attribution in
+`difftest/corpus/ported/NOTICE.md`). Six ported, ~980 expressions against the 66 the
+hand-written corpus asks, all six clean on all three arms.
+
+```
+git clone --depth 1 https://github.com/Samsung/netcoredbg.git refs/netcoredbg
+cd difftest
+python tools/port_netcoredbg.py --list        # what is portable, and how big
+python -m difftest.run scenarios/ported/*.json
+```
+
+`§6.3's premise was wrong` and ROADMAP §6.8 records the correction: 86 directories not 95,
+and 30 of them are *already DAP*, so the MI→DAP translation it budgeted for was mostly done
+upstream. Do not re-derive that.
+
 Next, in this order:
 
-1. **Port netcoredbg's 95-dir suite (§6.3)** — MIT, preserve attribution, MI→DAP. The
-   largest mechanical task in Phase 0 and a good model workload. Now the highest-value
-   step, since the second-adapter one is finished.
-2. **Stepping, conditional breakpoints, logpoints, multi-thread** — not covered at all
-   yet, and the sharpdbg diff has already shown that stack composition is where the two
-   implementations disagree most sharply (see below), so stepping is likely to be rich.
-3. **CI matrix (§6.4)**, including flake quarantine (one flaky path is already recorded).
+1. **Triage the ported scenarios.** 1,375 divergences against sharpdbg, 18 across the
+   runtime axis, none adjudicated. This is analysis, not mechanism, and deserves its own
+   pass -- bulk-accepting them under one note is exactly what the harness warns against.
+   The systematic classes are the same ones already judged in the hand-written suite
+   (`namedVariables`, frame naming, `{X}` bracing, collection views, `nint`/`IntPtr`), so
+   those globs carry over; the `evaluate` divergences are the new material.
+2. **Capture stepping.** Now the single biggest coverage win: netcoredbg's DAP suite has
+   345 stepping calls and 335 `WasStep` assertions, and the ported corpus programs for
+   them are already in place -- there is just nothing in the harness to compare yet.
+   `setVariable` (441 uses) is the next surface after that.
+3. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
+   expression list.
+4. **CI matrix (§6.4)**, including flake quarantine.
 
-Two smaller things the sharpdbg work left open:
+Two things the port left open:
 
-* `tools/get_sharpdbg.py` builds from source because sharpdbg publishes no plain zip.
-  That means the second oracle needs a .NET 10 SDK on any machine that runs the suite —
-  worth remembering when §6.4's CI matrix is written.
-* The 197 `gap` adjudications are effectively a measured feature backlog for §4B and §4C.
-  Nothing reads them as such yet.
-
-Then Phase 1, the engine core. Two things worth doing early there, both argued in
-`WHY-RUST.md`:
-
-1. **Deliver the `Stopped<'_>` lifetime encoding.** It is the strongest non-performance
-   argument for Rust and it is *not yet implemented* — `ComPtr` has no lifetime parameter,
-   so use-after-continue is currently as possible in the Rust arm as it was in C#. Until
-   it ships, that argument is a promise.
-2. **Generate the ICorDebug bindings rather than hand-writing them.** The spike declared
-   ~20 interfaces by hand; the real surface is several hundred. `tools/idl_vtable.py` and
-   `tools/idl_sig.py` already extract slot order and signatures from `refs/coreclr-inc/` —
-   that is the seed of a generator.
+* `tools/get_sharpdbg.py` builds from source, so the second oracle needs a .NET 10 SDK on
+  any machine running the suite -- remember when §6.4's CI matrix is written. The port
+  also needs `refs/netcoredbg` cloned, and `refs/` is fetched, not committed.
+* **Nothing in Phase 0 asserts an independently correct value.** Differential testing
+  cannot catch every arm being wrong the same way. netcoredbg's expected values were
+  deliberately not ported (they are netcoredbg's own answers, bugs included), which makes
+  the hole visible rather than papered over. A golden-value mode is a different kind of
+  test and is not built.
 
 ## State
 
@@ -58,7 +71,7 @@ Then Phase 1, the engine core. Two things worth doing early there, both argued i
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux smoke test passed. |
-| Phase 0 | **Under way.** `difftest/` working, two oracles diffed; §6.1/§6.2 done; §6.3/§6.4 outstanding. |
+| Phase 0 | **Under way.** Two oracles diffed; §6.1/§6.2 done, §6.3 under way (6 tests ported, untriaged); §6.4 outstanding. |
 | Open | Nothing blocking. |
 
 ## What difftest has already measured
