@@ -291,6 +291,62 @@ Two things it turned up, both already acted on:
   harness only ever *spawns* its debuggee, so attach-to-running is a prediction, not a
   result.
 
+**Phase 0 now runs on macOS/arm64 too, 2026-08-31.** Not just the spike: the whole
+differential suite — both oracles, all thirteen scenarios, hand-written and ported —
+against netcoredbg 3.2.0-1092 (the osx-arm64 build of the baseline release) and sharpdbg
+`c182eb2` built from source here. **2,101 divergences, every one adjudicated, zero
+untriaged.** The ported corpus totals **1,502, identical to the Windows figure**, which is
+the strongest single statement available that a judgement recorded on one platform is
+still the right judgement on another.
+
+The suite was never Windows-only; it only looked that way. `tools/get_netcoredbg.py` was
+win64-only with a hardcoded `F:\` destination, and upstream in fact publishes a build for
+every ROADMAP §0 target platform, `osx-arm64` included, in the very release §3 baselines
+against. It now picks by host and pins to `3.2.0-1092` instead of tracking
+`releases/latest` — a moving oracle silently invalidates recorded findings.
+
+**What the platform axis found, and it was not about a debugger.** Two untriaged
+divergences in `graphs`, both an exception's rendered value. `normalize.py` stripped an
+absolute path only when the string *was* a path, and an exception value embeds a whole
+stack trace — so `F:/…/Program.cs:line 55` against `/Users/…/Program.cs:line 55`, plus
+CRLF against LF from `Environment.NewLine`, made every judgement about an exception value
+machine-specific. Fixed in `normalize.py` (strip a path anywhere in a string; fold CRLF),
+with seven new negative controls pinning both directions — a different file, a different
+line and a different module still diverge. The two stale adjudications were re-keyed with
+their original `gap` verdict and note. **Judgements are now portable, which is a
+precondition for §6.4's CI matrix that nobody had noticed was missing.**
+
+Three macOS setup facts, each of which cost time:
+
+* The `net9.0` arm needs the .NET 9 **runtime** as well as the .NET 10 SDK. Installed
+  user-local at `~/.dotnet` alongside the SDK.
+* `dotnet-install.sh` overwriting an existing `~/.dotnet` install leaves macOS holding a
+  **stale code signature for the muxer's inode**: `dotnet` then dies with `SIGKILL`, no
+  output, exit 137, nothing in the system log, and a valid `codesign -v`. `mv dotnet
+  dotnet.old && cp dotnet.old dotnet` — a fresh inode — fixes it.
+* A netcoredbg fetched over HTTP carries `com.apple.quarantine`, and Gatekeeper kills it
+  with SIGKILL too; that surfaces as an adapter that starts and vanishes rather than as a
+  permission error. `get_netcoredbg.py` now strips it.
+
+**One new flake, found by running the suite as a suite.** `stepping`'s runtime axis went
+untriaged once in seven runs — and only inside a full-suite run, never in five consecutive
+runs of `stepping` alone, so it is load-sensitive. The stack *below* an async continuation
+is nondeterministic: netcoredbg on .NET 10 sometimes resumes inline
+(`Task.RunContinuations`, 12 frames) where .NET 9 comes back on a thread-pool worker
+(`WorkerThreadStart`, 5 frames), and sometimes both take the same branch. All 72 blessed
+runtime-axis divergences in that scenario live in this one region and are keyed on frame
+*values*, so the other branch arrives as 24 untriaged divergences instead of matching.
+**Deliberately not adjudicated**: `diffing.py` says rules are the dangerous kind and this
+one wants a pattern chosen on purpose — frames below an async state machine, not frames
+generally. It is a third flake for §6.4 to carry, and it is an argument that a scenario
+whose judgements are all value-keyed in a racy region is mis-adjudicated rather than
+unlucky.
+
+Still open on this axis: the suite *runs* on both platforms, but a macOS capture is never
+compared against a Windows one. Two debuggers that both change behaviour on a platform
+would still agree and this would not notice. That needs capture archival and a
+cross-platform pairing; `difftest/README.md` records it under Known limits.
+
 Setup notes for the next run on that Mac:
 
 ```

@@ -431,6 +431,33 @@ def main() -> int:
                 len(walked.data["stops"]) == 1
                 and walked.data["stops"][0]["steps"][0]["marker"] == "INSIDE")
 
+    # --- absolute paths are machine-specific, and until they were stripped from INSIDE a
+    #     string every judgement about an exception value was too: adjudicated on Windows,
+    #     untriaged on macOS, for a difference that is not about a debugger. The risk of
+    #     the fix is the opposite one, so control both directions.
+    trace = ("System.InvalidOperationException: boom\n"
+             "   at Graphs.Program.Boom(Int32 id) in {root}/corpus/Graphs/Program.cs:line 55")
+    win = normalize.normalize({"value": trace.format(root="F:\\ru\\hexdbg\\difftest")})
+    mac = normalize.normalize({"value": trace.format(root="/Users/ab/repos/hexdbg/difftest")})
+    ok &= check("the same stack trace normalises alike on Windows and macOS", win == mac)
+    ok &= check("and the file name survives, because a divergence could be about it",
+                "Program.cs:line 55" in win["value"])
+    ok &= check("as does the exception type and message",
+                "InvalidOperationException: boom" in win["value"])
+    ok &= check("a different source FILE still diverges",
+                normalize.normalize({"value": "at X in /a/Other.cs:line 55"}) != mac)
+    ok &= check("a different LINE in the same file still diverges",
+                normalize.normalize({"value": trace.format(root="/x") + "9"}) != mac)
+    ok &= check("a module-qualified frame name keeps its module",
+                normalize.normalize({"name": "/build/out/Graphs.dll!Graphs.Program.Main()"})
+                == {"name": "Graphs.dll!Graphs.Program.Main()"})
+    ok &= check("CRLF and LF in a rendered value normalise alike",
+                normalize.normalize({"value": "a\r\nb"}) == normalize.normalize({"value": "a\nb"}))
+    ok &= check("but the line break itself is not erased",
+                normalize.normalize({"value": "a\r\nb"}) == {"value": "a\nb"})
+    ok &= check("a value that merely contains a slash is left alone",
+                normalize.normalize({"value": "3/4"}) == {"value": "3/4"})
+
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1
 

@@ -16,6 +16,10 @@ VOLATILE_KEYS = {"variablesReference", "id", "frameId", "threadId", "seq", "requ
 
 # 0x-prefixed addresses and CLR object handles inside rendered values.
 ADDRESS = re.compile(r"0x[0-9A-Fa-f]{4,16}")
+# A path ending in a source or build artefact, ANYWHERE in a string rather than only as
+# the whole of one. Slashes only: backslashes are folded to '/' before this runs, so one
+# pattern covers both platforms' spellings.
+SOURCE_PATH = re.compile(r"[^\s\"'(),;]*/([^\s\"'(),;/]+\.(?:cs|dll|exe|pdb))")
 # Some engines render an object as {Type} and others as Type; that is a presentation
 # difference worth *seeing*, so it is deliberately NOT normalised away here.
 
@@ -42,10 +46,19 @@ def _normalize_string(text: str, target: str | None) -> str:
     # every path differ on its own.
     text = re.sub(r"net\d+\.\d+", "netX.0", text)
     text = text.replace("\\", "/")
-    # Absolute paths differ per machine and per target; keep the file name, which is the
-    # part a divergence could actually be about.
-    if "/" in text and re.search(r"\.(cs|dll|exe|pdb)$", text):
-        text = text.rsplit("/", 1)[-1]
+    # Line endings inside a rendered value are Environment.NewLine in the debuggee's
+    # runtime, not a debugger's choice: the same sharpdbg renders an exception's ToString()
+    # with CRLF on Windows and LF on macOS. Same class as folding the path separator above.
+    text = text.replace("\r\n", "\n")
+    # Absolute paths differ per machine, per checkout and per target; keep the file name,
+    # which is the part a divergence could actually be about.
+    #
+    # This has to apply to a path *embedded* in a longer string, not only to a string that
+    # is entirely a path. An exception's rendered value carries a whole stack trace --
+    # "... in /Users/ab/.../Program.cs:line 55" -- and while those stayed absolute, every
+    # judgement about an exception value was machine-specific: adjudicated on Windows,
+    # untriaged on macOS, for a difference that is not about a debugger at all.
+    text = SOURCE_PATH.sub(r"\1", text)
     return text
 
 

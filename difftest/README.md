@@ -30,6 +30,38 @@ Exit code 0 = no untriaged divergences, 1 = triage needed, 2 = an arm was unavai
 `tools/get_netcoredbg.py` and `tools/get_sharpdbg.py` (repo root) restore the two oracles
 if they are missing.
 
+## Platforms
+
+The suite runs on **win-x64** and **osx-arm64**. netcoredbg publishes a build for every
+ROADMAP §0 target platform and `get_netcoredbg.py` picks the one for the host; sharpdbg is
+built from source, so it needs a .NET 10 SDK wherever the suite runs.
+
+On macOS, two things are not obvious:
+
+```
+export DOTNET_ROOT="$HOME/.dotnet"          # if the SDK is not the system one
+python3 tools/get_netcoredbg.py             # strips com.apple.quarantine for you
+```
+
+* Running the `net9.0` arm needs the .NET 9 **runtime** as well as the .NET 10 SDK. If it
+  is missing that arm reports unavailable rather than failing, so a run can look thinner
+  than it is without saying why.
+* A netcoredbg downloaded by hand carries `com.apple.quarantine` and Gatekeeper kills it
+  with SIGKILL — which surfaces as an adapter that starts and vanishes, not as a
+  permission error. The fetcher strips it; `xattr -dr com.apple.quarantine` does it by
+  hand.
+
+**A judgement is portable across platforms, and that is a property worth keeping.** The
+first macOS run turned up two untriaged divergences that were not about a debugger at all:
+an exception's rendered value embeds a stack trace, and the trace carried both an absolute
+source path (`F:/…` against `/Users/…`) and the platform's line ending. `normalize.py`
+strips a path anywhere inside a string, not only when the string *is* a path, and folds
+CRLF to LF — the same class of rule as the path-separator fold that was already there.
+Without that, every judgement about an exception value is machine-specific and CI would
+re-open them on every runner. The controls in `tests/test_diffing.py` pin both directions:
+the same trace normalises alike on the two platforms, and a different file, a different
+line, or a different module still diverge.
+
 ## Layout
 
 ```
@@ -531,4 +563,22 @@ Two things the first run of it taught, both now in the harness:
 - The end-to-end path (capture → normalise → diff → triage → exit code) is proven on real
   captures. The differ and the capture's stop loop have automated negative controls; there
   is still no test that injects a divergence through a live adapter.
-- No CI matrix yet (§6.4).
+- **The stack below an async continuation is nondeterministic, and `stepping`'s runtime
+  axis is adjudicated by value, so it flakes.** At the `call_async` stop netcoredbg on
+  .NET 10 sometimes resumes the continuation inline (`Task.RunContinuations`, 12 frames)
+  and .NET 9 comes back on a thread-pool worker (`WorkerThreadStart`, 5 frames); other
+  runs take the same branch on both. Observed once in seven runs, only inside a full-suite
+  run rather than in five consecutive runs of `stepping` alone — so it is load-sensitive.
+  All 72 of the blessed runtime-axis divergences in that scenario are in this one region
+  and are keyed on frame *values*, which is why the other branch arrives as 24 untriaged
+  divergences rather than matching. This is the case the `rules` mechanism was built for
+  ("inherently value-unstable"), but converting it wants a deliberately chosen pattern —
+  frames below an async state machine, not frames generally — so it is recorded here
+  rather than quietly blessed.
+- No CI matrix yet (§6.4), though the platform half of it is now demonstrated rather than
+  assumed: the same suite, oracles and adjudications run on macOS/arm64.
+- **The platform axis is exercised but not yet *diffed*.** Running the suite on macOS
+  proves the arms behave the same there and that a judgement travels; it does not compare
+  a macOS capture against a Windows one. Two debuggers that both change behaviour on a
+  platform would still agree, and this would not notice. Capture archival plus a
+  cross-platform pairing is the missing piece.

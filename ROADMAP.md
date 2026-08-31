@@ -491,6 +491,30 @@ its debuggee. Attaching to an already-running process was not tested. The FIFOs 
 for any .NET process, so it is expected to work — but that is a prediction, and §6.5 is
 only fully closed when someone runs it.
 
+**Phase 0 itself runs on macOS/arm64 as of the same day.** Not only the spike: the whole
+differential harness -- both oracles, all thirteen scenarios, hand-written and ported --
+against the `osx-arm64` build of netcoredbg 3.2.0-1092 and sharpdbg `c182eb2` built from
+source there. **2,101 divergences, all adjudicated, zero untriaged**, and the ported
+corpus totals 1,502, *identical* to the Windows figure in 6.8. The suite was never
+Windows-only; `tools/get_netcoredbg.py` was, and upstream publishes a build for every 0
+target platform in the release 3 baselines against.
+
+**The platform axis immediately found something, and it was in the harness.** Two
+untriaged divergences, both an exception's rendered value: `normalize.py` stripped an
+absolute path only when the whole string was one, and an exception value embeds a stack
+trace, so `F:/...Program.cs:line 55` against `/Users/...Program.cs:line 55` -- plus CRLF
+against LF from `Environment.NewLine` -- made every judgement about an exception value
+machine-specific. **An adjudication that does not travel between machines is an
+adjudication 6.4's CI matrix would re-open on every runner**, and nobody had noticed
+because there had only ever been one machine. Fixed, with negative controls pinning that a
+different file, line or module still diverges.
+
+What this does *not* yet do is diff a macOS capture against a Windows one. Running the same
+suite on both proves the arms behave alike there and that a judgement travels; two
+debuggers that both changed behaviour on a platform would still agree and this would not
+notice. Capture archival plus a cross-platform pairing is the missing piece, recorded in
+`difftest/README.md` under Known limits.
+
 **The run found two bugs, in our code, that no other platform can reach.** Both are in the
 Darwin branch of `spike-s0/src/harness-rust/src/proc.rs`, which had never executed
 anywhere. The first attempt failed `CreateVersionStringFromModule: 0x80070002` after naming
