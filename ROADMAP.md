@@ -314,8 +314,19 @@ nullable value/reference types, tuples, iterator and async state machines, recor
 structs, the presentation attributes, BCL collections, `Span<T>` ref structs, paging
 boundaries, cyclic graphs, an exception in flight.
 
-Outstanding: **§6.4** CI, **§6.5**, **§6.6**. Also uncovered: stepping, conditional
-breakpoints, logpoints, multi-thread, multi-process.
+Outstanding: **§6.4** CI, **§6.5**, **§6.6**. Stepping is captured as of 2026-08-31 --
+`scenarios/stepping.json`, a step script per breakpoint, each landing named by its marker
+-- though netcoredbg's own stepping tests are not ported to use it yet. Still uncovered:
+`setVariable`, conditional breakpoints, logpoints, multi-thread, multi-process.
+
+**The first stepping run found a §5 failure worth naming here.** netcoredbg's `stepIn`
+does not enter a property getter: stopped on `total += box.Value;` it lands on the next
+statement, having executed `public int Value => seed + 1;` without ever showing it.
+sharpdbg steps into the getter and back out. The obvious reading was accessor filtering, so
+the run was repeated with `justMyCode: false`: **netcoredbg behaves identically**, so it is
+unconditional rather than the configurable policy Visual Studio exposes, and a DAP client
+has no way to ask for the other behaviour. An agent that asks to step into an accessor is
+carried past it and told nothing -- a wrong answer to the question it asked.
 
 **The caveat that mattered is closed.** Until 2026-08-31 only one adapter existed, so the
 diff was netcoredbg against *itself* across runtimes — that proved the machinery, not

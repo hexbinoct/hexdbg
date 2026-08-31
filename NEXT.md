@@ -15,7 +15,7 @@ normalises, diffs and routes every divergence to triage. Six scenarios, three ar
 ```
 cd difftest
 python -m difftest.run scenarios/*.json     # the suite, three arms
-python tests/test_diffing.py                # 43 negative controls on the differ and capture
+python tests/test_diffing.py                # 55 negative controls on the differ and capture
 ```
 
 `python tools/get_sharpdbg.py` (repo root) clones and builds the second oracle and pins
@@ -40,15 +40,25 @@ python -m difftest.run scenarios/ported/*.json
 and 30 of them are *already DAP*, so the MI→DAP translation it budgeted for was mostly done
 upstream. Do not re-derive that.
 
+**Stepping is captured** -- the first surface here that is not a value. A breakpoint may
+carry a step script (`"steps": ["in", "over", "out"]`) and the capture records where each
+step landed, named by the `// BREAK:` marker on that line. `scenarios/stepping.json` drives
+it against `corpus/Stepping`; it is green, and it found on its first run that netcoredbg's
+`stepIn` does not enter a property getter.
+
 Next, in this order:
 
-1. **Capture stepping.** Now the single biggest coverage win: netcoredbg's DAP suite has
-   345 stepping calls and 335 `WasStep` assertions, and the ported corpus programs for
-   them are already in place -- there is just nothing in the harness to compare yet.
-   `setVariable` (441 uses) is the next surface after that.
-2. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
+1. **Port the stepping tests.** The mechanism is in; `tools/port_netcoredbg.py` still
+   harvests only expressions, so netcoredbg's 345 stepping calls and 335 `WasStep`
+   assertions are corpus programs with their assertions dropped. The work is teaching the
+   porter to harvest a step script out of the `Label.Checkpoint` chain -- each block
+   asserts where the last step landed and issues the next, so the chain is the script.
+   `VSCodeTestStepping` (81 markers), `VSCodeTestNoJMCNoFilterStepping` (88),
+   `VSCodeTestAsyncStepping` (35), `VSCodeTestNoJMCAsyncStepping` (11).
+2. **Capture `setVariable`** (441 uses upstream), the next surface after stepping.
+3. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
    expression list.
-3. **CI matrix (§6.4)**, including flake quarantine. There are now two quarantined flakes
+4. **CI matrix (§6.4)**, including flake quarantine. There are now two quarantined flakes
    to carry: netcoredbg's `List<T>.Item` func-eval and sharpdbg's stray stop below.
 
 Two things the port left open:
@@ -122,6 +132,24 @@ From the ported corpus, triaged 2026-08-31:
   `dictis["four"]`, `lists[4.4]` and friends is *not* an evaluator gap widening to
   indexers. Those are negative tests, both arms fail, and the finding is that only sharpdbg
   says why.
+
+From the stepping scenario, 2026-08-31:
+
+- **netcoredbg's `stepIn` does not enter a property getter, and the control experiment
+  says it is not a just-my-code policy.** Stopped on `total += box.Value;` it lands on the
+  *next statement*, having run the getter without showing it; sharpdbg steps in and back
+  out. Re-run with `justMyCode: false`, netcoredbg is identical -- so it is unconditional,
+  a DAP client cannot ask for the other behaviour, and an agent carried silently past the
+  accessor it asked to enter is the §5 shape again. `just_my_code` and `stop_at_entry` are
+  now scenario knobs; the ported stepping tests will need both.
+- **A step script can walk onto a breakpoint the run has not reached yet**, and then
+  continuing never fires it. The capture's stop budget accounts for that now; unaccounted
+  it waited out a timeout for a stop that could not come.
+- **`stops` are keyed on their `marker` in the differ**, the way `variables` are keyed on
+  their name. When the arms did not stop in the same places, positional descent compared
+  `before_loop` against `call_local`: keying it cut the stepping scenario from 136
+  divergences against sharpdbg to 51, and none of the 85 that went away were about a
+  debugger.
 
 ## S0 result in one table
 
