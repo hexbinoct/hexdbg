@@ -289,6 +289,40 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    arm for the first time, and the 480 value-keyed set entries re-open for a proper
    triage of what sharpdbg answers.
 
+## Resuming on the Mac — do these first, in this order
+
+`hexdbg/` has **never been built or run on macOS/arm64**. The spike's Rust arm was, so the
+COM layer is known good there; what is new and Darwin-specific is in `engine` and
+`icordebug::proc`: the `dup2` stdio swap around `CreateProcessForLaunch`, the pipe reader
+threads, the environment block, and dbgshim's startup semaphore. Until this list is green,
+a Mac finding may be a platform bug rather than a debugger one, so do it before regular
+work there.
+
+```
+git pull
+export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"   # .NET 10 SDK is user-local there
+python3 tools/get_netcoredbg.py && python3 tools/get_sharpdbg.py          # only if refs/ or tools/netcoredbg/ are missing
+cd hexdbg && cargo build --release && cargo test                          # 17 tests; dbgshim comes from ~/.nuget/packages/microsoft.diagnostics.dbgshim.osx-arm64 (the spike restored it)
+cd ../difftest && python3 -m difftest.run scenarios/basics.json           # hexdbg as an arm, first time on this platform
+```
+
+1. **If `cargo test` fails in `engine`'s `basics` test**, the suspects in order: `launch.rs`
+   (`find_dotnet` needs `dotnet` on `PATH` or `DOTNET_ROOT`; the Unix `StdioSwap` and
+   `pipe` in `icordebug/src/proc.rs` have never executed), the startup callback not
+   firing (dbgshim's `RegisterForRuntimeStartup` semaphore; the spike used attach, not
+   launch, on the Mac), then `exit_code` (Unix returns 0, deliberately). Everything else
+   ran on Windows today. `hexdbg --log FILE` records the whole DAP conversation.
+2. **Run the seven hand-written scenarios**, then `nc-generic` and `nc-variables`. Expect
+   the platform axis to show through in a few places (paths and CRLF were normalised on
+   2026-08-31; the pool thread's bottom frames are the likeliest new one). Triage per
+   class as usual; anything hexdbg-specific that is not in the Windows adjudications is a
+   Mac finding worth a note in `difftest/README.md`.
+3. **Item 3 below (crossdiff)** can only be done from the Mac: `--dump captures-mac`
+   there, then compare against `difftest/captures-win/` (taken on Windows 2026-09-01,
+   before hexdbg existed, so for the two-oracle arms only; a fresh Windows dump with the
+   hexdbg arm is a five-minute job on the next Windows session).
+4. Then continue with "Do these next" item 0 as on Windows.
+
 ## Resuming on Windows
 
 ```
