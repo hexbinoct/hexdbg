@@ -502,6 +502,36 @@ in the ported corpus.
   precisely so the broad `*.frames[*].name` rule cannot bless a substantive difference as a
   naming convention. Entries win over rules in `triage()`; that is what makes it possible.
 
+### The ported stepping tests
+
+Four tests, 342 steps, driven from the entry point. Two results and one class that is
+neither.
+
+**netcoredbg is self-consistent across .NET 9 and .NET 10 over long step chains.**
+`nc-stepping` (131 steps) and `nc-nojmcnofilterstepping` (152 steps) produce **zero**
+divergences on the runtime axis. For a surface this timing-sensitive that is worth stating
+plainly: where a step lands does not move between runtime versions.
+
+**sharpdbg does not honour `stopAtEntry`, so it never runs a ported step script at all.**
+It runs on to the first breakpoint; where a test declares none, it runs to program exit
+without ever stopping, and the capture waits out a 60s timeout. Confirmed in source rather
+than inferred: `src/SharpDbg.Application/DebugAdapter.cs:359` parses it out of the launch
+arguments into `LaunchInfo.StopAtEntry`, and nothing in the repository reads that property
+back — the value is accepted and dropped. Recorded as `gap`, and as value-keyed entries so
+that implementing it would re-open the judgement rather than leave it hidden. **For our
+engine `stopAtEntry` is not optional**: a client that asks to stop at entry and is carried
+into the program cannot set anything up before `main` runs, which is the §5 shape again.
+
+**The async continuation stack differs systematically between the two runtimes** —
+`Task.RunContinuations` / `AwaitTaskContinuation.RunOrScheduleAction` on .NET 10 against
+`PortableThreadPool.WorkerThread.WorkerThreadStart` / `TimerQueueTimer.Fire` on .NET 9. 472
+divergences in `nc-asyncstepping` and 146 in `nc-nojmcasyncstepping`, and three runs
+produced *exactly* 472 every time. That stability is the whole judgement: it is a real
+runtime difference, not the load-sensitive race quarantined as `flaky` in the hand-written
+`stepping` scenario. Same region of the stack, different character — so the stable one is
+adjudicated as entries, which re-open if the composition changes, and the racy one as a
+rule, which cannot be.
+
 ### Stepping
 
 The first surface the harness captures that is not a value. A scenario's breakpoint may

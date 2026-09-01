@@ -1,0 +1,28 @@
+{
+  "entries": {
+    "a3c06c320a2a2d7a": {
+      "left": "1 items",
+      "note": "The same sharpdbg stopAtEntry gap, in the shape it takes when the ported test declares no breakpoints at all. VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and sets none, so with stopAtEntry ignored sharpdbg has nothing to stop on: it runs the program to completion, never emits a `stopped` event, and the capture waits out its 60s timeout and records the error. Hence a divergence in `.errors` (0 against 1) and in `.stops` (1 against 0) rather than at `.stops[0]`, where the same cause shows up in the other three. Recorded as `gap` under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh. NOTE FOR 6.4: this arm costs a 60s timeout on every CI run, which is a real cost for a finding already recorded three other ways -- worth a fast path in the capture for an arm that never stops, rather than a silent minute.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "0 items",
+      "verdict": "gap"
+    },
+    "b450f42255ab049b": {
+      "left": "0 items",
+      "note": "The same sharpdbg stopAtEntry gap, in the shape it takes when the ported test declares no breakpoints at all. VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and sets none, so with stopAtEntry ignored sharpdbg has nothing to stop on: it runs the program to completion, never emits a `stopped` event, and the capture waits out its 60s timeout and records the error. Hence a divergence in `.errors` (0 against 1) and in `.stops` (1 against 0) rather than at `.stops[0]`, where the same cause shows up in the other three. Recorded as `gap` under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh. NOTE FOR 6.4: this arm costs a 60s timeout on every CI run, which is a real cost for a finding already recorded three other ways -- worth a fast path in the capture for an arm that never stops, rather than a silent minute.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".errors",
+      "right": "1 items",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify. Same judgement as the hand-written suite -- recorded as a rule because the text is a constant per adapter and a fingerprint per breakpoint index would just repeat it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    }
+  ]
+}

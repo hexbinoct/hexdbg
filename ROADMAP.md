@@ -486,10 +486,14 @@ or mixed-mode** work that wants the task port — §4F territory, not Phase 0. �
 corrected in place above; the distribution half of §0's claim (hardened runtime,
 notarization) is untouched and still real.
 
-**Not yet verified, and it is the obvious next question:** the harness only ever *spawns*
-its debuggee. Attaching to an already-running process was not tested. The FIFOs above exist
-for any .NET process, so it is expected to work — but that is a prediction, and §6.5 is
-only fully closed when someone runs it.
+**Since verified, and §6.5 is now closed rather than answered.** The harness grew
+`--attach <pid>`, which skips the spawn and goes straight to `DebugActiveProcess` — the
+call the spawn path always used, so nothing downstream changed and the only question it
+asks is whether the platform lets us do it to a stranger. Against a debuggee started by a
+different parent it produces the same checksum, `0x75D522212143DBAA`, with no entitlement,
+no `sudo` and SIP on. The FIFO explanation holds: managed attach is gated by same-user file
+permissions. A debugger must not take its target down on the way out, so the attach path
+deliberately owns no child to kill.
 
 **Phase 0 itself runs on macOS/arm64 as of the same day.** Not only the spike: the whole
 differential harness -- both oracles, all thirteen scenarios, hand-written and ported --

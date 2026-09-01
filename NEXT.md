@@ -46,20 +46,57 @@ step landed, named by the `// BREAK:` marker on that line. `scenarios/stepping.j
 it against `corpus/Stepping`; it is green, and it found on its first run that netcoredbg's
 `stepIn` does not enter a property getter.
 
-Next, in this order:
+**Done since, 2026-08-31 (Mac session).** Items 1-4 below are all addressed; what is left
+is triage, not mechanism.
 
-1. **Port the stepping tests.** The mechanism is in; `tools/port_netcoredbg.py` still
-   harvests only expressions, so netcoredbg's 345 stepping calls and 335 `WasStep`
-   assertions are corpus programs with their assertions dropped. The work is teaching the
-   porter to harvest a step script out of the `Label.Checkpoint` chain -- each block
-   asserts where the last step landed and issues the next, so the chain is the script.
-   `VSCodeTestStepping` (81 markers), `VSCodeTestNoJMCNoFilterStepping` (88),
-   `VSCodeTestAsyncStepping` (35), `VSCodeTestNoJMCAsyncStepping` (11).
-2. **Capture `setVariable`** (441 uses upstream), the next surface after stepping.
-3. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
-   expression list.
-4. **CI matrix (§6.4)**, including flake quarantine. There are now two quarantined flakes
-   to carry: netcoredbg's `List<T>.Item` func-eval and sharpdbg's stray stop below.
+1. **Stepping tests are ported.** `port_netcoredbg.py` harvests a step script out of the
+   `Label.Checkpoint` chain -- each block asserts where the last step landed and issues the
+   next, naming its successor, so following `from` -> `to` *is* the script. Four tests, 342
+   steps: `VSCodeTestStepping` (131), `NoJMCNoFilterStepping` (152), `AsyncStepping` (45),
+   `NoJMCAsyncStepping` (14). The chain must be *walked*, not read in file order, and an
+   unreachable block is a hard error -- a partial port runs green for the wrong reason.
+   Needed two capture knobs: `entry_steps` (these drive from the entry point and never
+   return to a breakpoint) and `continue` in the step vocabulary.
+2. **`setVariable` is still not captured.** Unchanged; still the next surface after
+   stepping, 441 uses upstream.
+3. **The remaining DAP tests (`--all`) are still unported.**
+4. **§6.4's CI matrix exists** -- `.github/workflows/difftest.yml`, all four §0 target
+   platforms x both runtimes, both oracles restored on each, plus a `crossplatform` job.
+
+**Two findings from the stepping port, both new:**
+
+* **netcoredbg is self-consistent across .NET 9 and .NET 10 over long step chains.**
+  `nc-stepping` (131 steps) and `nc-nojmcnofilterstepping` (152 steps) produce **zero**
+  divergences on the runtime axis. Async stepping is the exception and the reason is
+  understood -- see below.
+* **sharpdbg does not honour `stopAtEntry`**, so it never runs a ported step script at all.
+  It runs on to the first breakpoint, or, where a test declares none, to program exit
+  without ever stopping. **Confirmed in source rather than inferred**:
+  `src/SharpDbg.Application/DebugAdapter.cs:359` parses it into `LaunchInfo.StopAtEntry`
+  and nothing ever reads that property back. For our engine: `stopAtEntry` is not optional
+  -- a client that asks to stop at entry and is carried into the program cannot set up
+  before `main` runs, which is the §5 shape again.
+
+**The async continuation stack differs systematically between .NET 9 and .NET 10** --
+`Task.RunContinuations` / `AwaitTaskContinuation.RunOrScheduleAction` against
+`PortableThreadPool.WorkerThread.WorkerThreadStart` / `TimerQueueTimer.Fire`. 472
+divergences in `nc-asyncstepping`, and **three runs produced exactly 472 every time**, so
+this is a real runtime difference and *not* the load-sensitive race quarantined as `flaky`
+in the hand-written `stepping` scenario. Same region of the stack, different character; the
+stable one is adjudicated as entries, the racy one as a rule.
+
+**The platform axis is now a real axis** -- `python -m difftest.crossdiff A B` compares each
+arm against *itself* across platforms, offline, from two `--dump` archives. Running the
+suite on four platforms proves each arm agrees with the other arm *there*; it cannot see
+one debugger answering differently on macOS than on Linux, because both arms move together
+and stay green. Judgements live in `scenarios/adjudications/platform/`.
+
+**Still to do, and it is triage rather than building:** the four ported stepping scenarios
+carry ~657 divergences. The two dominant classes are adjudicated (the async runtime
+difference as `expected`, sharpdbg's `stopAtEntry` gap as `gap`, both as value-keyed
+entries so they self-invalidate if either changes). What remains is the residue, and a
+decision about `nc-nojmcnofilterstepping`, whose sharpdbg arm declares no breakpoints and
+so never stops at all -- it burns a 60s timeout and reports zero stops.
 
 Two things the port left open:
 
@@ -288,8 +325,10 @@ Two things it turned up, both already acted on:
   dialog*, because `DevToolsSecurity -status` reports Developer mode disabled
   (`sudo DevToolsSecurity -enable` is the one-time fix). **Conclusion: the entitlement is
   needed only for native/mixed-mode work that wants the task port.** Still unverified: the
-  harness only ever *spawns* its debuggee, so attach-to-running is a prediction, not a
-  result.
+  harness only ever *spawns* its debuggee, so attach-to-running was a prediction. **It is
+  now a result: `harness-rust --attach <pid>` against a process started by a different
+  parent produces the same checksum `0x75D522212143DBAA`, with no entitlement and no
+  sudo.** The prediction held, and §6.5 is closed rather than merely answered.
 
 **Phase 0 now runs on macOS/arm64 too, 2026-08-31.** Not just the spike: the whole
 differential suite — both oracles, all thirteen scenarios, hand-written and ported —
