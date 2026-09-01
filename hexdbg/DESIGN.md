@@ -1,5 +1,11 @@
 # hexdbg engine — design
 
+> **Status 2026-09-01: built to, and milestone 1 (§7) is delivered.** `basics.json` and
+> `stepping.json` run hexdbg as an arm and are green. Two things this document promised
+> and the code does not yet do, both recorded as `gap` in the adjudications and in
+> `NEXT.md`: async-frame locals (the hoisted fields of a state machine) and a generic
+> method frame named by its instantiation. Everything in §3–§6 is as written.
+
 Phase 1 of `../ROADMAP.md` §7, written 2026-09-01 before the first line of engine code, as
 `NEXT.md` asked. This is the record of the decisions the spike did *not* make: crate layout,
 what is reused from `spike-s0/src/harness-rust/` and what is rewritten, the threading

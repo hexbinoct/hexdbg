@@ -9,14 +9,32 @@ fetch steps under "Resuming on Windows" reproduces it.**
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
 Every validity condition in ROADMAP §10.6 is met, including the Linux smoke test.
 
+**Phase 1 has started and its first milestone is delivered (2026-09-01, Windows).**
+`hexdbg/` is a Rust workspace — `icordebug` (generated bindings, dbgshim, the callback
+object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary — and
+**hexdbg is the third arm in difftest**: `basics.json` and `stepping.json` run it next to
+both oracles and are **green**, 101 divergences against netcoredbg all adjudicated (35
+`expected`, 66 `gap`: 52 on hexdbg, honestly — properties, statics, collection views,
+`set`, async-frame locals — and 14 on netcoredbg, where the third arm is *right*: array
+`.Length`, and `stepIn` entering a property getter). The design is `hexdbg/DESIGN.md`;
+the engine's own golden-value test (`hexdbg/crates/engine/tests/basics.rs`) launches
+`corpus/Basics` and asserts what the source says. Everything the spike promised holds:
+launch through dbgshim's startup callback, `stopAtEntry`, breakpoints bound from the PDB
+before the module loads, one controller thread as the sole caller of `Continue`, and a
+`Stopped` state that owns every stop-scoped handle and drops it on resume.
+
+```
+cd hexdbg && cargo build --release && cargo test        # 16 tests; needs dotnet + dbgshim
+cd ../difftest && python -m difftest.run scenarios/basics.json scenarios/stepping.json
+```
+
 **Phase 0: §6.1, §6.2, §6.3, §6.4 and §6.5 are done.** `difftest/` drives **two** debuggers
 over DAP, netcoredbg 3.2.0-1092 and sharpdbg `c182eb2`, captures
 stack/scopes/variables/evaluate, **stepping** and **setVariable/setExpression**,
 normalises, diffs and routes every divergence to triage. **32 scenarios** — 7
 hand-written, 25 ported (of netcoredbg's 28 DAP tests) — three arms (netcoredbg/net10,
 netcoredbg/net9, sharpdbg/net10). **3,437 divergences, every one adjudicated, all 32
-green**, last full run 2026-09-01 on Windows. **Phase 1 (the engine) has not started; the
-next session starts it** — see "Do these next".
+green**, last full run 2026-09-01 on Windows.
 
 ```
 cd difftest
@@ -148,8 +166,39 @@ cross-platform pair is still to be taken). Then:
 
 ## Do these next, in this order
 
-Decided 2026-09-01 (Windows), to be picked up by a fresh session on either machine. The
-Windows box has everything fetched and built; a fresh clone needs "Resuming on Windows".
+Decided 2026-09-01 (Windows, evening), to be picked up by a fresh session on either
+machine. The Windows box has everything fetched and built; a fresh clone needs "Resuming
+on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framework":
+"net10.0"}` to a scenario's `arms`, run it, triage per class, fix what is ours, re-run.
+
+0. **Phase 1, milestone 2 — the engine, scenario by scenario.** In this order, each one
+   green before the next:
+   * **Async-frame locals** (`stepping.json` records the gap): a `MoveNext` frame's
+     locals are the state machine's hoisted fields (`<total>5__1` → `total`), scoped by the
+     PDB's `StateMachineHoistedLocalScopes` custom debug info (kind
+     `6DA9A61E-F8C7-4874-BE62-68BC5630DF71`; one `(start, length)` per hoisted field, in
+     field order). `ppdb` does not read `CustomDebugInformation` yet; ~40 lines there,
+     ~40 in `frames::locals`. `asynciter.json` needs it too.
+   * **Generic method frames by instantiation** (`Start<TStateMachine>` should be
+     `Start<Stepping.Program.<Main>d__0>`): `ICorDebugILFrame2::EnumerateTypeParameters`
+     gives the frame's class-then-method type arguments; render `MVAR n` from those.
+     Recorded inside the frame-name rule for the netcoredbg/hexdbg pair, so it will not
+     re-open by itself — remove that sentence from the rule's note when it is done.
+   * `generics.json`, `shapes.json`, `collections.json`, `graphs.json`, `asynciter.json`
+     as arms. Expect: `Nullable<T>`, tuples, records (`EqualityContract` is a property),
+     2-D arrays, `Span<T>` (a ref struct: fields are a `ByReference`), an exception in
+     flight (`$exception` is not surfaced yet), internal frames (omitted on purpose,
+     `DESIGN.md` §7 — decide per scenario whether to show `[Native to Managed Transition]`).
+   * **`set`** (`setVariable` / `setExpression`, milestone 3): `ICorDebugGenericValue::
+     SetValue` for primitives, `ICorDebugReferenceValue::SetValue` for references (a
+     string needs `ICorDebugEval::NewString`, which is a func-eval — Phase 3, so strings
+     stay refused with a reason). 480 value-keyed `gap` entries re-open when it lands.
+   * Then the four ported stepping tests (`entry_steps`, 342 steps) and the `--all`
+     ports: exception stops (`Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops;
+     first-chance filters do not exist), `nc-threads`, `nc-funcbreak`.
+   * **Attach** (`DebugActiveProcess` on a pid — the spike's path; `nc-attach` wants it).
+   * **Measure on a clean machine** — `python tools/bench_ready.py` must print CLEAN
+     before any number that decides anything.
 
 1. **Capture the surfaces the `--all` ports are actually about**, each a scenario knob
    plus a record shape the way `set` was (`difftest/README.md` "Setting a value" is the
@@ -168,7 +217,9 @@ Windows box has everything fetched and built; a fresh clone needs "Resuming on W
    Each one: knob → capture → control → port (`--force` on the affected tests, check the
    scenario diff is additive) → run → triage per class → README section → commit.
 
-2. **Phase 1: the engine.** ROADMAP §7: launch / attach, breakpoints, stepping, stacks,
+2. **Phase 1: the engine — STARTED; milestone 1 done, see item 0.** The design pass
+   below was written (`hexdbg/DESIGN.md`) and built to; what follows is kept as the brief
+   it was. ROADMAP §7: launch / attach, breakpoints, stepping, stacks,
    scopes, as a DAP adapter that becomes **the third arm in difftest** (§6.1 always
    wanted three). **Start with a design pass, written down before code**, because these
    are decisions and the spike answered only some of them:
@@ -226,6 +277,22 @@ steps above before the suite will run. The `net9.0` arm needs the .NET 9 **runti
 as the .NET 10 SDK; without it that arm reports unavailable rather than failing, which is a
 thinner run that still looks green.
 
+**Building the engine** (any of the four platforms; the Mac is the one to try next, it has
+never run `hexdbg/`):
+
+```
+python tools/fetch_idl.py                       # only to re-run tools/gen_cordebug.py
+cd hexdbg && cargo build --release && cargo test
+```
+
+`cargo test` needs `dotnet` (it builds `corpus/Basics` if it is not built) and **dbgshim**:
+`icordebug::shim::locate` looks at `$HEXDBG_DBGSHIM`, beside the binary, then the NuGet
+cache `~/.nuget/packages/microsoft.diagnostics.dbgshim.<rid>/` — the S0 spike restored
+it there on both machines (9.0.661903; no 10.x exists and the 9.0 shim drives .NET 10).
+The difftest adapter finds `hexdbg/target/{release,debug}/hexdbg[.exe]` by itself.
+`hexdbg --log FILE` writes the whole DAP conversation, which is the first thing to reach
+for when a capture looks wrong.
+
 **The cross-platform axis is the reason to care about running it there.** The Mac's captures
 were not archived, so take a fresh pair:
 
@@ -258,7 +325,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Not started.** Design pass first (crate layout, threading invariant, the first difftest-scored milestone), then hexdbg as the third arm. See "Do these next" item 2. |
+| Phase 1 | **Started 2026-09-01; milestone 1 delivered.** `hexdbg/` builds and is the third arm: `basics.json` and `stepping.json` green with it. Design in `hexdbg/DESIGN.md`. Next: async-frame locals, the remaining hand-written scenarios, `set` — "Do these next" item 0. |
 | Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured

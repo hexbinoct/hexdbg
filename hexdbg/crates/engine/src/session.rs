@@ -294,9 +294,7 @@ impl Controller {
     /// The only place `Continue` is called. Refuses on a callback thread, which is the
     /// failure mode of `NEXT.md` hard-won fact 1.
     fn continue_on(&self, controller: &ComPtr<ICorDebugController>) -> Result<()> {
-        if inside_callback() {
-            return Err(Error::State("Continue called from inside a managed callback; queue it for the controller thread instead".into()));
-        }
+        guard_not_in_callback()?;
         com_call!(controller, Continue, 0)?;
         Ok(())
     }
@@ -877,4 +875,27 @@ fn exit_code(process: &ComPtr<ICorDebugProcess>) -> i32 {
 fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
     // dbgshim forked the child; its status is reaped by the PAL. Not reported yet.
     0
+}
+
+/// `Continue` from inside a managed callback tears the debuggee down and presents as an
+/// attach failure (`NEXT.md` hard-won fact 1). The controller design makes it structurally
+/// impossible; this makes it loud if the structure is ever bypassed.
+fn guard_not_in_callback() -> Result<()> {
+    if inside_callback() {
+        return Err(Error::State("Continue called from inside a managed callback; queue the event for the controller thread instead".into()));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn continue_is_refused_inside_a_callback() {
+        assert!(guard_not_in_callback().is_ok());
+        let err = icordebug::callback::with_callback_scope(guard_not_in_callback).unwrap_err();
+        assert!(err.to_string().contains("inside a managed callback"), "{err}");
+        assert!(guard_not_in_callback().is_ok());
+    }
 }

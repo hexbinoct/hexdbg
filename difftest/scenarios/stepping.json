@@ -6,27 +6,47 @@
   "breakpoints": [
     {
       "marker": "call_add",
-      "steps": ["in", "over", "out"]
+      "steps": [
+        "in",
+        "over",
+        "out"
+      ]
     },
     {
       "marker": "read_property",
-      "steps": ["in", "out"]
+      "steps": [
+        "in",
+        "out"
+      ]
     },
     {
       "marker": "call_local",
-      "steps": ["in", "over", "out"]
+      "steps": [
+        "in",
+        "over",
+        "out"
+      ]
     },
     {
       "marker": "call_async",
-      "steps": ["in", "over"]
+      "steps": [
+        "in",
+        "over"
+      ]
     },
     {
       "marker": "before_loop",
-      "steps": ["over", "in"]
+      "steps": [
+        "over",
+        "in"
+      ]
     },
     {
       "marker": "call_lambda",
-      "steps": ["in", "out"]
+      "steps": [
+        "in",
+        "out"
+      ]
     }
   ],
   "arms": [
@@ -40,6 +60,10 @@
     },
     {
       "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
       "framework": "net10.0"
     }
   ]

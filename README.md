@@ -20,7 +20,8 @@ went.
 | `tools/` | Small cross-project utilities. Not a product. | tracked |
 | `tools/netcoredbg/` | netcoredbg 3.2.0-1092: the S0 control and the first differential oracle. Restored by `tools/get_netcoredbg.py`, which picks the build for the host (win64, osx-arm64, linux-amd64, linux-arm64) and pins the version. | ignored |
 | `refs/` | Upstream headers fetched for reference (`cordebug.idl`, `cor.h`, `corhdr.h`). Restored by `tools/fetch_idl.py`. | ignored |
-| `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between two independent debuggers over DAP; netcoredbg and sharpdbg are the oracles. The thing that makes model-assisted development safe. | tracked |
+| `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between independent debuggers over DAP; netcoredbg and sharpdbg are the oracles, and `hexdbg` is the third arm. The thing that makes model-assisted development safe. | tracked |
+| `hexdbg/` | **The engine (Phase 1), Rust.** Cargo workspace: `icordebug` (bindings generated from the IDL, dbgshim, the managed-callback object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary. `hexdbg/DESIGN.md` records the decisions. Milestone 1 delivered 2026-09-01: `basics.json` and `stepping.json` green with hexdbg as an arm. | tracked |
 | `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` ran on the M4 on 2026-08-31 and the arm64 ABI question is answered** — same checksum as Windows and Linux; see `NEXT.md` and `ROADMAP.md` §6.9. | tracked |
 
 ## Conventions
@@ -78,8 +79,12 @@ python tools/idl_sig.py --cor IMetaDataImport      # read cor.h instead of corde
 
 **Slot order is generated, never typed from memory.** A wrong slot is an indirect call to
 the wrong function through a raw pointer, with no compiler to catch it. These two scripts
-are what made the Rust arm's bindings correct on the first run, and they are the seed of
-the binding generator Phase 1 wants (`WHY-RUST.md`, "what this costs us").
+are what made the Rust arm's bindings correct on the first run, and they seeded
+**`gen_cordebug.py`**, the binding generator Phase 1 wanted (`WHY-RUST.md`, "what this
+costs us"): it emits `hexdbg/crates/icordebug/src/bindings.rs` — every interface in
+`cordebug.idl` plus the `IMetaData*` family from `cor.h`, each slot typed from its
+signature, with a size assertion per vtable. `--check` says whether the committed file is
+stale. Never edit the output.
 
 **`aot_publish.bat`** — NativeAOT publish of the S0 C# arm. It exists because the plain
 `dotnet publish` cannot do it on this machine: AOT needs a self-contained publish while the

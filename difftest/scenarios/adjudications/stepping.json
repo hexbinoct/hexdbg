@@ -1,5 +1,13 @@
 {
   "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "0629107a7b2b391e": {
       "left": "'call_local'",
       "note": "netcoredbg's stepIn DOES NOT ENTER A PROPERTY GETTER, and it is not a just-my-code policy. Stopped on `total += box.Value;`, a stepIn lands on the NEXT STATEMENT -- marker `call_local` -- having executed `public int Value => seed + 1;` without ever showing it. sharpdbg lands on `inside_property` and the following stepOut returns to `read_property`; netcoredbg's following stepOut instead runs on and hits the `call_async` breakpoint, which is why the two arms disagree about the stop set as well. CONTROL EXPERIMENT: re-run with `justMyCode: false` in the launch arguments, netcoredbg behaves identically -- so this is unconditional, not the configurable policy Visual Studio exposes as \"step into properties\", and a DAP client has no way to ask for the other behaviour. That makes it a gap rather than a preference: an agent that asks to step into an accessor is silently carried past it and told nothing, which is the ROADMAP 5 failure shape. Our engine should step into a property getter in the user's own code, and if it filters accessors it must be because it was asked to.",
@@ -40,6 +48,14 @@
       "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "verdict": "expected"
     },
+    "104e0daa5a9c7eec": {
+      "left": "4 members; only here: box, seen, total, twice",
+      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables",
+      "right": "1 members; only here: this",
+      "verdict": "gap"
+    },
     "12825990f50a3be1": {
       "left": "12 items",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -56,6 +72,14 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "132ca630d508f372": {
+      "left": "4 items",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].frames",
+      "right": "5 items",
+      "verdict": "gap"
+    },
     "16579b47afa4f45d": {
       "left": "0",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -70,6 +94,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[3].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
+      "verdict": "expected"
+    },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "178347f173d9e28e": {
@@ -96,6 +128,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
     },
+    "22475726abc437a5": {
+      "left": "9",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].column",
+      "right": "29",
+      "verdict": "gap"
+    },
     "256fb45f1c6ebcc9": {
       "left": "'call_async'",
       "note": "netcoredbg's stepIn DOES NOT ENTER A PROPERTY GETTER, and it is not a just-my-code policy. Stopped on `total += box.Value;`, a stepIn lands on the NEXT STATEMENT -- marker `call_local` -- having executed `public int Value => seed + 1;` without ever showing it. sharpdbg lands on `inside_property` and the following stepOut returns to `read_property`; netcoredbg's following stepOut instead runs on and hits the `call_async` breakpoint, which is why the two arms disagree about the stop set as well. CONTROL EXPERIMENT: re-run with `justMyCode: false` in the launch arguments, netcoredbg behaves identically -- so this is unconditional, not the configurable policy Visual Studio exposes as \"step into properties\", and a DAP client has no way to ask for the other behaviour. That makes it a gap rather than a preference: an agent that asks to step into an accessor is silently carried past it and told nothing, which is the ROADMAP 5 failure shape. Our engine should step into a property getter in the user's own code, and if it filters accessors it must be because it was asked to.",
@@ -103,6 +143,14 @@
       "path": ".stops[1].steps[1].marker",
       "right": "'read_property'",
       "verdict": "gap"
+    },
+    "2658a9894375a00b": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].verified",
+      "right": "True",
+      "verdict": "expected"
     },
     "26f3e0c84e860cc7": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
@@ -135,6 +183,14 @@
       "path": ".stops[2].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
       "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "verdict": "expected"
+    },
+    "2df16ebf10b6440f": {
+      "left": "0",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].column",
+      "right": "9",
+      "verdict": "gap"
     },
     "2e8b3b4f08ec69c6": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
@@ -176,6 +232,14 @@
       "right": "'Stepping.dll!Stepping.Program.Box.get_Value()'",
       "verdict": "gap"
     },
+    "38395ef06fc269bf": {
+      "left": "4 members; only here: box, seen, total, twice",
+      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables",
+      "right": "1 members; only here: this",
+      "verdict": "gap"
+    },
     "38e706383bcadde7": {
       "left": "0",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -199,6 +263,14 @@
       "path": ".stops[3].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name",
       "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "verdict": "expected"
+    },
+    "43521a4fdb21f6ad": {
+      "left": "28",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].line",
+      "right": "74",
+      "verdict": "gap"
     },
     "47a72539e49f5d15": {
       "left": "0",
@@ -232,6 +304,22 @@
       "right": "'Program.cs'",
       "verdict": "gap"
     },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "4ee7611674c63b10": {
+      "left": "<absent>",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].source",
+      "right": "'Program.cs'",
+      "verdict": "gap"
+    },
     "516156315304b474": {
       "left": "5",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -247,6 +335,14 @@
       "path": ".stops[3].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
+    },
+    "568b5f05314d9655": {
+      "left": "0",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].line",
+      "right": "27",
+      "verdict": "gap"
     },
     "58150fe1a5e4711f": {
       "left": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
@@ -272,6 +368,14 @@
       "right": "5",
       "verdict": "expected"
     },
+    "5d0a6c87d7426173": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "604f76fccd9cc511": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -286,6 +390,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[3].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
       "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "6656d09bf67e948f": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].message",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "6b143a4ee1c8366c": {
@@ -319,6 +431,14 @@
       "path": ".stops[3].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
       "right": "59",
       "verdict": "expected"
+    },
+    "766a6c10b851c3c9": {
+      "left": "4 members; only here: box, seen, total, twice",
+      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables",
+      "right": "1 members; only here: this",
+      "verdict": "gap"
     },
     "76ed576683d887d3": {
       "left": "4 members; call_add, read_property, before_loop, call_lambda",
@@ -408,6 +528,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "8e32f105de84291b": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
       "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
@@ -438,6 +566,30 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[2].steps[0].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].name",
       "right": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
+      "verdict": "expected"
+    },
+    "98820ed69bce3091": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9a4fbcfcd6ec1554": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
       "verdict": "expected"
     },
     "a02650a9e5e49e2e": {
@@ -472,6 +624,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "a59ebfd9eb436e61": {
+      "left": "4 members; only here: box, seen, total, twice",
+      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables",
+      "right": "1 members; only here: this",
+      "verdict": "gap"
+    },
     "abe1fefcf7e22f64": {
       "left": "0",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -487,6 +647,22 @@
       "path": ".stops[3].steps[1].frames[11:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
+    },
+    "af9699ca1c36df97": {
+      "left": "4 members; call_add, read_property, before_loop, call_lambda",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops",
+      "right": "6 members; only here: call_async, call_local",
+      "verdict": "gap"
+    },
+    "b0f6c11d319b1eeb": {
+      "left": "'breakpoint'",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[1].reason",
+      "right": "'step'",
+      "verdict": "gap"
     },
     "b3a2d02338dd5a59": {
       "left": "<absent>",
@@ -512,6 +688,14 @@
       "right": "'step'",
       "verdict": "gap"
     },
+    "b5190403e0a62890": {
+      "left": "'call_async'",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[1].marker",
+      "right": "'read_property'",
+      "verdict": "gap"
+    },
     "b5813387104e4895": {
       "left": "13 items",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -535,6 +719,14 @@
       "path": ".stops[2].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
+    },
+    "c01a319d3681015b": {
+      "left": "'call_local'",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].marker",
+      "right": "'inside_property'",
+      "verdict": "gap"
     },
     "c166492397cd7c38": {
       "left": "4 items",
@@ -568,6 +760,14 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "c521c07772d44c05": {
+      "left": "29",
+      "note": "netcoredbg's stepIn does not enter a property getter (the recorded finding; unconditional, not a just-my-code policy): from read_property it lands on call_local, walking onto that breakpoint and later call_async, so it captures 4 stops where hexdbg and sharpdbg capture 6, and every landing and frame after that step cascades from the one cause. hexdbg enters Box.get_Value (marker inside_property) and steps back out, as sharpdbg does. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[1].frames[0:Stepping.Program.<Main>d__0.MoveNext()].line",
+      "right": "27",
+      "verdict": "gap"
+    },
     "c7047dfc7a702b24": {
       "left": "9",
       "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.",
@@ -590,6 +790,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[3].steps[1].frames[10:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "caa2085a62a22aa8": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].message",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "cb7d5b175a69e281": {
@@ -646,6 +854,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[3].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
       "right": "0",
+      "verdict": "expected"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "ea5f79744d7287e4": {
@@ -767,6 +983,12 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "pattern": "*frames[*:System.Runtime.*",
       "verdict": "flaky"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters and a generic method by its instantiation (Start<Stepping.Program.<Main>d__0>()); hexdbg renders declared parameter types and names, and a generic method by its generic parameter names (Start<TStateMachine>(ref TStateMachine stateMachine)) because it does not yet read the frame's type arguments (ICorDebugILFrame2::EnumerateTypeParameters). A rendering choice plus one known hexdbg limitation, both recorded in NEXT.md; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
     }
   ]
 }
