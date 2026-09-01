@@ -1,19 +1,19 @@
 {
   "entries": {
+    "1b59f87c34ad2faa": {
+      "left": "<absent>",
+      "note": "The same sharpdbg stopAtEntry gap, in the shape the capture gives it now that it listens for the program ending: VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and declares no breakpoints, so with stopAtEntry ignored sharpdbg runs the program to exit without a single stopped event, and the capture records exited_before_stop instead of waiting out a 60s timeout for a stop that cannot come. netcoredbg stops at entry (reason entry) and so never carries the field. Recorded as gap under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back; reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/47. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".exited_before_stop",
+      "right": "True",
+      "verdict": "gap"
+    },
     "a3c06c320a2a2d7a": {
       "left": "1 items",
-      "note": "The same sharpdbg stopAtEntry gap, in the shape it takes when the ported test declares no breakpoints at all. VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and sets none, so with stopAtEntry ignored sharpdbg has nothing to stop on: it runs the program to completion, never emits a `stopped` event, and the capture waits out its 60s timeout and records the error. Hence a divergence in `.errors` (0 against 1) and in `.stops` (1 against 0) rather than at `.stops[0]`, where the same cause shows up in the other three. Recorded as `gap` under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh. NOTE FOR 6.4: this arm costs a 60s timeout on every CI run, which is a real cost for a finding already recorded three other ways -- worth a fast path in the capture for an arm that never stops, rather than a silent minute.",
+      "note": "The same sharpdbg stopAtEntry gap, in the shape it takes when the ported test declares no breakpoints at all. VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and sets none, so with stopAtEntry ignored sharpdbg has nothing to stop on: it runs the program to completion, never emits a `stopped` event; the capture hears the program end instead and records `exited_before_stop` (judged separately). Hence a divergence in `.stops` (1 against 0) rather than at `.stops[0]`, where the same cause shows up in the other three. Recorded as `gap` under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops",
       "right": "0 items",
-      "verdict": "gap"
-    },
-    "b450f42255ab049b": {
-      "left": "0 items",
-      "note": "The same sharpdbg stopAtEntry gap, in the shape it takes when the ported test declares no breakpoints at all. VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and sets none, so with stopAtEntry ignored sharpdbg has nothing to stop on: it runs the program to completion, never emits a `stopped` event, and the capture waits out its 60s timeout and records the error. Hence a divergence in `.errors` (0 against 1) and in `.stops` (1 against 0) rather than at `.stops[0]`, where the same cause shows up in the other three. Recorded as `gap` under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh. NOTE FOR 6.4: this arm costs a 60s timeout on every CI run, which is a real cost for a finding already recorded three other ways -- worth a fast path in the capture for an arm that never stops, rather than a silent minute.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".errors",
-      "right": "1 items",
       "verdict": "gap"
     }
   },

@@ -22,6 +22,12 @@ DEFAULT_DEPTH = 3
 # noisy; stop waiting rather than spin.
 MAX_STOPS_WITHOUT_STACK = 5
 
+# The events that say the program is over. Every wait for a `stopped` also listens for
+# these, because once one has arrived no stop can follow it: an arm that runs to completion
+# instead of stopping is a finding to record, not a timeout to sit through. Which of the two
+# an adapter sends first is its own business and is deliberately not recorded.
+PROGRAM_ENDED = ("terminated", "exited")
+
 
 class Capture:
     def __init__(self, scenario: str, adapter: str, target: str):
@@ -33,6 +39,9 @@ class Capture:
             "stops_without_stack": 0,
             "errors": [],
         }
+        # Set once the adapter has said the program is over. Not part of the capture: what
+        # the capture records is whether that happened *before* a stop it was still owed.
+        self.ended = False
 
     def error(self, where: str, exc: Exception) -> None:
         self.data["errors"].append({"where": where, "error": f"{type(exc).__name__}: {exc}"})
@@ -159,12 +168,18 @@ def _run_steps(client: DapClient, scenario: dict, thread_id: int, steps: list[st
 
         client.request(command, {"threadId": thread_id}, required=False)
         try:
-            stopped = client.wait_event("stopped", timeout=30)
+            stopped = client.wait_event(("stopped", *PROGRAM_ENDED), timeout=30)
         except DapError as exc:
-            # Stepping off the end of the program is a legitimate answer to a step script,
-            # and a silent one -- record it and stop, rather than blocking on a stop that
-            # is never coming.
+            # A step the adapter never answers at all -- record it and stop, rather than
+            # blocking on a stop that is never coming.
             landings.append({"request": step, "reason": "<no stop>", "error": str(exc)})
+            break
+        if stopped.get("event") != "stopped":
+            # Stepping off the end of the program is a legitimate answer to a step script,
+            # and the adapter says so: it is not the same thing as silence, so it gets its
+            # own reason, and nothing after it is waited for.
+            landings.append({"request": step, "reason": "<exited>"})
+            capture.ended = True
             break
 
         thread_id = client.body(stopped).get("threadId", thread_id)
@@ -229,7 +244,17 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         walked_onto: set[int] = set()
         captured = 0
         while captured < expected_stops:
-            stopped = client.wait_event("stopped", timeout=60)
+            if capture.ended:
+                # The program is over and the capture is still owed a stop. That is the
+                # answer for this arm -- sharpdbg ignoring stopAtEntry on a scenario with
+                # no breakpoints runs straight to exit -- so record it where it can be
+                # judged and move on. Waiting would only wait out the timeout.
+                capture.data["exited_before_stop"] = True
+                break
+            stopped = client.wait_event(("stopped", *PROGRAM_ENDED), timeout=60)
+            if stopped.get("event") != "stopped":
+                capture.ended = True
+                continue
             record = _capture_stop(client, stopped, scenario)
             thread_id = stopped.get("body", {}).get("threadId", 1)
 
@@ -266,12 +291,15 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                         walked_onto.add(line)
                         captured += 1
 
+            if capture.ended:
+                continue  # the step script ran the program out; nothing to continue
             client.request("continue", {"threadId": thread_id}, required=False)
 
-        try:
-            client.wait_event("terminated", timeout=30)
-        except DapError:
-            pass  # some adapters only emit exited; not worth failing a capture over
+        if not capture.ended:
+            try:
+                client.wait_event(PROGRAM_ENDED, timeout=30)
+            except DapError:
+                pass  # an adapter that says neither is not worth failing a capture over
     except Exception as exc:
         capture.error("run", exc)
     finally:

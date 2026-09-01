@@ -351,7 +351,10 @@ behaviour the arms agree on, or a recorded judgement.
 
 ### netcoredbg 3.2.0-1092 vs sharpdbg `c182eb2` (both on .NET 10)
 
-441 divergences, all adjudicated: 197 `gap`, 244 `expected`. The headlines:
+441 divergences, all adjudicated: 197 `gap`, 244 `expected`. Re-run on Windows on
+2026-09-01, after the normaliser fix the macOS run made, the six scenarios total **437 —
+the Mac's figure exactly**: 197 `gap`, unchanged, and 240 `expected`. The four that went
+were blessed instances, not judgements, so nothing was re-triaged. The headlines:
 
 - **The three debugger presentation attributes are honoured by sharpdbg and by neither
   netcoredbg arm.** `[DebuggerDisplay("{Amount} {Currency,nq}")]` renders as `12.5 USD`
@@ -437,6 +440,19 @@ client that trusted one would report a stop it cannot show a stack for. `tests/t
 holds the negative controls — the stray is not captured, the stops after it are not shifted,
 and it is not swallowed.
 
+The opposite failure is a stop that never comes. Every wait for a `stopped` also listens
+for `terminated` and `exited`, because once either has arrived no stop can follow it — the
+same reasoning as the `walked_onto` budget. A program that ends while the capture is still
+owed a stop is recorded as `exited_before_stop: true` and the arm moves on; a step that
+runs the program out lands on `<exited>`, distinct from `<no stop>`, which is now reserved
+for an adapter that says nothing at all. Both are one divergence each, where they can be
+judged. Before this, sharpdbg's arm of `nc-nojmcnofilterstepping` — no breakpoints, and
+`stopAtEntry` ignored — sat through a 60s timeout on every run for a finding already
+recorded three other ways; the scenario now takes under 10s across all three arms. Seven
+controls: the early exit is recorded and is not an error, the stops it did make are kept,
+a clean run does not carry the field, silence is still an error, and a step off the end
+is told apart from a step nobody answered.
+
 #### A claim in this file was wrong
 
 An earlier revision said netcoredbg "cannot index a `Dictionary`, `List` or user-defined
@@ -514,10 +530,13 @@ plainly: where a step lands does not move between runtime versions.
 
 **sharpdbg does not honour `stopAtEntry`, so it never runs a ported step script at all.**
 It runs on to the first breakpoint; where a test declares none, it runs to program exit
-without ever stopping, and the capture waits out a 60s timeout. Confirmed in source rather
+without ever stopping, and the capture records `exited_before_stop` (it used to wait out a
+60s timeout for a stop that could not come). Confirmed in source rather
 than inferred: `src/SharpDbg.Application/DebugAdapter.cs:359` parses it out of the launch
 arguments into `LaunchInfo.StopAtEntry`, and nothing in the repository reads that property
-back — the value is accepted and dropped. Recorded as `gap`, and as value-keyed entries so
+back — the value is accepted and dropped. Reported upstream on 2026-09-01 as
+[MattParkerDev/sharpdbg#47](https://github.com/MattParkerDev/sharpdbg/issues/47); the local copy is deliberately not patched, so the
+pin at `refs/sharpdbg-version.txt` is what moves when it is fixed. Recorded as `gap`, and as value-keyed entries so
 that implementing it would re-open the judgement rather than leave it hidden. **For our
 engine `stopAtEntry` is not optional**: a client that asks to stop at entry and is carried
 into the program cannot set anything up before `main` runs, which is the §5 shape again.
@@ -526,7 +545,10 @@ into the program cannot set anything up before `main` runs, which is the §5 sha
 `Task.RunContinuations` / `AwaitTaskContinuation.RunOrScheduleAction` on .NET 10 against
 `PortableThreadPool.WorkerThread.WorkerThreadStart` / `TimerQueueTimer.Fire` on .NET 9. 472
 divergences in `nc-asyncstepping` and 146 in `nc-nojmcasyncstepping`, and three runs
-produced *exactly* 472 every time. That stability is the whole judgement: it is a real
+produced *exactly* 472 every time — on the Mac. Windows gave 466 on 2026-09-01, every one
+judged and none untriaged, so the count is stable per machine rather than across machines:
+the six that did not fire are value-keyed entries in the same continuation region, which
+is the platform axis showing through a runtime-axis number. That stability is the whole judgement: it is a real
 runtime difference, not the load-sensitive race quarantined as `flaky` in the hand-written
 `stepping` scenario. Same region of the stack, different character — so the stable one is
 adjudicated as entries, which re-open if the composition changes, and the racy one as a

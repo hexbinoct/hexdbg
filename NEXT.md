@@ -1,6 +1,6 @@
 # Resume here
 
-Last session: 2026-09-01 (Mac, overnight). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-01 (Windows, office). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
@@ -19,7 +19,7 @@ adjudicated, all 17 green**, verified on a cold boot 2026-09-01.
 ```
 cd difftest
 python -m difftest.run scenarios/*.json scenarios/ported/*.json   # the whole suite
-python tests/test_diffing.py                                      # 74 negative controls
+python tests/test_diffing.py                                      # 81 negative controls
 ```
 
 `python tools/get_sharpdbg.py` (repo root) clones and builds the second oracle and pins
@@ -100,34 +100,43 @@ scenarios, all adjudicated: the async runtime difference as `expected`, sharpdbg
 `stopAtEntry` gap as `gap`, both as value-keyed entries so they self-invalidate if either
 changes, plus the pending-message wording as a rule.
 
+**Done 2026-09-01 (Windows, office).** The Mac's work reproduced here first: full suite,
+all 17 green, dumped to `difftest/captures-win/` (gitignored; the Mac side of the
+cross-platform pair is still to be taken). Then:
+
+1. **The never-stops fast path is in.** Every wait for a `stopped` also listens for
+   `terminated`/`exited`; a program that ends while the capture is still owed a stop
+   records `exited_before_stop: true` and moves on, and a step that runs the program out
+   lands on `<exited>` (distinct from `<no stop>`, now reserved for silence).
+   `nc-nojmcnofilterstepping` went from a 60s timeout to under 10s for all three arms;
+   `run.py` labels such an arm `exited` rather than `PROBLEM`. Seven new controls. The
+   sharpdbg arm's `.errors` divergence went away with the timeout, and the new
+   `.exited_before_stop` one is adjudicated `gap` under the same `stopAtEntry` finding.
+2. **441 vs 437 is answered: 437 on both platforms.** `gap` is 197 on both; the four that
+   went were `expected` instances. Recorded in `difftest/README.md`. Also recorded there:
+   `nc-asyncstepping`'s runtime axis gave 466 here against the Mac's "exactly 472" — all
+   judged, so the count is per machine, not a constant.
+3. **sharpdbg's `stopAtEntry` bug is reported upstream:
+   [MattParkerDev/sharpdbg#47](https://github.com/MattParkerDev/sharpdbg/issues/47)**, with measured evidence (a probe showed
+   netcoredbg's `stopped reason=entry` at `Program.Main` against sharpdbg's `exited` 0.17s
+   after `configurationDone`, no stop at all) and the three source references. **Do NOT
+   patch our local copy** — an oracle we have fixed is no longer independent evidence.
+   When upstream fixes it, bump `refs/sharpdbg-version.txt`; the value-keyed adjudications
+   re-open by themselves.
+
 ## Do these next, in this order
 
-1. **A capture fast path for an arm that never stops.** `nc-nojmcnofilterstepping`'s
-   sharpdbg arm declares no breakpoints and sharpdbg ignores `stopAtEntry`, so it runs to
-   completion and the capture waits out a full 60s timeout on every run, for a finding
-   already recorded three other ways. The fix is not a shorter timeout: DAP sends
-   `terminated`/`exited` when the program ends, and **a `stopped` after `terminated` cannot
-   arrive** — the same reasoning as the `walked_onto` budget already in `capture.py`. Wait
-   for either event; if `terminated` comes first, record "this arm never stopped" and move
-   on. Helps any scenario where a program unexpectedly runs to completion, not just this
-   one. Add a control for it.
-2. **Report sharpdbg's `stopAtEntry` bug upstream** — deliberately left for the office
-   machine, and it needs doing from there. It is a sharply evidenced bug:
-   `src/SharpDbg.Application/DebugAdapter.cs:359` parses `stopAtEntry` out of the launch
-   arguments into `LaunchInfo.StopAtEntry`, and **nothing in the repository ever reads that
-   property back**. Evidence in `difftest/README.md` under "The ported stepping tests".
-   **Do NOT patch our local copy** — an oracle we have fixed is no longer independent
-   evidence, and every local fix is a place the two arms agree because we made them agree.
-   If upstream fixes it, bump `refs/sharpdbg-version.txt` and the value-keyed adjudications
-   re-open by themselves, which is the mechanism working as designed.
-3. **Check 441 vs 437 on the Windows box.** The ported corpus matched Windows exactly at
-   1,502, but the hand-written suite's sharpdbg pairing totalled 437 on the Mac against the
-   441 recorded here. Nothing was untriaged either side, so it should be a rule covering a
-   different number of instances rather than a new disagreement — unverified, because it
-   needs the Windows captures.
-4. **Capture `setVariable`** (441 uses upstream), the next surface after stepping.
-5. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
+1. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
+   `difftest/captures-win/` — the platform axis has never actually been exercised on real
+   captures from two machines. Note the Windows dump was taken *after* the never-stops
+   fast path, so a Mac dump from before it would differ on `nc-nojmcnofilterstepping`'s
+   sharpdbg arm for a reason that is about the harness, not a debugger.
+2. **Capture `setVariable`** (441 uses upstream), the next surface after stepping.
+3. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
    expression list.
+4. **Watch sharpdbg#47.** If it is fixed, bump the pin and re-triage the four ported
+   stepping scenarios, which will then actually run their step scripts on that arm for
+   the first time.
 
 ## Resuming on Windows
 
@@ -176,7 +185,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 10 tests ported and triaged, 17 scenarios, 2,760 divergences all adjudicated, all green. §6.6 (release automation) is the only untouched item. |
-| Open | Nothing blocking. One outward-facing task waiting on the office machine: report sharpdbg's `stopAtEntry` bug upstream. |
+| Open | Nothing blocking. sharpdbg `stopAtEntry` reported upstream as sharpdbg#47; waiting on a fix to bump the pin. |
 
 ## What difftest has already measured
 

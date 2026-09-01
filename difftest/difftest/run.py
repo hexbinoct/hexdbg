@@ -236,8 +236,18 @@ def run_one(args, scenario_arg: str) -> int:
 
         stops = len(capture.data["stops"])
         errors = capture.data["errors"]
-        status = "ok" if stops and not errors else "PROBLEM"
-        print(f"  {status:8} {arm['adapter']}/{arm['framework']}: {stops} stop(s)")
+        exited = capture.data.get("exited_before_stop", False)
+        # A program that ended before a stop it owed is an answer the capture recorded,
+        # not a failure of the capture -- the differ sees it as `.exited_before_stop`.
+        # `PROBLEM` is for a run with nothing at all to compare, or an error.
+        if errors or not (stops or exited):
+            status = "PROBLEM"
+        elif exited:
+            status = "exited"
+        else:
+            status = "ok"
+        detail = ", program exited before a stop it owed" if exited else ""
+        print(f"  {status:8} {arm['adapter']}/{arm['framework']}: {stops} stop(s){detail}")
         for err in errors:
             print(f"           {err['where']}: {err['error']}")
         for line in capture.data.get("log_tail", [])[-5:]:

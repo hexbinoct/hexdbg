@@ -144,11 +144,18 @@ class DapClient:
             raise DapError(f"adapter exited before responding to {command}")
         return response
 
-    def wait_event(self, name: str, timeout: float = 30.0) -> dict:
-        """Block until an event named `name` arrives, including one already received."""
+    def wait_event(self, name: str | tuple[str, ...], timeout: float = 30.0) -> dict:
+        """Block until an event named `name` arrives, including one already received.
+
+        `name` may be a tuple, in which case the first event carrying any of those names
+        is returned, in arrival order. That is how a wait for `stopped` also hears the
+        program end: a `stopped` after `terminated` cannot arrive, so waiting for it alone
+        is waiting out a timeout for nothing.
+        """
+        names = (name,) if isinstance(name, str) else tuple(name)
         with self._seen_lock:
             for i, event in enumerate(self._seen):
-                if event.get("event") == name:
+                if event.get("event") in names:
                     self._seen.pop(i)
                     return event
         deadline = timeout
@@ -162,7 +169,7 @@ class DapClient:
             with self._seen_lock:
                 if event in self._seen:
                     self._seen.remove(event)
-            if event.get("event") == name:
+            if event.get("event") in names:
                 return event
             # Not ours; keep waiting on the remaining budget.
 

@@ -53,9 +53,12 @@ FRAME = {"id": 1, "name": "Ns.Program.Main()", "line": 10, "column": 5,
 class _FakeClient:
     """Answers exactly the requests run_scenario makes, from a script of stop stacks."""
 
-    def __init__(self, stacks):
+    def __init__(self, stacks, ends=False):
         self._stacks = list(stacks)
         self._pending = []
+        # With `ends`, running out of scripted stops means the program ended -- the
+        # adapter says `terminated` -- rather than the adapter falling silent.
+        self._ends = ends
 
     def request(self, command, arguments=None, timeout=30, required=True):
         if command == "setBreakpoints":
@@ -71,12 +74,15 @@ class _FakeClient:
         return {"body": {}}
 
     def wait_event(self, name, timeout=30):
-        if name == "stopped":
+        names = (name,) if isinstance(name, str) else tuple(name)
+        if "stopped" in names:
             if not self._stacks:
+                if self._ends and "terminated" in names:
+                    return {"event": "terminated", "body": {}}
                 raise dapclient.DapTimeout("the script ran out of stops")
             self._pending = self._stacks.pop(0)
-            return {"body": {"threadId": 1, "reason": "breakpoint"}}
-        return {"body": {}}
+            return {"event": "stopped", "body": {"threadId": 1, "reason": "breakpoint"}}
+        return {"event": names[0], "body": {}}
 
     def body(self, response):
         return response.get("body", {})
@@ -105,19 +111,23 @@ def frame_at(line):
 MARKERS = {"BREAK1": 10, "INSIDE": 20, "AFTER": 30}
 
 
-def _run_fake_scenario(stacks, steps=None, also_break_at=None):
-    """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack."""
+def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None):
+    """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
+
+    `ends` makes the fake adapter report the program over once the script is exhausted;
+    `stops` overrides how many stops the scenario expects, to owe it more than it gets."""
     breakpoint = {"line": 10, "marker": "BREAK1"}
     if steps:
         breakpoint["steps"] = steps
     breakpoints = [breakpoint]
     for line, marker in (also_break_at or {}).items():
         breakpoints.append({"line": line, "marker": marker})
+    if stops is None:
+        stops = len(breakpoints) if steps else sum(1 for stack in stacks if stack)
     scenario = {"name": "fake", "source": "Program.cs", "markers": MARKERS,
-                "breakpoints": breakpoints,
-                "stops": len(breakpoints) if steps else sum(1 for stack in stacks if stack)}
+                "breakpoints": breakpoints, "stops": stops}
     real = capture.DapClient
-    capture.DapClient = lambda argv, cwd=None, log=None: _FakeClient(stacks)
+    capture.DapClient = lambda argv, cwd=None, log=None: _FakeClient(stacks, ends=ends)
     try:
         return capture.run_scenario(_FakeAdapter(), scenario, "prog.dll", ".")
     finally:
@@ -389,6 +399,35 @@ def main() -> int:
     landings = ended.data["stops"][0]["steps"]
     ok &= check("a step with no stop is recorded, not swallowed",
                 len(landings) == 2 and landings[1]["reason"] == "<no stop>")
+
+    # --- an arm whose program ends before a stop it is still owed must say so and move
+    #     on, not wait out a timeout. sharpdbg ignores stopAtEntry, so on a ported test
+    #     that declares no breakpoints it runs straight to exit: a full 60s of silence on
+    #     every run, for a finding already recorded. DAP says `terminated`/`exited` when
+    #     the program ends and no `stopped` can follow, so the wait listens for both.
+    early = _run_fake_scenario([[FRAME]], ends=True, stops=2)
+    ok &= check("a program that ends before an owed stop is recorded, not timed out",
+                early.data.get("exited_before_stop") is True and early.data["errors"] == [])
+    ok &= check("and the stops it did make are kept",
+                len(early.data["stops"]) == 1)
+    never = _run_fake_scenario([], ends=True, stops=1)
+    ok &= check("an arm that never stops at all records that and no error",
+                never.data.get("exited_before_stop") is True and never.data["errors"] == []
+                and never.data["stops"] == [])
+    ok &= check("a run that made every stop it was owed does not carry the field",
+                "exited_before_stop" not in clean.data)
+    silent = _run_fake_scenario([], stops=1)
+    ok &= check("an adapter that says nothing at all is still an error, not an early exit",
+                "exited_before_stop" not in silent.data and len(silent.data["errors"]) == 1)
+
+    # --- a step that runs the program out is the adapter answering, and is told apart
+    #     from a step the adapter never answers.
+    ran_out = _run_fake_scenario([[frame_at(10)]], steps=["over", "over"], ends=True)
+    landings = ran_out.data["stops"][0]["steps"]
+    ok &= check("a step that ends the program lands on <exited>",
+                len(landings) == 1 and landings[0]["reason"] == "<exited>")
+    ok &= check("and the run does not then wait for a stop it is no longer owed",
+                ran_out.data["errors"] == [] and "exited_before_stop" not in ran_out.data)
 
     # --- and the differ has to catch a landing that moved
     moved = _run_fake_scenario(
