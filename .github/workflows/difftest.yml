@@ -20,10 +20,26 @@
 
 name: difftest
 
+# MANUAL ONLY, and not because the matrix is wrong -- because it is expensive and we do
+# not need to rent it. Measured 2026-09-01: one fire is ten jobs, two of them macOS at a
+# 10x minute multiplier and two Windows at 2x, about 420 included minutes. The account
+# allowance is 2,000 a month, so four commits in one day consumed the entire month and the
+# account crossed into overage (nothing was billed -- no payment method -- but the signal
+# was real). All five runs that month failed, so the matrix was costing a month of
+# allowance a day and returning no green.
+#
+# `tools/ci_local.py` runs this matrix on hardware we already own. ROADMAP §0 names four
+# targets and two machines cover all four: win-x64 and linux-x64 (container) on the office
+# box, osx-arm64 and linux-arm64 (container, native arm64) on the M4 -- which is what
+# ROADMAP D3 assumed when it called linux-arm64 "nearly free once osx-arm64 works". The
+# platform axis is unaffected: `difftest.crossdiff` was always an offline comparison of two
+# `--dump` archives, and two real machines produce those better than artifact upload did.
+#
+# Kept rather than deleted: it is the §6.4 record, it is the thing to re-enable if this
+# repo goes public and the runners become free, and `workflow_dispatch` still gives a
+# deliberate four-platform run from a clean machine when one is actually wanted.
+# Restoring automatic runs is a decision, not a default -- price it first.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 jobs:

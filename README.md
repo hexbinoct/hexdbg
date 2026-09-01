@@ -57,6 +57,27 @@ python tools/bench_ready.py [--verbose]
 
 Required before any run whose numbers decide something (ROADMAP §8.3, §10.6.1).
 
+**`ci_local.py`** — the ROADMAP §6.4 matrix, run on hardware we own. `.github/workflows/
+difftest.yml` is `workflow_dispatch` only as of 2026-09-01: one fire is ten jobs, two of
+them macOS at a 10x minute multiplier, about 420 included minutes against a 2,000/month
+allowance, so five pushes exhausted the month. Two machines cover all four §0 targets —
+`win-x64` and `linux-x64` (container) here, `osx-arm64` and `linux-arm64` (container,
+native arm64) on the M4 — which is what ROADMAP D3 assumed all along. `NEXT.md` has the
+measured numbers and what would justify turning the hosted matrix back on.
+
+```
+python tools/ci_local.py --controls     # 99 negative controls, seconds, no SDK
+python tools/ci_local.py --all          # controls, engine build + tests, full suite
+python tools/ci_local.py --docker       # linux-x64 from a clean clone in a container
+python tools/ci_local.py --crossdiff captures-win-x64 captures-osx-arm64
+python tools/ci_local.py --install-hook # pre-push runs --controls
+```
+
+`--docker` clones the repo *inside* the container from a read-only mount, which is the one
+guarantee a developer box cannot give: that `get_netcoredbg.py` and `get_sharpdbg.py` still
+work from a bare checkout. `--pack` zips a capture archive for the trip between machines,
+since `captures-*/` is gitignored.
+
 **`get_netcoredbg.py`** — downloads the official netcoredbg win64 release into
 `tools/netcoredbg/`. Currently 3.2.0-1092, the version ROADMAP §3 baselines against.
 

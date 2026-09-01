@@ -5,3 +5,6 @@ __pycache__/
 
 # --dump archives for the platform axis; 2-3 MB a run, taken not authored.
 captures-*/
+
+# --pack archives, for carrying a capture set to the other machine.
+captures-*.zip

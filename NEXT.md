@@ -289,6 +289,69 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    arm for the first time, and the 480 value-keyed set entries re-open for a proper
    triage of what sharpdbg answers.
 
+## CI runs on our own machines now — read this before re-enabling Actions
+
+**Changed 2026-09-01.** `.github/workflows/difftest.yml` is `workflow_dispatch` only, and
+`tools/ci_local.py` is the matrix. Nothing runs on a hosted runner unless someone clicks it.
+
+**Why, with the numbers, so this is not re-argued.** One matrix fire is **ten jobs** —
+`controls` + `suite` ×4 + `crossplatform` + `spike` ×4 — of which two are macOS at a **10x**
+minute multiplier and two Windows at **2x**. Measured: **~420 included minutes per push**
+against a **2,000/month** allowance, so **five pushes exhaust the month**. On 2026-09-01
+four commits did exactly that: 2,520/2,000 used, gross metered usage $15.12 in one day,
+**and all five runs failed** — a month of allowance a day, returning no green. Nothing was
+billed (no payment method on the account, so `Billed amount` was $0 and GitHub refuses to
+create even a $0 budget without a card), but the allowance is real and the failure was
+free only by accident.
+
+**Coverage did not shrink.** ROADMAP §0 names four targets and two machines cover all four:
+
+| Target | Machine | How |
+|---|---|---|
+| `win-x64` | office box | native |
+| `linux-x64` | office box | container, `--docker` |
+| `osx-arm64` | M4 | native |
+| `linux-arm64` | M4 | container, **native** arm64 |
+
+ROADMAP D3 already assumed this — "linux-arm64 is nearly free once osx-arm64 works and
+covers … Docker-on-Apple-Silicon". `linux-arm64` belongs to the **Mac**, not the office
+box: Docker here would need QEMU, and an emulated architecture under a timing-sensitive
+debugger manufactures divergences rather than finding them.
+
+```
+python tools/ci_local.py --controls      # 99 negative controls, seconds, no SDK
+python tools/ci_local.py --all           # controls, engine build+tests, full suite
+python tools/ci_local.py --docker        # linux-x64 from a clean clone in a container
+python tools/ci_local.py --pack captures-win-x64      # zip, to carry to the other machine
+python tools/ci_local.py --crossdiff captures-win-x64 captures-osx-arm64
+python tools/ci_local.py --install-hook  # pre-push runs --controls; --no-verify skips
+```
+
+`--suite` dumps to `captures-<host rid>` by default (`captures-win-x64`, `captures-osx-arm64`);
+the older `captures-win/` on the Windows box predates that naming. `--pack` exists because
+`difftest/.gitignore` ignores `captures-*/` — git is not the transport for these, and at
+~0.2 MB zipped they travel fine by any other route.
+
+**The one thing hosted CI gave us that a developer box cannot** is fresh-machine
+verification: a runner starts from nothing, so it proves `get_netcoredbg.py` and
+`get_sharpdbg.py` still work from a bare checkout, which a machine with everything cached
+would never notice. That is what `--docker` replaces, and it is why the container **clones
+the repo from a read-only mount** instead of bind-mounting it writable — a writable mount
+would reuse the host's `refs/` and `tools/netcoredbg/` and prove nothing.
+
+**Two things a hosted runner was never eligible for anyway.** ROADMAP §10.7: a shared
+runner cannot produce a number worth quoting, and §8.3 requires `bench_ready.py` CLEAN for
+anything measured. And `difftest.yml`'s own comment says flakes are handled by adjudication
+rather than retry — a loaded shared runner produces *more* of the load-sensitive race
+already quarantined at about one run in seven, and each one costs a human triage pass.
+
+**If this repo goes public, the runners become free and `push` is worth restoring** — the
+workflow is kept intact for exactly that. Two things block going public today and neither
+is large: there is **no `LICENSE` and no root `NOTICE`** anywhere in the tree (the only
+licensing artifact is `difftest/corpus/ported/NOTICE.md`), which ROADMAP §8 rule 5 requires
+before shipping MIT-derived Samsung material. Until then, re-enabling automatic runs is a
+decision to price first, not a default to drift back into.
+
 ## Resuming on the Mac — do these first, in this order
 
 `hexdbg/` has **never been built or run on macOS/arm64**. The spike's Rust arm was, so the
@@ -317,11 +380,19 @@ cd ../difftest && python3 -m difftest.run scenarios/basics.json           # hexd
    2026-08-31; the pool thread's bottom frames are the likeliest new one). Triage per
    class as usual; anything hexdbg-specific that is not in the Windows adjudications is a
    Mac finding worth a note in `difftest/README.md`.
-3. **Item 3 below (crossdiff)** can only be done from the Mac: `--dump captures-mac`
-   there, then compare against `difftest/captures-win/` (taken on Windows 2026-09-01,
-   before hexdbg existed, so for the two-oracle arms only; a fresh Windows dump with the
-   hexdbg arm is a five-minute job on the next Windows session).
-4. Then continue with "Do these next" item 0 as on Windows.
+3. **Item 3 below (crossdiff)** can only be done from the Mac: `python tools/ci_local.py
+   --suite` there (dumps `captures-osx-arm64`), then compare against
+   `difftest/captures-win/` (taken on Windows 2026-09-01, before hexdbg existed, so for
+   the two-oracle arms only; a fresh Windows dump with the hexdbg arm is a five-minute job
+   on the next Windows session). `--pack` zips either one for the trip — git does not
+   carry them.
+4. **The Mac owns two of the four §0 targets.** After the native run, `python
+   tools/ci_local.py --docker` gives `linux-arm64` from a clean clone, natively rather
+   than under QEMU — that row exists nowhere else now that the hosted matrix is manual.
+   The image build is unverified on macOS; it is verified on Windows/Docker Desktop.
+5. `python tools/ci_local.py --install-hook` there too — hooks live in `.git/`, so they do
+   not travel with a clone and each machine installs its own.
+6. Then continue with "Do these next" item 0 as on Windows.
 
 ## Resuming on Windows
 
@@ -358,10 +429,10 @@ for when a capture looks wrong.
 were not archived, so take a fresh pair:
 
 ```
-# on Windows
-python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win
-# then, with a macOS dump alongside
-python -m difftest.crossdiff captures-win captures-mac
+# on each machine (dumps to captures-<host rid> by itself)
+python tools/ci_local.py --suite
+# then, with both archives on one box -- --pack zips one for the trip
+python tools/ci_local.py --crossdiff captures-win-x64 captures-osx-arm64
 ```
 
 That compares each arm against **itself** across platforms, which is the one question
