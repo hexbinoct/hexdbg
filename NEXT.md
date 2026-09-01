@@ -109,7 +109,7 @@ cross-platform pair is still to be taken). Then:
 0. **`setVariable` and `setExpression` are captured** (a `set` script on a breakpoint,
    see `difftest/README.md` "Setting a value"), `VSCodeTestVariables` is ported as
    `nc-variables` (437 sets, 62 expressions), `nc-generic` got its 32 sets back, `basics`
-   has a hand-written script. **18 scenarios.** Findings, all from one arm's capture read
+   has a hand-written script. **18 scenarios at that point, 32 by the end of the day.** Findings, all from one arm's capture read
    by hand because the runtime axis had zero divergences on 479 sets: sharpdbg **exits**
    on the request ([sharpdbg#48](https://github.com/MattParkerDev/sharpdbg/issues/48)); netcoredbg's response to a property set carries
    the value from *before* the assignment while the read-back is right; 280 of its 286
