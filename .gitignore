@@ -13,3 +13,7 @@ tools/netcoredbg/
 
 # Local scratch
 *.log
+
+# rust-analyzer scratch at the root, and python bytecode
+target/
+__pycache__/
