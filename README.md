@@ -18,10 +18,10 @@ went.
 | `WHY-RUST.md` | **The engine language decision and the evidence for it.** Permanent record; includes what would reverse it. | tracked |
 | `ROADMAP.prev.md` | Previous revision, kept for diffing decisions. Superseded by git history; safe to retire. | tracked |
 | `tools/` | Small cross-project utilities. Not a product. | tracked |
-| `tools/netcoredbg/` | netcoredbg 3.2.0-1092: the S0 control and the first differential oracle. Restored by `tools/get_netcoredbg.py` (win64 only). | ignored |
+| `tools/netcoredbg/` | netcoredbg 3.2.0-1092: the S0 control and the first differential oracle. Restored by `tools/get_netcoredbg.py`, which picks the build for the host (win64, osx-arm64, linux-amd64, linux-arm64) and pins the version. | ignored |
 | `refs/` | Upstream headers fetched for reference (`cordebug.idl`, `cor.h`, `corhdr.h`). Restored by `tools/fetch_idl.py`. | ignored |
 | `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between two independent debuggers over DAP; netcoredbg and sharpdbg are the oracles. The thing that makes model-assisted development safe. | tracked |
-| `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` here is the arm64 run waiting on the M4** — see `NEXT.md`. | tracked |
+| `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` ran on the M4 on 2026-08-31 and the arm64 ABI question is answered** — same checksum as Windows and Linux; see `NEXT.md` and `ROADMAP.md` §6.9. | tracked |
 
 ## Conventions
 
