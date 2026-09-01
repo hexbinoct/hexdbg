@@ -1,0 +1,500 @@
+//! The metadata root, the `#~` table stream, and the six Portable PDB tables.
+
+use std::collections::HashMap;
+
+use crate::reader::Reader;
+use crate::{Error, LineLocation, Result};
+
+// Table numbers (ECMA-335 II.22 and the Portable PDB spec).
+const T_MODULE: usize = 0x00;
+const T_TYPEREF: usize = 0x01;
+const T_TYPEDEF: usize = 0x02;
+const T_FIELD: usize = 0x04;
+const T_METHODDEF: usize = 0x06;
+const T_PARAM: usize = 0x08;
+const T_INTERFACEIMPL: usize = 0x09;
+const T_MEMBERREF: usize = 0x0A;
+const T_DECLSECURITY: usize = 0x0E;
+const T_STANDALONESIG: usize = 0x11;
+const T_EVENT: usize = 0x14;
+const T_PROPERTY: usize = 0x17;
+const T_MODULEREF: usize = 0x1A;
+const T_TYPESPEC: usize = 0x1B;
+const T_ASSEMBLY: usize = 0x20;
+const T_ASSEMBLYREF: usize = 0x23;
+const T_FILE: usize = 0x26;
+const T_EXPORTEDTYPE: usize = 0x27;
+const T_MANIFESTRESOURCE: usize = 0x28;
+const T_GENERICPARAM: usize = 0x2A;
+const T_METHODSPEC: usize = 0x2B;
+const T_GENERICPARAMCONSTRAINT: usize = 0x2C;
+const T_DOCUMENT: usize = 0x30;
+const T_METHODDEBUGINFORMATION: usize = 0x31;
+const T_LOCALSCOPE: usize = 0x32;
+const T_LOCALVARIABLE: usize = 0x33;
+const T_LOCALCONSTANT: usize = 0x34;
+const T_IMPORTSCOPE: usize = 0x35;
+const T_STATEMACHINEMETHOD: usize = 0x36;
+const T_CUSTOMDEBUGINFORMATION: usize = 0x37;
+
+const HAS_CUSTOM_DEBUG_INFORMATION: [usize; 27] = [
+    T_METHODDEF, T_FIELD, T_TYPEREF, T_TYPEDEF, T_PARAM, T_INTERFACEIMPL, T_MEMBERREF, T_MODULE,
+    T_DECLSECURITY, T_PROPERTY, T_EVENT, T_STANDALONESIG, T_MODULEREF, T_TYPESPEC, T_ASSEMBLY,
+    T_ASSEMBLYREF, T_FILE, T_EXPORTEDTYPE, T_MANIFESTRESOURCE, T_GENERICPARAM,
+    T_GENERICPARAMCONSTRAINT, T_METHODSPEC, T_DOCUMENT, T_LOCALSCOPE, T_LOCALVARIABLE,
+    T_LOCALCONSTANT, T_IMPORTSCOPE,
+];
+
+/// `LocalVariableAttributes.DebuggerHidden`.
+const LOCAL_DEBUGGER_HIDDEN: u16 = 1;
+/// The line number that marks a hidden sequence point in the wire format.
+const HIDDEN_LINE: u32 = 0xFEEFEE;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Document {
+    pub name: String,
+    pub language: [u8; 16],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SequencePoint {
+    pub il_offset: u32,
+    pub document: usize,
+    pub start_line: u32,
+    pub start_column: u16,
+    pub end_line: u32,
+    pub end_column: u16,
+    pub hidden: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Local {
+    /// IL local slot.
+    pub slot: u16,
+    pub name: String,
+    pub hidden: bool,
+    pub scope_start: u32,
+    pub scope_end: u32,
+}
+
+#[derive(Debug, Clone)]
+struct LocalScope {
+    method: u32,
+    first_variable: u32,
+    start: u32,
+    length: u32,
+}
+
+#[derive(Debug, Clone)]
+struct LocalVariable {
+    attributes: u16,
+    slot: u16,
+    name: String,
+}
+
+pub struct PortablePdb {
+    id: [u8; 20],
+    entry_point: u32,
+    documents: Vec<Document>,
+    /// Indexed by MethodDef row - 1.
+    sequence_points: Vec<Vec<SequencePoint>>,
+    scopes: Vec<LocalScope>,
+    variables: Vec<LocalVariable>,
+    /// MoveNext MethodDef row → kickoff MethodDef row.
+    state_machines: HashMap<u32, u32>,
+}
+
+struct Heaps<'a> {
+    strings: &'a [u8],
+    blob: &'a [u8],
+    guid: &'a [u8],
+}
+
+impl<'a> Heaps<'a> {
+    fn string(&self, offset: u32) -> Result<String> {
+        let start = offset as usize;
+        if start > self.strings.len() {
+            return Err(Error::Malformed("string offset past #Strings"));
+        }
+        let end = self.strings[start..].iter().position(|&b| b == 0).map_or(self.strings.len(), |p| start + p);
+        Ok(String::from_utf8_lossy(&self.strings[start..end]).into_owned())
+    }
+
+    fn blob(&self, offset: u32) -> Result<&'a [u8]> {
+        if offset == 0 {
+            return Ok(&[]);
+        }
+        let mut r = Reader::at(self.blob, offset as usize)?;
+        let len = r.compressed_u32()? as usize;
+        r.bytes(len)
+    }
+
+    fn guid(&self, index: u32) -> Result<[u8; 16]> {
+        if index == 0 {
+            return Ok([0; 16]);
+        }
+        let start = (index as usize - 1) * 16;
+        if start + 16 > self.guid.len() {
+            return Err(Error::Malformed("GUID index past #GUID"));
+        }
+        Ok(self.guid[start..start + 16].try_into().unwrap())
+    }
+}
+
+impl PortablePdb {
+    pub fn parse(bytes: Vec<u8>) -> Result<Self> {
+        let data = &bytes[..];
+        let mut r = Reader::new(data);
+        if r.u32()? != 0x424A_5342 {
+            return Err(Error::NotPortable);
+        }
+        let _major = r.u16()?;
+        let _minor = r.u16()?;
+        let _reserved = r.u32()?;
+        let version_len = r.u32()? as usize;
+        r.bytes(version_len)?;
+        r.align(4);
+        let _flags = r.u16()?;
+        let stream_count = r.u16()? as usize;
+
+        let mut streams: HashMap<String, &[u8]> = HashMap::new();
+        for _ in 0..stream_count {
+            let offset = r.u32()? as usize;
+            let size = r.u32()? as usize;
+            let name_start = r.pos;
+            let name_end = data[name_start..].iter().position(|&b| b == 0).ok_or(Error::Malformed("stream name"))? + name_start;
+            let name = String::from_utf8_lossy(&data[name_start..name_end]).into_owned();
+            r.pos = name_end + 1;
+            r.align(4);
+            if offset + size > data.len() {
+                return Err(Error::Malformed("stream past end of file"));
+            }
+            streams.insert(name, &data[offset..offset + size]);
+        }
+
+        let pdb_stream = streams.get("#Pdb").ok_or(Error::NotPortable)?;
+        let tables_stream = streams.get("#~").ok_or(Error::Malformed("no #~ stream"))?;
+        let heaps = Heaps {
+            strings: streams.get("#Strings").copied().unwrap_or(&[]),
+            blob: streams.get("#Blob").copied().unwrap_or(&[]),
+            guid: streams.get("#GUID").copied().unwrap_or(&[]),
+        };
+
+        // ---- #Pdb: id, entry point, and the row counts of the type-system tables this
+        // PDB refers to, which size the columns that index them.
+        let mut p = Reader::new(pdb_stream);
+        let id: [u8; 20] = p.bytes(20)?.try_into().unwrap();
+        let entry_point = p.u32()?;
+        let referenced = p.u64()?;
+        let mut rows = [0u32; 64];
+        for (t, row) in rows.iter_mut().enumerate() {
+            if referenced & (1u64 << t) != 0 {
+                *row = p.u32()?;
+            }
+        }
+
+        // ---- #~ header
+        let mut t = Reader::new(tables_stream);
+        let _reserved = t.u32()?;
+        let _major = t.u8()?;
+        let _minor = t.u8()?;
+        let heap_sizes = t.u8()?;
+        let _reserved = t.u8()?;
+        let valid = t.u64()?;
+        let _sorted = t.u64()?;
+        for (i, row) in rows.iter_mut().enumerate() {
+            if valid & (1u64 << i) != 0 {
+                *row = t.u32()?;
+            }
+        }
+        for i in 0..T_DOCUMENT {
+            if valid & (1u64 << i) != 0 {
+                // A standalone portable PDB carries only the debug tables; anything else
+                // here is not a PDB we understand, and guessing widths would misread it.
+                return Err(Error::Malformed("type-system table present in a portable PDB"));
+            }
+        }
+        let wide_strings = heap_sizes & 1 != 0;
+        let wide_guid = heap_sizes & 2 != 0;
+        let wide_blob = heap_sizes & 4 != 0;
+        let wide_index = |table: usize| rows[table] >= 0x1_0000;
+        let wide_coded = {
+            let bits = 5;
+            HAS_CUSTOM_DEBUG_INFORMATION.iter().any(|&tbl| rows[tbl] >= 1 << (16 - bits))
+        };
+
+        // ---- Document
+        let mut documents = Vec::with_capacity(rows[T_DOCUMENT] as usize);
+        for _ in 0..rows[T_DOCUMENT] {
+            let name = t.index(wide_blob)?;
+            let _hash_algorithm = t.index(wide_guid)?;
+            let _hash = t.index(wide_blob)?;
+            let language = t.index(wide_guid)?;
+            documents.push(Document {
+                name: document_name(&heaps, name)?,
+                language: heaps.guid(language)?,
+            });
+        }
+
+        // ---- MethodDebugInformation: one row per MethodDef, in MethodDef order.
+        let mut sequence_points = Vec::with_capacity(rows[T_METHODDEBUGINFORMATION] as usize);
+        for _ in 0..rows[T_METHODDEBUGINFORMATION] {
+            let document = t.index(wide_index(T_DOCUMENT))?;
+            let blob = t.index(wide_blob)?;
+            let points = if blob == 0 {
+                Vec::new()
+            } else {
+                decode_sequence_points(heaps.blob(blob)?, document)?
+            };
+            sequence_points.push(points);
+        }
+
+        // ---- LocalScope
+        let mut scopes = Vec::with_capacity(rows[T_LOCALSCOPE] as usize);
+        for _ in 0..rows[T_LOCALSCOPE] {
+            let method = t.index(wide_index(T_METHODDEF))?;
+            let _import_scope = t.index(wide_index(T_IMPORTSCOPE))?;
+            let first_variable = t.index(wide_index(T_LOCALVARIABLE))?;
+            let _first_constant = t.index(wide_index(T_LOCALCONSTANT))?;
+            let start = t.u32()?;
+            let length = t.u32()?;
+            scopes.push(LocalScope { method, first_variable, start, length });
+        }
+
+        // ---- LocalVariable
+        let mut variables = Vec::with_capacity(rows[T_LOCALVARIABLE] as usize);
+        for _ in 0..rows[T_LOCALVARIABLE] {
+            let attributes = t.u16()?;
+            let slot = t.u16()?;
+            let name = t.index(wide_strings)?;
+            variables.push(LocalVariable { attributes, slot, name: heaps.string(name)? });
+        }
+
+        // ---- LocalConstant (skipped, sized)
+        for _ in 0..rows[T_LOCALCONSTANT] {
+            t.index(wide_strings)?;
+            t.index(wide_blob)?;
+        }
+        // ---- ImportScope (skipped, sized)
+        for _ in 0..rows[T_IMPORTSCOPE] {
+            t.index(wide_index(T_IMPORTSCOPE))?;
+            t.index(wide_blob)?;
+        }
+        // ---- StateMachineMethod
+        let mut state_machines = HashMap::new();
+        for _ in 0..rows[T_STATEMACHINEMETHOD] {
+            let move_next = t.index(wide_index(T_METHODDEF))?;
+            let kickoff = t.index(wide_index(T_METHODDEF))?;
+            state_machines.insert(move_next, kickoff);
+        }
+        // ---- CustomDebugInformation (skipped, sized)
+        for _ in 0..rows[T_CUSTOMDEBUGINFORMATION] {
+            t.index(wide_coded)?;
+            t.index(wide_guid)?;
+            t.index(wide_blob)?;
+        }
+
+        Ok(Self { id, entry_point, documents, sequence_points, scopes, variables, state_machines })
+    }
+
+    /// The 20-byte PDB id: 16 bytes of GUID matching the assembly's CodeView entry, then
+    /// a stamp.
+    pub fn id(&self) -> &[u8; 20] {
+        &self.id
+    }
+
+    /// Entry-point MethodDef token recorded in the PDB (0 if none).
+    pub fn entry_point_token(&self) -> u32 {
+        self.entry_point
+    }
+
+    pub fn documents(&self) -> &[Document] {
+        &self.documents
+    }
+
+    /// Index of the document whose path matches `path` (see [`crate::same_document`]).
+    pub fn find_document(&self, path: &str) -> Option<usize> {
+        self.documents.iter().position(|d| crate::same_document(&d.name, path))
+    }
+
+    /// Sequence points of a method by MethodDef token, in IL order.
+    pub fn sequence_points(&self, method_token: u32) -> &[SequencePoint] {
+        match rid(method_token) {
+            Some(r) if r as usize <= self.sequence_points.len() => &self.sequence_points[r as usize - 1],
+            _ => &[],
+        }
+    }
+
+    /// The sequence point covering `il_offset`: the last non-hidden point at or before it.
+    /// `None` when the method has no symbols or the offset sits in hidden code.
+    pub fn location(&self, method_token: u32, il_offset: u32) -> Option<SequencePoint> {
+        let points = self.sequence_points(method_token);
+        let mut best: Option<SequencePoint> = None;
+        for p in points {
+            if p.il_offset > il_offset {
+                break;
+            }
+            best = Some(*p);
+        }
+        best.filter(|p| !p.hidden)
+    }
+
+    /// Where a breakpoint on `line` of `document` binds.
+    ///
+    /// The rule every .NET debugger follows: the nearest line at or after the requested
+    /// one that carries a sequence point, and every method with a point on that line —
+    /// a lambda and its enclosing method both bind when they share a line. Within a
+    /// method the first point on the line (lowest IL) is the one to stop at.
+    pub fn resolve_line(&self, document: usize, line: u32) -> Vec<LineLocation> {
+        let mut best_line: Option<u32> = None;
+        for points in &self.sequence_points {
+            for p in points {
+                if p.hidden || p.document != document || p.start_line < line {
+                    continue;
+                }
+                if best_line.is_none_or(|b| p.start_line < b) {
+                    best_line = Some(p.start_line);
+                }
+            }
+        }
+        let Some(target) = best_line else { return Vec::new() };
+        let mut out = Vec::new();
+        for (i, points) in self.sequence_points.iter().enumerate() {
+            if let Some(p) = points.iter().find(|p| !p.hidden && p.document == document && p.start_line == target) {
+                out.push(LineLocation {
+                    method_token: 0x0600_0000 | (i as u32 + 1),
+                    il_offset: p.il_offset,
+                    line: target,
+                    document,
+                });
+            }
+        }
+        out
+    }
+
+    /// The locals in scope at `il_offset` of a method, in scope order (outermost first).
+    /// Compiler-generated locals are included with `hidden: true` so the caller decides.
+    pub fn locals_at(&self, method_token: u32, il_offset: u32) -> Vec<Local> {
+        let Some(method_rid) = rid(method_token) else { return Vec::new() };
+        let mut out = Vec::new();
+        for (i, scope) in self.scopes.iter().enumerate() {
+            if scope.method != method_rid {
+                continue;
+            }
+            let end = scope.start.saturating_add(scope.length);
+            if il_offset < scope.start || il_offset >= end {
+                continue;
+            }
+            let first = scope.first_variable as usize;
+            let last = self.scopes.get(i + 1).map_or(self.variables.len() + 1, |s| s.first_variable as usize);
+            for v in &self.variables[first.saturating_sub(1)..last.saturating_sub(1).min(self.variables.len())] {
+                out.push(Local {
+                    slot: v.slot,
+                    name: v.name.clone(),
+                    hidden: v.attributes & LOCAL_DEBUGGER_HIDDEN != 0,
+                    scope_start: scope.start,
+                    scope_end: end,
+                });
+            }
+        }
+        out
+    }
+
+    /// For an async/iterator `MoveNext`, the user method it was generated from.
+    pub fn kickoff_method(&self, move_next_token: u32) -> Option<u32> {
+        let r = rid(move_next_token)?;
+        self.state_machines.get(&r).map(|k| 0x0600_0000 | k)
+    }
+
+    /// True if the method has at least one non-hidden sequence point — the "has user
+    /// code" test just-my-code wants.
+    pub fn has_user_code(&self, method_token: u32) -> bool {
+        self.sequence_points(method_token).iter().any(|p| !p.hidden)
+    }
+}
+
+fn rid(method_token: u32) -> Option<u32> {
+    if method_token >> 24 != 0x06 {
+        return None;
+    }
+    let r = method_token & 0x00FF_FFFF;
+    if r == 0 {
+        None
+    } else {
+        Some(r)
+    }
+}
+
+/// Document names are stored as a separator byte followed by blob indexes of the path
+/// parts, so `/Users/ab/x.cs` costs one copy of `Users` across every file under it.
+fn document_name(heaps: &Heaps, blob: u32) -> Result<String> {
+    let bytes = heaps.blob(blob)?;
+    let mut r = Reader::new(bytes);
+    let sep = r.u8()?;
+    let sep = if sep == 0 { String::new() } else { (sep as char).to_string() };
+    let mut parts = Vec::new();
+    while !r.is_empty() {
+        let part = r.compressed_u32()?;
+        let text = if part == 0 { String::new() } else { String::from_utf8_lossy(heaps.blob(part)?).into_owned() };
+        parts.push(text);
+    }
+    Ok(parts.join(&sep))
+}
+
+/// Decode a `MethodDebugInformation.SequencePoints` blob.
+fn decode_sequence_points(blob: &[u8], document: u32) -> Result<Vec<SequencePoint>> {
+    let mut r = Reader::new(blob);
+    let _local_signature = r.compressed_u32()?;
+    let mut document = if document == 0 { r.compressed_u32()? } else { document };
+    let mut out = Vec::new();
+    let mut il: u32 = 0;
+    let mut start_line: u32 = 0;
+    let mut start_column: i32 = 0;
+    let mut first = true;
+    let mut first_non_hidden = true;
+    while !r.is_empty() {
+        let delta_il = r.compressed_u32()?;
+        if !first && delta_il == 0 {
+            // document-record
+            document = r.compressed_u32()?;
+            continue;
+        }
+        il = if first { delta_il } else { il.wrapping_add(delta_il) };
+        first = false;
+
+        let delta_lines = r.compressed_u32()?;
+        let delta_columns = if delta_lines == 0 { r.compressed_u32()? as i32 } else { r.compressed_i32()? };
+        if delta_lines == 0 && delta_columns == 0 {
+            out.push(SequencePoint {
+                il_offset: il,
+                document: document as usize - 1,
+                start_line: HIDDEN_LINE,
+                start_column: 0,
+                end_line: HIDDEN_LINE,
+                end_column: 0,
+                hidden: true,
+            });
+            continue;
+        }
+        if first_non_hidden {
+            start_line = r.compressed_u32()?;
+            start_column = r.compressed_u32()? as i32;
+            first_non_hidden = false;
+        } else {
+            start_line = (start_line as i64 + r.compressed_i32()? as i64) as u32;
+            start_column += r.compressed_i32()?;
+        }
+        let end_line = start_line + delta_lines;
+        let end_column = start_column + delta_columns;
+        out.push(SequencePoint {
+            il_offset: il,
+            document: document.checked_sub(1).ok_or(Error::Malformed("document index 0"))? as usize,
+            start_line,
+            start_column: start_column.clamp(0, u16::MAX as i32) as u16,
+            end_line,
+            end_column: end_column.clamp(0, u16::MAX as i32) as u16,
+            hidden: false,
+        });
+    }
+    Ok(out)
+}

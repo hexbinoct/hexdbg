@@ -1,0 +1,9 @@
+[package]
+name = "icordebug"
+description = "Raw ICorDebug / IMetaData / dbgshim surface for hexdbg. All unsafe FFI lives here."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+libloading.workspace = true

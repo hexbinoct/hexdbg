@@ -1,0 +1,201 @@
+//! The corpus PDBs, with the source as the oracle: every `// BREAK: name` marker line in
+//! `Program.cs` must resolve to a sequence point, the IL→line map must round-trip, and the
+//! locals the source declares must be in scope where the source says they are.
+//!
+//! These build `difftest/corpus/Basics` with `dotnet build` if it is not built. They fail
+//! rather than skip when `dotnet` is missing — a run that silently thins out is the failure
+//! mode this project keeps meeting (`CLAUDE.md`).
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn repo_root() -> PathBuf {
+    // crates/ppdb -> hexdbg -> repo root
+    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
+}
+
+fn built(project: &str, framework: &str) -> PathBuf {
+    let dir = repo_root().join("difftest").join("corpus").join(project);
+    let dll = dir.join("bin").join("Debug").join(framework).join(format!("{project}.dll"));
+    if !dll.is_file() {
+        let status = Command::new("dotnet")
+            .args(["build", "-f", framework, "-c", "Debug", "-v", "q", "--nologo"])
+            .arg(&dir)
+            .status()
+            .expect("dotnet must be installed to build the corpus");
+        assert!(status.success(), "dotnet build failed for {project}");
+    }
+    assert!(dll.is_file(), "built but no dll at {}", dll.display());
+    dll
+}
+
+fn markers(source: &Path) -> Vec<(String, u32)> {
+    let text = std::fs::read_to_string(source).unwrap();
+    text.lines()
+        .enumerate()
+        .filter_map(|(i, line)| {
+            let idx = line.find("// BREAK:")?;
+            let name = line[idx + 9..].split_whitespace().next()?.to_string();
+            // The doc comment in Basics mentions "`// BREAK: name`" in prose; a marker is
+            // an identifier, which is also what difftest's porter requires of one.
+            if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                return None;
+            }
+            Some((name, i as u32 + 1))
+        })
+        .collect()
+}
+
+#[test]
+fn basics_pdb_matches_its_assembly_and_names_its_source() {
+    let dll = built("Basics", "net10.0");
+    let (path, pdb) = ppdb::find_for_assembly(&dll).expect("find and match the PDB");
+    assert_eq!(path.extension().unwrap(), "pdb");
+    let program = repo_root().join("difftest/corpus/Basics/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).expect("Program.cs is a document");
+    assert!(pdb.documents()[doc].name.ends_with("Program.cs"));
+    // The PDB's own entry point agrees with the PE header's.
+    let image = std::fs::read(&dll).unwrap();
+    let pe = ppdb::pe::PeFile::parse(&image).unwrap();
+    assert_eq!(pe.entry_point_token(), Some(pdb.entry_point_token()));
+    assert_eq!(pe.entry_point_token().unwrap() >> 24, 0x06);
+}
+
+#[test]
+fn every_break_marker_resolves_to_a_sequence_point_on_its_own_line() {
+    for project in ["Basics", "Stepping", "Graphs"] {
+        let dll = built(project, "net10.0");
+        let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+        let program = repo_root().join("difftest/corpus").join(project).join("Program.cs");
+        let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+        let markers = markers(&program);
+        assert!(!markers.is_empty());
+        for (name, line) in markers {
+            let hits = pdb.resolve_line(doc, line);
+            assert!(!hits.is_empty(), "{project}: marker {name} on line {line} did not resolve");
+            for h in &hits {
+                assert_eq!(h.line, line, "{project}: marker {name} bound to a different line");
+                // And the reverse map agrees: that IL offset is on that line.
+                let back = pdb.location(h.method_token, h.il_offset).unwrap();
+                assert_eq!(back.start_line, line);
+                assert_eq!(back.document, doc);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_line_with_no_code_binds_to_the_next_line_that_has_some() {
+    let dll = built("Basics", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Basics/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let text = std::fs::read_to_string(&program).unwrap();
+    let call = text.lines().position(|l| l.contains("Probe(numbers")).unwrap() as u32 + 1;
+    assert!(text.lines().nth(call as usize - 2).unwrap().trim().is_empty(), "expected a blank line before the call");
+    // A blank line inside Main. Asking for it must bind to the next statement, the way
+    // every .NET debugger does.
+    let hits = pdb.resolve_line(doc, call - 1);
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|h| h.line == call), "{hits:?}");
+    // Past the end of the file: nothing.
+    assert!(pdb.resolve_line(doc, 100_000).is_empty());
+}
+
+#[test]
+fn locals_follow_the_source_scopes() {
+    let dll = built("Basics", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Basics/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let (_, probe) = markers(&program).into_iter().find(|(n, _)| n == "probe").unwrap();
+    let hit = &pdb.resolve_line(doc, probe)[0];
+    let names: Vec<String> = pdb
+        .locals_at(hit.method_token, hit.il_offset)
+        .into_iter()
+        .filter(|l| !l.hidden)
+        .map(|l| l.name)
+        .collect();
+    // `Probe` declares exactly one local, `total`; its parameters are not locals.
+    assert_eq!(names, vec!["total"]);
+
+    // Main's locals, at the IL of its first statement.
+    let entry = pdb.entry_point_token();
+    let first = pdb.sequence_points(entry).iter().find(|p| !p.hidden).unwrap();
+    let mut main_names: Vec<String> = pdb
+        .locals_at(entry, first.il_offset)
+        .into_iter()
+        .filter(|l| !l.hidden)
+        .map(|l| l.name)
+        .collect();
+    main_names.sort();
+    assert_eq!(
+        main_names,
+        vec!["chain", "flag", "lookup", "missing", "names", "numbers", "ratio", "text"]
+    );
+    // Nothing is in scope outside the method's IL range.
+    assert!(pdb.locals_at(entry, 0x00FF_FFFF).is_empty());
+}
+
+#[test]
+fn foreach_variable_is_scoped_to_the_loop() {
+    // difftest/README.md records that sharpdbg lists a `foreach` variable as a local of
+    // the method outside the loop, because the IL hoists the slot and it ignores scopes.
+    // The PDB says otherwise, and this is the fact the engine must honour. `Shapes` has a
+    // foreach in a synchronous method (a property getter); an async method's locals are
+    // hoisted to state-machine fields and scoped by custom debug info instead, see below.
+    let dll = built("Shapes", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Shapes/Program.cs");
+    let text = std::fs::read_to_string(&program).unwrap();
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let header = text.lines().position(|l| l.contains("foreach (")).expect("Shapes has a foreach") as u32 + 1;
+    let var = text
+        .lines()
+        .nth(header as usize - 1)
+        .unwrap()
+        .split("foreach (var ")
+        .nth(1)
+        .and_then(|s| s.split_whitespace().next())
+        .expect("foreach (var NAME in ...)")
+        .to_string();
+    let body = (header..header + 4)
+        .find(|&l| text.lines().nth(l as usize - 1).is_some_and(|s| s.contains(&var) && !s.contains("foreach")))
+        .expect("a body line using the variable");
+    let at_header = &pdb.resolve_line(doc, header)[0];
+    let at_body = &pdb.resolve_line(doc, body)[0];
+    assert_eq!(at_header.method_token, at_body.method_token);
+    let in_body = pdb.locals_at(at_body.method_token, at_body.il_offset);
+    let scoped = in_body.iter().find(|l| l.name == var).expect("loop variable in scope in the body");
+    assert!(scoped.scope_start > 0, "the loop variable is not in the method's outermost scope");
+    // At IL 0 (method entry) the loop variable must not be in scope.
+    assert!(pdb.locals_at(at_body.method_token, 0).iter().all(|l| l.name != var));
+}
+
+#[test]
+fn an_async_method_hoists_its_locals_and_the_pdb_names_its_kickoff() {
+    // Stepping.Main is async: in a Debug build the compiler hoists every local to a field
+    // of the state machine so that `n` is not an IL local of MoveNext at all. Its scope
+    // lives in the StateMachineHoistedLocalScopes custom debug info, which is async-frame
+    // work the engine does not do yet. What the PDB does say today, and what the engine
+    // needs first, is which user method the state machine came from.
+    let dll = built("Stepping", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Stepping/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let (_, body_line) = markers(&program).into_iter().find(|(n, _)| n == "loop_body").unwrap();
+    let hit = &pdb.resolve_line(doc, body_line)[0];
+    assert!(pdb.locals_at(hit.method_token, hit.il_offset).iter().all(|l| l.name != "n"));
+    let kickoff = pdb.kickoff_method(hit.method_token).expect("MoveNext has a kickoff method");
+    assert_ne!(kickoff, hit.method_token);
+    // For `async Task Main` the PE entry point is the compiler's synchronous `<Main>` stub,
+    // not the user's method; the kickoff is the user's `Main`, which is where a
+    // `stopAtEntry` should land. netcoredbg's `breakpoint_entry.cpp` handles exactly this.
+    assert_ne!(kickoff, pdb.entry_point_token(), "async Main's entry point is the <Main> stub");
+    // Neither the stub nor the kickoff carries user code: the user's statements are in
+    // MoveNext. A stop-at-entry for an async Main therefore has to land in MoveNext at
+    // its first user line, which is what netcoredbg's TrySetupAsyncEntryBreakpoint does.
+    assert!(pdb.has_user_code(hit.method_token), "MoveNext has the user's sequence points");
+    assert!(!pdb.has_user_code(kickoff), "the kickoff body is generated");
+    assert!(!pdb.has_user_code(pdb.entry_point_token()), "the <Main> stub has none");
+}
