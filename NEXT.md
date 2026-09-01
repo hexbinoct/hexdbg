@@ -11,15 +11,17 @@ Every validity condition in ROADMAP §10.6 is met, including the Linux smoke tes
 
 **Phase 0: §6.1, §6.2, §6.3, §6.4 and §6.5 are done.** `difftest/` drives **two** debuggers
 over DAP, netcoredbg 3.2.0-1092 and sharpdbg `c182eb2`, captures
-stack/scopes/variables/evaluate **and stepping**, normalises, diffs and routes every
-divergence to triage. **17 scenarios** — 7 hand-written, 10 ported — three arms
-(netcoredbg/net10, netcoredbg/net9, sharpdbg/net10). **2,760 divergences, every one
-adjudicated, all 17 green**, verified on a cold boot 2026-09-01.
+stack/scopes/variables/evaluate, **stepping** and **setVariable/setExpression**,
+normalises, diffs and routes every divergence to triage. **32 scenarios** — 7
+hand-written, 25 ported (of netcoredbg's 28 DAP tests) — three arms (netcoredbg/net10,
+netcoredbg/net9, sharpdbg/net10). **3,437 divergences, every one adjudicated, all 32
+green**, last full run 2026-09-01 on Windows. **Phase 1 (the engine) has not started; the
+next session starts it** — see "Do these next".
 
 ```
 cd difftest
 python -m difftest.run scenarios/*.json scenarios/ported/*.json   # the whole suite
-python tests/test_diffing.py                                      # 81 negative controls
+python tests/test_diffing.py                                      # 99 negative controls
 ```
 
 `python tools/get_sharpdbg.py` (repo root) clones and builds the second oracle and pins
@@ -146,19 +148,68 @@ cross-platform pair is still to be taken). Then:
 
 ## Do these next, in this order
 
-1. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
-   `difftest/captures-win/` — the platform axis has never actually been exercised on real
-   captures from two machines. Note the Windows dump was taken *after* the never-stops
-   fast path, so a Mac dump from before it would differ on `nc-nojmcnofilterstepping`'s
-   sharpdbg arm for a reason that is about the harness, not a debugger.
-3. **Capture the surfaces the `--all` ports are actually about**: exception breakpoint
-   filters (77 uses upstream, two ported tests with 47 markers between them that are
-   driven one stop each today), function breakpoints, `threads`. Each is a scenario knob
-   plus a record shape, the way `set` was.
-4. **Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).** If either is fixed, bump the
-   pin: the stepping scenarios will then run their step scripts on that arm for the first
-   time, and the 480 value-keyed set entries re-open for a proper triage of what sharpdbg
-   answers.
+Decided 2026-09-01 (Windows), to be picked up by a fresh session on either machine. The
+Windows box has everything fetched and built; a fresh clone needs "Resuming on Windows".
+
+1. **Capture the surfaces the `--all` ports are actually about**, each a scenario knob
+   plus a record shape the way `set` was (`difftest/README.md` "Setting a value" is the
+   template, `capture.py` `_run_sets` the code to mirror, `tests/test_diffing.py`'s fake
+   client the place a control goes):
+   * **Exception breakpoint filters** — `setExceptionBreakpoints` with `filters` /
+     `filterOptions` from the scenario, then the stops it produces: reason `exception`,
+     `exceptionInfo` (`exceptionId`, `description`, `breakMode`, `details`). 77 uses
+     upstream; `VSCodeTestExceptionBreakpoint` (22 markers) and its NoJMC twin (25) are
+     driven one stop each today and would become real diffs. The porter harvests
+     `Context.SetExceptionBreakpoints(...)` calls per checkpoint the way it harvests sets.
+   * **Function breakpoints** — `setFunctionBreakpoints` by name; `VSCodeTestFuncBreak`
+     (5 markers). Record what bound (`verified`, `line`) and where the stop landed.
+   * **`threads`** — the thread list at a stop (`VSCodeTestThreads`); names, count. Note
+     sharpdbg#40 (closed) was about thread names.
+   Each one: knob → capture → control → port (`--force` on the affected tests, check the
+   scenario diff is additive) → run → triage per class → README section → commit.
+
+2. **Phase 1: the engine.** ROADMAP §7: launch / attach, breakpoints, stepping, stacks,
+   scopes, as a DAP adapter that becomes **the third arm in difftest** (§6.1 always
+   wanted three). **Start with a design pass, written down before code**, because these
+   are decisions and the spike answered only some of them:
+   * **Crate layout.** What in `spike-s0/src/harness-rust/` is the engine's ICorDebug
+     layer (the hand-built vtables and thunks, the four managed-callback vtables, `proc.rs`
+     `find_coreclr` per platform, the pump thread, the `ComPtr` rooting) and what was
+     spike-only (the value walker, the checksum, the timing). Likely an `icordebug` crate
+     (raw COM surface, generated from the IDL by `tools/idl_vtable.py`, never by hand),
+     an `engine` crate (sessions, breakpoints, stepping, frames, values; no protocol
+     types), and a `dap` binary (stdio transport, request dispatch, the DAP types). ROADMAP
+     §5 says the agent surface lives in the engine, not the wrapper: keep the engine API
+     rich enough that §4's surfaces do not need the protocol layer to compute anything.
+   * **Threading.** Hard-won fact 1: never `Continue` from inside a managed callback.
+     Callback thread queues events; a controller thread owns the ICorDebug process and
+     issues Continue/Step; the DAP thread talks to the controller through a channel.
+     Write this down as the invariant before the first line, and test it with the
+     re-entrancy failure mode the spike hit (it looks exactly like an attach failure).
+   * **The first milestone, scored by difftest:** a `hexdbg` adapter entry in
+     `difftest/difftest/adapters.py` (`argv`, `available`, `version`), launching
+     `corpus/Basics`, honouring `setBreakpoints`, `configurationDone`, `stopAtEntry`
+     (not optional; §5 and sharpdbg#47), then `stackTrace` / `scopes` / `variables`
+     well enough that `basics.json` runs with **hexdbg as a third arm**. Every divergence
+     between it and the oracles lands in the same triage flow; the 3,437 recorded
+     judgements already say which oracle behaviour is a gap and which is the reference.
+     After that the suite is the to-do list, in ROADMAP §7 order: stepping (`stepping.json`,
+     then the four ported stepping tests), `evaluate` (Phase 3 is the real evaluator; a
+     minimal one that resolves locals and members unblocks most scenarios), `set`.
+   * **What not to do:** no expression evaluator beyond member access in Phase 1; no
+     value presentation beyond type-in-braces (Phase 2 owns `DebuggerDisplay`); no agent
+     surface (Phase 4). One feature at a time, each with a difftest scenario going green.
+   * **Measure on a clean machine** — `python tools/bench_ready.py` must print CLEAN
+     before any number that decides anything (NEXT "Before any deciding measurement").
+
+3. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
+   `difftest/captures-win/` (refreshed 2026-09-01 after every change above) — the
+   platform axis has never actually been exercised on real captures from two machines.
+
+4. **Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).** If either
+   is fixed, bump the pin: the stepping scenarios will then run their step scripts on that
+   arm for the first time, and the 480 value-keyed set entries re-open for a proper
+   triage of what sharpdbg answers.
 
 ## Resuming on Windows
 
@@ -207,6 +258,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
+| Phase 1 | **Not started.** Design pass first (crate layout, threading invariant, the first difftest-scored milestone), then hexdbg as the third arm. See "Do these next" item 2. |
 | Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured

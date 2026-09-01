@@ -596,7 +596,10 @@ than on Linux, because both arms move together and every row stays green. CI's
 `crossplatform` job does exactly this with the uploaded captures.
 
 **Verified on a cold boot, 2026-09-01: 17 scenarios, 2,760 divergences, every one
-adjudicated, all green.**
+adjudicated, all green.** By the end of that day, on Windows: **32 scenarios** (25 of
+netcoredbg's 28 DAP tests ported), **3,437 divergences, all adjudicated, all green**, with
+`setVariable`/`setExpression` captured and one non-differential check (a set's response
+against its read-back). `difftest/README.md` has the findings; `NEXT.md` the state.
 
 ---
 
@@ -606,7 +609,7 @@ Each phase is many features, but **one feature at a time**, each with tests.
 
 **Phase 0 — Correctness harness.** §6. No user-visible features. Do not skip.
 **Started 2026-08-30, essentially complete 2026-09-01** — `difftest/`; §6.1 through §6.5
-done, two oracles diffed on two platforms, **17 scenarios and 2,760 divergences all
+done, two oracles diffed on two platforms, **32 scenarios and 3,437 divergences all
 adjudicated and green**; see §6.7 through §6.10. **§6.5 is answered rather than done**
 (§6.9): its gate does not exist for managed debugging. **§6.6 (release automation) is the
 only Phase 0 item still outstanding**, and it is the one that can wait, because nothing is
