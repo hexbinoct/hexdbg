@@ -76,7 +76,7 @@ namespace VSCodeTestExtensionMethods
             lists.Add("second");
             lists.Add("third");
             lists.Add("fourth");
-            string res = lists.ElementAt(1);                                   // BREAK: BREAK1
+            string res = lists.ElementAt(1);  // BREAK: BREAK1
 
             // last checkpoint must provide "finish" as id or empty string ("") as next checkpoint id
             

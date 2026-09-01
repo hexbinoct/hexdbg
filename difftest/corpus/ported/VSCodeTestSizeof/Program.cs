@@ -39,7 +39,7 @@ namespace VSCodeTestSizeof
             string str1 = "string1";
             uint c;
             unsafe { c = (uint)sizeof(Point); }
-            uint d = c;                                                   // BREAK: BREAK1
+            uint d = c;  // BREAK: BREAK1
 
             // last checkpoint must provide "finish" as id or empty string ("") as next checkpoint id
             

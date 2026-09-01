@@ -400,12 +400,15 @@ were blessed instances, not judgements, so nothing was re-triaged. The headlines
 All six ported scenarios are green: every divergence is matched to a recorded judgement and
 none is untriaged. **1,502 divergences, all adjudicated — 1,353 `gap` and 149 `expected`**,
 recorded as 1,082 fingerprinted entries and 20 rules, class by class, one cause and one
-note each.
+note each. (Figures as first triaged; the table below is current as of 2026-09-01, when
+`nc-variables` arrived with the set surface, `nc-generic` gained a third stop and its 32
+sets, and `nc-evaluate`'s port was corrected. Every one of those rows is green.)
 
 | scenario | vs netcoredbg/net9 | vs sharpdbg | verdicts (sharpdbg pair) |
 |---|---:|---:|---|
-| `nc-evaluate` | 10 | 926 | 852 gap, 74 expected |
-| `nc-generic` | 0 | 178 | 173 gap, 5 expected |
+| `nc-evaluate` | 10 | 923 | 849 gap, 74 expected |
+| `nc-generic` | 0 | 202 | 196 gap, 6 expected |
+| `nc-variables` | 0 | 461 | 456 gap, 5 expected |
 | `nc-evalarraysindexers` | 0 | 171 | 169 gap, 2 expected |
 | `nc-asynclambdaevaluate` | 8 | 136 | 90 gap, 46 expected |
 | `nc-sizeof` | 0 | 46 | 44 gap, 2 expected |
@@ -610,6 +613,90 @@ Two things the first run of it taught, both now in the harness:
   `AsyncTaskMethodBuilder<int>.SetResult()` and .NET 10 does not. Judged `expected` — the
   same netcoredbg build produces both.
 
+### Setting a value
+
+The second surface that is not a read. A breakpoint may carry a **set script**:
+
+```json
+"set": [
+  {"name": "total", "value": "42"},
+  {"in": "Locals/chain", "name": "Name", "value": "\"renamed\""},
+  {"in": "Locals/ttt/Static members", "name": "static_i1", "value": "7777"},
+  {"expression": "chain.Next.Name", "value": "\"deep\""}
+]
+```
+
+The first three are `setVariable`; `in` names the container by where it sits in the tree
+the debugger showed, walked down from the scope, because a `variablesReference` is one
+adapter's number for one run. The last is `setExpression`. Steps run **in order, after**
+the variables tree and the expressions are captured, so the tree is the state before any
+assignment; each step records the response (`success`, `value`, `type`, `message`) **and
+a read-back** of the target afterwards, because the two can disagree, and they do. The
+record is keyed on the assignment, the way `evaluate` is keyed on the expression, so a
+divergence names it: `.stops[0].set.Locals/this:p_s1 = "changed_string222".value`.
+
+`port_netcoredbg.py` harvests a set script from a checkpoint by following each
+`GetVariablesReference` / `GetChildVariablesReference` assignment back to the path it
+names. That made `VSCodeTestVariables` portable (437 sets, 62 expressions, none of which
+the porter could see before, see below) and put 32 sets back into `nc-generic` that its
+first port had dropped. `basics` carries a hand-written script of ten.
+
+#### What it found
+
+**sharpdbg exits on the first `setVariable` or `setExpression` it receives.** stderr says
+`SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler
+implemented for request type 'SetVariableRequest'!`, exit code 1, no response, no
+`terminated`. Its `initialize` response already says `SupportsSetVariable = false`, so not
+implementing the request is legitimate; taking the process down on it is not, and it costs
+that arm every stop after the one it died in. The capture names the step that did it
+(`adapter_exited`) and stops asking; everything after it is absent on that arm; one error.
+Recorded as `gap`, 480 value-keyed entries across the three scenarios under one note, so
+that an adapter which answers the request instead of dying re-opens all of them. Reported
+upstream on 2026-09-01 as [MattParkerDev/sharpdbg#48](https://github.com/MattParkerDev/sharpdbg/issues/48).
+
+**The runtime axis is silent.** netcoredbg on .NET 10 and .NET 9 produced **zero**
+divergences on 479 set steps. Everything below was therefore invisible to the differ and
+was read off a single arm's capture, which is the argument for recording both halves of a
+set.
+
+**netcoredbg's response to a property set reports the value from *before* the
+assignment.** Every property in `nc-generic`, 8 of 8, both runtimes: `p_s1 =
+"changed_string222"` answers `value: "changed2"`, the previous assignment, while the
+read-back shows `"changed_string222"`. Fields answer correctly. A `Nullable<double>` local
+does the same through `setExpression`: `= 3001` answers `null`, then `= null` answers
+`3001`. netcoredbg's own suite never sees this because its `SetVariable` helper checks the
+read-back, not the response. Under §5 this is the worst shape available: a client that
+believes the response concludes the set did not take, and one that then sets it again is
+now reading a stale answer that happens to look right.
+
+**280 of netcoredbg's 286 refusals carry an empty message.** `varChar = testSByte`,
+`litByte = -103`, `total = "not an int"`: `success: false, message: ""`. Only the five
+`setExpression` refusals for a non-assignable target say why (`'1+1' cannot be assigned
+to`), and one says `error: 0xADDR`. Same finding as `evaluate`'s `error: 0xADDR`, on the
+write side: an agent cannot tell a type mismatch from an unsupported target.
+
+**After a `setVariable` on a struct's field, the variables tree under the same reference
+still shows the old value** (`setVarStruct.field_i = 4001`, read back as `2001`), while
+`evaluate` shows the new one. Upstream's own test knows: it passes `ignoreCheck: true` for
+exactly these four sets and reads the value through `evaluate` instead. So the tree under
+an existing reference is stale after a set, which is the kind of thing a client that
+refreshes only the row it edited would carry forward as a wrong value.
+
+**Float rendering, on the read side, found by the new corpus:** netcoredbg shows `9.9f` as
+`9.8999996` and `209.9f` as `209.89999`; sharpdbg shows `9.9` and `209.9`, which is
+`float.ToString()`'s shortest round-trip since Core 3.0 and what the source literal says.
+Recorded as `gap` on the netcoredbg side. A `double` does not show it.
+
+**Two porter corrections, found because the new test disagreed with the table.**
+`VSCodeTestVariables` declares `GetAndCheckValue(trace, frameId, Expression,
+ExpectedResult)` where every other test puts the expression last, so the porter harvested
+0 of its expressions; and `VSCodeTestEvaluate` overloads it with two expected results, so
+the fixed position picked up an expected *type* as an expression. The porter now reads the
+argument position from the test's own `Context` class. `nc-evaluate` lost the bogus
+`"string"` and gained six `.ToString()` expressions it had missed, and stayed green.
+Separately, a checkpoint chain made only of `continue`s is not a step script; treating it
+as one had turned `nc-generic` into an entry-driven chain with no expressions at all.
+
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
 - **`numbers.Length` fails to evaluate** — *"The name 'numbers.Length' does not exist in
@@ -667,8 +754,16 @@ Two things the first run of it taught, both now in the harness:
   still harvests only expressions, so netcoredbg's 345 stepping calls and 335 `WasStep`
   assertions remain corpus programs with their assertions dropped. Teaching the porter to
   harvest a step script from a `Label.Checkpoint` chain is the next coverage win.
-- **`setVariable` (441 uses), exception breakpoint filters (77) and `setExpression` (22)
-  are still not captured at all**, so those ported tests contribute nothing yet either.
+- **Exception breakpoint filters (77 uses upstream) are still not captured**, so those
+  ported tests contribute nothing yet. `setVariable` and `setExpression` are.
+- **A set's read-back walks the variables tree, not `evaluate`**, so it sees what a
+  client's Variables pane would see. That is deliberate, and it means a stale tree (the
+  struct-field case above) is reported as the value not changing. The static-member case
+  is looked up under the synthetic `Static members` child.
+- **Nothing checks a single arm against itself.** The property-set response lag and the
+  empty refusal messages were read off a capture by hand; the differ only sees two arms.
+  A self-consistency pass (response `value` against read-back `value` where both succeed)
+  would have caught the first automatically and is not built.
 - Conditional breakpoints, logpoints, `stepInTargets`, multi-thread and multi-process are
   not covered at all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is

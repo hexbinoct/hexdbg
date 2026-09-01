@@ -86,7 +86,7 @@ namespace VSCodeTestEvaluate
         public void func(int arg_test)
         {
             int this_i = 4;
-            int break_line4 = 1;                                                            // BREAK: BREAK4
+            int break_line4 = 1;  // BREAK: BREAK4
 
         }
     }
@@ -107,7 +107,7 @@ namespace VSCodeTestEvaluate
 
                 public void func()
                 {
-                    int break_line5 = 1;                                                            // BREAK: BREAK5
+                    int break_line5 = 1;  // BREAK: BREAK5
 
                 }
             }
@@ -133,7 +133,7 @@ namespace VSCodeTestEvaluate
 
         public override void test()
         {
-            int break_line5 = 1;                                                            // BREAK: BREAK7
+            int break_line5 = 1;  // BREAK: BREAK7
         }
     }
 
@@ -398,7 +398,7 @@ namespace VSCodeTestEvaluate
             int i2 = 2;
             int i3 = 4;
             int i4 = 1;
-            int break_line1 = 1;                                                                    // BREAK: BREAK1
+            int break_line1 = 1;  // BREAK: BREAK1
 
             // Test expression calculation.
             TestOperators1 testClass = new TestOperators1(12);
@@ -407,7 +407,7 @@ namespace VSCodeTestEvaluate
             testStruct.data = 5;
             string testString1 = null;
             string testString2 = "test";
-            int break_line2 = 1;                                                                    // BREAK: BREAK2
+            int break_line2 = 1;  // BREAK: BREAK2
 
             // switch to separate scope, in case `cl` constructor called by some reason, GC will able to care
             test_SuppressFinalize();
@@ -416,7 +416,7 @@ namespace VSCodeTestEvaluate
                 test_static_class1_t cl;
                 test_static_struct1_t st;
                 st.field_i1 = 2;
-                int break_line3 = 1;                                                                // BREAK: BREAK3
+                int break_line3 = 1;  // BREAK: BREAK3
             }
             // in this way we check that finalizer was not called by GC for `cl`
             GC.Collect();
@@ -431,7 +431,7 @@ namespace VSCodeTestEvaluate
 
             test_child child = new test_child();
 
-            int break_line6 = 1;                                                                     // BREAK: BREAK6
+            int break_line6 = 1;  // BREAK: BREAK6
 
             test_static_parent base_child = new test_static_child();
             base_child.test();
@@ -443,7 +443,7 @@ namespace VSCodeTestEvaluate
             Lambda lambda1 = (argVar) => {
                 string localVar = "localVar";
 
-                Console.WriteLine(mainVar);                                                             // BREAK: BREAK8
+                Console.WriteLine(mainVar);  // BREAK: BREAK8
             };
 
             lambda1("argVar");
@@ -451,7 +451,7 @@ namespace VSCodeTestEvaluate
             Lambda lambda2 = (argVar) => {
                 string localVar = "localVar";
 
-                int break_line6 = 1;                                                                     // BREAK: BREAK9
+                int break_line6 = 1;  // BREAK: BREAK9
             };
 
             lambda2("argVar");
@@ -460,7 +460,7 @@ namespace VSCodeTestEvaluate
 
             try
             {
-                throw new System.Exception();                                                            // BREAK: BP_EXCEPTION
+                throw new System.Exception();  // BREAK: BP_EXCEPTION
             }
             catch {}
 
@@ -479,7 +479,7 @@ namespace VSCodeTestEvaluate
             conditional_access2[] conditional_array = new conditional_access2[] { new conditional_access2(), new conditional_access2() };
             object_with_array object_with_array_null;
             object_with_array object_with_array = new object_with_array();
-            int break_line10 = 1;                                                                        // BREAK: BREAK10
+            int break_line10 = 1;  // BREAK: BREAK10
 
             // Test method calls.
 
@@ -513,7 +513,7 @@ namespace VSCodeTestEvaluate
 
             MethodCallTest3 mcTest3 = new MethodCallTest3();
 
-            int break_line11 = 1;                                                                        // BREAK: BREAK11
+            int break_line11 = 1;  // BREAK: BREAK11
 
             // Test unary plus and negation operators.
 
@@ -533,9 +533,9 @@ namespace VSCodeTestEvaluate
 
             enumUnary_t enumUnary = enumUnary_t.TWO;
 
-            int break_line12 = 1;                                                                        // BREAK: BREAK12
+            int break_line12 = 1;  // BREAK: BREAK12
 
-            int break_line13 = 13;                                                                        // BREAK: BREAK13
+            int break_line13 = 13;  // BREAK: BREAK13
 
             coalesce_test_A test_null = null;
             coalesce_test_A A_class = new coalesce_test_A();
@@ -550,7 +550,7 @@ namespace VSCodeTestEvaluate
             decimal test_decimal = 1;
             int test_int = 1;
 
-            int break_line14 = 1;                                                                        // BREAK: BREAK14
+            int break_line14 = 1;  // BREAK: BREAK14
 
             
         }

@@ -53,18 +53,56 @@ FRAME = {"id": 1, "name": "Ns.Program.Main()", "line": 10, "column": 5,
 class _FakeClient:
     """Answers exactly the requests run_scenario makes, from a script of stop stacks."""
 
-    def __init__(self, stacks, ends=False):
+    def __init__(self, stacks, ends=False, dies_on=None):
         self._stacks = list(stacks)
         self._pending = []
+        # `dies_on=(command, value)`: the adapter process exits on that request, the way
+        # sharpdbg does on setVariable, and answers nothing ever again.
+        self._dies_on = dies_on
+        self._dead = False
+        # A tiny variables tree with state, so a set script can be seen to take effect:
+        # Locals (ref 100) holds `total` and `chain`; `chain` (ref 101) holds `Name`.
+        self._vars = {"total": "1", "Name": '"n"'}
         # With `ends`, running out of scripted stops means the program ended -- the
         # adapter says `terminated` -- rather than the adapter falling silent.
         self._ends = ends
 
     def request(self, command, arguments=None, timeout=30, required=True):
+        arguments = arguments or {}
+        if self._dead:
+            raise dapclient.DapExited(f"adapter exited before {command} could be sent")
+        if self._dies_on and (command, arguments.get("value")) == tuple(self._dies_on):
+            self._dead = True
+            raise dapclient.DapExited(f"adapter exited before responding to {command}")
         if command == "setBreakpoints":
             return {"body": {"breakpoints": [{"verified": True, "line": 10}]}}
         if command == "stackTrace":
             return {"body": {"stackFrames": self._pending}}
+        if command == "scopes":
+            return {"body": {"scopes": [{"name": "Locals", "variablesReference": 100}]}}
+        if command == "variables":
+            if arguments.get("variablesReference") == 100:
+                return {"body": {"variables": [
+                    {"name": "total", "value": self._vars["total"], "type": "int",
+                     "variablesReference": 0},
+                    {"name": "chain", "value": "{Chain}", "type": "Chain",
+                     "variablesReference": 101}]}}
+            if arguments.get("variablesReference") == 101:
+                return {"body": {"variables": [
+                    {"name": "Name", "value": self._vars["Name"], "type": "string",
+                     "variablesReference": 0}]}}
+            return {"body": {"variables": []}}
+        if command == "setVariable":
+            if arguments.get("value") == "bad":
+                return {"success": False, "message": "cannot convert 'bad'"}
+            self._vars[arguments["name"]] = arguments["value"]
+            return {"success": True, "body": {"value": arguments["value"], "type": "int"}}
+        if command == "setExpression":
+            self._vars[arguments["expression"]] = arguments["value"]
+            return {"success": True, "body": {"value": arguments["value"]}}
+        if command == "evaluate":
+            return {"success": True,
+                    "body": {"result": self._vars.get(arguments.get("expression"), "?")}}
         return {"body": {"scopes": []}}
 
     def request_async(self, command, arguments=None):
@@ -74,6 +112,8 @@ class _FakeClient:
         return {"body": {}}
 
     def wait_event(self, name, timeout=30):
+        if self._dead:
+            raise dapclient.DapExited(f"adapter exited before event {name!r}")
         names = (name,) if isinstance(name, str) else tuple(name)
         if "stopped" in names:
             if not self._stacks:
@@ -111,14 +151,18 @@ def frame_at(line):
 MARKERS = {"BREAK1": 10, "INSIDE": 20, "AFTER": 30}
 
 
-def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None):
+def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
+                       sets=None, dies_on=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
-    `stops` overrides how many stops the scenario expects, to owe it more than it gets."""
+    `stops` overrides how many stops the scenario expects, to owe it more than it gets;
+    `sets` is a set script for the first breakpoint."""
     breakpoint = {"line": 10, "marker": "BREAK1"}
     if steps:
         breakpoint["steps"] = steps
+    if sets:
+        breakpoint["set"] = sets
     breakpoints = [breakpoint]
     for line, marker in (also_break_at or {}).items():
         breakpoints.append({"line": line, "marker": marker})
@@ -127,7 +171,8 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
     scenario = {"name": "fake", "source": "Program.cs", "markers": MARKERS,
                 "breakpoints": breakpoints, "stops": stops}
     real = capture.DapClient
-    capture.DapClient = lambda argv, cwd=None, log=None: _FakeClient(stacks, ends=ends)
+    capture.DapClient = lambda argv, cwd=None, log=None: _FakeClient(stacks, ends=ends,
+                                                                     dies_on=dies_on)
     try:
         return capture.run_scenario(_FakeAdapter(), scenario, "prog.dll", ".")
     finally:
@@ -428,6 +473,68 @@ def main() -> int:
                 len(landings) == 1 and landings[0]["reason"] == "<exited>")
     ok &= check("and the run does not then wait for a stop it is no longer owed",
                 ran_out.data["errors"] == [] and "exited_before_stop" not in ran_out.data)
+
+    # --- a set script: each step records the response *and* what the debugger shows
+    #     afterwards, because an adapter can answer success and change nothing, or refuse
+    #     and change it anyway. Steps are stateful and run in order after the tree is
+    #     captured, so the tree is the before-state and each read-back the after-state.
+    changed = _run_fake_scenario([[FRAME]], sets=[
+        {"name": "total", "value": "42"},
+        {"in": "Locals/chain", "name": "Name", "value": '"x"'},
+        {"name": "total", "value": "bad"},
+        {"expression": "total", "value": "7"},
+        {"in": "Locals/nowhere", "name": "z", "value": "1"},
+    ])
+    sets = changed.data["stops"][0].get("set", {})
+    ok &= check("a set records the response and reads the variable back",
+                sets.get("Locals:total = 42", {}).get("success") is True
+                and sets["Locals:total = 42"]["readback"]["value"] == "42")
+    ok &= check("a container path is walked down the variables tree",
+                sets.get('Locals/chain:Name = "x"', {}).get("readback", {}).get("value") == '"x"')
+    ok &= check("a refused set keeps its message, and the read-back shows it did nothing",
+                sets.get("Locals:total = bad", {}).get("success") is False
+                and "cannot convert" in sets["Locals:total = bad"]["message"]
+                and sets["Locals:total = bad"]["readback"]["value"] == "42")
+    ok &= check("a setExpression step is recorded the same way",
+                sets.get("total = 7", {}).get("success") is True
+                and sets["total = 7"]["readback"]["value"] == "7")
+    ok &= check("a container that does not exist is an entry, not a failed capture",
+                sets.get("Locals/nowhere:z = 1", {}).get("success") is False
+                and "nowhere" in sets["Locals/nowhere:z = 1"]["message"]
+                and changed.data["errors"] == [])
+    before = changed.data["stops"][0]["scopes"][0]["variables"][0]
+    ok &= check("the variables tree is captured before any set runs",
+                before["name"] == "total" and before["value"] == "1")
+    ok &= check("a stop with no set script does not carry the field",
+                "set" not in clean.data["stops"][0])
+    moved_value = _run_fake_scenario([[FRAME]], sets=[{"name": "total", "value": "42"}])
+    moved_value.data["stops"][0]["set"]["Locals:total = 42"]["readback"]["value"] = "41"
+    found = diffing.diff(normalize.normalize(changed.data["stops"][0]["set"]),
+                         normalize.normalize(moved_value.data["stops"][0]["set"]))
+    ok &= check("a read-back that differs is caught, and the divergence names the assignment",
+                any("total = 42" in item["path"] and "readback" in item["path"]
+                    for item in found))
+
+    # --- an adapter that dies under a request. sharpdbg exits on setVariable with
+    #     NotImplementedException. The step that did it is the finding, so it must be
+    #     named in the record; nothing after it can be asked, so nothing after it is; and
+    #     it is one error on the capture, not one per remaining step.
+    died = _run_fake_scenario([[FRAME], [FRAME]], sets=[
+        {"name": "total", "value": "42"},
+        {"name": "total", "value": "kill"},
+        {"name": "total", "value": "43"},
+    ], dies_on=("setVariable", "kill"))
+    sets = died.data["stops"][0].get("set", {}) if died.data["stops"] else {}
+    ok &= check("the step that killed the adapter is recorded and named",
+                sets.get("Locals:total = kill", {}).get("adapter_exited") is True
+                and "setVariable" in sets["Locals:total = kill"]["message"])
+    ok &= check("and nothing after it is asked",
+                "Locals:total = 43" not in sets and len(sets) == 2)
+    ok &= check("the stop it died in is kept, with the sets made before it",
+                len(died.data["stops"]) == 1 and sets["Locals:total = 42"]["success"] is True
+                and bool(died.data["stops"][0].get("adapter_exited")))
+    ok &= check("and the capture carries one error, naming the request",
+                len(died.data["errors"]) == 1 and "setVariable" in died.data["errors"][0]["error"])
 
     # --- and the differ has to catch a landing that moved
     moved = _run_fake_scenario(

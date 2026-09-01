@@ -104,6 +104,17 @@ changes, plus the pending-message wording as a rule.
 all 17 green, dumped to `difftest/captures-win/` (gitignored; the Mac side of the
 cross-platform pair is still to be taken). Then:
 
+0. **`setVariable` and `setExpression` are captured** (a `set` script on a breakpoint,
+   see `difftest/README.md` "Setting a value"), `VSCodeTestVariables` is ported as
+   `nc-variables` (437 sets, 62 expressions), `nc-generic` got its 32 sets back, `basics`
+   has a hand-written script. **18 scenarios.** Findings, all from one arm's capture read
+   by hand because the runtime axis had zero divergences on 479 sets: sharpdbg **exits**
+   on the request ([sharpdbg#48](https://github.com/MattParkerDev/sharpdbg/issues/48)); netcoredbg's response to a property set carries
+   the value from *before* the assignment while the read-back is right; 280 of its 286
+   refusals have an empty message; the variables tree is stale after a struct-field set.
+   Two porter corrections fell out (helper signatures differ per test; a continue-only
+   chain is not a step script) and `nc-evaluate` was re-ported, still green.
+
 1. **The never-stops fast path is in.** Every wait for a `stopped` also listens for
    `terminated`/`exited`; a program that ends while the capture is still owed a stop
    records `exited_before_stop: true` and moves on, and a step that runs the program out
@@ -126,17 +137,21 @@ cross-platform pair is still to be taken). Then:
 
 ## Do these next, in this order
 
-1. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
+1. **A self-consistency pass over one capture**: response `value` against read-back
+   `value` where a set succeeded. The property-set lag was found by reading a capture;
+   the differ cannot see it because both netcoredbg arms lag identically. Small, and the
+   first check in this harness that is not differential.
+2. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
    `difftest/captures-win/` — the platform axis has never actually been exercised on real
    captures from two machines. Note the Windows dump was taken *after* the never-stops
    fast path, so a Mac dump from before it would differ on `nc-nojmcnofilterstepping`'s
    sharpdbg arm for a reason that is about the harness, not a debugger.
-2. **Capture `setVariable`** (441 uses upstream), the next surface after stepping.
 3. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
    expression list.
-4. **Watch sharpdbg#47.** If it is fixed, bump the pin and re-triage the four ported
-   stepping scenarios, which will then actually run their step scripts on that arm for
-   the first time.
+4. **Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).** If either is fixed, bump the
+   pin: the stepping scenarios will then run their step scripts on that arm for the first
+   time, and the 480 value-keyed set entries re-open for a proper triage of what sharpdbg
+   answers.
 
 ## Resuming on Windows
 
@@ -184,8 +199,8 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
-| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 10 tests ported and triaged, 17 scenarios, 2,760 divergences all adjudicated, all green. §6.6 (release automation) is the only untouched item. |
-| Open | Nothing blocking. sharpdbg `stopAtEntry` reported upstream as sharpdbg#47; waiting on a fix to bump the pin. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 11 tests ported and triaged, 18 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
+| Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured
 

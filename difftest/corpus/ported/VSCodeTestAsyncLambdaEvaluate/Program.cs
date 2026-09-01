@@ -39,27 +39,27 @@ namespace VSCodeTestAsyncLambdaEvaluate
 
         public void FuncLambda(int arg_i)
         {
-            int local_i = 10;                                                                      // BREAK: bp12
+            int local_i = 10;  // BREAK: bp12
 
             {
-                int scope_i = 20;                                                                  // BREAK: bp13
+                int scope_i = 20;  // BREAK: bp13
             }
 
             String mainVar = "mainVar";
             Lambda1 lambda1 = (argVar) => {
-                string localVar = "localVar";                                                      // BREAK: bp14
+                string localVar = "localVar";  // BREAK: bp14
                 Console.WriteLine(arg_i.ToString() + argVar + mainVar + localVar + field_i.ToString());
             };
             lambda1("argVar");
 
             Lambda2 lambda2 = (i) => {
-                test_funct1();                                                                     // BREAK: bp15
+                test_funct1();  // BREAK: bp15
                 test_funct2();
             };
             lambda2(5);
 
             Lambda3 lambda3 = () => {
-                Console.WriteLine("none");                                                         // BREAK: bp16
+                Console.WriteLine("none");  // BREAK: bp16
             };
             lambda3();
 
@@ -69,10 +69,10 @@ namespace VSCodeTestAsyncLambdaEvaluate
         {
             await Task.Delay(500);
 
-            int local_i = 10;                                                                      // BREAK: bp17
+            int local_i = 10;  // BREAK: bp17
 
             {
-                int scope_i = 20;                                                                  // BREAK: bp18
+                int scope_i = 20;  // BREAK: bp18
             }
 
         }
@@ -83,33 +83,33 @@ namespace VSCodeTestAsyncLambdaEvaluate
 
             String mainVar = "mainVar";
             Lambda1 lambda1 = (argVar) => {
-                string localVar = "localVar";                                                      // BREAK: bp19
+                string localVar = "localVar";  // BREAK: bp19
                 Console.WriteLine(argVar + mainVar + localVar);
 
                 int mainVar2 = 5;
                 Lambda2 lambda2 = (i) => {
-                    string localVar2 = "localVar";                                                 // BREAK: bp20
+                    string localVar2 = "localVar";  // BREAK: bp20
                     Console.WriteLine(arg_i.ToString() + argVar + mainVar + localVar + mainVar2.ToString() + i.ToString() + localVar2 + field_i.ToString());
                 };
                 lambda2(5);
 
                 Lambda3 lambda3 = () => {
-                    test_funct1();                                                                 // BREAK: bp21
+                    test_funct1();  // BREAK: bp21
                     test_funct2();
                 };
                 lambda3();
 
                 Lambda3 lambda4 = () => {
-                    Console.WriteLine("none");                                                     // BREAK: bp22
+                    Console.WriteLine("none");  // BREAK: bp22
                 };
                 lambda4();
             };
             lambda1("argVar");
 
-            int local_i = 10;                                                                      // BREAK: bp23
+            int local_i = 10;  // BREAK: bp23
 
             {
-                int scope_i = 20;                                                                  // BREAK: bp24
+                int scope_i = 20;  // BREAK: bp24
             }
 
         }
@@ -133,21 +133,21 @@ namespace VSCodeTestAsyncLambdaEvaluate
 
         static void FuncLambda(int arg_i)
         {
-            int local_i = 10;                                                                      // BREAK: bp1
+            int local_i = 10;  // BREAK: bp1
 
             {
-                int scope_i = 20;                                                                  // BREAK: bp2
+                int scope_i = 20;  // BREAK: bp2
             }
 
             String mainVar = "mainVar";
             Lambda1 lambda1 = (argVar) => {
-                string localVar = "localVar";                                                      // BREAK: bp3
+                string localVar = "localVar";  // BREAK: bp3
                 Console.WriteLine(arg_i.ToString() + argVar + mainVar + localVar);
             };
             lambda1("argVar");
 
             Lambda3 lambda3 = () => {
-                Console.WriteLine("none");                                                         // BREAK: bp4
+                Console.WriteLine("none");  // BREAK: bp4
             };
             lambda3();
 
@@ -157,10 +157,10 @@ namespace VSCodeTestAsyncLambdaEvaluate
         {
             await Task.Delay(500);
 
-            int local_i = 10;                                                                      // BREAK: bp5
+            int local_i = 10;  // BREAK: bp5
 
             {
-                int scope_i = 20;                                                                  // BREAK: bp6
+                int scope_i = 20;  // BREAK: bp6
             }
 
         }
@@ -171,27 +171,27 @@ namespace VSCodeTestAsyncLambdaEvaluate
 
             String mainVar = "mainVar";
             Lambda1 lambda1 = (argVar) => {
-                string localVar = "localVar";                                                      // BREAK: bp7
+                string localVar = "localVar";  // BREAK: bp7
                 Console.WriteLine(argVar + mainVar + localVar);
 
                 int mainVar2 = 5;
                 Lambda2 lambda2 = (i) => {
-                    string localVar2 = "localVar";                                                 // BREAK: bp8
+                    string localVar2 = "localVar";  // BREAK: bp8
                     Console.WriteLine(arg_i.ToString() + argVar + mainVar + localVar + mainVar2.ToString() + i.ToString() + localVar2);
                 };
                 lambda2(5);
 
                 Lambda3 lambda3 = () => {
-                    Console.WriteLine("none");                                                     // BREAK: bp9
+                    Console.WriteLine("none");  // BREAK: bp9
                 };
                 lambda3();
             };
             lambda1("argVar");
 
-            int local_i = 10;                                                                      // BREAK: bp10
+            int local_i = 10;  // BREAK: bp10
 
             {
-                int scope_i = 20;                                                                  // BREAK: bp11
+                int scope_i = 20;  // BREAK: bp11
             }
 
         }

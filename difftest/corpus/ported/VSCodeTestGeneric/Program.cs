@@ -212,7 +212,7 @@ namespace VSCodeTestGeneric
                 ichofmy.m = 15;
                 schofmy.m = 15;
 
-                Console.WriteLine("test_func()");                                                            // BREAK: BREAK2
+                Console.WriteLine("test_func()");  // BREAK: BREAK2
 
             }
         }
@@ -237,9 +237,9 @@ namespace VSCodeTestGeneric
             TestNested<char,int> testnested = new TestNested<char,int>();
             TestNested<char,int> uninitialized;
 
-            ttt.test_func();                                                                                 // BREAK: BREAK1
+            ttt.test_func();  // BREAK: BREAK1
 
-            Console.WriteLine("test set value");                                                             // BREAK: BREAK3
+            Console.WriteLine("test set value");  // BREAK: BREAK3
 
             
         }

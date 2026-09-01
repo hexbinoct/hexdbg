@@ -68,6 +68,80 @@
         "schofmy.retu<string>(\"abc\")",
         "schofmy.retm()",
         "schofmy.ToString()"
+      ],
+      "set": [
+        {
+          "expression": "i1",
+          "value": "55"
+        },
+        {
+          "expression": "s1",
+          "value": "\"changed1\""
+        },
+        {
+          "expression": "p_i1",
+          "value": "66"
+        },
+        {
+          "expression": "p_s1",
+          "value": "\"changed2\""
+        },
+        {
+          "expression": "static_i1",
+          "value": "77"
+        },
+        {
+          "expression": "static_s1",
+          "value": "\"changed3\""
+        },
+        {
+          "expression": "static_p_i1",
+          "value": "88"
+        },
+        {
+          "expression": "static_p_s1",
+          "value": "\"changed4\""
+        },
+        {
+          "in": "Locals/this",
+          "name": "i1",
+          "value": "55555"
+        },
+        {
+          "in": "Locals/this",
+          "name": "s1",
+          "value": "\"changed_string111\""
+        },
+        {
+          "in": "Locals/this",
+          "name": "p_i1",
+          "value": "66666"
+        },
+        {
+          "in": "Locals/this",
+          "name": "p_s1",
+          "value": "\"changed_string222\""
+        },
+        {
+          "in": "Locals/this/Static members",
+          "name": "static_i1",
+          "value": "77777"
+        },
+        {
+          "in": "Locals/this/Static members",
+          "name": "static_s1",
+          "value": "\"changed_string333\""
+        },
+        {
+          "in": "Locals/this/Static members",
+          "name": "static_p_i1",
+          "value": "88888"
+        },
+        {
+          "in": "Locals/this/Static members",
+          "name": "static_p_s1",
+          "value": "\"changed_string444\""
+        }
       ]
     },
     {
@@ -155,6 +229,84 @@
         "schofmy.retu<string>(\"abc\")",
         "schofmy.retm()",
         "schofmy.ToString()"
+      ]
+    },
+    {
+      "marker": "BREAK3",
+      "evaluate": [],
+      "set": [
+        {
+          "expression": "ttt.i1",
+          "value": "555"
+        },
+        {
+          "expression": "ttt.s1",
+          "value": "\"changed_string1\""
+        },
+        {
+          "expression": "ttt.p_i1",
+          "value": "666"
+        },
+        {
+          "expression": "ttt.p_s1",
+          "value": "\"changed_string2\""
+        },
+        {
+          "in": "Locals/ttt",
+          "name": "i1",
+          "value": "5555"
+        },
+        {
+          "in": "Locals/ttt",
+          "name": "s1",
+          "value": "\"changed_string11\""
+        },
+        {
+          "in": "Locals/ttt",
+          "name": "p_i1",
+          "value": "6666"
+        },
+        {
+          "in": "Locals/ttt",
+          "name": "p_s1",
+          "value": "\"changed_string22\""
+        },
+        {
+          "in": "Locals/ttt/Static members",
+          "name": "static_i1",
+          "value": "7777"
+        },
+        {
+          "in": "Locals/ttt/Static members",
+          "name": "static_s1",
+          "value": "\"changed_string33\""
+        },
+        {
+          "in": "Locals/ttt/Static members",
+          "name": "static_p_i1",
+          "value": "8888"
+        },
+        {
+          "in": "Locals/ttt/Static members",
+          "name": "static_p_s1",
+          "value": "\"changed_string44\""
+        },
+        {
+          "expression": "TestGeneric<int,string>.static_i1",
+          "value": "777"
+        },
+        {
+          "expression": "TestGeneric<int,string>.static_s1",
+          "value": "\"changed_string3\""
+        },
+        {
+          "expression": "TestGeneric<int,string>.static_p_i1",
+          "value": "888"
+        },
+        {
+          "expression": "TestGeneric<int,string>.static_p_s1",
+          "value": "\"changed_string4\""
+        }
       ]
     }
   ],

@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from .dapclient import DapClient, DapError
+from .dapclient import DapClient, DapError, DapExited
 
 # Guard rails so one pathological node cannot produce an unbounded capture. Collection
 # paging is its own scenario (ROADMAP 6.2); here we just record that we stopped.
@@ -53,6 +53,8 @@ def _variables(client: DapClient, reference: int, depth: int) -> list[dict]:
         return []
     try:
         response = client.request("variables", {"variablesReference": reference})
+    except DapExited:
+        raise
     except DapError as exc:
         return [{"name": "<error>", "value": str(exc)}]
 
@@ -112,6 +114,141 @@ def _expressions_for(scenario: dict, line: int | None) -> list[str]:
         if line is not None and breakpoint.get("line") == line:
             out += breakpoint.get("evaluate", []) or []
             break
+    return out
+
+
+def _sets_for(scenario: dict, line: int | None) -> list[dict]:
+    """The set script to run at this stop, if the breakpoint carries one."""
+    for breakpoint in scenario.get("breakpoints", []):
+        if line is not None and breakpoint.get("line") == line:
+            return list(breakpoint.get("set", []) or [])
+    return []
+
+
+def _resolve_container(client: DapClient, scopes: list[dict], path: str,
+                       cache: dict[str, int]) -> int:
+    """Walk `Scope/child/grandchild` down the variables tree to a variablesReference.
+
+    A set script names its target by where it sits in the tree the debugger showed --
+    `Locals/ttt/Static members` -- rather than by a reference number, because numbers are
+    the adapter's and mean nothing across arms. The references are resolved once per stop
+    and reused across steps, which is how netcoredbg's own tests drive the request.
+    """
+    if path in cache:
+        return cache[path]
+    parts = path.split("/")
+    ref = next((s.get("variablesReference", 0) for s in scopes if s.get("name") == parts[0]),
+               None)
+    if ref is None:
+        raise DapError(f"no scope named {parts[0]!r}")
+    for i, part in enumerate(parts[1:], 1):
+        prefix = "/".join(parts[:i + 1])
+        if prefix in cache:
+            ref = cache[prefix]
+            continue
+        response = client.request("variables", {"variablesReference": ref})
+        children = client.body(response).get("variables", []) or []
+        match = next((c for c in children if c.get("name") == part), None)
+        if match is None:
+            raise DapError(f"no variable named {part!r} under {'/'.join(parts[:i])}")
+        ref = match.get("variablesReference", 0) or 0
+        if ref <= 0:
+            raise DapError(f"{prefix} has no children to set")
+        cache[prefix] = ref
+    cache[path] = ref
+    return ref
+
+
+def _read_back(client: DapClient, frame_id: int, scopes: list[dict], step: dict,
+               cache: dict[str, int]) -> dict:
+    """What the debugger shows for the target after the set -- the half of the answer the
+    response cannot give, since an adapter may say success and change nothing."""
+    try:
+        if "expression" in step:
+            response = client.request(
+                "evaluate",
+                {"expression": step["expression"], "frameId": frame_id, "context": "watch"},
+                required=False,
+            )
+            body = client.body(response)
+            return {"success": response.get("success"), "value": body.get("result"),
+                    "type": body.get("type")}
+        ref = _resolve_container(client, scopes, step.get("in", "Locals"), cache)
+        children = client.body(
+            client.request("variables", {"variablesReference": ref})).get("variables", []) or []
+        match = next((c for c in children if c.get("name") == step.get("name")), None)
+        if match is None:
+            # netcoredbg accepts a set of a static member through the instance's own
+            # reference and lists the static under a synthetic 'Static members' child, so
+            # that is where the read-back has to look for it.
+            statics = next((c for c in children if c.get("name") == "Static members"), None)
+            if statics and (statics.get("variablesReference") or 0) > 0:
+                nested = client.body(client.request(
+                    "variables", {"variablesReference": statics["variablesReference"]}
+                )).get("variables", []) or []
+                match = next((c for c in nested if c.get("name") == step.get("name")), None)
+        if match is None:
+            return {"success": False, "message": f"{step.get('name')!r} not listed after the set"}
+        return {"success": True, "value": match.get("value"), "type": match.get("type")}
+    except DapExited:
+        raise
+    except DapError as exc:
+        return {"success": False, "message": str(exc)}
+
+
+def _run_sets(client: DapClient, frame_id: int, scopes: list[dict], steps: list[dict],
+              out: dict) -> dict:
+    """Issue a set script at a stop and record each step's response and read-back.
+
+    Two request shapes, one record: `{"in": "Locals/obj", "name": "field", "value": "5"}`
+    is a `setVariable` against the container's reference; `{"expression": "obj.field",
+    "value": "5"}` is a `setExpression`. Steps run in order and are stateful -- a later
+    step sees what an earlier one did -- so the script is the unit, and the record is
+    keyed the way `evaluate` is, on what was asked, so a divergence names the assignment.
+    netcoredbg's own suite asserts the response succeeded and then reads the variable
+    back; both halves are captured, because they can disagree.
+    """
+    cache: dict[str, int] = {}
+    for step in steps:
+        value = step.get("value")
+        if "expression" in step:
+            key = f"{step['expression']} = {value}"
+        else:
+            key = f"{step.get('in', 'Locals')}:{step.get('name')} = {value}"
+        base, n = key, 2
+        while key in out:  # the same assignment twice is two answers, not one
+            key, n = f"{base} #{n}", n + 1
+        try:
+            if "expression" in step:
+                response = client.request(
+                    "setExpression",
+                    {"expression": step["expression"], "value": value, "frameId": frame_id},
+                    required=False,
+                )
+            else:
+                ref = _resolve_container(client, scopes, step.get("in", "Locals"), cache)
+                response = client.request(
+                    "setVariable",
+                    {"variablesReference": ref, "name": step.get("name"), "value": value},
+                    required=False,
+                )
+        except DapExited as exc:
+            # The request killed the adapter. That is the finding, so the step is named
+            # in the record and the script stops: every later step would only record the
+            # same absence. `out` is the caller's dict so what was recorded survives.
+            out[key] = {"success": False, "message": str(exc), "adapter_exited": True}
+            raise
+        except DapError as exc:
+            out[key] = {"success": False, "message": str(exc)}
+            continue
+        body = client.body(response)
+        out[key] = {
+            "success": response.get("success"),
+            "value": body.get("value"),
+            "type": body.get("type"),
+            "message": response.get("message"),
+            "readback": _read_back(client, frame_id, scopes, step, cache),
+        }
     return out
 
 
@@ -280,6 +417,8 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
 
             capture.data["stops"].append(record)
             captured += 1
+            if record.get("adapter_exited"):
+                raise DapExited(record["adapter_exited"])
 
             here = _landing_line(record)
             steps = _steps_for(scenario, here, record.get("reason"))
@@ -358,14 +497,22 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
         scopes = []
         record["scopes"] = [{"name": "<error>", "variables": str(exc)}]
 
-    for scope in scopes:
-        record["scopes"].append(
-            {
-                "name": scope.get("name"),
-                "expensive": scope.get("expensive"),
-                "variables": _variables(client, scope.get("variablesReference", 0), depth),
-            }
-        )
+    # From here on the adapter can die under a request. When it does, the record keeps
+    # everything captured up to that point plus the name of the request, and returns
+    # normally; the stop loop turns `adapter_exited` into the run's one error. Raising
+    # straight through would lose the partial record, and with it the step that did it.
+    try:
+        for scope in scopes:
+            record["scopes"].append(
+                {
+                    "name": scope.get("name"),
+                    "expensive": scope.get("expensive"),
+                    "variables": _variables(client, scope.get("variablesReference", 0), depth),
+                }
+            )
+    except DapExited as exc:
+        record["adapter_exited"] = str(exc)
+        return record
 
     for expression in _expressions_for(scenario, frames[0].get("line")):
         try:
@@ -381,7 +528,23 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
                 "type": evaluated.get("type"),
                 "message": response.get("message"),
             }
+        except DapExited as exc:
+            record["evaluate"][expression] = {"success": False, "message": str(exc),
+                                              "adapter_exited": True}
+            record["adapter_exited"] = str(exc)
+            return record
         except DapError as exc:
             record["evaluate"][expression] = {"success": False, "message": str(exc)}
+
+    # Sets run last, so the tree and the expressions above record the state *before* any
+    # assignment; the read-back inside each step records the state after it. The field is
+    # only present where a script is declared, so a capture without one is unchanged.
+    sets = _sets_for(scenario, frames[0].get("line"))
+    if sets:
+        record["set"] = {}
+        try:
+            _run_sets(client, frame_id, scopes, sets, record["set"])
+        except DapExited as exc:
+            record["adapter_exited"] = str(exc)
 
     return record

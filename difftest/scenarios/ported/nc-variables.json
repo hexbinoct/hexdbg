@@ -1,0 +1,2298 @@
+{
+  "name": "nc-variables",
+  "ported_from": "netcoredbg test-suite/VSCodeTestVariables (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestVariables",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "BREAK1",
+      "evaluate": [
+        "varClass.ToString()",
+        "litClass.ToString()",
+        "varClass2.ToString()",
+        "varStruct3.ToString()",
+        "array1[0]",
+        "array1[1]",
+        "array1[2]",
+        "array1[3]",
+        "array1[4]",
+        "TestSetVarStruct.static_field_i",
+        "TestSetVarStruct.static_prop_i",
+        "TestSetVarStruct.static_prop_i_noset",
+        "setVarStruct.field_i",
+        "setVarStruct.prop_i",
+        "setVarStruct.prop_i_noset",
+        "TestSetExprStruct.static_field_i",
+        "TestSetExprStruct.static_prop_i",
+        "TestSetExprStruct.static_prop_i_noset",
+        "setExprStruct.field_i",
+        "setExprStruct.prop_i",
+        "setExprStruct.prop_i_noset"
+      ],
+      "set": [
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varChar",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "310"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "310u"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "310L"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "310ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "310.1f"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "310.1d"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "310.1m"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litChar",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varByte",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "301"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "103"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "-103"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "103u"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "-103L"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "103ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "103f"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "103d"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "103m"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litByte",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varSByte",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "-301"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "-105"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "103u"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "-103L"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "103ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "-103f"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "-103d"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "-103m"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litSByte",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varShort",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "-30000005"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "-205"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "205u"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "-205L"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "205ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "205f"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "205d"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "205m"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litShort",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varUShort",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "30000005"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "205"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "-205"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "205u"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "205L"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "205ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "205f"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "205d"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "205m"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litUShort",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varInt",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "-2147483649"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "-305"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "305u"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "-305L"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "305ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "-305f"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "-305d"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "-305m"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litInt",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varUInt",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "4294967297"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "306"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "-306"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "306u"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "306L"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "306ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "306f"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "306d"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "306m"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litUInt",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varLong",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "-307"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "307u"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "-307L"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "307ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "-307f"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "-307d"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "-307m"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litLong",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varULong",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "308"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "-308"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "308u"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "308L"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "308ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "308f"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "308d"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "308m"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litULong",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varFloat",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "309"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "309u"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "309L"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "309ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "309.9f"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "309.9d"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "309.9m"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litFloat",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varDouble",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "310"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "310u"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "310L"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "310ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "310.1f"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "310.1d"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "310.1m"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litDouble",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varDecimal",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "311"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "311u"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "311L"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "311ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "311.11f"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "311.11d"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "311.11m"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litDecimal",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varBool",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "310"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "310u"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "310L"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "310ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "310.1f"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "310.1d"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "310.1m"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litBool",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varString",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "310"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "310u"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "310L"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "310ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "310.1f"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "310.1d"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "310.1m"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litString",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "varClass.GetDecimal()"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varClass",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "5"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "310u"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "310L"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "310ul"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "310.1f"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "310.1d"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "310.1m"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "litClass",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varClass2",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "varStruct3",
+          "value": "11m"
+        },
+        {
+          "in": "Locals/array1",
+          "name": "[1]",
+          "value": "11"
+        },
+        {
+          "in": "Locals/array1",
+          "name": "[3]",
+          "value": "33"
+        },
+        {
+          "in": "Locals/setVarStruct",
+          "name": "static_field_i",
+          "value": "3001"
+        },
+        {
+          "in": "Locals/setVarStruct",
+          "name": "static_prop_i",
+          "value": "3002"
+        },
+        {
+          "in": "Locals/setVarStruct",
+          "name": "static_prop_i_noset",
+          "value": "3003"
+        },
+        {
+          "in": "Locals/setVarStruct",
+          "name": "field_i",
+          "value": "4001"
+        },
+        {
+          "in": "Locals/setVarStruct",
+          "name": "prop_i",
+          "value": "4002"
+        },
+        {
+          "in": "Locals/setVarStruct",
+          "name": "prop_i_noset",
+          "value": "4003"
+        },
+        {
+          "expression": "TestSetExprStruct.static_field_i",
+          "value": "3001"
+        },
+        {
+          "expression": "TestSetExprStruct.static_prop_i",
+          "value": "3002"
+        },
+        {
+          "expression": "TestSetExprStruct.static_prop_i_noset",
+          "value": "3003"
+        },
+        {
+          "expression": "setExprStruct.field_i",
+          "value": "4001"
+        },
+        {
+          "expression": "setExprStruct.prop_i",
+          "value": "4002"
+        },
+        {
+          "expression": "setExprStruct.prop_i_noset",
+          "value": "4003"
+        },
+        {
+          "expression": "1+1",
+          "value": "2"
+        },
+        {
+          "expression": "1",
+          "value": "1"
+        },
+        {
+          "expression": "1.ToString()",
+          "value": "\"1\""
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testChar"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testSByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testByte"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testUShort"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testUInt"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testLong"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testULong"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testFloat"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testDouble"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testDecimal"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testBool"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testString"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "testClass"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "'A'"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "310"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "310u"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "310L"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "310ul"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "310.1f"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "310.1d"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "310.1m"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "true"
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "\"string\""
+        },
+        {
+          "in": "Locals",
+          "name": "varNullableDouble",
+          "value": "null"
+        },
+        {
+          "expression": "varNullableDouble",
+          "value": "3001"
+        },
+        {
+          "expression": "varNullableDouble",
+          "value": "null"
+        },
+        {
+          "expression": "varNullableDouble",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "marker": "BREAK2",
+      "evaluate": [
+        "nullable_guid",
+        "nullable_guid2",
+        "nullable_guid3",
+        "nullable_dt1",
+        "nullable_dt2",
+        "nullable_ts1",
+        "nullable_ts2",
+        "nullable_i1",
+        "nullable_i2",
+        "nullable_b1",
+        "nullable_b2",
+        "nullable_dec1",
+        "nullable_dec2"
+      ]
+    },
+    {
+      "marker": "BREAK3",
+      "evaluate": [
+        "varChar",
+        "litChar",
+        "varSByte",
+        "litSByte",
+        "varByte",
+        "litByte",
+        "varShort",
+        "litShort",
+        "varUShort",
+        "litUShort",
+        "varInt",
+        "litInt",
+        "varUInt",
+        "litUInt",
+        "varLong",
+        "litLong",
+        "varULong",
+        "litULong",
+        "varFloat",
+        "litFloat",
+        "varDouble",
+        "litDouble",
+        "varDecimal",
+        "litDecimal",
+        "varBool",
+        "litBool",
+        "varString",
+        "litString",
+        "varClass.ToString()",
+        "litClass.ToString()",
+        "varClass2.ToString()",
+        "varStruct3.ToString()",
+        "array1[0]",
+        "array1[1]",
+        "array1[2]",
+        "array1[3]",
+        "array1[4]",
+        "TestSetVarStruct.static_field_i",
+        "TestSetVarStruct.static_prop_i",
+        "setVarStruct.field_i",
+        "setVarStruct.prop_i",
+        "TestSetExprStruct.static_field_i",
+        "TestSetExprStruct.static_prop_i",
+        "setExprStruct.field_i",
+        "setExprStruct.prop_i"
+      ]
+    },
+    {
+      "marker": "bp_func1",
+      "evaluate": [],
+      "set": [
+        {
+          "in": "Locals",
+          "name": "test_arg_i",
+          "value": "20"
+        },
+        {
+          "in": "Locals",
+          "name": "test_arg_f",
+          "value": "50"
+        },
+        {
+          "in": "Locals",
+          "name": "test_arg_string",
+          "value": "\"edited_string\""
+        }
+      ]
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

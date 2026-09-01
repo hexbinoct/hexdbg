@@ -199,7 +199,7 @@ namespace VSCodeTestEvalArraysIndexers
             twoDimInt[4,4] = 444;
             indexAsString[3,3] = 333;
             indexAsString[0,0] = 100;
-            simpleInt[6] = 66;                                       // BREAK: BREAK1
+            simpleInt[6] = 66;  // BREAK: BREAK1
 
             // last checkpoint must provide "finish" as id or empty string ("") as next checkpoint id
             

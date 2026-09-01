@@ -4,7 +4,51 @@
   "source": "Program.cs",
   "breakpoints": [
     {
-      "marker": "probe"
+      "marker": "probe",
+      "set": [
+        {
+          "name": "total",
+          "value": "42"
+        },
+        {
+          "name": "text",
+          "value": "\"changed\""
+        },
+        {
+          "name": "flag",
+          "value": "true"
+        },
+        {
+          "name": "ratio",
+          "value": "2.5"
+        },
+        {
+          "in": "Locals/numbers",
+          "name": "[2]",
+          "value": "99"
+        },
+        {
+          "in": "Locals/chain",
+          "name": "Name",
+          "value": "\"renamed\""
+        },
+        {
+          "name": "total",
+          "value": "\"not an int\""
+        },
+        {
+          "name": "missing",
+          "value": "1"
+        },
+        {
+          "expression": "chain.Next.Name",
+          "value": "\"deep\""
+        },
+        {
+          "expression": "numbers[0]",
+          "value": "-1"
+        }
+      ]
     }
   ],
   "variables_depth": 3,

@@ -115,14 +115,15 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
         print(f"      {right_name}: {item['right']}")
         if not args.accept:
             continue
-        if args.accept_only and not diffing.path_matches(item["path"], args.accept_only):
+        if args.accept_only and not any(diffing.path_matches(item["path"], glob)
+                                        for glob in args.accept_only):
             continue
         accepted += 1
         if not args.as_rule:
             store.record(item["key"], item, pair, args.verdict, args.accept)
 
     if args.accept and args.as_rule and accepted:
-        store.add_rule(args.accept_only, pair, args.verdict, args.accept)
+        store.add_rule(args.accept_only[0], pair, args.verdict, args.accept)
 
     if result["untriaged"]:
         remaining = len(result["untriaged"]) - accepted
@@ -319,8 +320,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="write each full normalised capture to DIR as json")
     parser.add_argument("--accept", metavar="NOTE",
                         help="record untriaged divergences with this note (see --accept-only)")
-    parser.add_argument("--accept-only", metavar="GLOB",
-                        help="with --accept, record only divergences whose path matches GLOB. "
+    parser.add_argument("--accept-only", metavar="GLOB", action="append",
+                        help="with --accept, record only divergences whose path matches GLOB; "
+                             "may be repeated, for one cause that shows in several shapes. "
                              "Triage is per-class work: one cause, one note, one verdict. "
                              "Accepting a whole run under a single note is how a real "
                              "divergence gets buried under a plausible sentence.")
@@ -341,6 +343,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--adjudications", default=None, help="override adjudications file")
     args = parser.parse_args(argv)
 
+    # Windows consoles default to a code page that cannot print a value from the corpus
+    # (the ported Variables test sets a Korean string); a run must not die on its own
+    # report.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+    if args.as_rule and args.accept_only and len(args.accept_only) != 1:
+        parser.error("--as-rule takes exactly one --accept-only pattern: a rule is one pattern")
     if args.as_rule and not args.accept_only:
         parser.error("--as-rule needs --accept-only: a rule without a pattern would match "
                      "every path in the scenario and blind the harness permanently")

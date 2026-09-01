@@ -208,15 +208,38 @@ def _dedupe(found: list[str]) -> list[str]:
     return unique
 
 
-def harvest_expressions(text: str) -> list[str]:
-    """Every expression the test asks the debugger to evaluate, in source order."""
+HELPER_SIG = re.compile(
+    r"public\s+void\s+(GetAndCheckValue|CheckErrorAtRequest|GetAndCheckIntValue)\s*\(([^)]*)\)")
+
+
+def expression_positions(text: str) -> dict[tuple[str, int], int]:
+    """(helper, arity) -> which argument is the expression, read from the test's own
+    `Context` class. The suite does not agree with itself: VSCodeTestVariables declares
+    `GetAndCheckValue(trace, frameId, Expression, ExpectedResult)` where every other test
+    puts the expression last, and VSCodeTestEvaluate overloads it with two expected
+    results. Trusting the table alone harvested 0 of that test's 93 expressions."""
+    positions: dict[tuple[str, int], int] = {}
+    for match in HELPER_SIG.finditer(text):
+        params = [p.strip().split()[-1] for p in match.group(2).split(",") if p.strip()]
+        if "Expression" in params:
+            positions[(match.group(1), len(params))] = params.index("Expression")
+    return positions
+
+
+def harvest_expressions(text: str, positions: dict | None = None) -> list[str]:
+    """Every expression the test asks the debugger to evaluate, in source order.
+
+    `positions` comes from `expression_positions` over the whole file; a checkpoint
+    block passed on its own does not contain the helper definitions."""
+    if positions is None:
+        positions = expression_positions(text)
     found: list[str] = []
     for match in CALL.finditer(text):
         kind = match.group(1)
         open_paren = match.end() - 1
         close = find_matching(text, open_paren, "(", ")")
         args = split_args(text[open_paren + 1:close - 1])
-        index = EXPRESSION_ARG[kind]
+        index = positions.get((kind, len(args)), EXPRESSION_ARG[kind])
         if len(args) <= index:
             continue
         expression = unquote(args[index])
@@ -239,6 +262,7 @@ def harvest_by_breakpoint(text: str) -> dict[str, list[str]]:
     the current context" — green, and meaningless.
     """
     grouped: dict[str, list[str]] = {}
+    positions = expression_positions(text)
     at = 0
     while True:
         at = text.find("Label.Checkpoint", at)
@@ -252,8 +276,78 @@ def harvest_by_breakpoint(text: str) -> dict[str, list[str]]:
         hit = HIT.search(block)
         if not hit:
             continue
-        grouped.setdefault(hit.group(1), []).extend(harvest_expressions(block))
+        grouped.setdefault(hit.group(1), []).extend(harvest_expressions(block, positions))
     return {name: _dedupe(exprs) for name, exprs in grouped.items() if exprs}
+
+
+# A set is issued against a variablesReference the test fetched a few lines earlier, so
+# the reference *variable* has to be followed back to what it names: `int r =
+# Context.GetVariablesReference(trace, frameId, "Locals")` and `int c =
+# Context.GetChildVariablesReference(trace, r, "ttt")` make `c` mean `Locals/ttt`. The
+# port carries that path, not the number, because the number is one adapter's for one run.
+REF_OR_SET = re.compile(
+    r"(?:int\s+(\w+)\s*=\s*)?Context\.(GetVariablesReference|GetChildVariablesReference|"
+    r"SetVariable|ErrorSetVariable|SetExpression|ErrorSetExpression)\s*\(")
+
+
+def harvest_sets(block: str) -> list[dict]:
+    """Every setVariable / setExpression the block issues, in order, as a set script.
+
+    Order is the script: `SetVariable(varChar, testChar)` followed by
+    `ErrorSetVariable(varChar, testSByte)` is a different test from the reverse. The
+    expectation -- that a set succeeds or is refused -- is deliberately not carried, for
+    the same reason expected values are not: it is netcoredbg's answer, and the harness
+    diffs answers rather than asserting them.
+    """
+    refs: dict[str, str] = {}
+    steps: list[dict] = []
+    for match in REF_OR_SET.finditer(block):
+        target, kind = match.group(1), match.group(2)
+        open_paren = match.end() - 1
+        close = find_matching(block, open_paren, "(", ")")
+        args = split_args(block[open_paren + 1:close - 1])
+        if kind == "GetVariablesReference":            # (trace, frameId, SCOPE)
+            scope = unquote(args[2]) if len(args) > 2 else None
+            if target and scope:
+                refs[target] = scope
+        elif kind == "GetChildVariablesReference":     # (trace, REF, CHILD)
+            parent = refs.get(args[1].strip()) if len(args) > 2 else None
+            child = unquote(args[2]) if len(args) > 2 else None
+            if target and parent and child:
+                refs[target] = f"{parent}/{child}"
+        elif kind in ("SetVariable", "ErrorSetVariable"):
+            at = 2 if kind == "SetVariable" else 1      # SetVariable has a frameId first
+            if len(args) < at + 3:
+                continue
+            container = refs.get(args[at].strip())
+            name, value = unquote(args[at + 1]), unquote(args[at + 2])
+            if container and name is not None and value is not None:
+                steps.append({"in": container, "name": name, "value": value})
+        else:                                           # (trace, frameId, EXPR, VALUE)
+            if len(args) < 4:
+                continue
+            expression, value = unquote(args[2]), unquote(args[3])
+            if expression and value is not None:
+                steps.append({"expression": expression, "value": value})
+    return steps
+
+
+def harvest_sets_by_breakpoint(text: str) -> dict[str, list[dict]]:
+    """Set scripts grouped by the breakpoint whose checkpoint issues them."""
+    grouped: dict[str, list[dict]] = {}
+    at = 0
+    while True:
+        at = text.find("Label.Checkpoint", at)
+        if at < 0:
+            break
+        open_paren = text.index("(", at)
+        close = find_matching(text, open_paren, "(", ")")
+        block = text[open_paren:close]
+        at = close
+        hit = HIT.search(block)
+        if hit:
+            grouped.setdefault(hit.group(1), []).extend(harvest_sets(block))
+    return {name: steps for name, steps in grouped.items() if steps}
 
 
 CHECKPOINT = re.compile(r'Label\.Checkpoint\s*\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,')
@@ -481,7 +575,11 @@ def port(test_name: str, force: bool) -> dict | None:
     ]
 
     step_script = harvest_step_script(text)
-    if step_script:
+    if step_script and any(step != "continue" for step in step_script):
+        # A chain that only ever continues is a breakpoint-driven test walking from one
+        # stop to the next, not a step script; VSCodeTestVariables and VSCodeTestGeneric
+        # are exactly that, and porting them as an entry-driven chain of continues would
+        # drop every expression and set they assert.
         # A stepping test is driven from the entry point, not from a breakpoint: the whole
         # test is one chain that starts where the runtime stops and walks from there. Its
         # breakpoints are still declared, because they are part of what is under test --
@@ -520,18 +618,24 @@ def port(test_name: str, force: bool) -> dict | None:
     # declares markers it never stops on (a checkpoint may just continue), and a scenario
     # that waits for a stop which never comes hangs the whole run.
     by_breakpoint = harvest_by_breakpoint(text)
-    driven = [name for name in markers if name in by_breakpoint]
+    sets_by_breakpoint = harvest_sets_by_breakpoint(text)
+    driven = [name for name in markers if name in by_breakpoint or name in sets_by_breakpoint]
     if not driven:
         driven = markers[:1]
         by_breakpoint = {driven[0]: expressions}
 
+    breakpoints = []
+    for name in driven:
+        entry = {"marker": name, "evaluate": by_breakpoint.get(name, [])}
+        if sets_by_breakpoint.get(name):
+            entry["set"] = sets_by_breakpoint[name]
+        breakpoints.append(entry)
     scenario = {
         "name": scenario_name,
         "ported_from": f"netcoredbg test-suite/{test_name} (MIT, Samsung Electronics)",
         "project": f"../../corpus/ported/{test_name}",
         "source": "Program.cs",
-        "breakpoints": [{"marker": name, "evaluate": by_breakpoint.get(name, [])}
-                        for name in driven],
+        "breakpoints": breakpoints,
         "variables_depth": 2,
         "arms": arms,
     }
@@ -539,8 +643,9 @@ def port(test_name: str, force: bool) -> dict | None:
     scenario_path.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
 
     used = sum(len(by_breakpoint.get(name, [])) for name in driven)
-    print(f"  {test_name}: {used} expressions over {len(driven)} of {len(markers)} "
-          f"marker(s) -> {scenario_path.relative_to(HERE)}")
+    sets = sum(len(sets_by_breakpoint.get(name, [])) for name in driven)
+    print(f"  {test_name}: {used} expressions and {sets} sets over {len(driven)} of "
+          f"{len(markers)} marker(s) -> {scenario_path.relative_to(HERE)}")
     idle = [name for name in markers if name not in driven]
     if idle:
         print(f"       NOTE {len(idle)} marker(s) asserted nothing evaluable and are not "
@@ -570,10 +675,11 @@ def main() -> int:
                          f"https://github.com/Samsung/netcoredbg.git {SUITE.parent}/netcoredbg")
 
     if args.list:
-        print(f"{'test':40} {'exprs':>6} {'breaks':>7}")
+        print(f"{'test':40} {'exprs':>6} {'sets':>5} {'breaks':>7}")
         for name in candidates():
             text = (SUITE / name / "Program.cs").read_text(encoding="utf-8")
-            print(f"{name:40} {len(harvest_expressions(text)):6} "
+            sets = sum(len(s) for s in harvest_sets_by_breakpoint(text).values())
+            print(f"{name:40} {len(harvest_expressions(text)):6} {sets:5} "
                   f"{len(BREAKPOINT.findall(text)):7}")
         return 0
 

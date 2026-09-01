@@ -24,6 +24,12 @@ class DapTimeout(DapError):
     pass
 
 
+class DapExited(DapError):
+    """The adapter process is gone. Distinct from a failed request because nothing after
+    it can be asked: a loop that treats it as one more failure records the same absence
+    hundreds of times, and hides which request it was that killed the adapter."""
+
+
 class DapClient:
     """Speaks DAP over a child process's stdin/stdout."""
 
@@ -110,8 +116,13 @@ class DapClient:
         body = json.dumps(msg).encode("utf-8")
         header = f"Content-Length: {len(body)}\r\n\r\n".encode("ascii")
         self._log.append(("send", msg))
-        self._proc.stdin.write(header + body)
-        self._proc.stdin.flush()
+        if self._closed or self._proc.poll() is not None:
+            raise DapExited(f"adapter exited before {msg.get('command')} could be sent")
+        try:
+            self._proc.stdin.write(header + body)
+            self._proc.stdin.flush()
+        except OSError as exc:
+            raise DapExited(f"adapter exited as {msg.get('command')} was sent: {exc}") from None
 
     # ------------------------------------------------------------------ api
 
@@ -141,7 +152,7 @@ class DapClient:
         except queue.Empty:
             raise DapTimeout(f"no response to {command} within {timeout}s") from None
         if response is None:
-            raise DapError(f"adapter exited before responding to {command}")
+            raise DapExited(f"adapter exited before responding to {command}")
         return response
 
     def wait_event(self, name: str | tuple[str, ...], timeout: float = 30.0) -> dict:
@@ -165,7 +176,7 @@ class DapClient:
             except queue.Empty:
                 raise DapTimeout(f"event {name!r} did not arrive within {timeout}s") from None
             if event is None:
-                raise DapError(f"adapter exited before event {name!r}")
+                raise DapExited(f"adapter exited before event {name!r}")
             with self._seen_lock:
                 if event in self._seen:
                     self._seen.remove(event)
