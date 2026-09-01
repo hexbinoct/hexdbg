@@ -9,23 +9,29 @@ fetch steps under "Resuming on Windows" reproduces it.**
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
 Every validity condition in ROADMAP §10.6 is met, including the Linux smoke test.
 
-**Phase 1 has started and its first milestone is delivered (2026-09-01, Windows).**
-`hexdbg/` is a Rust workspace — `icordebug` (generated bindings, dbgshim, the callback
-object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary — and
-**hexdbg is the third arm in difftest**: `basics.json` and `stepping.json` run it next to
-both oracles and are **green**, 101 divergences against netcoredbg all adjudicated (35
-`expected`, 66 `gap`: 52 on hexdbg, honestly — properties, statics, collection views,
-`set`, async-frame locals — and 14 on netcoredbg, where the third arm is *right*: array
-`.Length`, and `stepIn` entering a property getter). The design is `hexdbg/DESIGN.md`;
-the engine's own golden-value test (`hexdbg/crates/engine/tests/basics.rs`) launches
+**Phase 1 has started; milestone 1 is delivered and milestone 2 is under way (2026-09-01,
+Windows).** `hexdbg/` is a Rust workspace — `icordebug` (generated bindings, dbgshim, the
+callback object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary —
+and **hexdbg is the third arm in difftest: all seven hand-written scenarios run it next
+to both oracles and are green.** 254 divergences against netcoredbg, all adjudicated:
+92 `expected`, 162 `gap` — most on hexdbg, honestly (properties, indexers and method
+calls need func-eval, Phase 3; collection views, `Static members` and `$exception` are
+Phase 2; `set` is milestone 3), and **on netcoredbg where the third arm is right**: array
+`.Length` (a non-empty and an empty array), `Nullable<T>.HasValue`, `stepIn` entering a
+property getter, already-unwound frames reported as live, and `error: 0xADDR` for
+`span[3]`. Tuple element names are a gap on *both*. The design is `hexdbg/DESIGN.md`; the
+engine's own golden-value test (`hexdbg/crates/engine/tests/basics.rs`) launches
 `corpus/Basics` and asserts what the source says. Everything the spike promised holds:
 launch through dbgshim's startup callback, `stopAtEntry`, breakpoints bound from the PDB
-before the module loads, one controller thread as the sole caller of `Continue`, and a
-`Stopped` state that owns every stop-scoped handle and drops it on resume.
+before the module loads (a line inside a multi-line statement binds to the statement),
+one controller thread as the sole caller of `Continue`, a `Stopped` state that owns every
+stop-scoped handle and drops it on resume, async-frame locals from the state machine's
+hoisted fields (scoped by the PDB's `StateMachineHoistedLocalScopes`), and generic
+frames named by their instantiation.
 
 ```
-cd hexdbg && cargo build --release && cargo test        # 16 tests; needs dotnet + dbgshim
-cd ../difftest && python -m difftest.run scenarios/basics.json scenarios/stepping.json
+cd hexdbg && cargo build --release && cargo test        # 17 tests; needs dotnet + dbgshim
+cd ../difftest && python -m difftest.run scenarios/*.json   # 7 scenarios, 4 arms each
 ```
 
 **Phase 0: §6.1, §6.2, §6.3, §6.4 and §6.5 are done.** `difftest/` drives **two** debuggers
@@ -173,22 +179,21 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
 
 0. **Phase 1, milestone 2 — the engine, scenario by scenario.** In this order, each one
    green before the next:
-   * **Async-frame locals** (`stepping.json` records the gap): a `MoveNext` frame's
-     locals are the state machine's hoisted fields (`<total>5__1` → `total`), scoped by the
-     PDB's `StateMachineHoistedLocalScopes` custom debug info (kind
-     `6DA9A61E-F8C7-4874-BE62-68BC5630DF71`; one `(start, length)` per hoisted field, in
-     field order). `ppdb` does not read `CustomDebugInformation` yet; ~40 lines there,
-     ~40 in `frames::locals`. `asynciter.json` needs it too.
-   * **Generic method frames by instantiation** (`Start<TStateMachine>` should be
-     `Start<Stepping.Program.<Main>d__0>`): `ICorDebugILFrame2::EnumerateTypeParameters`
-     gives the frame's class-then-method type arguments; render `MVAR n` from those.
-     Recorded inside the frame-name rule for the netcoredbg/hexdbg pair, so it will not
-     re-open by itself — remove that sentence from the rule's note when it is done.
-   * `generics.json`, `shapes.json`, `collections.json`, `graphs.json`, `asynciter.json`
-     as arms. Expect: `Nullable<T>`, tuples, records (`EqualityContract` is a property),
-     2-D arrays, `Span<T>` (a ref struct: fields are a `ByReference`), an exception in
-     flight (`$exception` is not surfaced yet), internal frames (omitted on purpose,
-     `DESIGN.md` §7 — decide per scenario whether to show `[Native to Managed Transition]`).
+   * ~~Async-frame locals~~ **done 2026-09-01**: `ppdb` reads `StateMachineHoistedLocalScopes`,
+     `frames::locals` presents `<name>5__N` fields as `name`, hoisted parameters by name,
+     `<>4__this` as `this`. `stepping.json`'s locals match netcoredbg's exactly.
+   * ~~Generic method frames by instantiation~~ **done**: `ICorDebugILFrame2::
+     EnumerateTypeParameters`, class-then-method arguments.
+   * ~~`generics.json`, `shapes.json`, `collections.json`, `graphs.json`, `asynciter.json`
+     as arms~~ **done, all green.** What they cost on our side, fixed the same day: a
+     breakpoint inside a multi-line statement bound to the *next* statement (`resolve_line`
+     now prefers a covering sequence point), a jagged array rendered `{int[][2]}`, an
+     empty array carried `indexedVariables: 0`, auto-property storage showed as
+     `<Amount>k__BackingField` (now the property's name, and `member` reads an
+     auto-property through its backing field), `grid[1, 2]` and `Nullable.HasValue/Value`
+     refused. Still open from them, all recorded as `gap` on hexdbg: `$exception`
+     (Phase 2), tuple element names (`TupleElementNames` custom debug info; netcoredbg
+     fails them too), Span<T> indexing, and everything that needs func-eval.
    * **`set`** (`setVariable` / `setExpression`, milestone 3): `ICorDebugGenericValue::
      SetValue` for primitives, `ICorDebugReferenceValue::SetValue` for references (a
      string needs `ICorDebugEval::NewString`, which is a func-eval — Phase 3, so strings
@@ -325,7 +330,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestone 1 delivered.** `hexdbg/` builds and is the third arm: `basics.json` and `stepping.json` green with it. Design in `hexdbg/DESIGN.md`. Next: async-frame locals, the remaining hand-written scenarios, `set` — "Do these next" item 0. |
+| Phase 1 | **Started 2026-09-01; milestone 1 delivered, milestone 2 under way.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios green with it, 254 divergences adjudicated. Design in `hexdbg/DESIGN.md`. Next: `set`, the ported scenarios, attach — "Do these next" item 0. |
 | Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured

@@ -199,3 +199,23 @@ fn an_async_method_hoists_its_locals_and_the_pdb_names_its_kickoff() {
     assert!(!pdb.has_user_code(kickoff), "the kickoff body is generated");
     assert!(!pdb.has_user_code(pdb.entry_point_token()), "the <Main> stub has none");
 }
+
+#[test]
+fn a_line_inside_a_multi_line_statement_binds_to_that_statement() {
+    // Collections' marker is on the third line of a three-line Console.WriteLine. A request
+    // for that line must bind to the statement covering it (its first line), not to the
+    // next statement that starts after it; difftest caught hexdbg doing the latter.
+    let dll = built("Collections", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Collections/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let (_, marker) = markers(&program).into_iter().find(|(n, _)| n == "collections").unwrap();
+    let text = std::fs::read_to_string(&program).unwrap();
+    let first = (1..marker).rev().find(|&l| text.lines().nth(l as usize - 1).unwrap().contains("Console.WriteLine")).unwrap();
+    assert!(first < marker, "the statement starts above the marker");
+    let hits = pdb.resolve_line(doc, marker);
+    assert!(!hits.is_empty());
+    assert!(hits.iter().all(|h| h.line == first), "bound to {:?}, expected line {first}", hits.iter().map(|h| h.line).collect::<Vec<_>>());
+    let back = pdb.location(hits[0].method_token, hits[0].il_offset).unwrap();
+    assert!(back.start_line == first && back.end_line >= marker);
+}

@@ -1,5 +1,37 @@
 {
   "entries": {
+    "015db95a009ad5b7": {
+      "left": "\"error: The name 'before' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.before.message",
+      "right": "\"The name 'before' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "0a8f088144dc0821": {
+      "left": "\"error: The name 'before' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.before.message",
+      "right": "\"The name 'before' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "0c71867c2d851614": {
+      "left": "\"error: The name 'collected.Count' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.collected.Count.message",
+      "right": "\"The name 'collected' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "0e191558563e6cb9": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -24,12 +56,44 @@
       "right": "\"error: The name 'after' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "154324c74f14646f": {
+      "left": "5 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.Thread.StartCallback() as the bottom frame (sharpdbg does too); netcoredbg stops at WorkerThreadStart. The composition of the bottom of a pool thread, not a different stop.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].frames",
+      "right": "6 items",
+      "verdict": "expected"
+    },
+    "156089ca76b7e07a": {
+      "left": "\"error: The name 'after' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.after.message",
+      "right": "\"The name 'after' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "1a13f4c431d4ddbd": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.collected.Count.result",
       "right": "\"error: The name 'collected' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "1e6d561c74b8820c": {
+      "left": "4",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[2:collected].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "215a7d964d0bb154": {
+      "left": "<absent>",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.collected.Count.message",
+      "right": "\"'System.Collections.Generic.List<int>' does not contain a field named 'Count' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
     "28365c1b0b07b902": {
@@ -64,6 +128,22 @@
       "right": "\"error: The name 'after' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "42579886df4da8d7": {
+      "left": "'3'",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.collected.Count.result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "455593ebd1766898": {
+      "left": "'int'",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.collected.Count.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "47cd0094b3343a7e": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -79,6 +159,14 @@
       "path": ".stops[3].evaluate.label.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
     },
     "4b7d49c2f6ef2fd1": {
       "left": "False",
@@ -144,6 +232,22 @@
       "right": "True",
       "verdict": "gap"
     },
+    "64eddc664b66926d": {
+      "left": "\"error: The name 'before' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.before.message",
+      "right": "\"The name 'before' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "6796ec774bbda047": {
+      "left": "\"error: The name 'after' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.after.message",
+      "right": "\"The name 'after' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "6c03e212ddd00cea": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -192,6 +296,22 @@
       "right": "4 members; only here: Raw View, [0], [1], [2]",
       "verdict": "gap"
     },
+    "7fab9e71e7241812": {
+      "left": "\"error: The name 'after' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.after.message",
+      "right": "\"The name 'after' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "82053ea596c5cf57": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.i.message",
+      "right": "\"The name 'i' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "93c0dea703a378ed": {
       "left": "\"error: The name 'after' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -208,6 +328,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "97acdb6e65af1481": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[2:collected].children",
+      "right": "3 members; _items, _size, _version",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "9fb979dd9c995a2d": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -215,6 +351,22 @@
       "path": ".stops[1].evaluate.before.result",
       "right": "\"error: The name 'before' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "a7f81a8448e696a9": {
+      "left": "\"error: The name 'running' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.running.message",
+      "right": "\"The name 'running' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "ac590e1b45b8618b": {
+      "left": "\"error: The name 'collected.Count' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.collected.Count.message",
+      "right": "\"The name 'collected' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "b15fe4f67c5d05e4": {
       "left": "<absent>",
@@ -238,6 +390,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.before.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "b7ef1f904c3d41de": {
+      "left": "True",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.collected.Count.success",
+      "right": "False",
       "verdict": "gap"
     },
     "bcbd695f998c401e": {
@@ -272,6 +432,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c9b7320a2df7b08d": {
+      "left": "\"error: The name 'label' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.label.message",
+      "right": "\"The name 'label' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "cc3bbd389cf8b480": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[2:collected].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
     "e222ab72f7e5a13d": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -304,6 +480,14 @@
       "right": "\"error: The name 'before' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "ee730b73dd344605": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -319,6 +503,14 @@
       "path": ".stops[3].evaluate.i.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "f0f451e50fcb3b48": {
+      "left": "\"error: The name 'collected.Count' does not exist in the current context\"",
+      "note": "Both arms fail the expression and only the wording differs: netcoredbg prefixes 'error: ' and names the whole dotted expression, hexdbg names the identifier that did not resolve. Neither answer is wrong.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.collected.Count.message",
+      "right": "\"The name 'collected' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "f37427408cf0d235": {
       "left": "4 members; upto, running, i, label",
@@ -359,6 +551,18 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.indexedVariables",
       "verdict": "expected"
     }
   ]

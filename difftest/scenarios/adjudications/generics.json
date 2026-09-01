@@ -1,5 +1,21 @@
 {
   "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "0410eb576d1ab7f9": {
+      "left": "'int'",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.deep.Value.Value.Count.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "1032b874afe1e2d2": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -56,6 +72,14 @@
       "right": "'(10, ten)'",
       "verdict": "gap"
     },
+    "381673a6509993a3": {
+      "left": "<absent>",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.deep.Value.Value.Count.message",
+      "right": "\"'System.Collections.Generic.List<int>' does not contain a field named 'Count' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
+    },
     "3e78851a40c46fc3": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -72,12 +96,52 @@
       "right": "'string'",
       "verdict": "gap"
     },
+    "59d79b7b61111a2a": {
+      "left": "4",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].namedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
     "6372e8ed08e651ee": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "674b8f0ad7d4913a": {
+      "left": "True",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.deep.Value.Value.Count.success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "68894c256e52d84b": {
+      "left": "4 members; only here: System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
+      "right": "2 members; Item1, Item2",
+      "verdict": "gap"
+    },
+    "6b6c54507be444ba": {
+      "left": "\"error: The name 'someInt.HasValue' does not exist in the current context\"",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "726d2b8a4107492d": {
+      "left": "\"error: The name 'named.Name' does not exist in the current context\"",
+      "note": "Both arms fail to resolve a named tuple element: the names live in the TupleElementNames custom debug information, which neither reads (sharpdbg does). netcoredbg says the name does not exist; hexdbg names the ValueTuple type and says properties are not evaluated, which is the wrong reason. Gap on both; re-opens when hexdbg resolves tuple names.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.named.Name.message",
+      "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Name' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
     "7817cbbba94edf0c": {
@@ -96,6 +160,14 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "7fa76acb46b469c7": {
+      "left": "False",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "89e01890a5f3b044": {
       "left": "\"error: The name 'noneInt.HasValue' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -112,12 +184,44 @@
       "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
       "verdict": "gap"
     },
+    "8d74953181f6ab44": {
+      "left": "\"error: The name 'noneInt.HasValue' does not exist in the current context\"",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "a2745cbda663fb0b": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].children[4:System.Runtime.CompilerServices.ITuple.Item].children[18:Data].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "a4b31b5877f90a76": {
+      "left": "5 members; only here: System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
+      "right": "3 members; Item1, Item2, Item3",
+      "verdict": "gap"
+    },
+    "a4beaa3baf495bd1": {
+      "left": "'\"(2,3)\"'",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "a4fc07782320b2bd": {
@@ -152,12 +256,36 @@
       "right": "'(2,3)'",
       "verdict": "gap"
     },
+    "b5b48e6e6f1bc7c8": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
     "b87b9e997c58d088": {
       "left": "\"error: The name 'named.Where.Y' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bb296eebe70e308b": {
+      "left": "\"error: The name 'named.Where.Y' does not exist in the current context\"",
+      "note": "Both arms fail to resolve a named tuple element: the names live in the TupleElementNames custom debug information, which neither reads (sharpdbg does). netcoredbg says the name does not exist; hexdbg names the ValueTuple type and says properties are not evaluated, which is the wrong reason. Gap on both; re-opens when hexdbg resolves tuple names.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.named.Where.Y.message",
+      "right": "\"'System.ValueTuple<int, string, Generics.Point>' does not contain a field named 'Where' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
+    },
+    "bf620784e9a1bc9b": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "c477aba18f7c5135": {
@@ -176,6 +304,14 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "c685b995ad701cc1": {
+      "left": "<absent>",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().message",
+      "right": "\"'point.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "c70b3b8209608be1": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -190,6 +326,38 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[9:plain].children[3:System.Runtime.CompilerServices.ITuple.Item].children[18:Data].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "d2c9f151b6ce89c8": {
+      "left": "'3'",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.deep.Value.Value.Count.result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d4379fe2292dec0f": {
+      "left": "'string'",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d63f39c52f09b21e": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "daf75b06e231d8a4": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.noneInt.HasValue.result",
+      "right": "'false'",
       "verdict": "gap"
     },
     "dba761f3cfaca577": {
@@ -216,6 +384,30 @@
       "right": "'false'",
       "verdict": "gap"
     },
+    "ec193c4127e649e3": {
+      "left": "True",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "f04b1de6a91c1548": {
+      "left": "False",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "f272a176ff380ee9": {
+      "left": "5",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
     "f78c8df5258cb679": {
       "left": "\"error: The name 'someInt.HasValue' does not exist in the current context\"",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -230,6 +422,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "fe74584b7dc0f818": {
+      "left": "<absent>",
+      "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.someInt.HasValue.result",
+      "right": "'true'",
       "verdict": "gap"
     }
   },

@@ -17,6 +17,7 @@ enum Tok {
     Dot,
     LBracket,
     RBracket,
+    Comma,
     Int(u32),
 }
 
@@ -36,6 +37,9 @@ fn tokenize(expr: &str) -> Result<Vec<Tok>> {
             i += 1;
         } else if c == ']' {
             out.push(Tok::RBracket);
+            i += 1;
+        } else if c == ',' {
+            out.push(Tok::Comma);
             i += 1;
         } else if c.is_ascii_digit() {
             let start = i;
@@ -60,7 +64,7 @@ fn tokenize(expr: &str) -> Result<Vec<Tok>> {
 fn unsupported(expr: &str) -> Error {
     Error::Unsupported(format!(
         "'{expr}' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and \
-         indexing by an integer (a[0]); properties, method calls, operators and literals are Phase 3"
+         indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3"
     ))
 }
 
@@ -89,11 +93,21 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                 current = values::member(&current, &member, modules)?;
             }
             Tok::LBracket => {
-                let Some(Tok::Int(index)) = it.next() else { return Err(unsupported(expr)) };
-                if it.next() != Some(Tok::RBracket) {
-                    return Err(unsupported(expr));
+                let mut indices = Vec::new();
+                loop {
+                    let Some(Tok::Int(index)) = it.next() else { return Err(unsupported(expr)) };
+                    indices.push(index);
+                    match it.next() {
+                        Some(Tok::RBracket) => break,
+                        Some(Tok::Comma) => continue,
+                        _ => return Err(unsupported(expr)),
+                    }
                 }
-                current = values::array_element(&current, index)?;
+                current = if indices.len() == 1 {
+                    values::array_element(&current, indices[0])?
+                } else {
+                    values::array_element_at(&current, &indices)?
+                };
             }
             _ => return Err(unsupported(expr)),
         }

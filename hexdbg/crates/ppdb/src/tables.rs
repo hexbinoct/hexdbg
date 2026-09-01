@@ -363,17 +363,29 @@ impl PortablePdb {
     /// a lambda and its enclosing method both bind when they share a line. Within a
     /// method the first point on the line (lowest IL) is the one to stop at.
     pub fn resolve_line(&self, document: usize, line: u32) -> Vec<LineLocation> {
-        let mut best_line: Option<u32> = None;
+        // Three tiers: a statement starting on the line; else the innermost statement
+        // whose range covers the line (a breakpoint on the third line of a three-line
+        // call binds to that call); else the nearest statement starting after the line.
+        let mut exact = false;
+        let mut covering: Option<u32> = None;
+        let mut following: Option<u32> = None;
         for points in &self.sequence_points {
             for p in points {
-                if p.hidden || p.document != document || p.start_line < line {
+                if p.hidden || p.document != document {
                     continue;
                 }
-                if best_line.is_none_or(|b| p.start_line < b) {
-                    best_line = Some(p.start_line);
+                if p.start_line == line {
+                    exact = true;
+                } else if p.start_line < line && line <= p.end_line {
+                    if covering.is_none_or(|c| p.start_line > c) {
+                        covering = Some(p.start_line);
+                    }
+                } else if p.start_line > line && following.is_none_or(|f| p.start_line < f) {
+                    following = Some(p.start_line);
                 }
             }
         }
+        let best_line = if exact { Some(line) } else { covering.or(following) };
         let Some(target) = best_line else { return Vec::new() };
         let mut out = Vec::new();
         for (i, points) in self.sequence_points.iter().enumerate() {

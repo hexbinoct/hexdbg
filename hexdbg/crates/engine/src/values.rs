@@ -157,13 +157,18 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<
             com_call!(a, GetDimensions, rank, dims.as_mut_ptr())?;
             let element = type_name(&com_get!(peeled.ty, GetFirstTypeParameter => ICorDebugType)?, modules)?;
             let dims_text: Vec<String> = dims.iter().map(|d| d.to_string()).collect();
-            let text = format!("{{{}[{}]}}", element, dims_text.join(", "));
+            // `int[2][]` for a jagged array: the sizes go on the outermost rank, which C#
+            // spells first, so they are inserted before the element type's own brackets.
+            let text = match element.find('[') {
+                Some(i) => format!("{{{}[{}]{}}}", &element[..i], dims_text.join(", "), &element[i..]),
+                None => format!("{{{}[{}]}}", element, dims_text.join(", ")),
+            };
             Ok(Described {
                 value: text,
                 type_name: tname,
                 expand: if count > 0 { Some(Node::Array { value: a, element }) } else { None },
                 named: None,
-                indexed: Some(count),
+                indexed: if count > 0 { Some(count) } else { None },
             })
         }
         ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE => {
@@ -454,9 +459,10 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
             if f.attrs & fdStatic != 0 || f.attrs & fdLiteral != 0 {
                 continue;
             }
+            let name = display_field_name(&f.name);
             match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
-                Ok(v) => out.push(variable(f.name, &v, modules, table)),
-                Err(e) => out.push(Variable { name: f.name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
+                Ok(v) => out.push(variable(name, &v, modules, table)),
+                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
             }
         }
     }
@@ -535,11 +541,28 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> Resu
         return msg(format!("'{name}' is not a field of an array; only Length is supported in Phase 1"));
     }
     let object = peeled.value.cast::<ICorDebugObjectValue>().map_err(|_| crate::Error::Message(format!("'{name}': the value has no members")))?;
+    // A field by its name; an auto-property by its backing field, which is the property's
+    // storage and therefore its value without a getter call; Nullable<T>'s HasValue and
+    // Value by their fields for the same reason.
+    let backing = format!("<{name}>k__BackingField");
+    let nullable_field = match name {
+        "HasValue" => Some("hasValue"),
+        "Value" => Some("value"),
+        _ => None,
+    };
+    let mut is_nullable = false;
     for (_, class, module_idx, token) in hierarchy(&peeled.ty, modules)? {
         let module = modules.get(module_idx).unwrap();
+        if module.metadata.type_def_full_name(token).map(|n| n == "System.Nullable`1").unwrap_or(false) {
+            is_nullable = true;
+        }
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
-            if f.name == name && f.attrs & fdStatic == 0 {
+            if f.attrs & fdStatic != 0 {
+                continue;
+            }
+            let wanted = f.name == name || f.name == backing || (is_nullable && nullable_field == Some(f.name.as_str()));
+            if wanted {
                 return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
             }
         }
@@ -569,9 +592,46 @@ pub fn instance_fields(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<
                 continue;
             }
             if let Ok(value) = com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
-                out.push((f.name, value));
+                out.push((display_field_name(&f.name), value));
             }
         }
     }
     Ok(out)
+}
+
+/// `<Amount>k__BackingField` is how the compiler stores the auto-property `Amount`; show it
+/// under the name the source uses. Every other name is its own.
+pub fn display_field_name(name: &str) -> String {
+    match name.strip_prefix('<').and_then(|r| r.strip_suffix(">k__BackingField")) {
+        Some(prop) => prop.to_string(),
+        None => name.to_string(),
+    }
+}
+
+/// An element of an array by per-dimension indices (`grid[1, 2]`).
+pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32]) -> Result<ComPtr<ICorDebugValue>> {
+    let peeled = peel(v)?;
+    if peeled.is_null {
+        return msg("Object reference not set to an instance of an object.");
+    }
+    let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| crate::Error::Message("Cannot apply indexing with [] to a value that is not an array".into()))?;
+    let mut rank = 0u32;
+    com_call!(a, GetRank, &mut rank)?;
+    if rank as usize != indices.len() {
+        return msg(format!("Wrong number of indices inside []; expected {rank}"));
+    }
+    let mut dims = vec![0u32; rank as usize];
+    com_call!(a, GetDimensions, rank, dims.as_mut_ptr())?;
+    let mut has_base = 0i32;
+    let _ = com_call!(a, HasBaseIndicies, &mut has_base);
+    let mut bases = vec![0u32; rank as usize];
+    if has_base != 0 {
+        let _ = com_call!(a, GetBaseIndicies, rank, bases.as_mut_ptr());
+    }
+    for ((i, d), b) in indices.iter().zip(&dims).zip(&bases) {
+        if *i < *b || *i - *b >= *d {
+            return msg("Index was outside the bounds of the array.");
+        }
+    }
+    Ok(com_get!(a, GetElement => ICorDebugValue, rank, indices.as_ptr())?)
 }
