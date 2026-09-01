@@ -48,14 +48,6 @@
       "right": "'System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()'",
       "verdict": "expected"
     },
-    "104e0daa5a9c7eec": {
-      "left": "4 members; only here: box, seen, total, twice",
-      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].scopes[0:Locals].variables",
-      "right": "1 members; only here: this",
-      "verdict": "gap"
-    },
     "12825990f50a3be1": {
       "left": "12 items",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -230,14 +222,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].steps[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'Stepping.dll!Stepping.Program.Box.get_Value()'",
-      "verdict": "gap"
-    },
-    "38395ef06fc269bf": {
-      "left": "4 members; only here: box, seen, total, twice",
-      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables",
-      "right": "1 members; only here: this",
       "verdict": "gap"
     },
     "38e706383bcadde7": {
@@ -432,14 +416,6 @@
       "right": "59",
       "verdict": "expected"
     },
-    "766a6c10b851c3c9": {
-      "left": "4 members; only here: box, seen, total, twice",
-      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[3].scopes[0:Locals].variables",
-      "right": "1 members; only here: this",
-      "verdict": "gap"
-    },
     "76ed576683d887d3": {
       "left": "4 members; call_add, read_property, before_loop, call_lambda",
       "note": "The two arms stopped in different places, and this is the consequence of the property getter above rather than an independent finding. netcoredbg reached 4 of the 6 declared breakpoints: its step script walked onto `call_local` and then `call_async` while stepping around `box.Value`, and execution being already stopped on those lines means continuing never fires them. sharpdbg reached all 6. Reported once, as membership, because `stops` are keyed on their marker -- descending positionally through this would compare `before_loop` against `call_local` and report a wall of divergences about nothing.",
@@ -623,14 +599,6 @@
       "path": ".stops[2].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
-    },
-    "a59ebfd9eb436e61": {
-      "left": "4 members; only here: box, seen, total, twice",
-      "note": "Stepping.Main is async, so in a Debug build every local (box, seen, total, twice) is hoisted to a field of the state machine and MoveNext has no IL locals; hexdbg lists only MoveNext's 'this'. netcoredbg surfaces the hoisted fields under their source names, scoped by the PDB's StateMachineHoistedLocalScopes custom debug info. Gap on hexdbg: async-frame locals are the next engine item (NEXT.md); re-opens when they land.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[1].scopes[0:Locals].variables",
-      "right": "1 members; only here: this",
-      "verdict": "gap"
     },
     "abe1fefcf7e22f64": {
       "left": "0",
@@ -985,7 +953,7 @@
       "verdict": "flaky"
     },
     {
-      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters and a generic method by its instantiation (Start<Stepping.Program.<Main>d__0>()); hexdbg renders declared parameter types and names, and a generic method by its generic parameter names (Start<TStateMachine>(ref TStateMachine stateMachine)) because it does not yet read the frame's type arguments (ICorDebugILFrame2::EnumerateTypeParameters). A rendering choice plus one known hexdbg limitation, both recorded in NEXT.md; line, column and source are still compared.",
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with a generic method named by its instantiation (Start<Stepping.Program.<Main>d__0>). A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "pattern": "*.frames[*].name",
       "verdict": "expected"

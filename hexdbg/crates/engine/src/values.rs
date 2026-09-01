@@ -552,3 +552,26 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> Resu
 pub fn is_generic_instance(ty: &ComPtr<ICorDebugType>) -> bool {
     type_parameters(ty).map(|p| !p.is_empty()).unwrap_or(false)
 }
+
+/// Every instance field of an object value, base classes included, with its value handle.
+pub fn instance_fields(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<Vec<(String, ComPtr<ICorDebugValue>)>> {
+    let peeled = peel(v)?;
+    if peeled.is_null {
+        return Ok(Vec::new());
+    }
+    let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else { return Ok(Vec::new()) };
+    let mut out = Vec::new();
+    for (_, class, module_idx, token) in hierarchy(&peeled.ty, modules)? {
+        let module = modules.get(module_idx).unwrap();
+        for fd in module.metadata.enum_fields(token)? {
+            let f = module.metadata.field_props(fd)?;
+            if f.attrs & fdStatic != 0 || f.attrs & fdLiteral != 0 {
+                continue;
+            }
+            if let Ok(value) = com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
+                out.push((f.name, value));
+            }
+        }
+    }
+    Ok(out)
+}

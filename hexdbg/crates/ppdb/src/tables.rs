@@ -47,6 +47,9 @@ const HAS_CUSTOM_DEBUG_INFORMATION: [usize; 27] = [
 
 /// `LocalVariableAttributes.DebuggerHidden`.
 const LOCAL_DEBUGGER_HIDDEN: u16 = 1;
+/// CustomDebugInformation kind `StateMachineHoistedLocalScopes`
+/// (6DA9A61E-F8C7-4874-BE62-68BC5630DF71), as the #GUID heap stores it.
+const KIND_HOISTED_LOCAL_SCOPES: [u8; 16] = [0x1e, 0xa6, 0xa9, 0x6d, 0xc7, 0xf8, 0x74, 0x48, 0xbe, 0x62, 0x68, 0xbc, 0x56, 0x30, 0xdf, 0x71];
 /// The line number that marks a hidden sequence point in the wire format.
 const HIDDEN_LINE: u32 = 0xFEEFEE;
 
@@ -102,6 +105,8 @@ pub struct PortablePdb {
     variables: Vec<LocalVariable>,
     /// MoveNext MethodDef row → kickoff MethodDef row.
     state_machines: HashMap<u32, u32>,
+    /// MoveNext MethodDef row -> `(start, length)` per hoisted local field, in slot order.
+    hoisted_scopes: HashMap<u32, Vec<(u32, u32)>>,
 }
 
 struct Heaps<'a> {
@@ -287,14 +292,26 @@ impl PortablePdb {
             let kickoff = t.index(wide_index(T_METHODDEF))?;
             state_machines.insert(move_next, kickoff);
         }
-        // ---- CustomDebugInformation (skipped, sized)
+        // ---- CustomDebugInformation: only the hoisted-local scopes of state machines.
+        let mut hoisted_scopes: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
         for _ in 0..rows[T_CUSTOMDEBUGINFORMATION] {
-            t.index(wide_coded)?;
-            t.index(wide_guid)?;
-            t.index(wide_blob)?;
+            let parent = t.index(wide_coded)?;
+            let kind = t.index(wide_guid)?;
+            let value = t.index(wide_blob)?;
+            // HasCustomDebugInformation: 5 tag bits, tag 0 is MethodDef.
+            if parent & 0x1F != 0 || heaps.guid(kind)? != KIND_HOISTED_LOCAL_SCOPES {
+                continue;
+            }
+            let blob = heaps.blob(value)?;
+            let mut r = Reader::new(blob);
+            let mut scopes = Vec::with_capacity(blob.len() / 8);
+            while r.remaining() >= 8 {
+                scopes.push((r.u32()?, r.u32()?));
+            }
+            hoisted_scopes.insert(parent >> 5, scopes);
         }
 
-        Ok(Self { id, entry_point, documents, sequence_points, scopes, variables, state_machines })
+        Ok(Self { id, entry_point, documents, sequence_points, scopes, variables, state_machines, hoisted_scopes })
     }
 
     /// The 20-byte PDB id: 16 bytes of GUID matching the assembly's CodeView entry, then
@@ -398,6 +415,23 @@ impl PortablePdb {
             }
         }
         out
+    }
+
+    /// For a state machine's `MoveNext`, whether hoisted local `slot` (the `N` in a field
+    /// named `<name>5__N`, 1-based) is in scope at `il_offset`. A slot with no recorded
+    /// scope, or an empty one, is treated as always in scope.
+    pub fn hoisted_local_in_scope(&self, move_next_token: u32, slot: u32, il_offset: u32) -> bool {
+        let Some(r) = rid(move_next_token) else { return true };
+        let Some(scopes) = self.hoisted_scopes.get(&r) else { return true };
+        match slot.checked_sub(1).and_then(|i| scopes.get(i as usize)) {
+            Some(&(start, length)) if length > 0 => il_offset >= start && il_offset < start.saturating_add(length),
+            _ => true,
+        }
+    }
+
+    /// Whether the PDB recorded hoisted-local scopes for this method at all.
+    pub fn has_hoisted_scopes(&self, move_next_token: u32) -> bool {
+        rid(move_next_token).is_some_and(|r| self.hoisted_scopes.contains_key(&r))
     }
 
     /// For an async/iterator `MoveNext`, the user method it was generated from.

@@ -9,7 +9,7 @@ use icordebug::*;
 
 use crate::metadata::Metadata;
 use crate::module::Modules;
-use crate::types::{enum_next, method_param_types, strip_arity};
+use crate::types::{apply_generic_args, enum_next, method_param_types, type_name};
 use crate::Result;
 
 pub struct FrameInfo {
@@ -83,7 +83,18 @@ fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
     };
     info.module = Some(module_idx);
     info.method_token = token;
-    info.name = method_display_name(&module.metadata, token).unwrap_or_else(|_| format!("<method 0x{token:08x}>"));
+    // The frame's actual type arguments, class ones first, then the method's. A generic
+    // method frame is named by its instantiation (`Start<Program.<Main>d__0>`), not by its
+    // parameter names.
+    let instantiation: Vec<String> = info
+        .frame
+        .cast::<ICorDebugILFrame2>()
+        .ok()
+        .and_then(|f2| com_get!(f2, EnumerateTypeParameters => ICorDebugTypeEnum).ok())
+        .and_then(|e| enum_next::<ICorDebugTypeEnum, ICorDebugType>(&e, |e, n, out, got| unsafe { (e.vtbl().Next)(e.as_raw(), n, out, got) }).ok())
+        .map(|types| types.iter().map(|t| type_name(t, modules).unwrap_or_else(|_| "?".into())).collect())
+        .unwrap_or_default();
+    info.name = method_display_name(&module.metadata, token, &instantiation).unwrap_or_else(|_| format!("<method 0x{token:08x}>"));
     if let Some(pdb) = &module.pdb {
         info.user_code = pdb.has_user_code(token);
         if let Some(sp) = pdb.location(token, ip) {
@@ -97,12 +108,20 @@ fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
     info
 }
 
-/// `Ns.Type.Method(Type name, Type name)`.
-pub fn method_display_name(metadata: &Metadata, token: u32) -> Result<String> {
+/// `Ns.Type.Method(Type name, Type name)`. `instantiation` is the frame's type arguments
+/// (class ones first, then the method's) when known; otherwise the generic parameter
+/// names are used.
+pub fn method_display_name(metadata: &Metadata, token: u32, instantiation: &[String]) -> Result<String> {
     let props = metadata.method_props(token)?;
-    let class_name = metadata.type_def_full_name(props.class).map(|n| strip_arity(&n).to_string()).unwrap_or_default();
-    let type_generics = metadata.generic_param_names(props.class).unwrap_or_default();
-    let method_generics = metadata.generic_param_names(token).unwrap_or_default();
+    let class_full = metadata.type_def_full_name(props.class).unwrap_or_default();
+    let mut type_generics = metadata.generic_param_names(props.class).unwrap_or_default();
+    let mut method_generics = metadata.generic_param_names(token).unwrap_or_default();
+    if instantiation.len() == type_generics.len() + method_generics.len() && !instantiation.is_empty() {
+        let (class_args, method_args) = instantiation.split_at(type_generics.len());
+        type_generics = class_args.to_vec();
+        method_generics = method_args.to_vec();
+    }
+    let class_name = apply_generic_args(&class_full, &type_generics);
     let types = method_param_types(metadata, &props.signature, &type_generics, &method_generics);
     let names = metadata.param_names(token).unwrap_or_default();
     let params: Vec<String> = types
@@ -126,10 +145,45 @@ pub fn locals(frame: &FrameInfo, modules: &Modules) -> Result<Vec<(String, ComPt
     let props = module.metadata.method_props(frame.method_token)?;
     let is_static = props.attrs & mdStatic != 0;
     let names = module.metadata.param_names(frame.method_token).unwrap_or_default();
+
+    // A state machine's MoveNext: the user's locals and parameters are fields of `this`.
+    // Roslyn names a hoisted local `<name>5__N` (N its slot, scoped by the PDB's hoisted
+    // local scopes), a hoisted parameter by the parameter's own name, the user's `this`
+    // `<>4__this`, and everything else `<>...` (state, builder, awaiters), which is hidden.
+    let is_state_machine = !is_static && module.pdb.as_ref().is_some_and(|p| p.kickoff_method(frame.method_token).is_some());
+    if is_state_machine {
+        let pdb = module.pdb.as_ref().unwrap();
+        if let Ok(machine) = com_get!(il, GetArgument => ICorDebugValue, 0) {
+            let mut user_this = None;
+            let mut hoisted = Vec::new();
+            for (name, value) in crate::values::instance_fields(&machine, modules)? {
+                if name == "<>4__this" {
+                    user_this = Some(value);
+                } else if let Some(rest) = name.strip_prefix('<') {
+                    if let Some((local, slot)) = rest.split_once(">5__") {
+                        if let Ok(slot) = slot.parse::<u32>() {
+                            if pdb.hoisted_local_in_scope(frame.method_token, slot, frame.ip) {
+                                hoisted.push((local.to_string(), value));
+                            }
+                        }
+                    }
+                } else if !name.starts_with("<>") {
+                    out.push((name, value)); // a hoisted parameter
+                }
+            }
+            if let Some(t) = user_this {
+                out.insert(0, ("this".to_string(), t));
+            }
+            out.extend(hoisted);
+        }
+    }
+
     let mut arg_index = 0u32;
     if !is_static {
-        if let Ok(v) = com_get!(il, GetArgument => ICorDebugValue, 0) {
-            out.push(("this".to_string(), v));
+        if !is_state_machine {
+            if let Ok(v) = com_get!(il, GetArgument => ICorDebugValue, 0) {
+                out.push(("this".to_string(), v));
+            }
         }
         arg_index = 1;
     }
