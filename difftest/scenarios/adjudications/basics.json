@@ -16,13 +16,13 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "1022ba07ecc72e3e": {
-      "left": "'99'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+    "0f0cb1c8849375c3": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/numbers:[2] = 99.readback.value",
-      "right": "'4'",
-      "verdict": "gap"
+      "path": ".stops[0].set.Locals:total = 42.type",
+      "right": "'int'",
+      "verdict": "expected"
     },
     "1137de6e72ae94d3": {
       "left": "'int'",
@@ -34,7 +34,7 @@
     },
     "11ec449d1066552a": {
       "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:text = \"changed\".success",
       "right": "False",
@@ -46,14 +46,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.numbers.Length.success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "15aea50e0af2386c": {
-      "left": "''",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = \"not an int\".message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
       "verdict": "gap"
     },
     "16e6e442706bc2bd": {
@@ -74,18 +66,18 @@
     },
     "1c07b8c07e70601d": {
       "left": "'\"deep\"'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.chain.Next.Name = \"deep\".value",
       "right": "<absent>",
       "verdict": "gap"
     },
-    "1f4ade987440fb78": {
-      "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+    "1d7cbb2a35a2f485": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/numbers:[2] = 99.message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
+      "path": ".stops[0].scopes[0:Locals].variables[1:names].namedVariables",
+      "right": "4",
       "verdict": "gap"
     },
     "20cb1829b657d5ab": {
@@ -122,7 +114,7 @@
     },
     "2fa05a6a2498152a": {
       "left": "'\"renamed\"'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals/chain:Name = \"renamed\".value",
       "right": "<absent>",
@@ -144,17 +136,9 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
-    "3b16f8b87ad84fbe": {
-      "left": "'2.5'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:ratio = 2.5.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "3b3ef63a71ec8f43": {
       "left": "'\"changed\"'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:text = \"changed\".value",
       "right": "<absent>",
@@ -176,30 +160,6 @@
       "right": "'adapter exited before responding to setVariable'",
       "verdict": "gap"
     },
-    "451b3272bb4a719b": {
-      "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:ratio = 2.5.message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
-      "verdict": "gap"
-    },
-    "458bb8cd658a5910": {
-      "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = 42.success",
-      "right": "False",
-      "verdict": "gap"
-    },
-    "46ac4e4fa39427c6": {
-      "left": "'2.5'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:ratio = 2.5.readback.value",
-      "right": "'1.5'",
-      "verdict": "gap"
-    },
     "476c63f4a8ec331f": {
       "left": "{\"success\": true, \"type\": \"int\", \"value\": \"42\"}",
       "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
@@ -210,7 +170,7 @@
     },
     "480876c8b1aacee9": {
       "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.chain.Next.Name = \"deep\".success",
       "right": "False",
@@ -224,12 +184,12 @@
       "right": "False",
       "verdict": "gap"
     },
-    "4c3ad4b83c4aced4": {
-      "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+    "49762c107e6d9eef": {
+      "left": "<absent>",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:ratio = 2.5.success",
-      "right": "False",
+      "path": ".stops[0].set.Locals/chain:Name = \"renamed\".message",
+      "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
       "verdict": "gap"
     },
     "4d528f0d9463ab5c": {
@@ -240,14 +200,6 @@
       "right": "0",
       "verdict": "gap"
     },
-    "4eed8595265976d5": {
-      "left": "'42'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = \"not an int\".readback.value",
-      "right": "'0'",
-      "verdict": "gap"
-    },
     "4f1038372f2ebc5a": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
@@ -256,28 +208,12 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
-    "508a6a9781e69cb5": {
-      "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:flag = true.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "553c8d7da4a4a5be": {
       "left": "'\"changed\"'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:text = \"changed\".readback.value",
       "right": "'\"hello\"'",
-      "verdict": "gap"
-    },
-    "5541c3fe298e8a19": {
-      "left": "'42'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = 42.readback.value",
-      "right": "'0'",
       "verdict": "gap"
     },
     "57bf671ac9279967": {
@@ -298,7 +234,7 @@
     },
     "5ac7e302b7918590": {
       "left": "'\"deep\"'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.chain.Next.Name = \"deep\".readback.value",
       "right": "'\"tail\"'",
@@ -310,14 +246,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:missing = 1",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "5c813db2f4a2dca7": {
-      "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:flag = true.message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
       "verdict": "gap"
     },
     "5cef8a79cdb7e637": {
@@ -344,9 +272,33 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
+    "7044daaa7eb12d11": {
+      "left": "''",
+      "note": "Both arms refuse to assign a string literal to an int. netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding); hexdbg says cannot convert the literal to int. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:total = \"not an int\".message",
+      "right": "'cannot convert \\'\"not an int\"\\' to \\'int\\''",
+      "verdict": "gap"
+    },
+    "7108f6a9c9a18a70": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:names].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "7310f5d27ce4f707": {
+      "left": "<absent>",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:text = \"changed\".message",
+      "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
+      "verdict": "gap"
+    },
     "73b0505c3ff0fdea": {
       "left": "'\"renamed\"'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals/chain:Name = \"renamed\".readback.value",
       "right": "'\"head\"'",
@@ -376,22 +328,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "7a5a79c94f90d3cc": {
-      "left": "'99'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/numbers:[2] = 99.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "7b9da523c0f641f6": {
-      "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.numbers[0] = -1.message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
-      "verdict": "gap"
-    },
     "7ee582ae3e93a8c8": {
       "left": "\"error: The name 'numbers.Length' does not exist in the current context\"",
       "note": "netcoredbg cannot resolve .Length on an array local ('does not exist in the current context', the ROADMAP 4B finding). hexdbg answers 5 typed int, from the array's element count. Gap on netcoredbg: the first divergence where the third arm is right and an oracle is wrong.",
@@ -408,14 +344,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "90e3f85e261d01b1": {
-      "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.numbers[0] = -1.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "95646371f1f79312": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -424,17 +352,9 @@
       "right": "'5'",
       "verdict": "gap"
     },
-    "95a7689e323b645e": {
-      "left": "'-1'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.numbers[0] = -1.readback.value",
-      "right": "'3'",
-      "verdict": "gap"
-    },
     "95e3dc782dbceb7b": {
       "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals/chain:Name = \"renamed\".success",
       "right": "False",
@@ -480,6 +400,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b233e90a9a54fbcc": {
+      "left": "''",
+      "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:missing = 1.message",
+      "right": "\"cannot convert '1' to 'string'\"",
+      "verdict": "gap"
+    },
     "b2fd8c346c055da8": {
       "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
       "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
@@ -520,37 +448,13 @@
       "right": "\"'System.Collections.Generic.Dictionary<string, int>' does not contain a field named 'Count' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
-    "ba8f8f7b6ba618de": {
-      "left": "'true'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:flag = true.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "c4e71dda4d98715a": {
-      "left": "''",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:missing = 1.message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
-      "verdict": "gap"
-    },
-    "c743eaa7067d9626": {
+    "c82be642eabd7658": {
       "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = 42.message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
-      "verdict": "gap"
-    },
-    "cabbaaaaa1e29fe5": {
-      "left": "True",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/numbers:[2] = 99.success",
-      "right": "False",
-      "verdict": "gap"
+      "path": ".stops[0].set.Locals:ratio = 2.5.type",
+      "right": "'double'",
+      "verdict": "expected"
     },
     "d3c85650e52eec12": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+8 more)",
@@ -558,14 +462,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children",
       "right": "10 members; _buckets, _entries, _fastModMultiplier, _count, _freeList, _freeCount, _version, _comparer, _keys, _values",
-      "verdict": "gap"
-    },
-    "d5fe1c38d1e8b99e": {
-      "left": "'42'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = 42.value",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "d71e33953b14cfc8": {
@@ -584,13 +480,29 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "dd16c90a982a5ac1": {
+    "db2b98be97db2a3f": {
       "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/chain:Name = \"renamed\".message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
+      "path": ".stops[0].set.numbers[0] = -1.type",
+      "right": "'int'",
+      "verdict": "expected"
+    },
+    "de6c17903b9e4093": {
+      "left": "''",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:missing = 1.message",
+      "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
       "verdict": "gap"
+    },
+    "e4c49cf2f199efd3": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:flag = true.type",
+      "right": "'bool'",
+      "verdict": "expected"
     },
     "e5ecaac65e10ea25": {
       "left": "<absent>",
@@ -598,6 +510,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.numbers.Length.result",
       "right": "'5'",
+      "verdict": "gap"
+    },
+    "ea92012be307d587": {
+      "left": "<absent>",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.chain.Next.Name = \"deep\".message",
+      "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
       "verdict": "gap"
     },
     "ecefdc824006c430": {
@@ -624,22 +544,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "f50db1718c127cba": {
-      "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.chain.Next.Name = \"deep\".message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
-      "verdict": "gap"
-    },
-    "f5328a0cbd9c3b57": {
-      "left": "'-1'",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.numbers[0] = -1.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "f8fd6e65ec2f6038": {
       "left": "2",
       "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
@@ -647,6 +551,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children[7:_comparer].namedVariables",
       "right": "1",
       "verdict": "gap"
+    },
+    "fab0a4010abe01fc": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals/numbers:[2] = 99.type",
+      "right": "'int'",
+      "verdict": "expected"
     },
     "fb56ced3f164256e": {
       "left": "5",
@@ -662,14 +574,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:numbers].value",
       "right": "'int[5]'",
-      "verdict": "gap"
-    },
-    "febf06470092adcb": {
-      "left": "<absent>",
-      "note": "setVariable and setExpression are not implemented in hexdbg yet (Phase 1 milestone 3). Every step answers success:false with a message saying so, the adapter stays up (sharpdbg#48 is the anti-pattern), and the read-back shows the unchanged value. netcoredbg performs the set. Gap on hexdbg; all of these re-open when the set surface lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:text = \"changed\".message",
-      "right": "'setVariable/setExpression are not implemented yet (Phase 1 milestone 3)'",
       "verdict": "gap"
     }
   },

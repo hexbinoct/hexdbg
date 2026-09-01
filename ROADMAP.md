@@ -622,8 +622,10 @@ stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
 `hexdbg/DESIGN.md`. Milestone 1 delivered the same day: launch, `stopAtEntry`, source
 breakpoints, stacks, scopes, values, stepping and a member-access evaluator, as a DAP
 binary that is now the third arm in `difftest`; `basics.json` and `stepping.json` are
-green with it and every divergence between it and the oracles is adjudicated.** Attach
-and `set` are the open core items; `NEXT.md` has the order.
+green with it and every divergence between it and the oracles is adjudicated. Milestones
+2 and 3 followed the same day: all seven hand-written scenarios plus `nc-generic` and
+`nc-variables` green, `set` implemented under C#'s implicit-conversion rules.** Attach and
+the rest of the ported suite are the open core items; `NEXT.md` has the order.
 
 **Phase 2 — Value presentation.** §4C. `DebuggerDisplay` first — best
 visible-quality return in the project, and the precondition for the agent surface

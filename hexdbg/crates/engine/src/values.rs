@@ -27,12 +27,39 @@ pub struct Variable {
     pub indexed: Option<u32>,
 }
 
+/// How a value was reached from the frame, so it can be reached again. mscordbi's
+/// `ICorDebugObjectValue` is a snapshot of the object taken when it was created, so a
+/// handle kept across a `setVariable` keeps showing the old field value; difftest's
+/// self-check (response against read-back) caught exactly that on the first ported run,
+/// and it is the stale-tree finding `difftest/README.md` records against netcoredbg.
+/// Every node therefore stores its path and the session re-fetches along it for each read.
+#[derive(Clone, Debug)]
+pub enum Source {
+    Local { frame: usize, name: String },
+    Expression { frame: usize, expression: String },
+    Member { parent: Box<Source>, name: String },
+    Element { parent: Box<Source>, indices: Vec<u32> },
+}
+
+impl Source {
+    /// The frame the path starts from.
+    pub fn frame(&self) -> usize {
+        match self {
+            Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
+            Source::Member { parent, .. } | Source::Element { parent, .. } => parent.frame(),
+        }
+    }
+}
+
 /// What a `variablesReference` names.
+#[derive(Clone)]
 pub enum Node {
     /// The `Locals` scope of a frame; expanded by the session, which owns the frames.
     Locals { frame: usize },
-    Object { value: ComPtr<ICorDebugObjectValue>, ty: ComPtr<ICorDebugType> },
-    Array { value: ComPtr<ICorDebugArrayValue>, element: String },
+    Object { source: Source, frame: Option<ComPtr<ICorDebugFrame>> },
+    Array { source: Source },
+    /// The static fields of an object's type, the synthetic `Static members` child.
+    Statics { source: Source, frame: Option<ComPtr<ICorDebugFrame>> },
 }
 
 pub struct ValueTable {
@@ -72,10 +99,16 @@ impl ValueTable {
     }
 }
 
+pub enum Expand {
+    No,
+    Object,
+    Array,
+}
+
 pub struct Described {
     pub value: String,
     pub type_name: String,
-    pub expand: Option<Node>,
+    pub expand: Expand,
     pub named: Option<u32>,
     pub indexed: Option<u32>,
 }
@@ -130,22 +163,30 @@ fn peel(original: &ComPtr<ICorDebugValue>) -> Result<Peeled> {
     Ok(Peeled { value: v, ty, is_null: false })
 }
 
-pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<Described> {
+pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Described> {
     let peeled = peel(original)?;
     let tname = type_name(&peeled.ty, modules)?;
     if peeled.is_null {
-        return Ok(Described { value: "null".into(), type_name: tname, expand: None, named: None, indexed: None });
+        // A null of a type with static fields still has a `Static members` child.
+        let statics = static_field_count(&peeled.ty, modules);
+        return Ok(Described {
+            value: "null".into(),
+            type_name: tname,
+            expand: if statics > 0 { Expand::Object } else { Expand::No },
+            named: if statics > 0 { Some(1) } else { None },
+            indexed: None,
+        });
     }
     let mut et = 0u32;
     com_call!(peeled.ty, GetType, &mut et)?;
 
     if is_primitive(et) {
-        return Ok(Described { value: primitive_text(&peeled.value, et)?, type_name: tname, expand: None, named: None, indexed: None });
+        return Ok(Described { value: primitive_text(&peeled.value, et)?, type_name: tname, expand: Expand::No, named: None, indexed: None });
     }
     match et {
         ELEMENT_TYPE_STRING => {
             let s = peeled.value.cast::<ICorDebugStringValue>()?;
-            Ok(Described { value: quote(&string_value(&s)?), type_name: tname, expand: None, named: None, indexed: None })
+            Ok(Described { value: quote(&string_value(&s)?), type_name: tname, expand: Expand::No, named: None, indexed: None })
         }
         ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY => {
             let a = peeled.value.cast::<ICorDebugArrayValue>()?;
@@ -156,6 +197,7 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<
             let mut dims = vec![0u32; rank.max(1) as usize];
             com_call!(a, GetDimensions, rank, dims.as_mut_ptr())?;
             let element = type_name(&com_get!(peeled.ty, GetFirstTypeParameter => ICorDebugType)?, modules)?;
+            let _ = frame;
             let dims_text: Vec<String> = dims.iter().map(|d| d.to_string()).collect();
             // `int[2][]` for a jagged array: the sizes go on the outermost rank, which C#
             // spells first, so they are inserted before the element type's own brackets.
@@ -166,7 +208,7 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<
             Ok(Described {
                 value: text,
                 type_name: tname,
-                expand: if count > 0 { Some(Node::Array { value: a, element }) } else { None },
+                expand: if count > 0 { Expand::Array } else { Expand::No },
                 named: None,
                 indexed: if count > 0 { Some(count) } else { None },
             })
@@ -179,20 +221,21 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<
 
             if et == ELEMENT_TYPE_VALUETYPE {
                 if let Some(text) = enum_text(&peeled.value, module, token)? {
-                    return Ok(Described { value: text, type_name: tname, expand: None, named: None, indexed: None });
+                    return Ok(Described { value: text, type_name: tname, expand: Expand::No, named: None, indexed: None });
                 }
                 if full == "System.Decimal" {
-                    return Ok(Described { value: decimal_text(&object, module, token)?, type_name: tname, expand: None, named: None, indexed: None });
+                    return Ok(Described { value: decimal_text(&object, module, token)?, type_name: tname, expand: Expand::No, named: None, indexed: None });
                 }
                 if full == "System.Nullable`1" {
                     return nullable(&object, &peeled.ty, module, token, tname, modules);
                 }
             }
-            let count = instance_field_count(&peeled.ty, modules).unwrap_or(0);
+            let count = instance_field_count(&peeled.ty, modules).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
+            let _ = object;
             Ok(Described {
                 value: format!("{{{tname}}}"),
                 type_name: tname,
-                expand: if count > 0 { Some(Node::Object { value: object, ty: peeled.ty.clone() }) } else { None },
+                expand: if count > 0 { Expand::Object } else { Expand::No },
                 named: Some(count),
                 indexed: None,
             })
@@ -201,30 +244,104 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<
             let r = peeled.value.cast::<ICorDebugReferenceValue>()?;
             let mut addr = 0u64;
             com_call!(r, GetValue, &mut addr)?;
-            Ok(Described { value: format!("0x{addr:016x}"), type_name: tname, expand: None, named: None, indexed: None })
+            Ok(Described { value: format!("0x{addr:016x}"), type_name: tname, expand: Expand::No, named: None, indexed: None })
         }
-        _ => Ok(Described { value: format!("{{{tname}}}"), type_name: tname, expand: None, named: None, indexed: None }),
+        _ => Ok(Described { value: format!("{{{tname}}}"), type_name: tname, expand: Expand::No, named: None, indexed: None }),
     }
 }
 
-/// Describe and register: the `Variable` a DAP client sees.
-pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, modules: &Modules, table: &mut ValueTable) -> Variable {
-    match describe(v, modules) {
+/// Describe and register: the `Variable` a DAP client sees. `source` is how `v` was
+/// reached; an expandable value's node keeps it so children are fetched fresh.
+pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Variable {
+    match describe(v, modules, frame) {
         Ok(d) => {
-            let reference = d.expand.map_or(0, |node| table.add(node));
+            let reference = match d.expand {
+                Expand::No => 0,
+                Expand::Object => table.add(Node::Object { source, frame: frame.cloned() }),
+                Expand::Array => table.add(Node::Array { source }),
+            };
             Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed }
         }
         Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None },
     }
 }
 
-/// Children of an object or array node. `start`/`count` page an array.
-pub fn children(node: &Node, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
+/// Children of an object, array or statics node, given the node's freshly resolved
+/// value (`resolved`, the session's job). `start`/`count` page an array.
+pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
     match node {
         Node::Locals { .. } => Ok(Vec::new()),
-        Node::Object { value, ty } => object_children(value, ty, modules, table),
-        Node::Array { value, .. } => array_children(value, modules, table, start, count),
+        Node::Object { source, frame } => {
+            let peeled = peel(resolved)?;
+            let mut out = if peeled.is_null {
+                Vec::new()
+            } else {
+                let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+                object_children(&object, &peeled.ty, source, modules, table, frame.as_ref())?
+            };
+            let statics = static_field_count(&peeled.ty, modules);
+            if statics > 0 {
+                let reference = table.add(Node::Statics { source: source.clone(), frame: frame.clone() });
+                out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None });
+            }
+            Ok(out)
+        }
+        Node::Array { source } => {
+            let peeled = peel(resolved)?;
+            if peeled.is_null {
+                return Ok(Vec::new());
+            }
+            let array = peeled.value.cast::<ICorDebugArrayValue>()?;
+            array_children(&array, source, modules, table, start, count)
+        }
+        Node::Statics { source, frame } => {
+            let peeled = peel(resolved)?;
+            static_children(&peeled.ty, source, frame.as_ref(), modules, table)
+        }
     }
+}
+
+/// How many static, non-constant fields the type (bases included) declares.
+fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
+    let Ok(chain) = hierarchy(ty, modules) else { return 0 };
+    let mut n = 0;
+    for (_, _, module_idx, token) in chain {
+        let module = modules.get(module_idx).unwrap();
+        let Ok(fields) = module.metadata.enum_fields(token) else { continue };
+        for fd in fields {
+            if let Ok(f) = module.metadata.field_props(fd) {
+                if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 {
+                    n += 1;
+                }
+            }
+        }
+    }
+    n
+}
+
+fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
+    let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
+    Ok(com_get!(ty, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr)?)
+}
+
+fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&ComPtr<ICorDebugFrame>>, modules: &Modules, table: &mut ValueTable) -> Result<Vec<Variable>> {
+    let mut out = Vec::new();
+    for (t, _, module_idx, token) in hierarchy(ty, modules)? {
+        let module = modules.get(module_idx).unwrap();
+        for fd in module.metadata.enum_fields(token)? {
+            let f = module.metadata.field_props(fd)?;
+            if f.attrs & fdStatic == 0 || f.attrs & fdLiteral != 0 {
+                continue;
+            }
+            let name = display_field_name(&f.name);
+            let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
+            match static_field_value(&t, fd, frame) {
+                Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
+                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn read_generic(v: &ComPtr<ICorDebugValue>) -> Result<Vec<u8>> {
@@ -403,10 +520,10 @@ fn decimal_text(object: &ComPtr<ICorDebugObjectValue>, module: &Module, token: u
 fn nullable(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, module: &Module, token: u32, tname: String, modules: &Modules) -> Result<Described> {
     let has = le_u64(&read_generic(&field_by_name(object, module, token, "hasValue")?)?) != 0;
     if !has {
-        return Ok(Described { value: "null".into(), type_name: tname, expand: None, named: None, indexed: None });
+        return Ok(Described { value: "null".into(), type_name: tname, expand: Expand::No, named: None, indexed: None });
     }
     let inner = field_by_name(object, module, token, "value")?;
-    let mut d = describe(&inner, modules)?;
+    let mut d = describe(&inner, modules, None)?;
     let _ = ty;
     d.type_name = tname;
     Ok(d)
@@ -450,7 +567,7 @@ fn instance_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result
     Ok(n)
 }
 
-fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, modules: &Modules, table: &mut ValueTable) -> Result<Vec<Variable>> {
+fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Vec<Variable>> {
     let mut out = Vec::new();
     for (_, class, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
@@ -460,8 +577,9 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
                 continue;
             }
             let name = display_field_name(&f.name);
+            let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
-                Ok(v) => out.push(variable(name, &v, modules, table)),
+                Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
                 Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
             }
         }
@@ -469,7 +587,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
     Ok(out)
 }
 
-fn array_children(array: &ComPtr<ICorDebugArrayValue>, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
+fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
     let mut total = 0u32;
     com_call!(array, GetCount, &mut total)?;
     let mut rank = 0u32;
@@ -485,7 +603,7 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, modules: &Modules, table:
     let end = count.map_or(total as usize, |c| (start + c).min(total as usize));
     let mut out = Vec::new();
     for position in start..end {
-        // Row-major position → per-dimension indices.
+        // Row-major position -> per-dimension indices.
         let mut rem = position;
         let mut idx = vec![0usize; dims.len()];
         for d in (0..dims.len()).rev() {
@@ -493,9 +611,11 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, modules: &Modules, table:
             idx[d] = rem % size;
             rem /= size;
         }
-        let name = format!("[{}]", idx.iter().zip(&bases).map(|(i, b)| (*i as u64 + *b as u64).to_string()).collect::<Vec<_>>().join(", "));
+        let indices: Vec<u32> = idx.iter().zip(&bases).map(|(i, b)| *i as u32 + *b).collect();
+        let name = format!("[{}]", indices.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(", "));
+        let child = Source::Element { parent: Box::new(source.clone()), indices };
         match com_get!(array, GetElementAtPosition => ICorDebugValue, position as u32) {
-            Ok(v) => out.push(variable(name, &v, modules, table)),
+            Ok(v) => out.push(variable(name, &v, child, modules, table, None)),
             Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
         }
     }
@@ -529,46 +649,69 @@ pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32) -> Result<ComPtr<IC
     Ok(com_get!(a, GetElementAtPosition => ICorDebugValue, index)?)
 }
 
-/// A field of an object value by name, searching the type hierarchy.
-pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+/// A member of a value by name: an instance field (an auto-property through its backing
+/// field, `Nullable<T>`'s HasValue/Value through its fields), else a static field of the
+/// value's type, searching the hierarchy. `frame` resolves thread- and context-relative
+/// statics.
+pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;
-    if peeled.is_null {
-        return msg("Object reference not set to an instance of an object.");
-    }
     let mut et = 0u32;
     com_call!(peeled.ty, GetType, &mut et)?;
     if et == ELEMENT_TYPE_SZARRAY || et == ELEMENT_TYPE_ARRAY {
         return msg(format!("'{name}' is not a field of an array; only Length is supported in Phase 1"));
     }
-    let object = peeled.value.cast::<ICorDebugObjectValue>().map_err(|_| crate::Error::Message(format!("'{name}': the value has no members")))?;
-    // A field by its name; an auto-property by its backing field, which is the property's
-    // storage and therefore its value without a getter call; Nullable<T>'s HasValue and
-    // Value by their fields for the same reason.
+    if et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE && et != ELEMENT_TYPE_OBJECT {
+        return msg(format!("'{name}': a value of type '{}' has no members", type_name(&peeled.ty, modules).unwrap_or_default()));
+    }
     let backing = format!("<{name}>k__BackingField");
     let nullable_field = match name {
         "HasValue" => Some("hasValue"),
         "Value" => Some("value"),
         _ => None,
     };
+    let object = if peeled.is_null { None } else { peeled.value.cast::<ICorDebugObjectValue>().ok() };
     let mut is_nullable = false;
-    for (_, class, module_idx, token) in hierarchy(&peeled.ty, modules)? {
+    for (t, class, module_idx, token) in hierarchy(&peeled.ty, modules)? {
         let module = modules.get(module_idx).unwrap();
         if module.metadata.type_def_full_name(token).map(|n| n == "System.Nullable`1").unwrap_or(false) {
             is_nullable = true;
         }
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
-            if f.attrs & fdStatic != 0 {
+            if f.attrs & fdLiteral != 0 {
                 continue;
             }
             let wanted = f.name == name || f.name == backing || (is_nullable && nullable_field == Some(f.name.as_str()));
-            if wanted {
-                return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
+            if !wanted {
+                continue;
             }
+            if f.attrs & fdStatic != 0 {
+                return static_field_value(&t, fd, frame);
+            }
+            let Some(object) = &object else {
+                return msg("Object reference not set to an instance of an object.");
+            };
+            return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
         }
     }
     let tname = type_name(&peeled.ty, modules).unwrap_or_default();
     msg(format!("'{tname}' does not contain a field named '{name}' (properties and methods are not evaluated in Phase 1)"))
+}
+
+/// A static field of a class by name, for an identifier that is neither a local nor a
+/// member of `this` (a static method's own statics). Generic instantiations need an
+/// `ICorDebugType`, which `ICorDebugClass2::GetParameterizedType` cannot give without the
+/// arguments, so those fail with a message until the evaluator knows the frame's type.
+pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let (module, token) = modules.for_class(class)?;
+    for fd in module.metadata.enum_fields(token)? {
+        let f = module.metadata.field_props(fd)?;
+        if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
+            let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
+            return Ok(Some(com_get!(class, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr)?));
+        }
+    }
+    Ok(None)
 }
 
 /// True if this is a generic instantiation (used by callers that render differently).
@@ -634,4 +777,489 @@ pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32]) -> Result<C
         }
     }
     Ok(com_get!(a, GetElement => ICorDebugValue, rank, indices.as_ptr())?)
+}
+
+// ---------------------------------------------------------------- assignment
+
+/// Assign `text` (a C# literal) to a value in place. Primitives, enums, `Nullable<T>` and
+/// `null` are written with `ICorDebugGenericValue::SetValue` / `ICorDebugReferenceValue::
+/// SetValue`. A string needs a new object in the debuggee (`ICorDebugEval::NewString`, a
+/// func-eval) and an object reference needs an expression evaluator; both are refused with
+/// that reason until Phase 3. Every refusal says why: an empty `message` is the failure
+/// `difftest/README.md` records against netcoredbg on this surface.
+pub fn assign(v: &ComPtr<ICorDebugValue>, text: &str, modules: &Modules) -> Result<()> {
+    let text = text.trim();
+    let peeled = peel(v)?;
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et)?;
+    let tname = type_name(&peeled.ty, modules).unwrap_or_default();
+
+    if is_primitive(et) {
+        let mut size = 0u32;
+        com_call!(peeled.value, GetSize, &mut size)?;
+        let bytes = literal_bytes(text, et, size as usize, &tname)?;
+        return write_generic(&peeled.value, &bytes);
+    }
+    match et {
+        ELEMENT_TYPE_STRING if text.starts_with('"') => Err(crate::Error::Unsupported(
+            "assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet".into(),
+        )),
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY if text != "null" && !text.starts_with('"') => {
+            Err(crate::Error::Message(format!("cannot convert '{text}' to '{tname}'")))
+        }
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY => {
+            let reference = v.cast::<ICorDebugReferenceValue>().map_err(|_| crate::Error::Message(format!("'{tname}' is not an assignable reference")))?;
+            if text == "null" {
+                return Ok(com_call!(reference, SetValue, 0)?);
+            }
+            if et == ELEMENT_TYPE_STRING {
+                return Err(crate::Error::Unsupported(
+                    "assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet".into(),
+                ));
+            }
+            Err(crate::Error::Unsupported(format!(
+                "assigning to a '{tname}' reference needs an expression evaluator to produce the new object (Phase 3); only null can be assigned yet"
+            )))
+        }
+        ELEMENT_TYPE_VALUETYPE => {
+            let class = com_get!(peeled.ty, GetClass => ICorDebugClass)?;
+            let (module, token) = modules.for_class(&class)?;
+            let full = module.metadata.type_def_full_name(token)?;
+            if is_enum(module, token)? {
+                let raw = read_generic(&peeled.value)?;
+                let bytes = enum_literal_bytes(text, module, token, raw.len())?;
+                return write_generic(&peeled.value, &bytes);
+            }
+            if full == "System.Decimal" {
+                let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+                return decimal_assign(&object, module, token, text);
+            }
+            if full == "System.Nullable`1" {
+                let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+                let has = field_by_name(&object, module, token, "hasValue")?;
+                if text == "null" {
+                    return write_generic(&has, &[0]);
+                }
+                let inner = field_by_name(&object, module, token, "value")?;
+                assign(&inner, text, modules)?;
+                return write_generic(&has, &[1]);
+            }
+            Err(crate::Error::Unsupported(format!("'{tname}' is a struct; assign its fields individually (whole-struct assignment is Phase 3)")))
+        }
+        _ => Err(crate::Error::Unsupported(format!("a value of type '{tname}' cannot be assigned"))),
+    }
+}
+
+fn write_generic(v: &ComPtr<ICorDebugValue>, bytes: &[u8]) -> Result<()> {
+    let g = v.cast::<ICorDebugGenericValue>()?;
+    let mut size = 0u32;
+    com_call!(v, GetSize, &mut size)?;
+    let mut buf = vec![0u8; size as usize];
+    let n = bytes.len().min(buf.len());
+    buf[..n].copy_from_slice(&bytes[..n]);
+    Ok(com_call!(g, SetValue, buf.as_mut_ptr() as *mut _)?)
+}
+
+#[allow(dead_code)]
+fn strip_numeric_suffix(text: &str) -> &str {
+    let mut end = text.len();
+    while end > 0 && matches!(text.as_bytes()[end - 1], b'u' | b'U' | b'l' | b'L' | b'f' | b'F' | b'd' | b'D' | b'm' | b'M') {
+        end -= 1;
+    }
+    // A bare `0x...` hex literal ending in d/f is a digit, not a suffix.
+    let head = &text[..end];
+    if head.starts_with("0x") || head.starts_with("0X") || head.starts_with("-0x") {
+        return text.trim_end_matches(['u', 'U', 'l', 'L']);
+    }
+    head
+}
+
+fn parse_integer(text: &str) -> Option<i128> {
+    let t = strip_numeric_suffix(text).replace('_', "");
+    let (neg, body) = match t.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, t.as_str()),
+    };
+    let value = if let Some(hex) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+        i128::from_str_radix(hex, 16).ok()?
+    } else if let Some(bin) = body.strip_prefix("0b").or_else(|| body.strip_prefix("0B")) {
+        i128::from_str_radix(bin, 2).ok()?
+    } else {
+        body.parse::<i128>().ok()?
+    };
+    Some(if neg { -value } else { value })
+}
+
+fn parse_char(text: &str) -> Option<char> {
+    let inner = text.strip_prefix('\'')?.strip_suffix('\'')?;
+    let mut chars = inner.chars();
+    let first = chars.next()?;
+    if first != '\\' {
+        return if chars.next().is_none() { Some(first) } else { None };
+    }
+    let rest: String = chars.collect();
+    Some(match rest.as_str() {
+        "n" => '\n',
+        "r" => '\r',
+        "t" => '\t',
+        "0" => '\0',
+        "\\" => '\\',
+        "'" => '\'',
+        "\"" => '"',
+        "a" => '\u{7}',
+        "b" => '\u{8}',
+        "f" => '\u{c}',
+        "v" => '\u{b}',
+        s if s.starts_with('u') && s.len() == 5 => char::from_u32(u32::from_str_radix(&s[1..], 16).ok()?)?,
+        s if s.starts_with('x') => char::from_u32(u32::from_str_radix(&s[1..], 16).ok()?)?,
+        _ => return None,
+    })
+}
+
+/// A C# literal, classified the way the compiler classifies it, so that assignment can
+/// follow the language's implicit conversions instead of accepting anything that parses.
+/// The type C# gives an integer literal: `305` is an int (or long if it does not fit),
+/// `305u` a uint, `305L` a long, `305ul` a ulong. It decides where the constant may go.
+#[derive(Clone, Copy, PartialEq)]
+enum IntKind {
+    Plain,
+    U,
+    L,
+    UL,
+}
+
+enum Literal {
+    Int(i128, IntKind),
+    Float(f64),
+    Double(f64),
+    Decimal,
+    Char(char),
+    Bool(bool),
+    Str,
+    Null,
+    Unknown,
+}
+
+fn classify_literal(text: &str) -> Literal {
+    match text {
+        "true" => return Literal::Bool(true),
+        "false" => return Literal::Bool(false),
+        "null" => return Literal::Null,
+        _ => {}
+    }
+    if text.starts_with('"') {
+        return Literal::Str;
+    }
+    if text.starts_with('\'') {
+        return parse_char(text).map_or(Literal::Unknown, Literal::Char);
+    }
+    let lower = text.to_ascii_lowercase();
+    let hex = lower.starts_with("0x") || lower.starts_with("-0x");
+    if !hex {
+        if lower.ends_with('m') {
+            return Literal::Decimal;
+        }
+        if lower.ends_with('f') {
+            return lower[..lower.len() - 1].parse::<f32>().map_or(Literal::Unknown, |f| Literal::Float(f as f64));
+        }
+        if lower.ends_with('d') {
+            return lower[..lower.len() - 1].parse::<f64>().map_or(Literal::Unknown, Literal::Double);
+        }
+        if lower.contains('.') || lower.contains('e') {
+            return lower.parse::<f64>().map_or(Literal::Unknown, Literal::Double);
+        }
+    }
+    // The trailing letters are the suffix; in a hex literal only `u`/`l` can be one,
+    // since the digits themselves may be letters.
+    let suffix: String = lower
+        .chars()
+        .rev()
+        .take_while(|c| if hex { *c == 'u' || *c == 'l' } else { c.is_ascii_alphabetic() })
+        .collect::<Vec<char>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let kind = match suffix.as_str() {
+        "" => IntKind::Plain,
+        "u" => IntKind::U,
+        "l" => IntKind::L,
+        "ul" | "lu" => IntKind::UL,
+        _ => return Literal::Unknown,
+    };
+    parse_integer(text).map_or(Literal::Unknown, |v| Literal::Int(v, kind))
+}
+
+/// Can an integer literal of `kind` and value `v` be assigned to an integral type whose
+/// range is `[min, max]` and which is `signed`? C# 10.2.3 and 10.2.11: an int constant
+/// converts to any integral type it fits in; a uint to long/ulong (and uint); a long to
+/// long, and to ulong when not negative; a ulong only to ulong.
+fn int_literal_fits(v: i128, kind: IntKind, min: i128, max: i128, signed: bool, bits: u32) -> bool {
+    if v < min || v > max {
+        return false;
+    }
+    match kind {
+        IntKind::Plain => true,
+        IntKind::U => bits >= 64 || (bits == 32 && !signed),
+        IntKind::L => bits >= 64 && (signed || v >= 0),
+        IntKind::UL => bits >= 64 && !signed,
+    }
+}
+
+/// The little-endian bytes of a C# literal for a primitive of the given element type,
+/// under C#'s implicit conversions: an integer constant converts to any integral type it
+/// fits in and to any real type; a char converts to ushort and wider (not to byte, sbyte or
+/// short); a float converts to double; a double or decimal converts to nothing narrower.
+fn literal_bytes(text: &str, et: u32, size: usize, tname: &str) -> Result<Vec<u8>> {
+    let lit = classify_literal(text);
+    let bad = || crate::Error::Message(format!("cannot convert '{text}' to '{tname}'"));
+    let range = |v: i128, min: i128, max: i128| -> Result<i128> {
+        if v < min || v > max {
+            Err(crate::Error::Message(format!("'{text}' is outside the range of '{tname}'")))
+        } else {
+            Ok(v)
+        }
+    };
+    // An integral target: an integer constant whose own type converts and whose value is
+    // in range, or (for ushort and wider) a char.
+    let integral = |min: i128, max: i128, char_ok: bool, signed: bool, bits: u32| -> Result<i128> {
+        match lit {
+            Literal::Int(v, kind) => {
+                if int_literal_fits(v, kind, min, max, signed, bits) {
+                    Ok(v)
+                } else if v < min || v > max {
+                    range(v, min, max)
+                } else {
+                    Err(bad())
+                }
+            }
+            Literal::Char(c) if char_ok => range(c as i128, min, max),
+            _ => Err(bad()),
+        }
+    };
+    Ok(match et {
+        ELEMENT_TYPE_BOOLEAN => match lit {
+            Literal::Bool(b) => vec![u8::from(b)],
+            _ => return Err(bad()),
+        },
+        ELEMENT_TYPE_CHAR => match lit {
+            Literal::Char(c) => (c as u32 as u16).to_le_bytes().to_vec(),
+            _ => return Err(bad()),
+        },
+        ELEMENT_TYPE_I1 => (integral(i8::MIN as i128, i8::MAX as i128, false, true, 8)? as i8).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_U1 => (integral(0, u8::MAX as i128, false, false, 8)? as u8).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I2 => (integral(i16::MIN as i128, i16::MAX as i128, false, true, 16)? as i16).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_U2 => (integral(0, u16::MAX as i128, true, false, 16)? as u16).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I4 => (integral(i32::MIN as i128, i32::MAX as i128, true, true, 32)? as i32).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_U4 => (integral(0, u32::MAX as i128, true, false, 32)? as u32).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I8 => (integral(i64::MIN as i128, i64::MAX as i128, true, true, 64)? as i64).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_U8 => (integral(0, u64::MAX as i128, true, false, 64)? as u64).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I => {
+            let v = if size == 4 { integral(i32::MIN as i128, i32::MAX as i128, true, true, 32)? } else { integral(i64::MIN as i128, i64::MAX as i128, true, true, 64)? };
+            (v as i64).to_le_bytes()[..size].to_vec()
+        }
+        ELEMENT_TYPE_U => {
+            let v = if size == 4 { integral(0, u32::MAX as i128, true, false, 32)? } else { integral(0, u64::MAX as i128, true, false, 64)? };
+            (v as u64).to_le_bytes()[..size].to_vec()
+        }
+        ELEMENT_TYPE_R4 => match lit {
+            Literal::Int(v, _) => (v as f32).to_le_bytes().to_vec(),
+            Literal::Char(c) => (c as u32 as f32).to_le_bytes().to_vec(),
+            Literal::Float(f) => (f as f32).to_le_bytes().to_vec(),
+            _ => return Err(bad()),
+        },
+        ELEMENT_TYPE_R8 => match lit {
+            Literal::Int(v, _) => (v as f64).to_le_bytes().to_vec(),
+            Literal::Char(c) => (c as u32 as f64).to_le_bytes().to_vec(),
+            Literal::Float(f) | Literal::Double(f) => f.to_le_bytes().to_vec(),
+            _ => return Err(bad()),
+        },
+        _ => return Err(bad()),
+    })
+}
+
+/// `System.Decimal` from an integer or decimal literal (the only implicit conversions to
+/// decimal a constant has): `_flags` carries the sign and scale, `_hi32` and `_lo64` the
+/// 96-bit magnitude.
+fn decimal_assign(object: &ComPtr<ICorDebugObjectValue>, module: &Module, token: u32, text: &str) -> Result<()> {
+    let bad = || crate::Error::Message(format!("cannot convert '{text}' to 'decimal'"));
+    let owned;
+    let body: &str = match classify_literal(text.trim()) {
+        Literal::Int(v, _) => {
+            owned = v.to_string();
+            &owned
+        }
+        Literal::Char(c) => {
+            owned = (c as u32).to_string();
+            &owned
+        }
+        Literal::Decimal => text.trim().trim_end_matches(['m', 'M']),
+        _ => return Err(bad()),
+    };
+    let (negative, digits) = match body.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, body),
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit() || c == '.') || digits.matches('.').count() > 1 {
+        return Err(bad());
+    }
+    let scale = digits.find('.').map_or(0, |i| digits.len() - i - 1);
+    let magnitude: u128 = digits.replace('.', "").parse().map_err(|_| bad())?;
+    if scale > 28 || magnitude >= 1u128 << 96 {
+        return Err(bad());
+    }
+    let flags: u32 = ((scale as u32) << 16) | if negative { 0x8000_0000 } else { 0 };
+    write_generic(&field_by_name(object, module, token, "_flags")?, &flags.to_le_bytes())?;
+    write_generic(&field_by_name(object, module, token, "_hi32")?, &((magnitude >> 64) as u32).to_le_bytes())?;
+    write_generic(&field_by_name(object, module, token, "_lo64")?, &(magnitude as u64).to_le_bytes())
+}
+
+/// An enum literal: a member name, `A | B`, or a number, as the underlying integer.
+fn enum_literal_bytes(text: &str, module: &Module, token: u32, size: usize) -> Result<Vec<u8>> {
+    let mut names: Vec<(u64, String)> = Vec::new();
+    for fd in module.metadata.enum_fields(token)? {
+        let f = module.metadata.field_props(fd)?;
+        if f.attrs & fdLiteral != 0 {
+            if let Some((_, bytes)) = f.constant {
+                names.push((le_u64(&bytes) & mask(size), f.name));
+            }
+        }
+    }
+    let mut value: u64 = 0;
+    for part in text.split('|').map(str::trim) {
+        let part = part.rsplit('.').next().unwrap_or(part);
+        if let Some((v, _)) = names.iter().find(|(_, n)| n == part) {
+            value |= v;
+        } else if let Some(n) = parse_integer(part) {
+            value |= (n as u64) & mask(size);
+        } else {
+            let tname = module.metadata.type_def_full_name(token).unwrap_or_default();
+            return msg(format!("'{part}' is not a member of '{tname}'"));
+        }
+    }
+    Ok(value.to_le_bytes()[..size.min(8)].to_vec())
+}
+
+
+
+/// Is `text` a C# literal (or `null`)? Anything else is an expression to evaluate.
+pub fn is_literal(text: &str) -> bool {
+    !matches!(classify_literal(text.trim()), Literal::Unknown)
+}
+
+/// Assign the value of another variable or expression: a primitive is converted under the
+/// implicit numeric conversions and written; an object reference is retargeted (the type
+/// must be the target's, or the target `object`); a struct is refused until Phase 3.
+pub fn assign_from(target: &ComPtr<ICorDebugValue>, source: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<()> {
+    let t = peel(target)?;
+    let s = peel(source)?;
+    let mut tet = 0u32;
+    com_call!(t.ty, GetType, &mut tet)?;
+    let mut set = 0u32;
+    com_call!(s.ty, GetType, &mut set)?;
+    let tname = type_name(&t.ty, modules).unwrap_or_default();
+    let sname = type_name(&s.ty, modules).unwrap_or_default();
+    let bad = || crate::Error::Message(format!("cannot convert '{sname}' to '{tname}'"));
+
+    if is_primitive(tet) {
+        if !is_primitive(set) || !implicit_numeric(set, tet) {
+            return Err(bad());
+        }
+        if tet == set {
+            return write_generic(&t.value, &read_generic(&s.value)?);
+        }
+        // Widening, by value: an integral source is exact in the wider type; a float
+        // source widens to double as the float's own value.
+        let raw = read_generic(&s.value)?;
+        let mut size = 0u32;
+        com_call!(t.value, GetSize, &mut size)?;
+        let size = size as usize;
+        let bytes: Vec<u8> = match (set, tet) {
+            (ELEMENT_TYPE_R4, ELEMENT_TYPE_R8) => (f32::from_le_bytes(raw[..4].try_into().unwrap()) as f64).to_le_bytes().to_vec(),
+            (_, ELEMENT_TYPE_R4) => (integral_value(&raw, set) as f32).to_le_bytes().to_vec(),
+            (_, ELEMENT_TYPE_R8) => (integral_value(&raw, set) as f64).to_le_bytes().to_vec(),
+            _ => {
+                let v = integral_value(&raw, set);
+                (v as i128).to_le_bytes()[..size].to_vec()
+            }
+        };
+        return write_generic(&t.value, &bytes);
+    }
+    match tet {
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY => {
+            let target_ref = target.cast::<ICorDebugReferenceValue>().map_err(|_| crate::Error::Message(format!("'{tname}' is not an assignable reference")))?;
+            if s.is_null {
+                return Ok(com_call!(target_ref, SetValue, 0)?);
+            }
+            let source_ref = source.cast::<ICorDebugReferenceValue>().map_err(|_| bad())?;
+            if tet != ELEMENT_TYPE_OBJECT && tname != sname {
+                return Err(bad());
+            }
+            let mut address = 0u64;
+            com_call!(source_ref, GetValue, &mut address)?;
+            Ok(com_call!(target_ref, SetValue, address)?)
+        }
+        ELEMENT_TYPE_VALUETYPE if tname == sname => {
+            // Same struct type: copy the bytes.
+            let bytes = read_generic(&s.value)?;
+            write_generic(&t.value, &bytes)
+        }
+        ELEMENT_TYPE_VALUETYPE if tname == "decimal" && is_primitive(set) && !matches!(set, ELEMENT_TYPE_R4 | ELEMENT_TYPE_R8 | ELEMENT_TYPE_BOOLEAN) => {
+            // An integral or char variable converts to decimal implicitly.
+            let class = com_get!(t.ty, GetClass => ICorDebugClass)?;
+            let (module, token) = modules.for_class(&class)?;
+            let object = t.value.cast::<ICorDebugObjectValue>()?;
+            let text = match primitive_text(&s.value, set)? {
+                v if set == ELEMENT_TYPE_CHAR => v.split_once(' ').map_or(v.clone(), |(n, _)| n.to_string()),
+                v => v,
+            };
+            decimal_assign(&object, module, token, &text)
+        }
+        ELEMENT_TYPE_VALUETYPE if tname.ends_with('?') => {
+            // Nullable<T>: a null clears it; anything else is an implicit conversion to T,
+            // lifted (C# 10.2.6).
+            let class = com_get!(t.ty, GetClass => ICorDebugClass)?;
+            let (module, token) = modules.for_class(&class)?;
+            let object = t.value.cast::<ICorDebugObjectValue>()?;
+            let has = field_by_name(&object, module, token, "hasValue")?;
+            if s.is_null {
+                return write_generic(&has, &[0]);
+            }
+            let inner = field_by_name(&object, module, token, "value")?;
+            assign_from(&inner, source, modules)?;
+            write_generic(&has, &[1])
+        }
+        _ => Err(crate::Error::Unsupported(format!("assigning a '{sname}' to a '{tname}' needs an expression evaluator (Phase 3)"))),
+    }
+}
+
+/// C# 10.2.3, the implicit numeric conversions between primitive types (plus identity).
+fn implicit_numeric(from: u32, to: u32) -> bool {
+    use icordebug::*;
+    if from == to {
+        return true;
+    }
+    let ok: &[u32] = match from {
+        ELEMENT_TYPE_I1 => &[ELEMENT_TYPE_I2, ELEMENT_TYPE_I4, ELEMENT_TYPE_I8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8, ELEMENT_TYPE_I],
+        ELEMENT_TYPE_U1 => &[ELEMENT_TYPE_I2, ELEMENT_TYPE_U2, ELEMENT_TYPE_I4, ELEMENT_TYPE_U4, ELEMENT_TYPE_I8, ELEMENT_TYPE_U8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8, ELEMENT_TYPE_I, ELEMENT_TYPE_U],
+        ELEMENT_TYPE_I2 => &[ELEMENT_TYPE_I4, ELEMENT_TYPE_I8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8, ELEMENT_TYPE_I],
+        ELEMENT_TYPE_U2 => &[ELEMENT_TYPE_I4, ELEMENT_TYPE_U4, ELEMENT_TYPE_I8, ELEMENT_TYPE_U8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8, ELEMENT_TYPE_I, ELEMENT_TYPE_U],
+        ELEMENT_TYPE_I4 => &[ELEMENT_TYPE_I8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8, ELEMENT_TYPE_I],
+        ELEMENT_TYPE_U4 => &[ELEMENT_TYPE_I8, ELEMENT_TYPE_U8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8, ELEMENT_TYPE_U],
+        ELEMENT_TYPE_I8 => &[ELEMENT_TYPE_R4, ELEMENT_TYPE_R8],
+        ELEMENT_TYPE_U8 => &[ELEMENT_TYPE_R4, ELEMENT_TYPE_R8],
+        ELEMENT_TYPE_CHAR => &[ELEMENT_TYPE_U2, ELEMENT_TYPE_I4, ELEMENT_TYPE_U4, ELEMENT_TYPE_I8, ELEMENT_TYPE_U8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8, ELEMENT_TYPE_I, ELEMENT_TYPE_U],
+        ELEMENT_TYPE_R4 => &[ELEMENT_TYPE_R8],
+        ELEMENT_TYPE_I => &[ELEMENT_TYPE_I8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8],
+        ELEMENT_TYPE_U => &[ELEMENT_TYPE_U8, ELEMENT_TYPE_R4, ELEMENT_TYPE_R8],
+        _ => &[],
+    };
+    ok.contains(&to)
+}
+
+/// The numeric value of an integral or char primitive, sign-extended where signed.
+fn integral_value(raw: &[u8], et: u32) -> i128 {
+    match et {
+        ELEMENT_TYPE_I1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_I4 | ELEMENT_TYPE_I8 | ELEMENT_TYPE_I => le_i64(raw) as i128,
+        _ => le_u64(raw) as i128,
+    }
 }

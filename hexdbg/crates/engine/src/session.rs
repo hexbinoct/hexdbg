@@ -23,7 +23,7 @@ use crate::eval;
 use crate::frames::{self, FrameInfo};
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
 use crate::module::{Module, Modules};
-use crate::values::{self, Node, ValueTable, Variable};
+use crate::values::{self, Node, Source, ValueTable, Variable};
 use crate::{Error, Result};
 
 // ------------------------------------------------------------------ public types
@@ -67,6 +67,8 @@ pub enum Request {
     Scopes { frame_id: u32 },
     Variables { reference: u32, start: usize, count: Option<usize> },
     Evaluate { expression: String, frame_id: Option<u32> },
+    SetVariable { reference: u32, name: String, value: String },
+    SetExpression { expression: String, value: String, frame_id: Option<u32> },
     Continue,
     Step { kind: StepKind, thread_id: u32 },
     Pause,
@@ -217,6 +219,66 @@ impl Stopped {
         }
         self.walked.insert(thread_id, indices.clone());
         Ok(indices)
+    }
+
+    /// Fetch a value along its path, fresh: nothing cached from an earlier read.
+    fn resolve(&mut self, source: &Source) -> Result<ComPtr<ICorDebugValue>> {
+        match source {
+            Source::Local { frame, name } => {
+                let info = &self.frames[*frame].1;
+                frames::locals(info, &self.process.modules)?
+                    .into_iter()
+                    .find(|(n, _)| n == name)
+                    .map(|(_, v)| v)
+                    .ok_or_else(|| Error::Message(format!("no local named '{name}'")))
+            }
+            Source::Expression { frame, expression } => eval::evaluate(expression, &self.frames[*frame].1, &self.process.modules),
+            Source::Member { parent, name } => {
+                let raw_frame = self.frames[parent.frame()].1.frame.clone();
+                let value = self.resolve(parent)?;
+                values::member(&value, name, &self.process.modules, Some(&raw_frame))
+            }
+            Source::Element { parent, indices } => {
+                let value = self.resolve(parent)?;
+                if indices.len() == 1 {
+                    values::array_element(&value, indices[0])
+                } else {
+                    values::array_element_at(&value, indices)
+                }
+            }
+        }
+    }
+
+    /// Assign `text` to a value: a literal is written as such; anything else is evaluated
+    /// as an expression in the target's frame and copied.
+    fn assign(&mut self, source: &Source, target: &ComPtr<ICorDebugValue>, text: &str) -> Result<()> {
+        if values::is_literal(text) {
+            return values::assign(target, text, &self.process.modules);
+        }
+        let rhs = match self.resolve(&Source::Expression { frame: source.frame(), expression: text.to_string() }) {
+            Ok(v) => v,
+            Err(Error::Synthetic { value, .. }) => return values::assign(target, &value, &self.process.modules),
+            Err(Error::Unsupported(_)) | Err(Error::Message(_)) => {
+                return Err(Error::Message(format!("'{text}' is neither a literal nor an expression the Phase 1 evaluator resolves (identifiers, fields, array elements)")));
+            }
+            Err(e) => return Err(e),
+        };
+        values::assign_from(target, &rhs, &self.process.modules)
+    }
+
+    /// The path to a named child of a node, for a `setVariable`.
+    fn child_source(&mut self, reference: u32, name: &str) -> Result<Source> {
+        match self.values.get(reference) {
+            None => Err(Error::State("unknown or stale variablesReference".into())),
+            Some(Node::Locals { frame }) => Ok(Source::Local { frame: *frame, name: name.to_string() }),
+            Some(Node::Object { source, .. }) | Some(Node::Statics { source, .. }) => Ok(Source::Member { parent: Box::new(source.clone()), name: name.to_string() }),
+            Some(Node::Array { source }) => {
+                let inner = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).ok_or_else(|| Error::Message(format!("'{name}' is not an array element name like [0]")))?;
+                let indices: Option<Vec<u32>> = inner.split(',').map(|s| s.trim().parse().ok()).collect();
+                let indices = indices.ok_or_else(|| Error::Message(format!("'{name}' is not an array element name like [0]")))?;
+                Ok(Source::Element { parent: Box::new(source.clone()), indices })
+            }
+        }
     }
 
     /// Consume the stop: every frame and value handle goes with it.
@@ -529,21 +591,24 @@ impl Controller {
                     Some(Node::Locals { frame }) => {
                         let frame = *frame;
                         let locals = frames::locals(&s.frames[frame].1, &s.process.modules)?;
+                        let raw_frame = s.frames[frame].1.frame.clone();
                         let mut out = Vec::with_capacity(locals.len());
                         for (name, v) in locals {
-                            out.push(values::variable(name, &v, &s.process.modules, &mut s.values));
+                            let source = Source::Local { frame, name: name.clone() };
+                            out.push(values::variable(name, &v, source, &s.process.modules, &mut s.values, Some(&raw_frame)));
                         }
                         out
                     }
                     Some(node) => {
-                        // Clone the handles out so the table can be borrowed mutably while
-                        // children are registered.
-                        let node = match node {
-                            Node::Object { value, ty } => Node::Object { value: value.clone(), ty: ty.clone() },
-                            Node::Array { value, element } => Node::Array { value: value.clone(), element: element.clone() },
-                            Node::Locals { frame } => Node::Locals { frame: *frame },
+                        // Clone the node out so the table can be borrowed mutably while
+                        // children are registered, and fetch its value fresh.
+                        let node = node.clone();
+                        let source = match &node {
+                            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } => source.clone(),
+                            Node::Locals { .. } => unreachable!(),
                         };
-                        values::children(&node, &s.process.modules, &mut s.values, start, count)?
+                        let resolved = s.resolve(&source)?;
+                        values::children(&node, &resolved, &s.process.modules, &mut s.values, start, count)?
                     }
                 };
                 Ok(Reply::Variables(vars))
@@ -559,7 +624,9 @@ impl Controller {
                 };
                 match eval::evaluate(&expression, &s.frames[idx].1, &s.process.modules) {
                     Ok(value) => {
-                        let v = values::variable(expression, &value, &s.process.modules, &mut s.values);
+                        let raw_frame = s.frames[idx].1.frame.clone();
+                        let source = Source::Expression { frame: idx, expression: expression.clone() };
+                        let v = values::variable(expression, &value, source, &s.process.modules, &mut s.values, Some(&raw_frame));
                         Ok(Reply::Evaluate(v))
                     }
                     Err(Error::Synthetic { value, type_name }) => Ok(Reply::Evaluate(Variable {
@@ -572,6 +639,37 @@ impl Controller {
                     })),
                     Err(e) => Err(e),
                 }
+            }
+            Request::SetVariable { reference, name, value } => {
+                let s = self.stopped_mut()?;
+                let source = s.child_source(reference, &name)?;
+                let target = s.resolve(&source)?;
+                s.assign(&source, &target, &value)?;
+                // Re-fetched, so the response is what a fresh read shows, not the handle
+                // the write went through.
+                let fresh = s.resolve(&source)?;
+                let raw_frame = s.frames[source.frame()].1.frame.clone();
+                Ok(Reply::Evaluate(values::variable(name, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
+            }
+            Request::SetExpression { expression, value, frame_id } => {
+                let s = self.stopped_mut()?;
+                let idx = match frame_id {
+                    Some(id) => s.frame_index(id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?,
+                    None => {
+                        let tid = s.thread_id;
+                        *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to evaluate in".into()))?
+                    }
+                };
+                let source = Source::Expression { frame: idx, expression: expression.clone() };
+                let target = match s.resolve(&source) {
+                    Ok(v) => v,
+                    Err(Error::Synthetic { .. }) => return Err(Error::Message(format!("'{expression}' is not assignable"))),
+                    Err(e) => return Err(e),
+                };
+                s.assign(&source, &target, &value)?;
+                let fresh = s.resolve(&source)?;
+                let raw_frame = s.frames[idx].1.frame.clone();
+                Ok(Reply::Evaluate(values::variable(expression, &fresh, source, &s.process.modules, &mut s.values, Some(&raw_frame))))
             }
             Request::Continue => {
                 let s = self.take_stopped()?;
@@ -848,7 +946,7 @@ fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
 
 fn exception_description(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> String {
     let Ok(exc) = com_get!(thread, GetCurrentException => ICorDebugValue) else { return "exception".into() };
-    match values::describe(&exc, modules) {
+    match values::describe(&exc, modules, None) {
         Ok(d) => d.type_name,
         Err(_) => "exception".into(),
     }

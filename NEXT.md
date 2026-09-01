@@ -9,29 +9,42 @@ fetch steps under "Resuming on Windows" reproduces it.**
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
 Every validity condition in ROADMAP §10.6 is met, including the Linux smoke test.
 
-**Phase 1 has started; milestone 1 is delivered and milestone 2 is under way (2026-09-01,
-Windows).** `hexdbg/` is a Rust workspace — `icordebug` (generated bindings, dbgshim, the
-callback object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary —
-and **hexdbg is the third arm in difftest: all seven hand-written scenarios run it next
-to both oracles and are green.** 254 divergences against netcoredbg, all adjudicated:
-92 `expected`, 162 `gap` — most on hexdbg, honestly (properties, indexers and method
-calls need func-eval, Phase 3; collection views, `Static members` and `$exception` are
-Phase 2; `set` is milestone 3), and **on netcoredbg where the third arm is right**: array
-`.Length` (a non-empty and an empty array), `Nullable<T>.HasValue`, `stepIn` entering a
-property getter, already-unwound frames reported as live, and `error: 0xADDR` for
-`span[3]`. Tuple element names are a gap on *both*. The design is `hexdbg/DESIGN.md`; the
-engine's own golden-value test (`hexdbg/crates/engine/tests/basics.rs`) launches
-`corpus/Basics` and asserts what the source says. Everything the spike promised holds:
-launch through dbgshim's startup callback, `stopAtEntry`, breakpoints bound from the PDB
-before the module loads (a line inside a multi-line statement binds to the statement),
-one controller thread as the sole caller of `Continue`, a `Stopped` state that owns every
-stop-scoped handle and drops it on resume, async-frame locals from the state machine's
-hoisted fields (scoped by the PDB's `StateMachineHoistedLocalScopes`), and generic
-frames named by their instantiation.
+**Phase 1 has started; milestones 1, 2 and 3 are delivered (2026-09-01, Windows, one
+long session).** `hexdbg/` is a Rust workspace — `icordebug` (generated bindings, dbgshim,
+the callback object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary
+— and **hexdbg is the third arm in difftest: all seven hand-written scenarios and the two
+set-heavy ported ones (`nc-generic`, `nc-variables`) run it next to both oracles and are
+green.** 1,364 divergences against netcoredbg, all adjudicated, one cause per note: most
+`gap` on hexdbg, honestly (properties, indexers, method calls, user-defined implicit
+operators and string assignment all need func-eval, Phase 3; generic type names in the
+evaluator too; collection views and `$exception` are Phase 2), and **on netcoredbg where
+the third arm is right**: array `.Length`, `Nullable<T>.HasValue`, `stepIn` entering a
+property getter, unwound frames reported live, `error: 0xADDR` and empty refusal messages
+(280 of them), float rendering, the stale tree after a struct-field set, the set response
+that lags the assignment, and a legal `long`-constant-to-`ulong`. Tuple element names are
+a gap on *both*. The design is `hexdbg/DESIGN.md`; the engine's own golden-value test
+(`hexdbg/crates/engine/tests/basics.rs`) launches `corpus/Basics` and asserts what the
+source says.
+
+What the engine does now: launch through dbgshim's startup callback, `stopAtEntry`,
+breakpoints bound from the PDB before the module loads (a line inside a multi-line
+statement binds to the statement), one controller thread as the sole caller of
+`Continue`, a `Stopped` state that owns every stop-scoped handle and drops it on resume,
+stepping, async-frame locals from the state machine's hoisted fields, generic frames
+named by their instantiation, a `Static members` node, a Phase 1 evaluator (identifiers;
+`this` members; statics through an instance, the declaring class or a non-generic type
+name; fields; auto-properties through their backing field; `Nullable` HasValue/Value;
+array `Length` and integer indexing), and **`set`**: `setVariable`/`setExpression` for
+primitives, enums, `decimal`, `Nullable<T>`, `null`, and another variable or expression
+as the value, under C#'s implicit-conversion rules (10.2.3 for variables, 10.2.11 for
+constants; a suffixed literal has its own type; `double d = 310.1f` holds the float's
+value). **Every node remembers its path and re-fetches on each read**, which is what
+makes the read-back after a set fresh — difftest's self-check caught the stale-snapshot
+version of this on the first ported run, and it is the same bug netcoredbg still has.
 
 ```
 cd hexdbg && cargo build --release && cargo test        # 17 tests; needs dotnet + dbgshim
-cd ../difftest && python -m difftest.run scenarios/*.json   # 7 scenarios, 4 arms each
+cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/nc-generic.json scenarios/ported/nc-variables.json
 ```
 
 **Phase 0: §6.1, §6.2, §6.3, §6.4 and §6.5 are done.** `difftest/` drives **two** debuggers
@@ -194,14 +207,23 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      refused. Still open from them, all recorded as `gap` on hexdbg: `$exception`
      (Phase 2), tuple element names (`TupleElementNames` custom debug info; netcoredbg
      fails them too), Span<T> indexing, and everything that needs func-eval.
-   * **`set`** (`setVariable` / `setExpression`, milestone 3): `ICorDebugGenericValue::
-     SetValue` for primitives, `ICorDebugReferenceValue::SetValue` for references (a
-     string needs `ICorDebugEval::NewString`, which is a func-eval — Phase 3, so strings
-     stay refused with a reason). 480 value-keyed `gap` entries re-open when it lands.
-   * Then the four ported stepping tests (`entry_steps`, 342 steps) and the `--all`
-     ports: exception stops (`Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops;
-     first-chance filters do not exist), `nc-threads`, `nc-funcbreak`.
+   * ~~**`set`** (milestone 3)~~ **done**: see the summary above. Strings stay refused
+     with the `NewString` reason; those entries re-open with func-eval.
+   * **The rest of the ported suite as arms**, one scenario at a time: `nc-evaluate`
+     (466 expressions; expect one big Phase 3 class and the `0xADDR` class, both with
+     notes already written in `scenarios/ported/adjudications/nc-generic.json` to reuse
+     verbatim), `nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`,
+     `nc-extensionmethods`, then the four stepping tests (`entry_steps`, 342 steps — the
+     first real test of the stepper beyond `stepping.json`), then the fourteen `--all`
+     ports (exception stops: `Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops;
+     first-chance filters do not exist yet; `nc-threads`, `nc-funcbreak`).
    * **Attach** (`DebugActiveProcess` on a pid — the spike's path; `nc-attach` wants it).
+   * **Harness**: a report of adjudication entries that no longer match anything, so a
+     fixed gap can be pruned instead of lingering under a stale note (the four
+     hoisted-locals entries and the 34 "set not implemented" ones were pruned by hand).
+     `--accept-left` / `--accept-right` (value globs, matched against the runner's
+     rendering of a value: a repr, so `''` is the empty string and `*0xADDR*` the bare
+     HRESULT) exist now for one path shape carrying two causes.
    * **Measure on a clean machine** — `python tools/bench_ready.py` must print CLEAN
      before any number that decides anything.
 
@@ -330,7 +352,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestone 1 delivered, milestone 2 under way.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios green with it, 254 divergences adjudicated. Design in `hexdbg/DESIGN.md`. Next: `set`, the ported scenarios, attach — "Do these next" item 0. |
+| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus `nc-generic` and `nc-variables` green with it, 1,364 divergences adjudicated. Design in `hexdbg/DESIGN.md`. Next: the rest of the ported suite as arms, attach — "Do these next" item 0. |
 | Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured

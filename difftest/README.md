@@ -235,7 +235,16 @@ builds it and pins the commit in `refs/sharpdbg-version.txt`; the adapter's `ver
 reports that, so a judgement is attributable to a build rather than to "sharpdbg". Adding
 it took the suite from 0 divergences to 441 — see Findings.
 
-When our engine lands it becomes a fourth arm and, again, nothing else here changes.
+**Our engine landed on 2026-09-01 and is the `hexdbg` adapter** (`hexdbg/`, built with
+`cargo build --release`; the adapter finds `hexdbg/target/{release,debug}/hexdbg`).
+Nothing else here changed. Add `{"adapter": "hexdbg", "framework": "net10.0"}` to a
+scenario's `arms` to score it; the seven hand-written scenarios and `nc-generic` /
+`nc-variables` carry it. What the third arm found in its first day is in `NEXT.md`, and
+each judgement is in the scenario's adjudications file under the
+`netcoredbg/net10.0 vs hexdbg/net10.0` pair. One thing the self-check found *in hexdbg*
+is worth recording here because it is the same class as netcoredbg's stale tree: a node
+that keeps mscordbi's object snapshot keeps showing a field's old value after a set;
+hexdbg now re-fetches every node along its path on each read.
 
 **Legal, carried from ROADMAP §6:** netcoredbg and sharpdbg are MIT, so diffing against
 them is fine as long as attribution is preserved. **vsdbg is not** — read its EULA before
@@ -284,7 +293,11 @@ Triage is per-class work — one cause, one note, one verdict — so `--accept` 
 `--accept-only GLOB` to record just the divergences matching a pattern, `--verdict` to say
 which verdict, and `--as-rule` to write one rule instead of an entry per divergence.
 Accepting a whole run under a single note is how a real divergence gets buried under a
-plausible sentence.
+plausible sentence. Two causes can share a path shape and differ only in what an arm
+answered — `error: 0xADDR` against no message at all on the same `.message` path — so
+`--accept-left GLOB` / `--accept-right GLOB` narrow a class by value; the glob is matched
+against the value as the report renders it (a repr: `''` is the empty string, `*0xADDR*`
+the bare HRESULT, `<absent>` a missing field), entries only, never rules.
 
 Divergence paths name what differed rather than just where it is:
 `.stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].children[13:IsActualInterface].name`.

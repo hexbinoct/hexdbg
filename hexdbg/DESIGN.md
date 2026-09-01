@@ -1,10 +1,13 @@
 # hexdbg engine — design
 
-> **Status 2026-09-01: built to, and milestone 1 (§7) is delivered.** `basics.json` and
-> `stepping.json` run hexdbg as an arm and are green. Two things this document promised
-> and the code does not yet do, both recorded as `gap` in the adjudications and in
-> `NEXT.md`: async-frame locals (the hoisted fields of a state machine) and a generic
-> method frame named by its instantiation. Everything in §3–§6 is as written.
+> **Status 2026-09-01, end of day: built to; milestones 1–3 (§7 and the two after it,
+> stepping and `set`) are delivered.** The seven hand-written scenarios and the two
+> set-heavy ported ones run hexdbg as an arm and are green. Everything in §3–§6 is as
+> written, with one addition §4 did not foresee: a value node stores the *path* it was
+> reached by (local, member, element, expression) and re-fetches along it on every read,
+> because an `ICorDebugObjectValue` is a snapshot and a node holding one goes stale after
+> a `setVariable`. difftest's self-check caught that on the first ported run; §4's
+> ownership argument covers *validity* across a resume, not *freshness* within a stop.
 
 Phase 1 of `../ROADMAP.md` §7, written 2026-09-01 before the first line of engine code, as
 `NEXT.md` asked. This is the record of the decisions the spike did *not* make: crate layout,

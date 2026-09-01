@@ -118,6 +118,13 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
         if args.accept_only and not any(diffing.path_matches(item["path"], glob)
                                         for glob in args.accept_only):
             continue
+        # Two causes can share a path shape and differ only in what an arm answered --
+        # `error: 0xADDR` against no message at all -- so a value glob can narrow a class
+        # where a path glob cannot. Same matcher, applied to the rendered value.
+        if args.accept_left and not diffing.path_matches(str(item["left"]), args.accept_left):
+            continue
+        if args.accept_right and not diffing.path_matches(str(item["right"]), args.accept_right):
+            continue
         accepted += 1
         if not args.as_rule:
             store.record(item["key"], item, pair, args.verdict, args.accept)
@@ -337,6 +344,11 @@ def main(argv: list[str] | None = None) -> int:
                              "Triage is per-class work: one cause, one note, one verdict. "
                              "Accepting a whole run under a single note is how a real "
                              "divergence gets buried under a plausible sentence.")
+    parser.add_argument("--accept-left", metavar="GLOB", default=None,
+                        help="with --accept, record only divergences whose left (baseline) value "
+                             "matches GLOB; for one path shape carrying two causes")
+    parser.add_argument("--accept-right", metavar="GLOB", default=None,
+                        help="with --accept, record only divergences whose right value matches GLOB")
     parser.add_argument("--verdict", default="expected",
                         help="verdict to record (default: expected). `expected` is the only "
                              "one that blesses a divergence as correct; `flaky` is timing "
@@ -368,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
                      "every path in the scenario and blind the harness permanently")
     if (args.accept_only or args.as_rule) and not args.accept:
         parser.error("--accept-only/--as-rule only apply with --accept NOTE")
+    if (args.accept_left or args.accept_right) and (not args.accept or args.as_rule):
+        parser.error("--accept-left/--accept-right apply with --accept NOTE and record entries, not rules")
 
     results = {}
     for scenario_arg in args.scenario:

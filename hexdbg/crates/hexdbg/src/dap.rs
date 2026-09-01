@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read as _, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -151,8 +151,8 @@ impl Adapter {
                         "supportsConditionalBreakpoints": false,
                         "supportsHitConditionalBreakpoints": false,
                         "supportsEvaluateForHovers": true,
-                        "supportsSetVariable": false,
-                        "supportsSetExpression": false,
+                        "supportsSetVariable": true,
+                        "supportsSetExpression": true,
                         "supportsTerminateRequest": true,
                         "supportTerminateDebuggee": true,
                         "supportsExceptionInfoRequest": false,
@@ -305,11 +305,24 @@ impl Adapter {
                 self.reply(request, self.engine.request(Request::Pause), |_| None);
                 false
             }
-            "setVariable" | "setExpression" => {
-                // Deliberately an error response and not an exit: sharpdbg#48 is the
-                // anti-pattern. The capability is unadvertised; a client that sends it anyway
-                // gets told.
-                self.writer.fail(request, "setVariable/setExpression are not implemented yet (Phase 1 milestone 3)");
+            "setVariable" => {
+                let reference = args["variablesReference"].as_u64().unwrap_or(0) as u32;
+                let name = args["name"].as_str().unwrap_or("").to_string();
+                let value = args["value"].as_str().unwrap_or("").to_string();
+                self.reply(request, self.engine.request(Request::SetVariable { reference, name, value }), |r| match r {
+                    Reply::Evaluate(v) => Some(json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference })),
+                    _ => None,
+                });
+                false
+            }
+            "setExpression" => {
+                let expression = args["expression"].as_str().unwrap_or("").to_string();
+                let value = args["value"].as_str().unwrap_or("").to_string();
+                let frame_id = args["frameId"].as_u64().map(|f| f as u32);
+                self.reply(request, self.engine.request(Request::SetExpression { expression, value, frame_id }), |r| match r {
+                    Reply::Evaluate(v) => Some(json!({ "value": v.value, "type": v.type_name, "variablesReference": v.reference })),
+                    _ => None,
+                });
                 false
             }
             "disconnect" | "terminate" => {

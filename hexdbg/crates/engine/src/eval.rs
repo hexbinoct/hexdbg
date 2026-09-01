@@ -11,7 +11,7 @@ use crate::module::Modules;
 use crate::values;
 use crate::{Error, Result};
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 enum Tok {
     Ident(String),
     Dot,
@@ -75,11 +75,28 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
     let mut it = toks.into_iter().peekable();
     let Some(Tok::Ident(name)) = it.next() else { return Err(unsupported(expr)) };
     let locals = frames::locals(frame, modules)?;
-    let mut current = locals
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map(|(_, v)| v.clone())
-        .ok_or_else(|| Error::Message(format!("The name '{name}' does not exist in the current context")))?;
+    let raw_frame = Some(&frame.frame);
+    let mut current = match locals.iter().find(|(n, _)| *n == name) {
+        Some((_, v)) => v.clone(),
+        None => match resolve_bare_identifier(&name, &locals, frame, modules) {
+            Ok(v) => v,
+            Err(not_found) => {
+                // `Type.member`: a static of a type named in the frame's module.
+                let mut ahead = it.clone();
+                match (ahead.next(), ahead.next()) {
+                    (Some(Tok::Dot), Some(Tok::Ident(member))) => match type_static(&name, &member, frame, modules)? {
+                        Some(v) => {
+                            it.next();
+                            it.next();
+                            v
+                        }
+                        None => return Err(not_found),
+                    },
+                    _ => return Err(not_found),
+                }
+            }
+        },
+    };
 
     while let Some(tok) = it.next() {
         match tok {
@@ -90,7 +107,7 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                         return synthesize_int(n as i32, frame, modules, &current);
                     }
                 }
-                current = values::member(&current, &member, modules)?;
+                current = values::member(&current, &member, modules, raw_frame)?;
             }
             Tok::LBracket => {
                 let mut indices = Vec::new();
@@ -120,4 +137,49 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
 /// we hand back through a marker error the session turns into a plain result.
 fn synthesize_int(n: i32, _frame: &FrameInfo, _modules: &Modules, _from: &ComPtr<ICorDebugValue>) -> Result<ComPtr<ICorDebugValue>> {
     Err(Error::Synthetic { value: n.to_string(), type_name: "int".into() })
+}
+
+/// `Type.member` where `Type` is a non-generic type of the frame's module: the simple name,
+/// the name in the current class's namespace, or a type nested in the current class.
+/// Generic types need their arguments to make an `ICorDebugType`; Phase 3.
+fn type_static(type_name: &str, member: &str, frame: &FrameInfo, modules: &Modules) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let (Some(module_idx), Some(function)) = (frame.module, &frame.function) else { return Ok(None) };
+    let module = modules.get(module_idx).unwrap();
+    let props = module.metadata.method_props(frame.method_token)?;
+    let current_class = module.metadata.type_def_full_name(props.class).unwrap_or_default();
+    let namespace = current_class.rsplit_once('.').map(|(ns, _)| ns.to_string()).unwrap_or_default();
+    let mut candidates = vec![(type_name.to_string(), 0u32)];
+    if !namespace.is_empty() {
+        candidates.push((format!("{namespace}.{type_name}"), 0));
+    }
+    candidates.push((type_name.to_string(), props.class));
+    let _ = function;
+    for (name, enclosing) in candidates {
+        if let Some(td) = module.metadata.find_type_def(&name, enclosing) {
+            let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
+            return values::static_of_class(&class, member, modules, Some(&frame.frame)).map(|v| {
+                v.or_else(|| None)
+            });
+        }
+    }
+    Ok(None)
+}
+
+/// An identifier that is not a local: a member of `this` (an instance field, or a static
+/// through it), else a static field of the method's declaring class.
+fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>)], frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+    let not_found = || Error::Message(format!("The name '{name}' does not exist in the current context"));
+    if let Some((_, this)) = locals.iter().find(|(n, _)| n == "this") {
+        if let Ok(v) = values::member(this, name, modules, Some(&frame.frame)) {
+            return Ok(v);
+        }
+    }
+    if let Some(function) = &frame.function {
+        if let Ok(class) = com_get!(function, GetClass => ICorDebugClass) {
+            if let Some(v) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
+                return Ok(v);
+            }
+        }
+    }
+    Err(not_found())
 }
