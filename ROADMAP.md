@@ -298,7 +298,8 @@ already done upstream. The real work is turning netcoredbg's C# test *scripts* i
 difftest scenarios, which is mechanical because both projects independently landed on the
 same "annotate the debuggee with a named breakpoint marker" design.
 
-**6.4 CI matrix.** `win-x64`, `linux-x64`, `linux-arm64`, `osx-arm64` × .NET 8/9/10,
+**6.4 CI matrix.** **Built 2026-09-01 — `.github/workflows/difftest.yml`; see §6.10.**
+`win-x64`, `linux-x64`, `linux-arm64`, `osx-arm64` × .NET 8/9/10,
 green on every PR. Sanitizers (ASan / TSan / UBSan) if any native code lands. Fuzz the
 DAP JSON front end. Flake quarantine + deterministic timing harness — debugger tests
 are racy by nature.
@@ -325,7 +326,7 @@ nullable value/reference types, tuples, iterator and async state machines, recor
 structs, the presentation attributes, BCL collections, `Span<T>` ref structs, paging
 boundaries, cyclic graphs, an exception in flight.
 
-Outstanding: **§6.4** CI and **§6.6** release automation; **§6.5** is answered by §6.9. Stepping is captured as of 2026-08-31 --
+Outstanding: **§6.6** release automation alone. **§6.4** is built (§6.10) and **§6.5** is closed by §6.9. Stepping is captured as of 2026-08-31 --
 `scenarios/stepping.json`, a step script per breakpoint, each landing named by its marker
 -- though netcoredbg's own stepping tests are not ported to use it yet. Still uncovered:
 `setVariable`, conditional breakpoints, logpoints, multi-thread, multi-process.
@@ -541,6 +542,62 @@ first**, and a code path that exists on one target only gets no differential cov
 that target is actually run. §6.4's CI matrix is what makes that permanent — `osx-arm64` is
 already in its list.
 
+**6.10 Stepping ported, the CI matrix, and the platform axis — 2026-09-01.** Three things
+landed together on the Mac, and each one answers a question §6.4 would otherwise have had
+to discover on a runner.
+
+**The stepping port (§6.3, the half that was left).** A stepping test's assertions live in
+its `Label.Checkpoint` chain: each block asserts where the last step landed and issues the
+next, naming its successor -- so the chain **is** the script, and the port is a walk of
+`from` -> `to`. It has to be a walk rather than a read in file order, because a block sits
+next to the code it steps through; a walk that stopped early would port a fraction of the
+test and still run green, so an unreachable block is a hard error. Four tests, **342
+steps**: `VSCodeTestStepping` (131), `NoJMCNoFilterStepping` (152), `AsyncStepping` (45),
+`NoJMCAsyncStepping` (14). `justMyCode` and `stopAtEntry` come from each test's own launch
+request -- they exist in JMC/no-JMC pairs and the whole point of the pair is that the same
+steps land differently. The `WasStep` markers were **not** carried across, for the reason
+§6.8 gives about expected values: a `WasStep` marker is netcoredbg's own answer about where
+its stepper lands, and §6.7 already recorded one place that answer is wrong.
+
+**657 divergences, all adjudicated, and one distinction is the whole triage.** The async
+continuation stack differs between .NET 9 and .NET 10 -- `Task.RunContinuations` against
+`PortableThreadPool.WorkerThread.WorkerThreadStart` -- and **three runs produced exactly 472
+every time**. That stability is the judgement: it is a real runtime difference, recorded as
+value-keyed entries which re-open if the composition changes. The visually identical
+divergence in the hand-written `stepping` scenario is a *race*, load-sensitive at about one
+run in seven, and had to be a rule, which cannot re-open. Same region of the stack, opposite
+character, opposite treatment.
+
+**sharpdbg does not honour `stopAtEntry`**, so it never runs a ported step script at all --
+it runs to the first breakpoint, or, where a test declares none, to program exit without
+ever stopping. Confirmed in source rather than inferred:
+`src/SharpDbg.Application/DebugAdapter.cs:359` parses it into `LaunchInfo.StopAtEntry` and
+nothing reads that property back. **For our engine `stopAtEntry` is not optional**: a client
+that asks to stop at entry and is carried into the program cannot set anything up before
+`main` runs, which is the §5 shape again. Recorded as `gap`; the fix belongs upstream, not
+in our copy, because an oracle we have patched is no longer independent evidence.
+
+**The counter-result is worth as much as the finding.** netcoredbg is self-consistent across
+.NET 9 and .NET 10 over 131- and 152-step chains: **zero** divergences on the runtime axis.
+For a surface this timing-sensitive that is not a foregone conclusion.
+
+**§6.4 is built.** `.github/workflows/difftest.yml`: all four §0 target platforms, both
+oracles restored on each, both runtimes, plus the differ's own controls as a fast separate
+job. Two omissions are stated in the file rather than left to be found — .NET 8 is missing
+because the corpus does not target it, and adding the row would only produce a build error
+(that is a corpus change, not a CI change); and flakes are handled by adjudication rather
+than retry, because re-running until green is how a real regression is mistaken for a race.
+
+**The platform axis exists now, and §6.9's gap is closed.** `difftest.crossdiff` compares
+each arm against **itself** across platforms, offline, from two `--dump` archives, judged in
+its own `adjudications/platform/` tree. Running the suite on four platforms proves each arm
+agrees with the *other arm* there; it cannot see one debugger answering differently on macOS
+than on Linux, because both arms move together and every row stays green. CI's
+`crossplatform` job does exactly this with the uploaded captures.
+
+**Verified on a cold boot, 2026-09-01: 17 scenarios, 2,760 divergences, every one
+adjudicated, all green.**
+
 ---
 
 ## 7. Sequencing
@@ -548,10 +605,12 @@ already in its list.
 Each phase is many features, but **one feature at a time**, each with tests.
 
 **Phase 0 — Correctness harness.** §6. No user-visible features. Do not skip.
-**Started 2026-08-30** — `difftest/`; §6.1, §6.2 and §6.3 done, two oracles diffed and
-441 + 1,502 divergences adjudicated as of 2026-08-31; see §6.7 and §6.8. **§6.5 is
-answered rather than done** (§6.9): its gate does not exist for managed debugging, and
-`osx-arm64` is validated. That leaves §6.4 as the only Phase 0 item still outstanding.
+**Started 2026-08-30, essentially complete 2026-09-01** — `difftest/`; §6.1 through §6.5
+done, two oracles diffed on two platforms, **17 scenarios and 2,760 divergences all
+adjudicated and green**; see §6.7 through §6.10. **§6.5 is answered rather than done**
+(§6.9): its gate does not exist for managed debugging. **§6.6 (release automation) is the
+only Phase 0 item still outstanding**, and it is the one that can wait, because nothing is
+being released yet.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →

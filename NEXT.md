@@ -1,21 +1,25 @@
 # Resume here
 
-Last session: 2026-08-31 (Mac). Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+Last session: 2026-09-01 (Mac, overnight). Read this first, then `WHY-RUST.md`, then
+`ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
+fetch steps under "Resuming on Windows" reproduces it.**
 
 ## The answer to "what's next"
 
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
 Every validity condition in ROADMAP §10.6 is met, including the Linux smoke test.
 
-**Phase 0: §6.1 and §6.2 are done.** `difftest/` drives **two** debuggers over DAP,
-netcoredbg 3.2.0-1092 and sharpdbg `c182eb2`, captures stack/scopes/variables/evaluate,
-normalises, diffs and routes every divergence to triage. Six scenarios, three arms
-(netcoredbg/net10, netcoredbg/net9, sharpdbg/net10), green.
+**Phase 0: §6.1, §6.2, §6.3, §6.4 and §6.5 are done.** `difftest/` drives **two** debuggers
+over DAP, netcoredbg 3.2.0-1092 and sharpdbg `c182eb2`, captures
+stack/scopes/variables/evaluate **and stepping**, normalises, diffs and routes every
+divergence to triage. **17 scenarios** — 7 hand-written, 10 ported — three arms
+(netcoredbg/net10, netcoredbg/net9, sharpdbg/net10). **2,760 divergences, every one
+adjudicated, all 17 green**, verified on a cold boot 2026-09-01.
 
 ```
 cd difftest
-python -m difftest.run scenarios/*.json     # the suite, three arms
-python tests/test_diffing.py                # 55 negative controls on the differ and capture
+python -m difftest.run scenarios/*.json scenarios/ported/*.json   # the whole suite
+python tests/test_diffing.py                                      # 74 negative controls
 ```
 
 `python tools/get_sharpdbg.py` (repo root) clones and builds the second oracle and pins
@@ -91,12 +95,68 @@ suite on four platforms proves each arm agrees with the other arm *there*; it ca
 one debugger answering differently on macOS than on Linux, because both arms move together
 and stay green. Judgements live in `scenarios/adjudications/platform/`.
 
-**Still to do, and it is triage rather than building:** the four ported stepping scenarios
-carry ~657 divergences. The two dominant classes are adjudicated (the async runtime
-difference as `expected`, sharpdbg's `stopAtEntry` gap as `gap`, both as value-keyed
-entries so they self-invalidate if either changes). What remains is the residue, and a
-decision about `nc-nojmcnofilterstepping`, whose sharpdbg arm declares no breakpoints and
-so never stops at all -- it burns a 60s timeout and reports zero stops.
+**The stepping port is fully triaged and green.** 657 divergences across the four
+scenarios, all adjudicated: the async runtime difference as `expected`, sharpdbg's
+`stopAtEntry` gap as `gap`, both as value-keyed entries so they self-invalidate if either
+changes, plus the pending-message wording as a rule.
+
+## Do these next, in this order
+
+1. **A capture fast path for an arm that never stops.** `nc-nojmcnofilterstepping`'s
+   sharpdbg arm declares no breakpoints and sharpdbg ignores `stopAtEntry`, so it runs to
+   completion and the capture waits out a full 60s timeout on every run, for a finding
+   already recorded three other ways. The fix is not a shorter timeout: DAP sends
+   `terminated`/`exited` when the program ends, and **a `stopped` after `terminated` cannot
+   arrive** — the same reasoning as the `walked_onto` budget already in `capture.py`. Wait
+   for either event; if `terminated` comes first, record "this arm never stopped" and move
+   on. Helps any scenario where a program unexpectedly runs to completion, not just this
+   one. Add a control for it.
+2. **Report sharpdbg's `stopAtEntry` bug upstream** — deliberately left for the office
+   machine, and it needs doing from there. It is a sharply evidenced bug:
+   `src/SharpDbg.Application/DebugAdapter.cs:359` parses `stopAtEntry` out of the launch
+   arguments into `LaunchInfo.StopAtEntry`, and **nothing in the repository ever reads that
+   property back**. Evidence in `difftest/README.md` under "The ported stepping tests".
+   **Do NOT patch our local copy** — an oracle we have fixed is no longer independent
+   evidence, and every local fix is a place the two arms agree because we made them agree.
+   If upstream fixes it, bump `refs/sharpdbg-version.txt` and the value-keyed adjudications
+   re-open by themselves, which is the mechanism working as designed.
+3. **Check 441 vs 437 on the Windows box.** The ported corpus matched Windows exactly at
+   1,502, but the hand-written suite's sharpdbg pairing totalled 437 on the Mac against the
+   441 recorded here. Nothing was untriaged either side, so it should be a rule covering a
+   different number of instances rather than a new disagreement — unverified, because it
+   needs the Windows captures.
+4. **Capture `setVariable`** (441 uses upstream), the next surface after stepping.
+5. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
+   expression list.
+
+## Resuming on Windows
+
+```
+git pull
+python tools/get_netcoredbg.py                 # picks win64 by host, pinned to 3.2.0-1092
+python tools/get_sharpdbg.py                   # needs a .NET 10 SDK
+git clone --depth 1 https://github.com/Samsung/netcoredbg.git refs/netcoredbg   # porter only
+cd difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
+```
+
+`refs/` and `tools/netcoredbg/` are fetched, not committed, so a fresh checkout needs the
+steps above before the suite will run. The `net9.0` arm needs the .NET 9 **runtime** as well
+as the .NET 10 SDK; without it that arm reports unavailable rather than failing, which is a
+thinner run that still looks green.
+
+**The cross-platform axis is the reason to care about running it there.** The Mac's captures
+were not archived, so take a fresh pair:
+
+```
+# on Windows
+python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win
+# then, with a macOS dump alongside
+python -m difftest.crossdiff captures-win captures-mac
+```
+
+That compares each arm against **itself** across platforms, which is the one question
+running the suite on both machines cannot answer: two debuggers that both changed behaviour
+on a platform still agree with each other and both rows stay green.
 
 Two things the port left open:
 
@@ -114,9 +174,9 @@ Two things the port left open:
 | | |
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
-| Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed. |
-| Phase 0 | **Under way.** Two oracles diffed; §6.1/§6.2/§6.3 done (6 tests ported and triaged, all green); §6.4 outstanding. |
-| Open | Nothing blocking. |
+| Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 10 tests ported and triaged, 17 scenarios, 2,760 divergences all adjudicated, all green. §6.6 (release automation) is the only untouched item. |
+| Open | Nothing blocking. One outward-facing task waiting on the office machine: report sharpdbg's `stopAtEntry` bug upstream. |
 
 ## What difftest has already measured
 
