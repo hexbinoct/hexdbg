@@ -16,12 +16,36 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "05f0b06fe681d7f8": {
+      "left": "'\"changed_string444\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_p_s1 = \"changed_string44\"",
+      "right": "'\"changed_string44\"'",
+      "verdict": "gap"
+    },
     "08af6860a987c232": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,string,char>('a',true,\"string\", 41).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "0951e1b816dbd609": {
+      "left": "'\"changed_string2\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\"",
+      "right": "'\"changed_string22\"'",
+      "verdict": "gap"
+    },
+    "09e3fa48f74455fc": {
+      "left": "'\"changed_string44\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_s1 = \"changed_string4\"",
+      "right": "'\"changed_string4\"'",
       "verdict": "gap"
     },
     "0b1290b72c337ba1": {
@@ -256,12 +280,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2fb76e8b94b1704f": {
+      "left": "'\"changed_string222\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[2].set.ttt.p_s1 = \"changed_string2\"",
+      "right": "'\"changed_string2\"'",
+      "verdict": "gap"
+    },
     "2fe6b8aad3a2a5c1": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.test3<char>(101,'a','a').result",
       "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'char' to 'U'\"",
+      "verdict": "gap"
+    },
+    "31069425883fdc9e": {
+      "left": "'\"test_string4\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[1].set.static_p_s1 = \"changed4\"",
+      "right": "'\"changed4\"'",
       "verdict": "gap"
     },
     "3459250b1cd7d0ad": {
@@ -320,6 +360,14 @@
       "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
       "verdict": "gap"
     },
+    "3b0626a1b855e97a": {
+      "left": "'\"changed2\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[1].set.Locals/this:p_s1 = \"changed_string222\"",
+      "right": "'\"changed_string222\"'",
+      "verdict": "gap"
+    },
     "3c607698b7002ec7": {
       "left": "{\"readback\": {\"success\": true, \"type\": \"string\", \"value\": \"\\\"changed_string333\\\"\"}, \"success\": true, \"value\": \"\\\"changed_string333\\\"\"}",
       "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
@@ -334,6 +382,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test3<bool>(101,\"string\",'a').result",
       "right": "\"error: Argument 3: cannot convert from 'char' to 'bool'\"",
+      "verdict": "gap"
+    },
+    "3f8958f784fc035e": {
+      "left": "'\"test_string2\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[1].set.p_s1 = \"changed2\"",
+      "right": "'\"changed2\"'",
       "verdict": "gap"
     },
     "402b2f8578866e7a": {
@@ -398,6 +454,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test3<char>(101,'a','a').success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "4e6e2e4f5fa9d166": {
+      "left": "'\"test_string4\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[1].set.static_p_s1 = \"changed4\"",
+      "right": "'\"changed4\"'",
       "verdict": "gap"
     },
     "50f8a8ecd6b45ee5": {
@@ -480,12 +544,28 @@
       "right": "\"error: Argument 1: cannot convert from 'int' to 'T'\"",
       "verdict": "gap"
     },
+    "59ece76795599c87": {
+      "left": "'\"changed2\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[1].set.Locals/this:p_s1 = \"changed_string222\"",
+      "right": "'\"changed_string222\"'",
+      "verdict": "gap"
+    },
     "5b01bf49d536f896": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.testnested.nested.test3<string>('c',456,789).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "5e8bec0155fb6ac6": {
+      "left": "'\"changed4\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[1].set.Locals/this/Static members:static_p_s1 = \"changed_string444\"",
+      "right": "'\"changed_string444\"'",
       "verdict": "gap"
     },
     "62f24111f742ce5d": {
@@ -576,6 +656,22 @@
       "right": "\"error: Argument 1: cannot convert from 'int' to 'T'; Argument 2: cannot convert from 'string' to 'U'\"",
       "verdict": "gap"
     },
+    "6d074662d2bbfe92": {
+      "left": "'\"changed_string222\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[2].set.ttt.p_s1 = \"changed_string2\"",
+      "right": "'\"changed_string2\"'",
+      "verdict": "gap"
+    },
+    "6d593b59e27cae51": {
+      "left": "'\"changed4\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[1].set.Locals/this/Static members:static_p_s1 = \"changed_string444\"",
+      "right": "'\"changed_string444\"'",
+      "verdict": "gap"
+    },
     "6d633ed33ca72d8e": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -598,6 +694,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>(101,'a','a').result",
       "right": "\"error: Argument 2: cannot convert from 'char' to 'string'\"",
+      "verdict": "gap"
+    },
+    "6eeecfa8d0213e43": {
+      "left": "'\"changed_string2\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[2].set.Locals/ttt:p_s1 = \"changed_string22\"",
+      "right": "'\"changed_string22\"'",
       "verdict": "gap"
     },
     "72f51477cce6edb9": {
@@ -1000,6 +1104,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "b5d27a9d82e6b817": {
+      "left": "'\"changed_string44\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_s1 = \"changed_string4\"",
+      "right": "'\"changed_string4\"'",
+      "verdict": "gap"
+    },
     "b702358f71340958": {
       "left": "'char'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
@@ -1014,6 +1126,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.test1(\"five\").type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b98dc2d0689ecb97": {
+      "left": "'\"changed_string444\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[2].set.Locals/ttt/Static members:static_p_s1 = \"changed_string44\"",
+      "right": "'\"changed_string44\"'",
       "verdict": "gap"
     },
     "bd02ccbebd9b88e4": {
@@ -1262,6 +1382,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test44<bool,char,string>('a',true,\"string\", 41).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "e42bdfedc15ec5e5": {
+      "left": "'\"test_string2\"'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[1].set.p_s1 = \"changed2\"",
+      "right": "'\"changed2\"'",
       "verdict": "gap"
     },
     "e46cb162eca18826": {

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Settings live in ../../Directory.Build.props. Ported code predates nullable
+       reference types and implicit usings (netcoreapp3.1), so both are turned back off
+       here rather than editing Samsung's source to satisfy them. -->
+  <PropertyGroup>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS0168;CS0219;CS0414;CS0649;CS8509;CS8632</NoWarn>
+  </PropertyGroup>
+</Project>

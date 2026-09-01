@@ -1,0 +1,32 @@
+{
+  "entries": {
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. Same judgement as the hand-written suite and the other ported scenarios; these breakpoint-only ports add nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    }
+  ]
+}

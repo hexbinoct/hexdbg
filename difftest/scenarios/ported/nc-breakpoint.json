@@ -1,0 +1,27 @@
+{
+  "name": "nc-breakpoint",
+  "ported_from": "netcoredbg test-suite/VSCodeTestBreakpoint (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestBreakpoint",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "bp1",
+      "evaluate": []
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

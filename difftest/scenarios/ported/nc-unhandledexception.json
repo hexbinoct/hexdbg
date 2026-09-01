@@ -1,0 +1,27 @@
+{
+  "name": "nc-unhandledexception",
+  "ported_from": "netcoredbg test-suite/VSCodeTestUnhandledException (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestUnhandledException",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "throwexception",
+      "evaluate": []
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

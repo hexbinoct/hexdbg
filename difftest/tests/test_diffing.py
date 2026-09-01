@@ -536,6 +536,34 @@ def main() -> int:
     ok &= check("and the capture carries one error, naming the request",
                 len(died.data["errors"]) == 1 and "setVariable" in died.data["errors"][0]["error"])
 
+    # --- a capture against itself. netcoredbg answers a property set with the value from
+    #     before the assignment, on both runtimes, so no arm-vs-arm diff can see it. The
+    #     check is narrow on purpose: both halves succeeded and disagree.
+    def stop_with(step):
+        return {"stops": [{"marker": "BREAK1", "set": {"Locals:p = 2": step}}]}
+    lied = stop_with({"success": True, "value": "1",
+                      "readback": {"success": True, "value": "2"}})
+    found = diffing.self_check(lied)
+    ok &= check("a response that disagrees with the read-back is reported",
+                len(found) == 1 and found[0]["kind"] == "self"
+                and found[0]["left"] == "'1'" and found[0]["right"] == "'2'")
+    ok &= check("and the path names the assignment",
+                found[0]["path"] == ".stops[0].set.Locals:p = 2")
+    ok &= check("a consistent set is not",
+                diffing.self_check(stop_with({"success": True, "value": "2",
+                                              "readback": {"success": True, "value": "2"}})) == [])
+    ok &= check("a refused set is not, whatever the read-back shows",
+                diffing.self_check(stop_with({"success": False, "message": "",
+                                              "readback": {"success": True, "value": "2"}})) == [])
+    ok &= check("nor a set whose read-back failed",
+                diffing.self_check(stop_with({"success": True, "value": "1",
+                                              "readback": {"success": False, "message": "gone"}})) == [])
+    ok &= check("and a self finding is judged through the same store, under its own pair",
+                len(diffing.triage(found, "netcoredbg/net10.0 (self)", Store([]))["untriaged"]) == 1
+                and len(diffing.triage(found, "netcoredbg/net10.0 (self)", Store([
+                    {"pattern": "*.set.*", "pair": "* (self)", "verdict": "gap",
+                     "note": "known lag"}]))["judged"]) == 1)
+
     # --- and the differ has to catch a landing that moved
     moved = _run_fake_scenario(
         [[frame_at(10)], [frame_at(30), frame_at(10)], [frame_at(30)]],

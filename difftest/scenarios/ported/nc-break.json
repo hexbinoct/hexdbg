@@ -1,0 +1,51 @@
+{
+  "name": "nc-break",
+  "ported_from": "netcoredbg test-suite/VSCodeTestBreak (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestBreak",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "break_test2"
+    },
+    {
+      "marker": "break_test3"
+    },
+    {
+      "marker": "break_test4"
+    },
+    {
+      "marker": "break_test5"
+    }
+  ],
+  "stops": 1,
+  "entry_steps": [
+    "continue",
+    "continue",
+    "continue",
+    "over",
+    "continue",
+    "over",
+    "over",
+    "over",
+    "continue",
+    "over",
+    "continue"
+  ],
+  "variables_depth": 1,
+  "just_my_code": true,
+  "stop_at_entry": true,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

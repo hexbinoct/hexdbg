@@ -295,6 +295,17 @@ def run_one(args, scenario_arg: str) -> int:
         result = diffing.triage(diffing.diff(base_data, data), pair, store)
         exit_code |= report_pair(result, pair, store, args, base_name, name)
 
+    # Each arm against itself, for the disagreement every arm shares and the differ
+    # therefore cannot see. Silent when there is nothing to say.
+    for name, data in normalised:
+        found = diffing.self_check(data)
+        if not found:
+            continue
+        pair = f"{name} (self)"
+        print(f"\n===== {pair}: a set's response against its read-back =====")
+        result = diffing.triage(found, pair, store)
+        exit_code |= report_pair(result, pair, store, args, "response", "read-back")
+
     if args.baseline:
         exit_code |= diff_against_baseline(
             normalised, Path(args.baseline), platform_store, scenario["name"], args)

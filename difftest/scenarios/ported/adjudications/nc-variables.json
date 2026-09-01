@@ -448,6 +448,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "23709c605835a642": {
+      "left": "'null'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[0].set.varNullableDouble = 3001",
+      "right": "'3001'",
+      "verdict": "gap"
+    },
     "23cdd1a237d2b6a5": {
       "left": "{\"message\": \"\", \"readback\": {\"success\": true, \"type\": \"short\", \"value\": \"-103\"}, \"success\": false}",
       "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
@@ -1072,6 +1080,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4c374752871b0ac1": {
+      "left": "'null'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[0].set.varNullableDouble = 3001",
+      "right": "'3001'",
+      "verdict": "gap"
+    },
     "4d56e9e40a6ea634": {
       "left": "{\"message\": \"\", \"readback\": {\"success\": true, \"type\": \"VSCodeTestVariables.TestImplicitCast1\", \"value\": \"{VSCodeTestVariables.TestImplicitCast1}\"}, \"success\": false}",
       "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
@@ -1494,6 +1510,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varNullableDouble = testInt",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "68b92a0fd8674d9d": {
+      "left": "'3001'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[0].set.varNullableDouble = null",
+      "right": "'null'",
       "verdict": "gap"
     },
     "68c0718e42904875": {
@@ -3032,6 +3056,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "da3d7c742db0463b": {
+      "left": "'4001'",
+      "note": "After a setVariable on a struct's field, netcoredbg answers success with the new value, but the variables tree under the same reference still shows the old one: setVarStruct.field_i = 4001 reads back as 2001. evaluate('setVarStruct.field_i') gives 4001, and netcoredbg's own test knows: it passes ignoreCheck: true for exactly these sets and checks through evaluate instead. So the tree under an existing reference is stale after a set, and a client that refreshes only the row it edited would carry a wrong value forward. Recorded as gap on the arm's own response-vs-tree pair, value-keyed.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[0].set.Locals/setVarStruct:field_i = 4001",
+      "right": "'2001'",
+      "verdict": "gap"
+    },
     "da4e49b2d7ae433a": {
       "left": "{\"message\": \"\", \"readback\": {\"success\": true, \"type\": \"sbyte\", \"value\": \"-105\"}, \"success\": false}",
       "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
@@ -3280,6 +3312,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ecf3b41cf9b5f4bc": {
+      "left": "'3001'",
+      "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
+      "pair": "netcoredbg/net10.0 (self)",
+      "path": ".stops[0].set.varNullableDouble = null",
+      "right": "'null'",
+      "verdict": "gap"
+    },
     "ed257d08dc8d0236": {
       "left": "{\"readback\": {\"success\": true, \"type\": \"ulong\", \"value\": \"1\"}, \"success\": true, \"value\": \"1\"}",
       "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
@@ -3422,6 +3462,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litChar = 'A'",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f71cb3382b18b3c5": {
+      "left": "'4001'",
+      "note": "After a setVariable on a struct's field, netcoredbg answers success with the new value, but the variables tree under the same reference still shows the old one: setVarStruct.field_i = 4001 reads back as 2001. evaluate('setVarStruct.field_i') gives 4001, and netcoredbg's own test knows: it passes ignoreCheck: true for exactly these sets and checks through evaluate instead. So the tree under an existing reference is stale after a set, and a client that refreshes only the row it edited would carry a wrong value forward. Recorded as gap on the arm's own response-vs-tree pair, value-keyed.",
+      "pair": "netcoredbg/net9.0 (self)",
+      "path": ".stops[0].set.Locals/setVarStruct:field_i = 4001",
+      "right": "'2001'",
       "verdict": "gap"
     },
     "f7b9d00a726a7aa1": {

@@ -1,0 +1,72 @@
+{
+  "entries": {
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. Same judgement as the hand-written suite and the other ported scenarios; these breakpoint-only ports add nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "21b35e59c071ae97": {
+      "left": "<absent>",
+      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].marker",
+      "right": "'break_test1'",
+      "verdict": "gap"
+    },
+    "328fe9dcb65d5841": {
+      "left": "26",
+      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "30",
+      "verdict": "gap"
+    },
+    "6156cddf63258ed0": {
+      "left": "'entry'",
+      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].reason",
+      "right": "'pause'",
+      "verdict": "gap"
+    },
+    "8fe437713f372c30": {
+      "left": "[{\"frames\": [{\"column\": 13, \"line\": 30, \"name\": \"VSCodeTestBreak.Program.Main()\", \"source\": \"Program.cs\"}], \"marker\": \"break_test1\", \"reason\": \"pause\", \"request\": \"continue\"}, {\"frames\": [{\"column\": 1",
+      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ae1f7c30c59ee82e": {
+      "left": "9",
+      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "13",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    }
+  ]
+}

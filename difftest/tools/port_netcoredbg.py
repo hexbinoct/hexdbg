@@ -546,6 +546,14 @@ def port(test_name: str, force: bool) -> dict | None:
     source = SUITE / test_name / "Program.cs"
     if not source.is_file():
         raise SystemExit(f"no such test: {source}")
+    # Only Program.cs is carried over. A test with more source than that
+    # (VSCodeTestSrcBreakpointResolve keeps a second file under folder/) would port as a
+    # program that does not compile, so it is refused here rather than discovered at build.
+    extra = [p for p in (SUITE / test_name).rglob("*.cs") if p != source]
+    if extra:
+        print(f"  skip {test_name}: source beyond Program.cs is not ported "
+              f"({', '.join(str(p.relative_to(SUITE / test_name)) for p in extra[:3])})")
+        return None
     text = source.read_text(encoding="utf-8")
 
     expressions = harvest_expressions(text)
@@ -639,6 +647,13 @@ def port(test_name: str, force: bool) -> dict | None:
         "variables_depth": 2,
         "arms": arms,
     }
+    # A breakpoint-driven test does not need the entry stop, so stopAtEntry is not
+    # carried; justMyCode is, when the test turns it off, because a breakpoint inside a
+    # [DebuggerNonUserCode] method is never hit under the default and the port would
+    # run to exit for a reason that is about the port. Only written when it differs from
+    # the default, so the scenarios ported before this knob stay byte-identical.
+    if not harvest_launch_flags(text)["just_my_code"]:
+        scenario["just_my_code"] = False
     scenario_path.parent.mkdir(parents=True, exist_ok=True)
     scenario_path.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
 
@@ -694,6 +709,10 @@ def main() -> int:
         parser.error("name a test, or pass --list / --all-eval")
 
     for name in targets:
+        if (args.all or args.all_eval) and not args.force \
+                and (HERE / "corpus" / "ported" / name).exists():
+            print(f"  {name}: already ported, skipping (pass --force to redo)")
+            continue
         port(name, args.force)
     return 0
 

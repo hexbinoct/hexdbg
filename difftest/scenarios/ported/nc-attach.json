@@ -1,0 +1,27 @@
+{
+  "name": "nc-attach",
+  "ported_from": "netcoredbg test-suite/VSCodeTestAttach (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestAttach",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "bp",
+      "evaluate": []
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

@@ -114,6 +114,15 @@ cross-platform pair is still to be taken). Then:
    refusals have an empty message; the variables tree is stale after a struct-field set.
    Two porter corrections fell out (helper signatures differ per test; a continue-only
    chain is not a step script) and `nc-evaluate` was re-ported, still green.
+   **A self-consistency pass** (`diffing.self_check`, response against read-back per
+   arm, judged under a `<arm> (self)` pair) now catches the lag automatically: 22
+   entries, all `gap`, all netcoredbg's own word against itself.
+   **The remaining DAP tests are ported** (`--all`): fourteen more scenarios, one stop
+   each, all green, runtime axis silent on every one. **32 scenarios.** Found: sharpdbg
+   returns no scopes for a frame with no locals; a breakpoint-driven port must carry
+   `justMyCode` (it does now); both arms report `Debugger.Break()` as `pause`.
+   `VSCodeTestSrcBreakpointResolve` is refused (a second source file). Write-up in
+   `difftest/README.md` "The rest of the DAP suite".
 
 1. **The never-stops fast path is in.** Every wait for a `stopped` also listens for
    `terminated`/`exited`; a program that ends while the capture is still owed a stop
@@ -137,17 +146,15 @@ cross-platform pair is still to be taken). Then:
 
 ## Do these next, in this order
 
-1. **A self-consistency pass over one capture**: response `value` against read-back
-   `value` where a set succeeded. The property-set lag was found by reading a capture;
-   the differ cannot see it because both netcoredbg arms lag identically. Small, and the
-   first check in this harness that is not differential.
-2. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
+1. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
    `difftest/captures-win/` — the platform axis has never actually been exercised on real
    captures from two machines. Note the Windows dump was taken *after* the never-stops
    fast path, so a Mac dump from before it would differ on `nc-nojmcnofilterstepping`'s
    sharpdbg arm for a reason that is about the harness, not a debugger.
-3. **Port the remaining DAP tests** (`--all`), which are variables-tree tests needing no
-   expression list.
+3. **Capture the surfaces the `--all` ports are actually about**: exception breakpoint
+   filters (77 uses upstream, two ported tests with 47 markers between them that are
+   driven one stop each today), function breakpoints, `threads`. Each is a scenario knob
+   plus a record shape, the way `set` was.
 4. **Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).** If either is fixed, bump the
    pin: the stepping scenarios will then run their step scripts on that arm for the first
    time, and the 480 value-keyed set entries re-open for a proper triage of what sharpdbg
@@ -199,7 +206,7 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
-| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 11 tests ported and triaged, 18 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
 | Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured

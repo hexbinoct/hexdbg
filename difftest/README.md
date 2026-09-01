@@ -409,6 +409,7 @@ sets, and `nc-evaluate`'s port was corrected. Every one of those rows is green.)
 | `nc-evaluate` | 10 | 923 | 849 gap, 74 expected |
 | `nc-generic` | 0 | 202 | 196 gap, 6 expected |
 | `nc-variables` | 0 | 461 | 456 gap, 5 expected |
+| the fourteen `--all` ports | 0 | 3–87 each | see "The rest of the DAP suite" |
 | `nc-evalarraysindexers` | 0 | 171 | 169 gap, 2 expected |
 | `nc-asynclambdaevaluate` | 8 | 136 | 90 gap, 46 expected |
 | `nc-sizeof` | 0 | 46 | 44 gap, 2 expected |
@@ -687,6 +688,15 @@ refreshes only the row it edited would carry forward as a wrong value.
 `float.ToString()`'s shortest round-trip since Core 3.0 and what the source literal says.
 Recorded as `gap` on the netcoredbg side. A `double` does not show it.
 
+**So one check in the harness is now not differential.** `diffing.self_check` compares
+a set's response `value` against its read-back `value` where both succeeded, per arm,
+and the findings go through the same store under a pair named `netcoredbg/net10.0
+(self)`, reported as `response` against `read-back`. It is deliberately that narrow: two
+answers from the same adapter to the same question, a moment apart, that ought to be the
+same string. It found the property-set lag on both runtimes (8 entries each in
+`nc-generic`, the nullable pair in `nc-variables`) and the stale struct-field tree, all
+recorded as `gap` against the arm's own word; `basics` has nothing to say. Six controls.
+
 **Two porter corrections, found because the new test disagreed with the table.**
 `VSCodeTestVariables` declares `GetAndCheckValue(trace, frameId, Expression,
 ExpectedResult)` where every other test puts the expression last, so the porter harvested
@@ -696,6 +706,42 @@ argument position from the test's own `Context` class. `nc-evaluate` lost the bo
 `"string"` and gained six `.ToString()` expressions it had missed, and stayed green.
 Separately, a checkpoint chain made only of `continue`s is not a step script; treating it
 as one had turned `nc-generic` into an entry-driven chain with no expressions at all.
+
+### The rest of the DAP suite (`--all`)
+
+Fourteen more tests, ported on 2026-09-01 because they have a breakpoint marker and nothing
+else the porter can harvest: `nc-attach`, `nc-break`, `nc-breakpoint`,
+`nc-breakpointwithoutstop`, `nc-disconnect`, `nc-enum`, `nc-env`, `nc-evalnotenglish`,
+`nc-exceptionbreakpoint`, `nc-funcbreak`, `nc-nojmcbreakpoint`,
+`nc-nojmcexceptionbreakpoint`, `nc-threads`, `nc-unhandledexception`. Each drives its
+first marker and captures the variables tree there; `nc-break` came out as a step script
+(continues and step-overs across `Debugger.Break()` calls from the entry point). What
+these tests are *about* upstream — exception filters, function breakpoints, attach,
+disconnect, threads, environment — is mostly not a captured surface yet, so each is one
+stop's worth of coverage over a program the corpus did not have. `VSCodeTestSrcBreakpointResolve`
+is refused: it keeps a second source file under `folder/`, and the porter carries only
+`Program.cs`, so it says so instead of producing a program that does not compile.
+`--all` skips a test already ported rather than stopping at it.
+
+All fourteen are green; the runtime axis produced **zero** divergences on every one, and
+the sharpdbg pairing 3 to 11 each except `nc-enum` (87, all `namedVariables` and the
+`Static members` paging hint on enum-typed locals). Three things it found:
+
+- **sharpdbg returns no scopes for a frame that has no locals**; netcoredbg returns a
+  `Locals` scope with zero variables. Six of the fourteen stop in such a frame. A client
+  cannot tell "no locals here" from "this adapter does not do scopes", and a Variables
+  pane that renders scopes as headings shows nothing at all. `gap`.
+- **A breakpoint-driven port has to carry `justMyCode`.** `VSCodeTestNoJMCBreakpoint`
+  puts its breakpoint in a method marked not-user-code; under the default netcoredbg ran
+  to exit (the new `exited_before_stop` said so, in seconds) while sharpdbg, which does
+  not implement just-my-code, stopped. The porter now writes `just_my_code: false` when
+  the test sets it, and only then, so earlier ports are byte-identical.
+- **Both arms report `Debugger.Break()` as `reason: "pause"`.** The one thing `nc-break`'s
+  two arms agree on; the rest of that stop is the `stopAtEntry` gap again (sharpdbg#47).
+  At the unhandled-exception stop sharpdbg lists two more bottom frames,
+  `Thread.StartCallback()` and `[Native to Managed Transition]`; `expected`, keyed on the
+  count. Async `Main` is named by its state machine on netcoredbg and by the user's method
+  on sharpdbg, pinned as an entry so the frame-name rule cannot bless it silently.
 
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
@@ -760,10 +806,10 @@ as one had turned `nc-generic` into an entry-driven chain with no expressions at
   client's Variables pane would see. That is deliberate, and it means a stale tree (the
   struct-field case above) is reported as the value not changing. The static-member case
   is looked up under the synthetic `Static members` child.
-- **Nothing checks a single arm against itself.** The property-set response lag and the
-  empty refusal messages were read off a capture by hand; the differ only sees two arms.
-  A self-consistency pass (response `value` against read-back `value` where both succeed)
-  would have caught the first automatically and is not built.
+- **The only non-differential check is the set response against its read-back.** The
+  empty refusal messages, for instance, were still read off a capture by hand; nothing
+  flags a `success: false` with no `message`, and nothing checks a stop's `evaluate`
+  against its variables tree.
 - Conditional breakpoints, logpoints, `stepInTargets`, multi-thread and multi-process are
   not covered at all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is

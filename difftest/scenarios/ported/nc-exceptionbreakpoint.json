@@ -1,0 +1,27 @@
+{
+  "name": "nc-exceptionbreakpoint",
+  "ported_from": "netcoredbg test-suite/VSCodeTestExceptionBreakpoint (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestExceptionBreakpoint",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "bp3",
+      "evaluate": []
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

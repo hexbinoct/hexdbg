@@ -148,6 +148,35 @@ def diff(left: Any, right: Any, path: str = "", identity: str | None = None) -> 
     return []
 
 
+def self_check(capture: dict) -> list[dict]:
+    """Where one capture disagrees with itself: a set whose response says one value and
+    whose read-back says another, both having succeeded.
+
+    The differ compares arms, and cannot see a disagreement every arm shares: netcoredbg's
+    response to a property set carries the value from *before* the assignment on .NET 10
+    and on .NET 9 alike, so the runtime axis was silent and the finding was read off a
+    capture by hand. This is the one check in the harness that is not differential, and
+    it is deliberately narrow: two answers from the same adapter to the same question, a
+    moment apart, that ought to be the same string. Its findings are judged through the
+    same store as everything else, under a pair name that says whose word is against
+    whose, so a known disagreement is recorded once rather than failing every run.
+    """
+    found: list[dict] = []
+    for index, stop in enumerate(capture.get("stops") or []):
+        for key, step in (stop.get("set") or {}).items():
+            readback = step.get("readback") or {}
+            if not (step.get("success") and readback.get("success")):
+                continue
+            if step.get("value") != readback.get("value"):
+                found.append({
+                    "path": f".stops[{index}].set.{key}",
+                    "kind": "self",
+                    "left": _fmt(step.get("value")),
+                    "right": _fmt(readback.get("value")),
+                })
+    return found
+
+
 def path_matches(path: str, pattern: str) -> bool:
     """Glob match where `*` is the only metacharacter.
 
