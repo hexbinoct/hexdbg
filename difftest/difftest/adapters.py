@@ -144,9 +144,53 @@ class SharpDbg(Adapter):
         return None
 
 
+class HexDbg(Adapter):
+    """Our engine (`hexdbg/`, Rust) -- the third arm ROADMAP 6.1 always wanted.
+
+    Two oracles make a divergence informative; this arm is what makes one adjudicable,
+    because every judgement recorded about netcoredbg and sharpdbg already says which
+    behaviour is a gap and which is the reference. Built with `cargo build --release`
+    in `hexdbg/`; the debug build is picked up too, release preferred.
+    """
+
+    name = "hexdbg"
+
+    def __init__(self, path: str | None = None):
+        self.path = path or self._discover()
+
+    @staticmethod
+    def _discover() -> str | None:
+        target = REPO_ROOT / "hexdbg" / "target"
+        for profile in ("release", "debug"):
+            for candidate in (target / profile / "hexdbg.exe", target / profile / "hexdbg"):
+                if candidate.is_file():
+                    return str(candidate)
+        return shutil.which("hexdbg")
+
+    def argv(self) -> list[str]:
+        return [self.path, "--interpreter=vscode"]
+
+    def version(self) -> str | None:
+        # The commit the binary was built from, so a judgement is attributable to a build
+        # the way the sharpdbg pin is.
+        try:
+            import subprocess
+            head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT,
+                                  capture_output=True, text=True, timeout=10)
+            return head.stdout.strip() or None
+        except Exception:
+            return None
+
+    def available(self) -> str | None:
+        if not self.path or not os.path.isfile(self.path):
+            return "hexdbg not built; run `cargo build --release` in hexdbg/"
+        return None
+
+
 REGISTRY: dict[str, type[Adapter]] = {
     "netcoredbg": NetCoreDbg,
     "sharpdbg": SharpDbg,
+    "hexdbg": HexDbg,
 }
 
 

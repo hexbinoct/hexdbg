@@ -1,0 +1,269 @@
+//! Launch under the debugger, the dbgshim way (`DESIGN.md` §5).
+//!
+//! ```text
+//! CreateProcessForLaunch(cmdline, suspend)  -> pid, resume handle
+//! RegisterForRuntimeStartup(pid, cb, state) -> before the runtime starts
+//! ResumeProcess
+//!   … cb(pCordb) on a dbgshim thread: QI ICorDebug, Initialize, SetManagedHandler,
+//!     DebugActiveProcess(pid) -> ICorDebugProcess, handed back through `state`
+//! ```
+//!
+//! The debuggee's stdio is redirected around the create call: our stdout is the DAP
+//! channel and a debuggee that inherited it would corrupt the protocol on its first
+//! `Console.WriteLine`.
+
+use std::ffi::c_void;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
+
+use icordebug::callback::{Callback, CallbackHandle, EventSink};
+use icordebug::proc::{pipe_for_child_input, pipe_for_child_output, StdioSwap};
+use icordebug::shim::DbgShim;
+use icordebug::*;
+
+use crate::{Error, Result};
+
+#[derive(Debug, Clone)]
+pub struct LaunchConfig {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub cwd: Option<PathBuf>,
+    pub env: Vec<(String, String)>,
+    pub stop_at_entry: bool,
+    pub just_my_code: bool,
+}
+
+/// Debuggee stdout/stderr text, relayed as DAP `output`.
+#[derive(Debug, Clone)]
+pub struct OutputChunk {
+    pub stderr: bool,
+    pub text: String,
+}
+
+pub struct Attached {
+    pub cordebug: ComPtr<ICorDebug>,
+    pub process: ComPtr<ICorDebugProcess>,
+    pub pid: u32,
+    pub callback: CallbackHandle,
+}
+
+type AttachResult = std::result::Result<Attached, ComError>;
+
+struct StartupState {
+    sink: Mutex<Option<EventSink>>,
+    pid: u32,
+    result: Mutex<Option<AttachResult>>,
+    ready: Condvar,
+}
+
+unsafe extern "system" fn startup_callback(cordb: *mut c_void, parameter: *mut c_void, hr: Hresult) {
+    let state = &*(parameter as *const StartupState);
+    let result = (|| -> AttachResult {
+        icordebug::check(hr, "RegisterForRuntimeStartup callback")?;
+        let unknown = ComPtr::<icordebug::com::IUnknown>::clone_from_raw(cordb)?;
+        let cordebug = unknown.cast::<ICorDebug>()?;
+        com_call!(cordebug, Initialize)?;
+        let sink = state.sink.lock().unwrap().take().ok_or(ComError { hr: icordebug::com::E_FAIL, what: "startup callback ran twice" })?;
+        let callback = Callback::new(sink);
+        com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
+        let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, state.pid, 0)?;
+        Ok(Attached { cordebug, process, pid: state.pid, callback })
+    })();
+    *state.result.lock().unwrap() = Some(result);
+    state.ready.notify_all();
+}
+
+/// Quote one argument the way `CommandLineToArgvW` (and dbgshim's PAL on Unix) unquotes it.
+pub fn quote_arg(arg: &str) -> String {
+    if !arg.is_empty() && !arg.chars().any(|c| c.is_whitespace() || c == '"') {
+        return arg.to_string();
+    }
+    let mut out = String::from("\"");
+    let mut backslashes = 0;
+    for c in arg.chars() {
+        match c {
+            '\\' => backslashes += 1,
+            '"' => {
+                out.push_str(&"\\".repeat(backslashes * 2 + 1));
+                out.push('"');
+                backslashes = 0;
+            }
+            _ => {
+                out.push_str(&"\\".repeat(backslashes));
+                out.push(c);
+                backslashes = 0;
+            }
+        }
+    }
+    out.push_str(&"\\".repeat(backslashes * 2));
+    out.push('"');
+    out
+}
+
+/// Find `dotnet` on PATH (or `DOTNET_ROOT`), as an absolute path, because the create call
+/// does not search PATH on every platform.
+pub fn find_dotnet() -> Option<PathBuf> {
+    let exe = if cfg!(windows) { "dotnet.exe" } else { "dotnet" };
+    if let Some(root) = std::env::var_os("DOTNET_ROOT") {
+        let p = PathBuf::from(root).join(exe);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    let path = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path) {
+        let p = dir.join(exe);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn command_line(cfg: &LaunchConfig) -> Result<String> {
+    let mut parts = Vec::new();
+    let program = cfg.program.to_string_lossy().into_owned();
+    if program.to_ascii_lowercase().ends_with(".dll") {
+        let dotnet = find_dotnet().ok_or_else(|| Error::Message("dotnet was not found on PATH; needed to run a .dll".into()))?;
+        parts.push(quote_arg(&dotnet.to_string_lossy()));
+    }
+    parts.push(quote_arg(&program));
+    parts.extend(cfg.args.iter().map(|a| quote_arg(a)));
+    Ok(parts.join(" "))
+}
+
+/// A complete environment block: ours plus the launch overrides. `None` when there are no
+/// overrides, which lets the child inherit ours unchanged.
+fn environment_block(cfg: &LaunchConfig) -> Option<Vec<u8>> {
+    if cfg.env.is_empty() {
+        return None;
+    }
+    let mut vars: Vec<(String, String)> = std::env::vars().collect();
+    for (k, v) in &cfg.env {
+        vars.retain(|(ek, _)| if cfg!(windows) { !ek.eq_ignore_ascii_case(k) } else { ek != k });
+        vars.push((k.clone(), v.clone()));
+    }
+    let mut block = Vec::new();
+    for (k, v) in vars {
+        block.extend_from_slice(format!("{k}={v}").as_bytes());
+        block.push(0);
+    }
+    block.push(0);
+    Some(block)
+}
+
+/// Create the process, register for startup, resume, and wait for the attach.
+pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sender<OutputChunk>) -> Result<Attached> {
+    if !cfg.program.is_file() {
+        return Err(Error::Message(format!("program not found: {}", cfg.program.display())));
+    }
+    let cmdline = command_line(cfg)?;
+    let env = environment_block(cfg);
+
+    // Pipes for the child's stdio. Reader threads relay stdout/stderr; stdin is a pipe we
+    // never write to, which reads as EOF for the child.
+    let stdin = pipe_for_child_input()?;
+    let stdout = pipe_for_child_output()?;
+    let stderr = pipe_for_child_output()?;
+
+    let suspended = {
+        let _swap = StdioSwap::install(&stdin.read, &stdout.write, &stderr.write)?;
+        shim.create_process_for_launch(&cmdline, env.as_deref(), cfg.cwd.as_deref())?
+    };
+    // Our copies of the child's ends must close, or EOF never arrives on the readers.
+    drop(stdin.read);
+    drop(stdout.write);
+    drop(stderr.write);
+    let _stdin_keeper = stdin.write;
+    spawn_reader(stdout.read, false, output.clone());
+    spawn_reader(stderr.read, true, output);
+
+    let state = Arc::new(StartupState {
+        sink: Mutex::new(Some(sink)),
+        pid: suspended.pid,
+        result: Mutex::new(None),
+        ready: Condvar::new(),
+    });
+    let registration = unsafe {
+        shim.register_for_runtime_startup(suspended.pid, startup_callback, Arc::as_ptr(&state) as *mut c_void)?
+    };
+    shim.resume_process(&suspended)?;
+
+    let waited = {
+        let guard = state.result.lock().unwrap();
+        let (mut guard, timeout) = state.ready.wait_timeout_while(guard, Duration::from_secs(60), |r| r.is_none()).unwrap();
+        if timeout.timed_out() {
+            None
+        } else {
+            guard.take()
+        }
+    };
+    let _ = shim.unregister_for_runtime_startup(registration);
+    match waited {
+        Some(Ok(attached)) => Ok(attached),
+        Some(Err(e)) => Err(Error::Com(e)),
+        None => {
+            // The state must outlive a callback that could still fire; leak it rather than
+            // free memory a dbgshim thread may touch.
+            std::mem::forget(state);
+            Err(Error::Timeout("the runtime to start in the debuggee"))
+        }
+    }
+}
+
+fn spawn_reader(mut file: std::fs::File, stderr: bool, output: Sender<OutputChunk>) {
+    std::thread::Builder::new()
+        .name(if stderr { "debuggee-stderr" } else { "debuggee-stdout" }.into())
+        .spawn(move || {
+            let mut buf = [0u8; 4096];
+            let mut pending: Vec<u8> = Vec::new();
+            loop {
+                match file.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        pending.extend_from_slice(&buf[..n]);
+                        // Emit complete lines; keep a partial line for the next read so a
+                        // multi-byte character split across reads is not mangled.
+                        if let Some(last_nl) = pending.iter().rposition(|&b| b == b'\n') {
+                            let text = String::from_utf8_lossy(&pending[..=last_nl]).into_owned();
+                            pending.drain(..=last_nl);
+                            if output.send(OutputChunk { stderr, text }).is_err() {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            if !pending.is_empty() {
+                let _ = output.send(OutputChunk { stderr, text: String::from_utf8_lossy(&pending).into_owned() });
+            }
+        })
+        .expect("spawn reader thread");
+}
+
+/// The path a launched module reports, compared with the program path from the launch
+/// request. Both are absolute; case and separators may differ on Windows.
+pub fn same_file(a: &Path, b: &Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(x), Ok(y)) => x == y,
+        _ => ppdb::same_document(&a.to_string_lossy(), &b.to_string_lossy()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quoting_follows_the_windows_rules() {
+        assert_eq!(quote_arg("plain"), "plain");
+        assert_eq!(quote_arg("with space"), "\"with space\"");
+        assert_eq!(quote_arg("say \"hi\""), "\"say \\\"hi\\\"\"");
+        assert_eq!(quote_arg("trailing\\"), "trailing\\");
+        assert_eq!(quote_arg("trailing \\"), "\"trailing \\\\\"");
+        assert_eq!(quote_arg(""), "\"\"");
+    }
+}

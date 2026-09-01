@@ -1,0 +1,178 @@
+//! The golden-value test `NEXT.md` notes Phase 0 lacks, done small: launch
+//! `difftest/corpus/Basics`, stop at entry, set the `probe` breakpoint, continue, and check
+//! values the *source* says (`text == "hello"`, five numbers, `chain.Next.Name == "tail"`).
+//! Differential testing cannot catch every arm being wrong the same way; this can, for
+//! the handful of facts it asserts.
+//!
+//! Needs `dotnet` and dbgshim (NuGet `Microsoft.Diagnostics.DbgShim.<rid>`); fails rather
+//! than skips without them.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
+
+use engine::{DebugEvent, Engine, LaunchConfig, Reply, Request, StopReason, Variable};
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
+}
+
+fn built(project: &str) -> PathBuf {
+    let dir = repo_root().join("difftest").join("corpus").join(project);
+    let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{project}.dll"));
+    if !dll.is_file() {
+        let status = Command::new("dotnet")
+            .args(["build", "-f", "net10.0", "-c", "Debug", "-v", "q", "--nologo"])
+            .arg(&dir)
+            .status()
+            .expect("dotnet must be installed to build the corpus");
+        assert!(status.success(), "dotnet build failed for {project}");
+    }
+    dll
+}
+
+fn marker_line(source: &Path, name: &str) -> u32 {
+    let text = std::fs::read_to_string(source).unwrap();
+    text.lines()
+        .position(|l| l.contains(&format!("// BREAK: {name}")))
+        .map(|i| i as u32 + 1)
+        .unwrap_or_else(|| panic!("no marker {name}"))
+}
+
+fn wait_stopped(events: &Receiver<DebugEvent>, timeout: Duration) -> (StopReason, u32) {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting for a stop");
+        match events.recv_timeout(left).expect("engine event") {
+            DebugEvent::Stopped { reason, thread_id } => return (reason, thread_id),
+            DebugEvent::Exited { code } => panic!("program exited with {code} before stopping"),
+            DebugEvent::Output(chunk) => eprint!("[debuggee] {}", chunk.text),
+            _ => {}
+        }
+    }
+}
+
+fn variables(engine: &Engine, reference: u32) -> Vec<Variable> {
+    match engine.request(Request::Variables { reference, start: 0, count: None }).unwrap() {
+        Reply::Variables(v) => v,
+        other => panic!("unexpected reply {other:?}"),
+    }
+}
+
+fn var<'a>(vars: &'a [Variable], name: &str) -> &'a Variable {
+    vars.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no variable {name} in {:?}", vars.iter().map(|v| &v.name).collect::<Vec<_>>()))
+}
+
+#[test]
+fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
+    let dll = built("Basics");
+    let source = repo_root().join("difftest/corpus/Basics/Program.cs");
+    let probe = marker_line(&source, "probe");
+
+    let (engine, events) = Engine::start().expect("engine (needs dbgshim)");
+    engine
+        .request(Request::Launch(LaunchConfig {
+            program: dll.clone(),
+            args: vec![],
+            cwd: Some(dll.parent().unwrap().to_path_buf()),
+            env: vec![],
+            stop_at_entry: true,
+            just_my_code: true,
+        }))
+        .expect("launch");
+
+    // Breakpoints before configurationDone: resolved through the program's PDB, so the
+    // answer is verified with the real line even though no module has loaded yet.
+    let statuses = match engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), lines: vec![probe] }).unwrap() {
+        Reply::Breakpoints(s) => s,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(statuses.len(), 1);
+    assert!(statuses[0].verified, "{statuses:?}");
+    assert_eq!(statuses[0].line, Some(probe));
+
+    engine.request(Request::ConfigurationDone).unwrap();
+
+    // 1. stopAtEntry — not optional (NEXT.md, sharpdbg#47).
+    let (reason, thread_id) = wait_stopped(&events, Duration::from_secs(60));
+    assert_eq!(reason, StopReason::Entry);
+    let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 20 }).unwrap() else { panic!() };
+    assert!(!frames.is_empty());
+    assert!(frames[0].name.starts_with("Basics.Program.Main("), "top frame at entry: {}", frames[0].name);
+    assert!(frames[0].source.as_deref().is_some_and(|s| s.ends_with("Program.cs")));
+
+    // 2. continue to the breakpoint.
+    engine.request(Request::Continue).unwrap();
+    let (reason, thread_id) = wait_stopped(&events, Duration::from_secs(60));
+    assert_eq!(reason, StopReason::Breakpoint(vec![statuses[0].id]));
+
+    let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 20 }).unwrap() else { panic!() };
+    assert_eq!(frames[0].line, probe);
+    assert!(frames[0].name.starts_with("Basics.Program.Probe("), "{}", frames[0].name);
+    assert!(frames[1].name.starts_with("Basics.Program.Main("), "{}", frames[1].name);
+
+    let Reply::Scopes(scopes) = engine.request(Request::Scopes { frame_id: frames[0].id }).unwrap() else { panic!() };
+    assert_eq!(scopes.len(), 1);
+    assert_eq!(scopes[0].name, "Locals");
+    let locals = variables(&engine, scopes[0].reference);
+
+    // What the source says.
+    assert_eq!(var(&locals, "text").value, "\"hello\"");
+    assert_eq!(var(&locals, "text").type_name, "string");
+    assert_eq!(var(&locals, "flag").value, "true");
+    assert_eq!(var(&locals, "ratio").value, "1.5");
+    assert_eq!(var(&locals, "ratio").type_name, "double");
+    assert_eq!(var(&locals, "missing").value, "null");
+    assert_eq!(var(&locals, "missing").type_name, "string");
+    assert_eq!(var(&locals, "total").value, "0"); // not yet assigned on the BREAK line
+    let numbers = var(&locals, "numbers");
+    assert_eq!(numbers.value, "{int[5]}");
+    assert_eq!(numbers.type_name, "int[]");
+    assert_eq!(numbers.indexed, Some(5));
+    let elements = variables(&engine, numbers.reference);
+    assert_eq!(elements.iter().map(|e| e.value.as_str()).collect::<Vec<_>>(), ["3", "1", "4", "1", "5"]);
+    assert_eq!(elements[0].name, "[0]");
+    let names = var(&locals, "names");
+    assert_eq!(names.type_name, "System.Collections.Generic.List<string>");
+    assert_eq!(names.value, "{System.Collections.Generic.List<string>}");
+    let lookup = var(&locals, "lookup");
+    assert_eq!(lookup.type_name, "System.Collections.Generic.Dictionary<string, int>");
+    let chain = var(&locals, "chain");
+    assert_eq!(chain.value, "{Basics.Node}");
+    let node = variables(&engine, chain.reference);
+    assert_eq!(var(&node, "Id").value, "1");
+    assert_eq!(var(&node, "Name").value, "\"head\"");
+    let next = variables(&engine, var(&node, "Next").reference);
+    assert_eq!(var(&next, "Name").value, "\"tail\"");
+    assert_eq!(var(&next, "Next").value, "null");
+
+    // 3. evaluate: the Phase 1 forms, and a refusal that says why.
+    let eval = |e: &str| engine.request(Request::Evaluate { expression: e.to_string(), frame_id: Some(frames[0].id) });
+    let Reply::Evaluate(v) = eval("chain.Next.Name").unwrap() else { panic!() };
+    assert_eq!(v.value, "\"tail\"");
+    let Reply::Evaluate(v) = eval("numbers[2]").unwrap() else { panic!() };
+    assert_eq!(v.value, "4");
+    let Reply::Evaluate(v) = eval("numbers.Length").unwrap() else { panic!() };
+    assert_eq!((v.value.as_str(), v.type_name.as_str()), ("5", "int"));
+    let err = eval("names.Count").unwrap_err().to_string();
+    assert!(err.contains("Phase 1") || err.contains("field"), "refusal must say why: {err}");
+    let err = eval("nope").unwrap_err().to_string();
+    assert!(err.contains("does not exist"), "{err}");
+
+    // 4. run to the end.
+    engine.request(Request::Continue).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut exited = None;
+    let mut terminated = false;
+    while exited.is_none() || !terminated {
+        let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting for exit");
+        match events.recv_timeout(left).expect("event") {
+            DebugEvent::Exited { code } => exited = Some(code),
+            DebugEvent::Terminated => terminated = true,
+            DebugEvent::Stopped { reason, .. } => panic!("unexpected stop {reason:?}"),
+            _ => {}
+        }
+    }
+    assert_eq!(exited, Some(0));
+}

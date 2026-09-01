@@ -1,0 +1,398 @@
+//! DAP over stdio. One thread reads requests and answers them through the engine; one
+//! thread turns engine events into DAP events. A shared writer serialises both onto
+//! stdout, which is why the debuggee never gets to write there (`engine::launch`).
+
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use engine::{DebugEvent, Engine, Error, LaunchConfig, Reply, Request, StepKind, StopReason};
+use serde_json::{json, Value};
+
+struct Writer {
+    out: Mutex<Box<dyn Write + Send>>,
+    seq: AtomicI64,
+    log: Option<Mutex<File>>,
+}
+
+impl Writer {
+    fn log(&self, direction: &str, msg: &Value) {
+        if let Some(log) = &self.log {
+            if let Ok(mut f) = log.lock() {
+                let _ = writeln!(f, "{direction} {msg}");
+            }
+        }
+    }
+
+    fn send(&self, mut msg: Value) {
+        let seq = self.seq.fetch_add(1, Ordering::Relaxed);
+        msg["seq"] = json!(seq);
+        self.log("->", &msg);
+        let body = msg.to_string();
+        let mut out = self.out.lock().unwrap();
+        let _ = write!(out, "Content-Length: {}\r\n\r\n{}", body.len(), body);
+        let _ = out.flush();
+    }
+
+    fn event(&self, name: &str, body: Value) {
+        self.send(json!({ "type": "event", "event": name, "body": body }));
+    }
+
+    fn respond(&self, request: &Value, body: Option<Value>) {
+        let mut msg = json!({
+            "type": "response",
+            "request_seq": request["seq"],
+            "command": request["command"],
+            "success": true,
+        });
+        if let Some(b) = body {
+            msg["body"] = b;
+        }
+        self.send(msg);
+    }
+
+    fn fail(&self, request: &Value, message: &str) {
+        self.send(json!({
+            "type": "response",
+            "request_seq": request["seq"],
+            "command": request["command"],
+            "success": false,
+            "message": message,
+        }));
+    }
+}
+
+fn read_message(input: &mut impl BufRead) -> Option<Value> {
+    let mut length: Option<usize> = None;
+    loop {
+        let mut line = String::new();
+        if input.read_line(&mut line).ok()? == 0 {
+            return None;
+        }
+        let line = line.trim_end_matches(['\r', '\n']);
+        if line.is_empty() {
+            if length.is_some() {
+                break;
+            }
+            continue;
+        }
+        if let Some(v) = line.strip_prefix("Content-Length:") {
+            length = v.trim().parse().ok();
+        }
+    }
+    let mut body = vec![0u8; length?];
+    input.read_exact(&mut body).ok()?;
+    serde_json::from_slice(&body).ok()
+}
+
+pub fn serve(log: Option<&str>) -> i32 {
+    let log_file = log.and_then(|p| File::options().create(true).append(true).open(p).ok()).map(Mutex::new);
+    let writer = Arc::new(Writer { out: Mutex::new(Box::new(std::io::stdout())), seq: AtomicI64::new(1), log: log_file });
+
+    let (engine, events) = match Engine::start() {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("hexdbg: {e}");
+            return 1;
+        }
+    };
+    let engine = Arc::new(Adapter { engine, writer: writer.clone(), sources: Mutex::new(HashMap::new()) });
+
+    // Engine events → DAP events, until the engine hangs up.
+    {
+        let adapter = engine.clone();
+        std::thread::Builder::new()
+            .name("hexdbg-events".into())
+            .spawn(move || {
+                while let Ok(ev) = events.recv() {
+                    adapter.forward(ev);
+                }
+            })
+            .expect("spawn event thread");
+    }
+
+    let mut input = BufReader::new(std::io::stdin());
+    while let Some(request) = read_message(&mut input) {
+        writer.log("<-", &request);
+        if request["type"] != "request" {
+            continue;
+        }
+        let done = engine.handle(&request);
+        if done {
+            break;
+        }
+    }
+    0
+}
+
+struct Adapter {
+    engine: Engine,
+    writer: Arc<Writer>,
+    /// DAP source paths as the client sent them, keyed on the path the engine reports, so
+    /// a frame's `source.path` is spelled the way the client knows it.
+    sources: Mutex<HashMap<String, String>>,
+}
+
+impl Adapter {
+    /// Returns true when the session is over and the loop should exit.
+    fn handle(&self, request: &Value) -> bool {
+        let command = request["command"].as_str().unwrap_or("");
+        let args = &request["arguments"];
+        match command {
+            "initialize" => {
+                self.writer.respond(
+                    request,
+                    Some(json!({
+                        "supportsConfigurationDoneRequest": true,
+                        "supportsFunctionBreakpoints": false,
+                        "supportsConditionalBreakpoints": false,
+                        "supportsHitConditionalBreakpoints": false,
+                        "supportsEvaluateForHovers": true,
+                        "supportsSetVariable": false,
+                        "supportsSetExpression": false,
+                        "supportsTerminateRequest": true,
+                        "supportTerminateDebuggee": true,
+                        "supportsExceptionInfoRequest": false,
+                        "supportsDelayedStackTraceLoading": true,
+                        "supportsVariablePaging": true,
+                        "exceptionBreakpointFilters": [],
+                    })),
+                );
+                self.writer.event("initialized", json!({}));
+                false
+            }
+            "launch" => {
+                let program = PathBuf::from(args["program"].as_str().unwrap_or(""));
+                let cfg = LaunchConfig {
+                    program,
+                    args: args["args"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+                    cwd: args["cwd"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from),
+                    env: args["env"].as_object().map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect()).unwrap_or_default(),
+                    stop_at_entry: args["stopAtEntry"].as_bool().unwrap_or(false),
+                    just_my_code: args["justMyCode"].as_bool().unwrap_or(true),
+                };
+                self.reply(request, self.engine.request(Request::Launch(cfg)), |_| None);
+                false
+            }
+            "attach" => {
+                self.writer.fail(request, "attach is not implemented yet; launch is");
+                false
+            }
+            "setBreakpoints" => {
+                let path = args["source"]["path"].as_str().unwrap_or("").to_string();
+                let lines: Vec<u32> = match args["breakpoints"].as_array() {
+                    Some(bps) => bps.iter().filter_map(|b| b["line"].as_u64().map(|l| l as u32)).collect(),
+                    None => args["lines"].as_array().map(|a| a.iter().filter_map(|v| v.as_u64().map(|l| l as u32)).collect()).unwrap_or_default(),
+                };
+                self.reply(request, self.engine.request(Request::SetBreakpoints { path, lines }), |r| match r {
+                    Reply::Breakpoints(statuses) => Some(json!({
+                        "breakpoints": statuses.iter().map(|s| {
+                            let mut b = json!({ "id": s.id, "verified": s.verified });
+                            if let Some(l) = s.line { b["line"] = json!(l); }
+                            if let Some(m) = &s.message { b["message"] = json!(m); }
+                            b
+                        }).collect::<Vec<_>>()
+                    })),
+                    _ => None,
+                });
+                false
+            }
+            "setFunctionBreakpoints" => {
+                self.writer.respond(request, Some(json!({ "breakpoints": [] })));
+                false
+            }
+            "setExceptionBreakpoints" => {
+                // Accepted and ignored: exception filters are a Phase 1 item still to do.
+                // Saying so here rather than failing keeps clients that always send it
+                // (every one of them) working.
+                self.writer.respond(request, Some(json!({ "breakpoints": [] })));
+                false
+            }
+            "configurationDone" => {
+                self.reply(request, self.engine.request(Request::ConfigurationDone), |_| None);
+                false
+            }
+            "threads" => {
+                self.reply(request, self.engine.request(Request::Threads), |r| match r {
+                    Reply::Threads(threads) => Some(json!({
+                        "threads": threads.iter().map(|t| json!({ "id": t.id, "name": t.name })).collect::<Vec<_>>()
+                    })),
+                    _ => None,
+                });
+                false
+            }
+            "stackTrace" => {
+                let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
+                let start = args["startFrame"].as_u64().unwrap_or(0) as usize;
+                let levels = args["levels"].as_u64().unwrap_or(0) as usize;
+                let sources = &self.sources;
+                self.reply(request, self.engine.request(Request::StackTrace { thread_id, start, levels }), |r| match r {
+                    Reply::StackTrace { frames, total } => Some(json!({
+                        "stackFrames": frames.iter().map(|f| {
+                            let mut frame = json!({ "id": f.id, "name": f.name, "line": f.line, "column": f.column });
+                            if f.end_line > 0 {
+                                frame["endLine"] = json!(f.end_line);
+                                frame["endColumn"] = json!(f.end_column);
+                            }
+                            if let Some(path) = &f.source {
+                                let client_path = sources.lock().unwrap().get(path).cloned().unwrap_or_else(|| path.clone());
+                                let name = std::path::Path::new(&client_path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                                frame["source"] = json!({ "name": name, "path": client_path });
+                            }
+                            frame
+                        }).collect::<Vec<_>>(),
+                        "totalFrames": total,
+                    })),
+                    _ => None,
+                });
+                false
+            }
+            "scopes" => {
+                let frame_id = args["frameId"].as_u64().unwrap_or(0) as u32;
+                self.reply(request, self.engine.request(Request::Scopes { frame_id }), |r| match r {
+                    Reply::Scopes(scopes) => Some(json!({
+                        "scopes": scopes.iter().map(|s| json!({
+                            "name": s.name, "variablesReference": s.reference, "expensive": s.expensive, "namedVariables": s.named,
+                        })).collect::<Vec<_>>()
+                    })),
+                    _ => None,
+                });
+                false
+            }
+            "variables" => {
+                let reference = args["variablesReference"].as_u64().unwrap_or(0) as u32;
+                let start = args["start"].as_u64().unwrap_or(0) as usize;
+                let count = args["count"].as_u64().filter(|&c| c > 0).map(|c| c as usize);
+                self.reply(request, self.engine.request(Request::Variables { reference, start, count }), |r| match r {
+                    Reply::Variables(vars) => Some(json!({ "variables": vars.iter().map(variable_json).collect::<Vec<_>>() })),
+                    _ => None,
+                });
+                false
+            }
+            "evaluate" => {
+                let expression = args["expression"].as_str().unwrap_or("").to_string();
+                let frame_id = args["frameId"].as_u64().map(|f| f as u32);
+                self.reply(request, self.engine.request(Request::Evaluate { expression, frame_id }), |r| match r {
+                    Reply::Evaluate(v) => Some(json!({
+                        "result": v.value,
+                        "type": v.type_name,
+                        "variablesReference": v.reference,
+                        "namedVariables": v.named,
+                        "indexedVariables": v.indexed,
+                    })),
+                    _ => None,
+                });
+                false
+            }
+            "continue" => {
+                self.reply(request, self.engine.request(Request::Continue), |_| Some(json!({ "allThreadsContinued": true })));
+                false
+            }
+            "next" | "stepIn" | "stepOut" => {
+                let kind = match command {
+                    "next" => StepKind::Over,
+                    "stepIn" => StepKind::Into,
+                    _ => StepKind::Out,
+                };
+                let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
+                self.reply(request, self.engine.request(Request::Step { kind, thread_id }), |_| None);
+                false
+            }
+            "pause" => {
+                self.reply(request, self.engine.request(Request::Pause), |_| None);
+                false
+            }
+            "setVariable" | "setExpression" => {
+                // Deliberately an error response and not an exit: sharpdbg#48 is the
+                // anti-pattern. The capability is unadvertised; a client that sends it anyway
+                // gets told.
+                self.writer.fail(request, "setVariable/setExpression are not implemented yet (Phase 1 milestone 3)");
+                false
+            }
+            "disconnect" | "terminate" => {
+                let terminate = args["terminateDebuggee"].as_bool().unwrap_or(true);
+                let _ = self.engine.request(Request::Disconnect { terminate });
+                self.writer.respond(request, None);
+                command == "disconnect"
+            }
+            "source" | "modules" | "loadedSources" | "exceptionInfo" | "completions" | "restart" | "gotoTargets" => {
+                self.writer.fail(request, &format!("{command} is not implemented yet"));
+                false
+            }
+            other => {
+                self.writer.fail(request, &format!("unknown request {other}"));
+                false
+            }
+        }
+    }
+
+    fn reply(&self, request: &Value, result: engine::Result<Reply>, body: impl FnOnce(&Reply) -> Option<Value>) {
+        match result {
+            Ok(reply) => self.writer.respond(request, body(&reply)),
+            Err(Error::Synthetic { value, .. }) => self.writer.fail(request, &value),
+            Err(e) => self.writer.fail(request, &e.to_string()),
+        }
+    }
+
+    fn forward(&self, ev: DebugEvent) {
+        match ev {
+            DebugEvent::Stopped { reason, thread_id } => {
+                let (name, ids, description) = match reason {
+                    StopReason::Entry => ("entry", vec![], None),
+                    StopReason::Breakpoint(ids) => ("breakpoint", ids, None),
+                    StopReason::Step => ("step", vec![], None),
+                    StopReason::Pause => ("pause", vec![], None),
+                    StopReason::Exception { description } => ("exception", vec![], Some(description)),
+                };
+                let mut body = json!({ "reason": name, "threadId": thread_id, "allThreadsStopped": true });
+                if !ids.is_empty() {
+                    body["hitBreakpointIds"] = json!(ids);
+                }
+                if let Some(d) = description {
+                    body["description"] = json!(d.clone());
+                    body["text"] = json!(d);
+                }
+                self.writer.event("stopped", body);
+            }
+            DebugEvent::Continued { thread_id } => self.writer.event("continued", json!({ "threadId": thread_id, "allThreadsContinued": true })),
+            DebugEvent::Exited { code } => self.writer.event("exited", json!({ "exitCode": code })),
+            DebugEvent::Terminated => self.writer.event("terminated", json!({})),
+            DebugEvent::Output(chunk) => self.writer.event("output", json!({ "category": if chunk.stderr { "stderr" } else { "stdout" }, "output": chunk.text })),
+            DebugEvent::ThreadStarted(id) => self.writer.event("thread", json!({ "reason": "started", "threadId": id })),
+            DebugEvent::ThreadExited(id) => self.writer.event("thread", json!({ "reason": "exited", "threadId": id })),
+            DebugEvent::Breakpoint(s) => {
+                let mut b = json!({ "id": s.id, "verified": s.verified });
+                if let Some(l) = s.line {
+                    b["line"] = json!(l);
+                }
+                if let Some(m) = &s.message {
+                    b["message"] = json!(m);
+                }
+                self.writer.event("breakpoint", json!({ "reason": "changed", "breakpoint": b }));
+            }
+            DebugEvent::Module { name, path, symbols } => self.writer.event(
+                "module",
+                json!({ "reason": "new", "module": { "id": path, "name": name, "path": path, "symbolStatus": if symbols { "Symbols loaded." } else { "Symbols not found." } } }),
+            ),
+        }
+    }
+}
+
+fn variable_json(v: &engine::Variable) -> Value {
+    let mut out = json!({
+        "name": v.name,
+        "value": v.value,
+        "type": v.type_name,
+        "variablesReference": v.reference,
+    });
+    if let Some(n) = v.named {
+        out["namedVariables"] = json!(n);
+    }
+    if let Some(n) = v.indexed {
+        out["indexedVariables"] = json!(n);
+    }
+    out
+}
