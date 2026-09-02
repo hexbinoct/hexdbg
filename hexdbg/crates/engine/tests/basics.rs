@@ -79,6 +79,7 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
             env: vec![],
             stop_at_entry: true,
             just_my_code: true,
+            step_filtering: true,
         }))
         .expect("launch");
 

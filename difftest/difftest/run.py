@@ -125,6 +125,11 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
             continue
         if args.accept_right and not diffing.path_matches(str(item["right"]), args.accept_right):
             continue
+        # The same path and values can appear under two pairings for two different reasons
+        # (a frame count that is a runtime difference on one axis and a pool-thread frame
+        # on another), and a note written for one is wrong on the other.
+        if args.accept_pair and not diffing.path_matches(pair, args.accept_pair):
+            continue
         accepted += 1
         if not args.as_rule:
             store.record(item["key"], item, pair, args.verdict, args.accept)
@@ -381,6 +386,10 @@ def main(argv: list[str] | None = None) -> int:
                              "matches GLOB; for one path shape carrying two causes")
     parser.add_argument("--accept-right", metavar="GLOB", default=None,
                         help="with --accept, record only divergences whose right value matches GLOB")
+    parser.add_argument("--accept-pair", metavar="GLOB", default=None,
+                        help="with --accept, record only under arm pairings matching GLOB "
+                             "(e.g. '*hexdbg*'); the same path and values under another pairing "
+                             "usually have a different cause and deserve their own note")
     parser.add_argument("--verdict", default="expected",
                         help="verdict to record (default: expected). `expected` is the only "
                              "one that blesses a divergence as correct; `flaky` is timing "

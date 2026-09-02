@@ -359,7 +359,7 @@ STEP_CALL = re.compile(r"Context\.(StepOver|StepIn|StepOut|Continue)\s*\(")
 STEP_NAME = {"StepOver": "over", "StepIn": "in", "StepOut": "out", "Continue": "continue"}
 
 ADD_BREAKPOINT = re.compile(r'Context\.AddBreakpoint\s*\(\s*[^,]+,\s*"([^"]+)"')
-LAUNCH_FLAG = re.compile(r"launchRequest\.arguments\.(justMyCode|stopAtEntry)\s*=\s*(true|false)")
+LAUNCH_FLAG = re.compile(r"launchRequest\.arguments\.(justMyCode|stopAtEntry|enableStepFiltering)\s*=\s*(true|false)")
 
 
 def checkpoint_blocks(text: str) -> list[tuple[str, str, str]]:
@@ -437,6 +437,7 @@ def harvest_launch_flags(text: str) -> dict:
     return {
         "just_my_code": found.get("justMyCode", True),
         "stop_at_entry": found.get("stopAtEntry", False),
+        "enable_step_filtering": found.get("enableStepFiltering", True),
     }
 
 
@@ -606,7 +607,11 @@ def port(test_name: str, force: bool) -> dict | None:
             "stops": 1,
             "entry_steps": step_script,
             "variables_depth": 1,
-            **harvest_launch_flags(text),
+            # `enable_step_filtering` only when the test turns it off (NoFilter): the
+            # default is on everywhere, and the scenarios ported before the knob existed
+            # stay byte-identical.
+            **{k: v for k, v in harvest_launch_flags(text).items()
+               if not (k == "enable_step_filtering" and v)},
             "arms": arms,
         }
         scenario_path.parent.mkdir(parents=True, exist_ok=True)

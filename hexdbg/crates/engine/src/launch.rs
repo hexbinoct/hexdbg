@@ -34,6 +34,10 @@ pub struct LaunchConfig {
     pub env: Vec<(String, String)>,
     pub stop_at_entry: bool,
     pub just_my_code: bool,
+    /// `enableStepFiltering`: a step into a property accessor or a user-defined operator
+    /// steps through it instead (Visual Studio's "step over properties and operators",
+    /// on by default there, in vsdbg and in netcoredbg). Off, `stepIn` enters them.
+    pub step_filtering: bool,
 }
 
 /// Debuggee stdout/stderr text, relayed as DAP `output`.

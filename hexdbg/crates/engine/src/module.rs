@@ -59,7 +59,13 @@ impl Module {
         Ok(com_get!(self.raw, GetFunctionFromToken => ICorDebugFunction, method_token)?)
     }
 
-    /// Apply the just-my-code policy to the module: everything with symbols is user code.
+    /// Apply the just-my-code policy to the module: everything with symbols is user code,
+    /// except what the three debugger attributes carve out. `DebuggerStepThrough` and
+    /// `DebuggerNonUserCode` on a type take the whole type out; any of the three,
+    /// `DebuggerHidden` included, on a method takes that method out. (`DebuggerHidden` on
+    /// a property does not reach its accessors, and neither attribute is inherited, which
+    /// is why the attributed method itself is the unit.) That is what makes a `stepIn`
+    /// into `[DebuggerStepThrough] void f()` land on the next statement instead.
     pub fn apply_jmc(&self, just_my_code: bool) {
         if let Ok(m2) = self.raw.cast::<ICorDebugModule2>() {
             let user = self.is_user_code();
@@ -68,6 +74,39 @@ impl Module {
                 // Debug-quality code for anything we have symbols for, so locals are not
                 // optimised into registers we cannot read. netcoredbg does the same.
                 let _ = com_call!(m2, SetJITCompilerFlags, CORDEBUG_JIT_DISABLE_OPTIMIZATION);
+            }
+            if just_my_code && user {
+                self.apply_jmc_attributes();
+            }
+        }
+    }
+
+    fn apply_jmc_attributes(&self) {
+        const TYPE_ATTRS: [&str; 2] = ["System.Diagnostics.DebuggerStepThroughAttribute", "System.Diagnostics.DebuggerNonUserCodeAttribute"];
+        const METHOD_ATTRS: [&str; 3] = [
+            "System.Diagnostics.DebuggerStepThroughAttribute",
+            "System.Diagnostics.DebuggerNonUserCodeAttribute",
+            "System.Diagnostics.DebuggerHiddenAttribute",
+        ];
+        let meta = &self.metadata;
+        let has = |token: u32, names: &[&str]| names.iter().any(|n| meta.custom_attribute(token, n).is_some());
+        for td in meta.enum_type_defs().unwrap_or_default() {
+            if has(td, &TYPE_ATTRS) {
+                if let Ok(class) = com_get!(self.raw, GetClassFromToken => ICorDebugClass, td) {
+                    if let Ok(c2) = class.cast::<ICorDebugClass2>() {
+                        let _ = com_call!(c2, SetJMCStatus, 0);
+                    }
+                }
+                continue;
+            }
+            for md in meta.enum_methods(td).unwrap_or_default() {
+                if has(md, &METHOD_ATTRS) {
+                    if let Ok(function) = self.function(md) {
+                        if let Ok(f2) = function.cast::<ICorDebugFunction2>() {
+                            let _ = com_call!(f2, SetJMCStatus, 0);
+                        }
+                    }
+                }
             }
         }
     }

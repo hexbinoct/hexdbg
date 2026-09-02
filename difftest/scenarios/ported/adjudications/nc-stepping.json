@@ -1,5 +1,13 @@
 {
   "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "1572d83dc1cc7067": {
       "left": "'VSCodeTestStepping.Program.Main()'",
       "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. These four ported tests launch with stopAtEntry=true and drive one long chain from the entry point -- that is how netcoredbg's own suite is written. netcoredbg stops with reason `entry`; sharpdbg runs on until it hits a breakpoint (or, where the test declares none, until the program exits without ever stopping). Everything at this stop follows from that one cause: a different reason, a different marker, a different frame list, no scopes, and no `steps` key at all on the sharpdbg side. CONFIRMED IN SOURCE, not inferred: src/SharpDbg.Application/DebugAdapter.cs:359 parses stopAtEntry out of the launch arguments into LaunchInfo.StopAtEntry, and nothing in the repository ever reads that property back. The value is accepted and dropped. Recorded as `gap` -- one arm is genuinely worse, and it is not blessed as correct -- and as fingerprinted ENTRIES rather than a rule, so that if sharpdbg ever implements stopAtEntry the values change, these judgements stop applying, and the stop is triaged afresh instead of staying permanently hidden. For our engine: stopAtEntry is not optional. A client that asks to stop at entry and is silently carried into the program has no way to set up before main runs, which is the ROADMAP 5 shape again.",
@@ -7,6 +15,22 @@
       "path": ".stops[0].frames[0:VSCodeTestStepping.Program.Main()].name",
       "right": "'VSCodeTestStepping.dll!VSCodeTestStepping.Program.test_func1()'",
       "verdict": "gap"
+    },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "2658a9894375a00b": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].verified",
+      "right": "True",
+      "verdict": "expected"
     },
     "37df2b92edb5efde": {
       "left": "'entry'",
@@ -16,6 +40,14 @@
       "right": "'breakpoint'",
       "verdict": "gap"
     },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "584c8728889751fe": {
       "left": "<absent>",
       "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. These four ported tests launch with stopAtEntry=true and drive one long chain from the entry point -- that is how netcoredbg's own suite is written. netcoredbg stops with reason `entry`; sharpdbg runs on until it hits a breakpoint (or, where the test declares none, until the program exits without ever stopping). Everything at this stop follows from that one cause: a different reason, a different marker, a different frame list, no scopes, and no `steps` key at all on the sharpdbg side. CONFIRMED IN SOURCE, not inferred: src/SharpDbg.Application/DebugAdapter.cs:359 parses stopAtEntry out of the launch arguments into LaunchInfo.StopAtEntry, and nothing in the repository ever reads that property back. The value is accepted and dropped. Recorded as `gap` -- one arm is genuinely worse, and it is not blessed as correct -- and as fingerprinted ENTRIES rather than a rule, so that if sharpdbg ever implements stopAtEntry the values change, these judgements stop applying, and the stop is triaged afresh instead of staying permanently hidden. For our engine: stopAtEntry is not optional. A client that asks to stop at entry and is silently carried into the program has no way to set up before main runs, which is the ROADMAP 5 shape again.",
@@ -24,6 +56,14 @@
       "right": "'inside_func1_1'",
       "verdict": "gap"
     },
+    "5d0a6c87d7426173": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "6f5e6832ab6a2ef4": {
       "left": "[{\"frames\": [{\"column\": 13, \"line\": 128, \"name\": \"VSCodeTestStepping.Program.Main()\", \"source\": \"Program.cs\"}], \"marker\": \"step1\", \"reason\": \"step\", \"request\": \"over\"}, {\"frames\": [{\"column\": 13, \"lin",
       "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. These four ported tests launch with stopAtEntry=true and drive one long chain from the entry point -- that is how netcoredbg's own suite is written. netcoredbg stops with reason `entry`; sharpdbg runs on until it hits a breakpoint (or, where the test declares none, until the program exits without ever stopping). Everything at this stop follows from that one cause: a different reason, a different marker, a different frame list, no scopes, and no `steps` key at all on the sharpdbg side. CONFIRMED IN SOURCE, not inferred: src/SharpDbg.Application/DebugAdapter.cs:359 parses stopAtEntry out of the launch arguments into LaunchInfo.StopAtEntry, and nothing in the repository ever reads that property back. The value is accepted and dropped. Recorded as `gap` -- one arm is genuinely worse, and it is not blessed as correct -- and as fingerprinted ENTRIES rather than a rule, so that if sharpdbg ever implements stopAtEntry the values change, these judgements stop applying, and the stop is triaged afresh instead of staying permanently hidden. For our engine: stopAtEntry is not optional. A client that asks to stop at entry and is silently carried into the program has no way to set up before main runs, which is the ROADMAP 5 shape again.",
@@ -31,6 +71,22 @@
       "path": ".stops[0].steps",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
     },
     "b364d007bb3b6104": {
       "left": "126",
@@ -48,6 +104,14 @@
       "right": "2 items",
       "verdict": "gap"
     },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "e9f080b71e42b001": {
       "left": "1 members; only here: Locals",
       "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. These four ported tests launch with stopAtEntry=true and drive one long chain from the entry point -- that is how netcoredbg's own suite is written. netcoredbg stops with reason `entry`; sharpdbg runs on until it hits a breakpoint (or, where the test declares none, until the program exits without ever stopping). Everything at this stop follows from that one cause: a different reason, a different marker, a different frame list, no scopes, and no `steps` key at all on the sharpdbg side. CONFIRMED IN SOURCE, not inferred: src/SharpDbg.Application/DebugAdapter.cs:359 parses stopAtEntry out of the launch arguments into LaunchInfo.StopAtEntry, and nothing in the repository ever reads that property back. The value is accepted and dropped. Recorded as `gap` -- one arm is genuinely worse, and it is not blessed as correct -- and as fingerprinted ENTRIES rather than a rule, so that if sharpdbg ever implements stopAtEntry the values change, these judgements stop applying, and the stop is triaged afresh instead of staying permanently hidden. For our engine: stopAtEntry is not optional. A client that asks to stop at entry and is silently carried into the program has no way to set up before main runs, which is the ROADMAP 5 shape again.",
@@ -62,6 +126,12 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify. Same judgement as the hand-written suite -- recorded as a rule because the text is a constant per adapter and a fingerprint per breakpoint index would just repeat it.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
       "verdict": "expected"
     }
   ]

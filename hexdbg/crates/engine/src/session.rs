@@ -37,6 +37,24 @@ pub enum StopReason {
     Exception { description: String },
 }
 
+impl StopReason {
+    /// When two callbacks describe one stop, the reason a client would rather hear: a
+    /// breakpoint it set, or the entry it asked for, over the step that happened to end
+    /// on the same line.
+    fn outranks(&self, other: &StopReason) -> bool {
+        fn rank(r: &StopReason) -> u8 {
+            match r {
+                StopReason::Exception { .. } => 4,
+                StopReason::Entry => 3,
+                StopReason::Breakpoint(_) => 2,
+                StopReason::Pause => 1,
+                StopReason::Step => 0,
+            }
+        }
+        rank(self) > rank(other)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum DebugEvent {
     Stopped { reason: StopReason, thread_id: u32 },
@@ -166,6 +184,48 @@ struct Process {
     held: Option<ComPtr<ICorDebugController>>,
     steppers: Vec<ComPtr<ICorDebugStepper>>,
     terminating: bool,
+    /// A stop the runtime reported while it still had callbacks queued for the same
+    /// synchronisation point (a step that completes on a breakpoint's line arrives as
+    /// two callbacks). Held until the queue drains, then reported once.
+    pending_stop: Option<(ComPtr<ICorDebugThread>, StopReason)>,
+    /// The step the client asked for, kept across the runtime's intermediate
+    /// `StepComplete`s until one lands somewhere worth reporting.
+    step_plan: Option<StepPlan>,
+}
+
+/// What a user's step asked for. The runtime's stepper stops at IL granularity and in
+/// places a source-level step should pass through: compiler-generated code inside user
+/// code (a `finally`, a `using`'s hidden points), a callee with no sequence points (an
+/// implicit constructor), a module without symbols when just-my-code is off, the prologue
+/// of a call before its first user point. Each of those re-issues the step; only a
+/// landing on a user sequence point that is not the one the step started from is a stop.
+/// Same rules as netcoredbg's `Steppers::ManagedCallbackStepComplete`, minus its
+/// step-over-properties preference, which is recorded as a gap on netcoredbg instead.
+struct StepPlan {
+    kind: StepKind,
+    /// The source span the step started from. Compared as a span, not as an IL offset:
+    /// a `}` that closes a `using` has one sequence point before the finally and one
+    /// after it, both the same span, and a step over the brace must pass through both.
+    start: Option<Span>,
+    /// The last follow-up stepped out of a callee without user code; the return from it
+    /// resumes the step instead of stopping on the call site.
+    filtered: bool,
+}
+
+/// A sequence point's source extent, the identity a source-level step moves between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Span {
+    document: usize,
+    start_line: u32,
+    start_column: u16,
+    end_line: u32,
+    end_column: u16,
+}
+
+fn span_at(frame: &FrameInfo, modules: &Modules) -> Option<Span> {
+    let module = modules.get(frame.module?)?;
+    let sp = module.pdb.as_ref()?.location(frame.method_token, frame.ip)?;
+    Some(Span { document: sp.document, start_line: sp.start_line, start_column: sp.start_column, end_line: sp.end_line, end_column: sp.end_column })
 }
 
 /// Stop-scoped state: everything here dies on resume.
@@ -389,7 +449,38 @@ impl Controller {
             }
         };
 
-        let stop = self.bookkeeping(&mut process, &kind);
+        let mut stop = self.bookkeeping(&mut process, &kind);
+        // One synchronisation point can arrive as several callbacks, each needing its own
+        // Continue: a step that completes on a line with a breakpoint is a Breakpoint
+        // callback and a StepComplete. Reporting the first and continuing for the second
+        // would hand the client two stops for one, and eat its next step. So while the
+        // runtime says more are queued, remember the stop and let the queue drain; a
+        // breakpoint outranks a step in the merged reason.
+        if let Ok(Some((thread, reason))) = &stop {
+            let mut queued = 0i32;
+            let _ = com_call!(process.attached.process, base.HasQueuedCallbacks, std::ptr::null_mut(), &mut queued);
+            if queued != 0 {
+                let merged = match process.pending_stop.take() {
+                    Some((t, held)) if held.outranks(reason) => (t, held),
+                    _ => (thread.clone(), reason.clone()),
+                };
+                process.pending_stop = Some(merged);
+                stop = Ok(None);
+            }
+        }
+        if let (Ok(None), Some((thread, held))) = (&stop, process.pending_stop.take()) {
+            let mut queued = 0i32;
+            let _ = com_call!(process.attached.process, base.HasQueuedCallbacks, std::ptr::null_mut(), &mut queued);
+            if queued != 0 {
+                process.pending_stop = Some((thread, held));
+            } else {
+                stop = Ok(Some((thread, held)));
+            }
+        } else if let (Ok(Some((_, reason))), Some((t, held))) = (&stop, process.pending_stop.take()) {
+            if held.outranks(reason) {
+                stop = Ok(Some((t, held)));
+            }
+        }
         match stop {
             Ok(Some((thread, reason))) => {
                 let Some(controller) = controller else {
@@ -465,7 +556,19 @@ impl Controller {
                 }
                 // A breakpoint we no longer own (replaced by a later setBreakpoints).
             }
-            EventKind::StepComplete { thread, .. } => {
+            EventKind::StepComplete { thread, reason, .. } => {
+                if let Some(plan) = process.step_plan.take() {
+                    match step_follow_up(process, thread, *reason, &plan) {
+                        Ok(Some((kind, range, filtered))) => {
+                            let stepper = make_stepper(thread, kind, range, process.cfg.just_my_code)?;
+                            process.steppers.push(stepper);
+                            process.step_plan = Some(StepPlan { kind: plan.kind, start: plan.start, filtered });
+                            return Ok(None);
+                        }
+                        Ok(None) => {}
+                        Err(e) => eprintln!("hexdbg: step follow-up failed, stopping here: {e}"),
+                    }
+                }
                 return Ok(Some((thread.clone(), StopReason::Step)));
             }
             EventKind::Break { thread, .. } => {
@@ -780,47 +883,38 @@ impl Controller {
             held: None,
             steppers: Vec::new(),
             terminating: false,
+            pending_stop: None,
+            step_plan: None,
         });
         Ok(Reply::Done)
     }
 
     fn step(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
         let mut s = self.take_stopped()?;
-        let result = (|| -> Result<ComPtr<ICorDebugStepper>> {
+        let result = (|| -> Result<(ComPtr<ICorDebugStepper>, StepPlan)> {
             let thread = if thread_id == s.thread_id || thread_id == 0 {
                 s.thread.clone()
             } else {
                 s.process.threads.iter().find(|(id, _)| *id == thread_id).map(|(_, t)| t.clone()).ok_or_else(|| Error::State(format!("no thread {thread_id}")))?
             };
-            let stepper = com_get!(thread, CreateStepper => ICorDebugStepper)?;
-            com_call!(stepper, SetInterceptMask, INTERCEPT_NONE)?;
-            com_call!(stepper, SetUnmappedStopMask, STOP_NONE)?;
-            if let Ok(s2) = stepper.cast::<ICorDebugStepper2>() {
-                let _ = com_call!(s2, SetJMC, i32::from(s.process.cfg.just_my_code));
-            }
-            match kind {
-                StepKind::Out => com_call!(stepper, StepOut)?,
-                StepKind::Over | StepKind::Into => {
-                    let step_in = i32::from(kind == StepKind::Into);
-                    let tid = if thread_id == 0 { s.thread_id } else { thread_id };
-                    let top = s.walk(tid)?.first().copied();
-                    let range = top.and_then(|i| statement_range(&s.frames[i].1, &s.process.modules));
-                    match range {
-                        Some((start, end)) => {
-                            let r = COR_DEBUG_STEP_RANGE { startOffset: start, endOffset: end };
-                            com_call!(stepper, StepRange, step_in, &r, 1)?;
-                        }
-                        None => com_call!(stepper, Step, step_in)?,
-                    }
+            let tid = if thread_id == 0 { s.thread_id } else { thread_id };
+            let top = s.walk(tid)?.first().copied();
+            let (range, start) = match (kind, top) {
+                (StepKind::Out, _) | (_, None) => (None, None),
+                (_, Some(i)) => {
+                    let frame = &s.frames[i].1;
+                    (statement_range(frame, &s.process.modules), span_at(frame, &s.process.modules))
                 }
-            }
-            Ok(stepper)
+            };
+            let stepper = make_stepper(&thread, kind, range, s.process.cfg.just_my_code)?;
+            Ok((stepper, StepPlan { kind, start, filtered: false }))
         })();
         match result {
-            Ok(stepper) => {
+            Ok((stepper, plan)) => {
                 let tid = s.thread_id;
                 let (mut process, controller) = s.resume();
                 process.steppers.push(stepper);
+                process.step_plan = Some(plan);
                 self.state = State::Running(process);
                 self.continue_on(&controller)?;
                 self.emit(DebugEvent::Continued { thread_id: tid });
@@ -919,6 +1013,116 @@ fn all_methods(module: &Module) -> Result<Vec<u32>> {
 }
 
 /// The IL range of the statement the frame is on, for a range step.
+/// A stepper for one step: over or into a range of IL (a statement's sequence-point span)
+/// when one is known, else a plain step; out is out.
+fn make_stepper(thread: &ComPtr<ICorDebugThread>, kind: StepKind, range: Option<(u32, u32)>, just_my_code: bool) -> Result<ComPtr<ICorDebugStepper>> {
+    let stepper = com_get!(thread, CreateStepper => ICorDebugStepper)?;
+    com_call!(stepper, SetInterceptMask, INTERCEPT_NONE)?;
+    com_call!(stepper, SetUnmappedStopMask, STOP_NONE)?;
+    if let Ok(s2) = stepper.cast::<ICorDebugStepper2>() {
+        let _ = com_call!(s2, SetJMC, i32::from(just_my_code));
+    }
+    match kind {
+        StepKind::Out => com_call!(stepper, StepOut)?,
+        StepKind::Over | StepKind::Into => {
+            let step_in = i32::from(kind == StepKind::Into);
+            match range {
+                Some((start, end)) => {
+                    let r = COR_DEBUG_STEP_RANGE { startOffset: start, endOffset: end };
+                    com_call!(stepper, StepRange, step_in, &r, 1)?;
+                }
+                None => com_call!(stepper, Step, step_in)?,
+            }
+        }
+    }
+    Ok(stepper)
+}
+
+/// Where a step landed, and whether that is a place to stop. `Some((kind, range,
+/// filtered))` is the follow-up step to issue instead; `None` means report the stop.
+fn step_follow_up(
+    process: &Process,
+    thread: &ComPtr<ICorDebugThread>,
+    reason: CorDebugStepReason,
+    plan: &StepPlan,
+) -> Result<Option<(StepKind, Option<(u32, u32)>, bool)>> {
+    let frames = frames::walk(thread, &process.modules)?;
+    let Some(top) = frames.first() else { return Ok(None) };
+    let Some(module) = top.module.and_then(|i| process.modules.get(i)) else { return Ok(None) };
+    let Some(pdb) = &module.pdb else {
+        // No symbols: not the user's code (only reachable with just-my-code off). Out,
+        // and the return resumes the step.
+        return Ok(Some((StepKind::Out, None, true)));
+    };
+    let points = pdb.sequence_points(top.method_token);
+    let user: Vec<&ppdb::SequencePoint> = points.iter().filter(|p| !p.hidden).collect();
+    if user.is_empty() {
+        // A method with nothing to show (an implicit constructor): keep stepping as asked,
+        // which leaves it, and resume on the way back.
+        return Ok(Some((plan.kind, None, true)));
+    }
+    let first_user = user[0].il_offset;
+    let at_point = user.iter().any(|p| p.il_offset == top.ip);
+    let covering = statement_range(top, &process.modules);
+    if !process.cfg.just_my_code && is_hidden_or_step_through(module, top.method_token) {
+        // Just-my-code off still honours DebuggerHidden and DebuggerStepThrough (not
+        // DebuggerNonUserCode): keep stepping *into*, so a callee with code the user
+        // wants to see is entered, and the return from the attributed method resumes the
+        // step. With just-my-code on the runtime never stops here (module.rs).
+        return Ok(Some((StepKind::Into, covering, true)));
+    }
+    match reason {
+        STEP_CALL if process.cfg.step_filtering && is_accessor_or_operator(module, top.method_token) => {
+            // Step filtering: through a property accessor or an operator, not into it,
+            // and the return resumes the step.
+            Ok(Some((StepKind::Out, None, true)))
+        }
+        STEP_CALL if top.ip < first_user => {
+            // The callee's prologue, before its first sequence point.
+            Ok(Some((StepKind::Over, Some((top.ip, first_user)), false)))
+        }
+        STEP_NORMAL if !at_point => {
+            // Compiler-generated code inside user code (a finally's cleanup, a hidden point).
+            Ok(Some((plan.kind, covering, false)))
+        }
+        STEP_NORMAL if plan.start.is_some() && plan.start == span_at(top, &process.modules) => {
+            // The same source span again: several sequence points share it (`using`).
+            Ok(Some((plan.kind, covering, false)))
+        }
+        STEP_RETURN if plan.filtered => {
+            // Back from a callee that had nothing to show, in the middle of the statement
+            // the step started in: finish that step.
+            Ok(Some((plan.kind, covering, false)))
+        }
+        // A return into compiler-generated code (a `using`'s finally after its Dispose,
+        // the resume plumbing after an await) is a stop: the frame reports the visible
+        // statement before it (`ppdb::location`), the way the caller's line is shown for
+        // any return address, and the next step moves on from there.
+        _ => Ok(None),
+    }
+}
+
+/// `[DebuggerHidden]` or `[DebuggerStepThrough]` on the method, or `[DebuggerStepThrough]`
+/// on its class: the two attributes that hide code even with just-my-code off.
+fn is_hidden_or_step_through(module: &Module, method_token: u32) -> bool {
+    const STEP_THROUGH: &str = "System.Diagnostics.DebuggerStepThroughAttribute";
+    const HIDDEN: &str = "System.Diagnostics.DebuggerHiddenAttribute";
+    let meta = &module.metadata;
+    if meta.custom_attribute(method_token, HIDDEN).is_some() || meta.custom_attribute(method_token, STEP_THROUGH).is_some() {
+        return true;
+    }
+    meta.method_props(method_token).map(|p| meta.custom_attribute(p.class, STEP_THROUGH).is_some()).unwrap_or(false)
+}
+
+/// A property accessor (`get_X`/`set_X`) or a user-defined operator (`op_Implicit`,
+/// `op_Addition`, ...): both carry `specialname`, and those are the methods step
+/// filtering steps through.
+fn is_accessor_or_operator(module: &Module, method_token: u32) -> bool {
+    let Ok(props) = module.metadata.method_props(method_token) else { return false };
+    props.attrs & mdSpecialName != 0
+        && (props.name.starts_with("get_") || props.name.starts_with("set_") || props.name.starts_with("op_"))
+}
+
 fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
     let module = modules.get(frame.module?)?;
     let pdb = module.pdb.as_ref()?;

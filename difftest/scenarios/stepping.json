@@ -49,6 +49,7 @@
       ]
     }
   ],
+  "enable_step_filtering": false,
   "arms": [
     {
       "adapter": "netcoredbg",

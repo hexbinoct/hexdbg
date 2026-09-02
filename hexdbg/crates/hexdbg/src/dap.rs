@@ -173,6 +173,7 @@ impl Adapter {
                     env: args["env"].as_object().map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect()).unwrap_or_default(),
                     stop_at_entry: args["stopAtEntry"].as_bool().unwrap_or(false),
                     just_my_code: args["justMyCode"].as_bool().unwrap_or(true),
+                    step_filtering: args["enableStepFiltering"].as_bool().unwrap_or(true),
                 };
                 self.reply(request, self.engine.request(Request::Launch(cfg)), |_| None);
                 false

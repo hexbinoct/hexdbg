@@ -147,6 +147,12 @@ impl Metadata {
         })
     }
 
+    pub fn enum_type_defs(&self) -> Result<Vec<u32>> {
+        self.enumerate(|henum, buf, n, fetched| unsafe {
+            (self.import.vtbl().EnumTypeDefs)(self.import.as_raw(), henum, buf, n, fetched)
+        })
+    }
+
     pub fn enum_methods(&self, td: u32) -> Result<Vec<u32>> {
         self.enumerate(|henum, buf, n, fetched| unsafe {
             (self.import.vtbl().EnumMethods)(self.import.as_raw(), henum, td, buf, n, fetched)

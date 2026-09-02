@@ -59,6 +59,12 @@ class Adapter:
             "justMyCode": scenario.get("just_my_code", True),
             "console": "internalConsole",
             "env": {},
+            # `enableStepFiltering` (vsdbg's name, netcoredbg's too): step through
+            # property accessors and operators rather than into them. Sent only when the
+            # scenario says, so every capture taken before the knob existed is unchanged;
+            # every adapter's default is on.
+            **({"enableStepFiltering": scenario["enable_step_filtering"]}
+               if "enable_step_filtering" in scenario else {}),
         }
 
     def available(self) -> str | None:

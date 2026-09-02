@@ -36,7 +36,10 @@ Exit code 0 = no untriaged divergences, 1 = triage needed, 2 = an arm was unavai
 `--from-dump` re-diffs a run's own normalised output, so an accept records exactly what
 that run would have; entries are value-keyed, so one recorded from a dump the engine has
 since moved past simply never matches. Fifteen classes for `nc-evaluate` took a minute
-this way instead of a quarter of an hour of four-arm launches.
+this way instead of a quarter of an hour of four-arm launches. `--accept-pair GLOB`
+narrows an accept to one arm pairing: the same path and values under two pairings
+usually have two causes (a frame count that is a runtime difference on one axis and a
+pool-thread frame on another), and a note written for one is wrong on the other.
 
 `tools/get_netcoredbg.py` and `tools/get_sharpdbg.py` (repo root) restore the two oracles
 if they are missing.
@@ -623,6 +626,13 @@ Two things the first run of it taught, both now in the harness:
   step into an accessor is carried past it and told nothing, which is the ROADMAP §5
   failure shape again. (The knob is now a scenario field, `just_my_code`, because
   netcoredbg's own suite tests both settings and the ported stepping tests will need it.)
+  **This claim was wrong, corrected 2026-09-02**: the control experiment toggled the
+  wrong knob. It *is* a policy, `enableStepFiltering` in the launch arguments (vsdbg's
+  name, on by default there and in netcoredbg: Visual Studio's "step over properties and
+  operators"), and netcoredbg's own stepping tests set it explicitly. With it off
+  netcoredbg enters the getter like the other two arms; this scenario now says
+  `enable_step_filtering: false` and all three arms capture six stops. See "The ported
+  stepping tests, with hexdbg" below.
 - **The consequence is a different stop set**: netcoredbg reaches 4 of the 6 breakpoints
   where sharpdbg reaches all 6, because the steps around the getter walk onto two of them.
   One membership divergence, not a cascade.
@@ -859,6 +869,57 @@ name once. What the four found:
 - `sizeof(...)`, extension-method calls (`lists.ElementAt(0)`) and the rest are the Phase 3
   class; `sizeof(a)` on a variable and `sizeof(abcd)` on nothing are netcoredbg
   diagnostics against a blanket refusal, the diagnostic-quality gap on hexdbg.
+
+#### The ported stepping tests, with hexdbg
+
+`nc-stepping` (131 steps from the entry point, just-my-code and step filtering on) and
+`nc-nojmcnofilterstepping` (152, both off), 2026-09-02. The first arm to run these chains
+at all: sharpdbg never does (`stopAtEntry`, sharpdbg#47). **Both chains now land on the
+same marker as netcoredbg at every one of their 283 steps**, and the only judgements are
+the frame-name rule and the pending-breakpoint wording. Getting there was six defects in
+hexdbg's stepper, each visible as the chain shifting, each fixed the same day:
+
+- **A step that ends on a breakpointed line arrived twice.** The runtime delivers a
+  `Breakpoint` callback and a `StepComplete` for the same synchronisation point, each
+  needing its own `Continue`; reporting the first and continuing for the second handed
+  the client two stops for one and ate its next step. netcoredbg drains with
+  `ICorDebugProcess::HasQueuedCallbacks` before acting; hexdbg now holds the stop while
+  the runtime says more are queued and reports it once, a breakpoint outranking a step.
+- **`stepIn` entered `[DebuggerStepThrough]`, `[DebuggerNonUserCode]` and
+  `[DebuggerHidden]` methods.** Just-my-code was set per module only; the attributes are
+  now applied per type (`ICorDebugClass2::SetJMCStatus`) and per method, as `jmc.cpp`
+  does, and with just-my-code off `DebuggerHidden` and `DebuggerStepThrough` are still
+  stepped through (not `DebuggerNonUserCode`, which the NoFilter chain enters).
+- **A step completes where the runtime stops, not where a source step should.** A
+  follow-up state machine now re-issues the step from compiler-generated code inside
+  user code (a `finally`'s cleanup, a `using`'s hidden points), from a callee with no
+  sequence points (an implicit constructor), from a call's prologue before its first
+  point, from a module without symbols when just-my-code is off, and on the return from
+  any of those. The same rules as netcoredbg's `ManagedCallbackStepComplete`.
+- **A `}` visited twice.** A method whose `using var` disposes at the end has one
+  sequence point for `}` before the finally and one after, both the same source span;
+  comparing where a step started by IL offset stopped there twice. Spans, now.
+- **Step filtering, as an option.** `enableStepFiltering` (default on, as everywhere
+  else) steps through property accessors and user-defined operators (`specialname` with
+  `get_`/`set_`/`op_`) and resumes the step on the way back. The harness knob is
+  `enable_step_filtering`; the porter writes it only when a test turns it off.
+- **An IP in hidden code is attributed to the visible statement before it** (`ppdb`'s
+  `location`), the rule netcoredbg follows and what a caller's return address usually
+  needs; the stepper asks `at_hidden` separately. Before this, the frame after
+  `Dispose` returned into a `using`'s finally, and an async method's own frame below its
+  continuation, reported line 0 and no source.
+
+Not done, and the reason the two async chains (`nc-asyncstepping`, 45 steps, and
+`nc-nojmcasyncstepping`, 14) do not carry the arm yet: **hexdbg has no async-aware
+stepping.** A step over an `await` returns from `MoveNext` into the runtime and runs to
+the next breakpoint. netcoredbg (`stepper_async.cpp`) plants a breakpoint at the await's
+resume offset from the PDB's async-method stepping information for step over and step
+in, and for step out func-evals `SetNotificationForWaitCompletion` and breaks in
+`NotifyDebuggerOfWaitCompletion`; the first needs no func-eval and is the next engine
+item, the second is Phase 3.
+
+`tools/pdbdump` (C#, `System.Reflection.Metadata`) prints a method's sequence points and
+async stepping information; it is what settled the `}` and finally questions above.
 
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 

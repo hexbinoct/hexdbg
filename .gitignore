@@ -17,3 +17,7 @@ tools/netcoredbg/
 # rust-analyzer scratch at the root, and python bytecode
 target/
 __pycache__/
+
+# tools/pdbdump builds in place
+tools/pdbdump/bin/
+tools/pdbdump/obj/

@@ -342,8 +342,13 @@ impl PortablePdb {
         }
     }
 
-    /// The sequence point covering `il_offset`: the last non-hidden point at or before it.
-    /// `None` when the method has no symbols or the offset sits in hidden code.
+    /// The source location of `il_offset`: the last non-hidden sequence point at or
+    /// before it, hidden points skipped. An offset inside compiler-generated code (a
+    /// `using`'s finally, an await's resume plumbing, the epilogue of a state machine)
+    /// is attributed to the visible statement before it, which is what a caller's return
+    /// address usually is and what every .NET debugger shows for it. `None` only when the
+    /// method has no visible point before the offset. Whether the offset itself is in
+    /// hidden code is [`at_hidden`](Self::at_hidden), a stepper's question.
     pub fn location(&self, method_token: u32, il_offset: u32) -> Option<SequencePoint> {
         let points = self.sequence_points(method_token);
         let mut best: Option<SequencePoint> = None;
@@ -351,9 +356,24 @@ impl PortablePdb {
             if p.il_offset > il_offset {
                 break;
             }
-            best = Some(*p);
+            if !p.hidden {
+                best = Some(*p);
+            }
         }
-        best.filter(|p| !p.hidden)
+        best
+    }
+
+    /// Whether the sequence point covering `il_offset` is a hidden one (compiler-generated
+    /// code a source-level step passes through).
+    pub fn at_hidden(&self, method_token: u32, il_offset: u32) -> bool {
+        let mut covering: Option<&SequencePoint> = None;
+        for p in self.sequence_points(method_token) {
+            if p.il_offset > il_offset {
+                break;
+            }
+            covering = Some(p);
+        }
+        covering.is_some_and(|p| p.hidden)
     }
 
     /// Where a breakpoint on `line` of `document` binds.

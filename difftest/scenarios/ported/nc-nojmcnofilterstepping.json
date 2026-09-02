@@ -162,6 +162,7 @@
   "variables_depth": 1,
   "just_my_code": false,
   "stop_at_entry": true,
+  "enable_step_filtering": false,
   "arms": [
     {
       "adapter": "netcoredbg",
@@ -173,6 +174,10 @@
     },
     {
       "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
       "framework": "net10.0"
     }
   ]
