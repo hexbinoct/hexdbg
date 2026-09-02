@@ -909,17 +909,106 @@ hexdbg's stepper, each visible as the chain shifting, each fixed the same day:
   `Dispose` returned into a `using`'s finally, and an async method's own frame below its
   continuation, reported line 0 and no source.
 
-Not done, and the reason the two async chains (`nc-asyncstepping`, 45 steps, and
-`nc-nojmcasyncstepping`, 14) do not carry the arm yet: **hexdbg has no async-aware
-stepping.** A step over an `await` returns from `MoveNext` into the runtime and runs to
-the next breakpoint. netcoredbg (`stepper_async.cpp`) plants a breakpoint at the await's
-resume offset from the PDB's async-method stepping information for step over and step
-in, and for step out func-evals `SetNotificationForWaitCompletion` and breaks in
-`NotifyDebuggerOfWaitCompletion`; the first needs no func-eval and is the next engine
-item, the second is Phase 3.
+At that point the two async chains (`nc-asyncstepping`, 45 steps, and
+`nc-nojmcasyncstepping`, 14) did not carry the arm: hexdbg had no async-aware stepping,
+and a step over an `await` returned from `MoveNext` into the runtime and ran to the next
+breakpoint. The next section is that work.
 
 `tools/pdbdump` (C#, `System.Reflection.Metadata`) prints a method's sequence points and
 async stepping information; it is what settled the `}` and finally questions above.
+
+#### Async-aware stepping: `nc-asyncstepping` and `nc-nojmcasyncstepping`, with hexdbg
+
+2026-09-02, night. The two async chains carry the arm now: **all 45 steps of
+`nc-asyncstepping` and all 14 of `nc-nojmcasyncstepping` land on netcoredbg's marker with
+netcoredbg's stop reason**, the step-outs of an async method and the steps over its last
+line included, and the only judgements on the hexdbg pairing are the three already
+recorded for the other continuation-bearing scenarios: the frame-naming rule, the two
+frames hexdbg lists below `WorkerThreadStart` on a pool thread, and breakpoints verified
+before launch (485 and 143 divergences). The first four-arm run matched all 45; the NoJMC
+chain took two stepper corrections, below.
+
+What netcoredbg does (`stepper_async.cpp`) and what hexdbg does instead, with no
+func-eval anywhere:
+
+- **A step over or into an `await`.** `ppdb` reads the async-method stepping information
+  Roslyn records for a `MoveNext` (kind `54FD2AC5-E925-401A-9C2A-F94F171072F8`: catch
+  handler offset plus one, then per await a yield and a resume IL offset). The step plants
+  a breakpoint at the next await's yield offset alongside the ordinary stepper. If the
+  stepper completes first the await did not suspend and the breakpoint goes; if the
+  breakpoint hits on the stepping thread, the stepper is dropped and one goes on the
+  resume offset, and when *that* hits the step is re-issued from there, on whichever
+  thread the runtime chose. netcoredbg identifies the state-machine instance with a
+  func-eval of the builder's `ObjectIdForDebugger`; hexdbg holds a strong handle on
+  `MoveNext`'s `this` (the state machine is a class in a Debug build) and compares object
+  addresses, so another instance of the same method resuming is left alone. Same rule for
+  "the next await": the first whose yield is at or past the IP, none if the IP is already
+  inside an await's plumbing.
+- **A step out of an async method**, and a step over or into at or past its last user
+  line, which netcoredbg turns into a step out. netcoredbg func-evals
+  `SetNotificationForWaitCompletion` on the builder's task and breaks in
+  `Task.NotifyDebuggerOfWaitCompletion`, which the awaiting caller's `GetResult` calls;
+  a step out from there returns into the caller's `MoveNext` after the resume label.
+  hexdbg plants a breakpoint at the method's *completion* instead, the hidden sequence
+  point after its last visible one (where `<>1__state = -2` and `SetResult` run) and the
+  catch handler (where `SetException` does), filtered on the instance. When it hits: a
+  frame with user code waiting below means the caller ran `MoveNext` synchronously and
+  has not awaited yet, and a plain step out reaches it mid-statement; otherwise the
+  awaiting caller's continuation runs inline inside `SetResult`, and a just-my-code step
+  *in* over the trailer goes through the runtime and stops at the caller's `MoveNext`
+  entry, where the existing prologue follow-up carries it through the state dispatch to
+  the resume label. That is hidden code, reported as the visible statement before it: the
+  `await` line, which is where netcoredbg stops too, with the same continuation stack
+  under it. A step out that lands in compiler-generated code by that route is an arrival,
+  not a reason to step out again. `async void` (no task for anyone to await) gets an
+  ordinary step out, as in netcoredbg. The limitation, stated: if the continuation is not
+  run inline (`RunContinuationsAsynchronously`, a synchronization context) the step-in
+  through the runtime completes only when this thread next enters user code, where
+  netcoredbg's breakpoint is thread-agnostic. Not in this corpus; a scenario for it
+  would record it as a gap.
+
+Two things the NoJMC chain corrected in the stepper, both visible only with just-my-code
+off, both now matching netcoredbg's mechanism rather than approximating it:
+
+- **A step's IL range ends at the next *visible* sequence point** (netcoredbg's
+  `GetStepRangesFromIP`), not the next point of any kind. Ending it at a hidden point made
+  a return from a callee inside the statement (`GetAwaiter`, in the `await`'s own
+  expression) complete on that point with reason `STEP_RETURN`, which the follow-up rules
+  rightly treat as an arrival when nothing was filtered: the step stopped on the line it
+  started from. With the range reaching the next visible point, the await's plumbing is
+  inside it and the yield breakpoint is what ends the step.
+- **The runtime's stepper is a just-my-code stepper whatever the session's setting**, as
+  netcoredbg's always is, and every module with symbols carries the runtime's JMC status
+  (the attributes are applied only with the setting on). The runtime then steps *through*
+  code without symbols into the next method that has some. hexdbg's earlier rule for a
+  symbol-less callee, "step out and resume on the way back", skipped whatever that callee
+  called: `AsyncTaskMethodBuilder.Start<T>` runs an async method's whole first segment,
+  so a `stepIn` on `await test_attr_func2()` (a `[DebuggerNonUserCode]` method the NoJMC
+  chain expects to enter) came back on the next line instead of at its `{`. A method with
+  symbols but no visible sequence points (a kickoff, an implicit constructor) is now
+  stepped across with one range over its whole body rather than one IL instruction at a
+  time (forty `StepComplete`s per kickoff, before).
+
+Findings:
+
+- **netcoredbg's landing after an async step out is after the caller's `GetResult`, not
+  at the resume label**: `NotifyDebuggerOfWaitCompletion` is called from
+  `TaskAwaiter.HandleNonSuccessAndDebuggerNotification`, i.e. from the awaiting caller's
+  own frame, so the step out that follows returns into the caller by `STEP_RETURN`, in
+  hidden code, and the line shown is the previous visible statement. hexdbg arrives a few
+  IL bytes earlier by a different route and shows the same line; the next step from
+  either place lands on the same statement.
+- **The `}` of an async method is where "step over" becomes "step out" on both arms**
+  (netcoredbg: `ipOffset >= lastIlOffset`), and the two `}` steps in `nc-asyncstepping`
+  (`test_func2_step4`, `test_async_void2`) land where netcoredbg lands because of it.
+  With the conversion, the `test_async_void2 -> test_async_void3` landing recorded
+  earlier as a netcoredbg peculiarity is what a plain step out of an `async void` on a
+  pool thread does on both arms: the thread's next user code is the main continuation
+  after `Task.Delay(5000)`, and the breakpoint there wins.
+
+`HEXDBG_TRACE=<file>` makes the engine append one line per runtime `StepComplete` (reason,
+frame, IL offset, what the follow-up decided) and per async breakpoint; every stepper
+question in this section was answered from that trace in one run each.
 
 ### sharpdbg 0.1.17: both reports fixed, the pin bumped
 

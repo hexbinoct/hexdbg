@@ -66,10 +66,16 @@ impl Module {
     /// a property does not reach its accessors, and neither attribute is inherited, which
     /// is why the attributed method itself is the unit.) That is what makes a `stepIn`
     /// into `[DebuggerStepThrough] void f()` land on the next statement instead.
+    ///
+    /// The runtime's JMC status is set for every module with symbols whether or not the
+    /// session's just-my-code is on (netcoredbg does the same): an ordinary stepper only
+    /// consults it when created with `SetJMC`, which follows the setting, and the async
+    /// step-out needs a just-my-code stepper either way to get through the runtime to the
+    /// caller's continuation. The attributes are applied only with the setting on.
     pub fn apply_jmc(&self, just_my_code: bool) {
         if let Ok(m2) = self.raw.cast::<ICorDebugModule2>() {
             let user = self.is_user_code();
-            let _ = com_call!(m2, SetJMCStatus, i32::from(just_my_code && user), 0, std::ptr::null());
+            let _ = com_call!(m2, SetJMCStatus, i32::from(user), 0, std::ptr::null());
             if user {
                 // Debug-quality code for anything we have symbols for, so locals are not
                 // optimised into registers we cannot read. netcoredbg does the same.

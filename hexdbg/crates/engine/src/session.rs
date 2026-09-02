@@ -191,6 +191,58 @@ struct Process {
     /// The step the client asked for, kept across the runtime's intermediate
     /// `StepComplete`s until one lands somewhere worth reporting.
     step_plan: Option<StepPlan>,
+    /// The breakpoint half of a step through an async method, alive until the step is
+    /// reported or something else stops the process.
+    async_step: Option<AsyncStep>,
+}
+
+/// A step in an async method's `MoveNext`, where the runtime's stepper alone is not
+/// enough: an `await` that suspends returns from `MoveNext` into the runtime, and the
+/// continuation re-enters it later, usually on another thread. netcoredbg's
+/// `stepper_async.cpp` is the model, minus its func-evals (the state-machine object is
+/// held as a strong handle instead of `ObjectIdForDebugger`, and the completion of the
+/// method is caught with a breakpoint instead of `SetNotificationForWaitCompletion`).
+///
+/// - Step over/into: a breakpoint at the next await's yield offset. If the step completes
+///   first the await did not suspend and the breakpoint goes. If it hits on the stepping
+///   thread the stepper is dropped and a breakpoint goes on the resume offset; when *that*
+///   hits, for the same state-machine instance, the step is re-issued from there.
+/// - Step out (and a step over/into at or past the method's last user line, which
+///   netcoredbg turns into a step out): a breakpoint at the method's completion, the
+///   hidden code after `}` where `SetResult` runs and the catch handler where
+///   `SetException` does. When it hits, a caller waiting below on the stack is one step
+///   out away; otherwise the awaiting caller's continuation runs inline inside
+///   `SetResult`, and a just-my-code step *in* through the runtime lands on its
+///   `MoveNext` entry, from where the prologue follow-up reaches the resume label.
+struct AsyncStep {
+    thread_id: u32,
+    kind: StepKind,
+    module: usize,
+    method_token: u32,
+    phase: AsyncPhase,
+    /// The state machine (`this` of `MoveNext`), so a resumption or completion of another
+    /// instance of the same method is left alone. `None` for a struct state machine
+    /// (Release builds), where only the thread can be compared.
+    instance: Option<ComPtr<ICorDebugHandleValue>>,
+    breakpoints: Vec<(u32, ComPtr<ICorDebugFunctionBreakpoint>)>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum AsyncPhase {
+    /// Waiting to see whether the await suspends.
+    Yield { resume_offset: u32 },
+    /// It did; waiting for the continuation.
+    Resume,
+    /// Waiting for the method to complete.
+    Completing,
+}
+
+impl Drop for AsyncStep {
+    fn drop(&mut self) {
+        for (_, bp) in &self.breakpoints {
+            let _ = com_call!(bp, base.Activate, 0);
+        }
+    }
 }
 
 /// What a user's step asked for. The runtime's stepper stops at IL granularity and in
@@ -490,6 +542,7 @@ impl Controller {
                 for s in process.steppers.drain(..) {
                     let _ = com_call!(s, Deactivate);
                 }
+                process.async_step = None;
                 let mut thread_id = 0u32;
                 let _ = com_call!(thread, GetID, &mut thread_id);
                 self.generation += 1;
@@ -544,6 +597,9 @@ impl Controller {
             EventKind::LoadModule { module, .. } => self.on_load_module(process, module)?,
             EventKind::UnloadModule { module, .. } => process.modules.remove(module),
             EventKind::Breakpoint { thread, breakpoint, .. } => {
+                if let Some(outcome) = async_breakpoint(process, thread, breakpoint)? {
+                    return Ok(outcome);
+                }
                 if let Some(entry) = &process.entry_breakpoint {
                     if same_breakpoint(breakpoint, entry) {
                         let _ = com_call!(entry, base.Activate, 0);
@@ -558,9 +614,15 @@ impl Controller {
             }
             EventKind::StepComplete { thread, reason, .. } => {
                 if let Some(plan) = process.step_plan.take() {
-                    match step_follow_up(process, thread, *reason, &plan) {
+                    let follow_up = step_follow_up(process, thread, *reason, &plan);
+                    trace(|| {
+                        let top = frames::walk(thread, &process.modules).ok().and_then(|f| f.into_iter().next());
+                        let (name, ip, line) = top.map(|t| (t.name, t.ip, t.line)).unwrap_or_default();
+                        format!("StepComplete reason={reason} plan={:?} filtered={} at {name} IL_{ip:04X} line {line} -> {:?}", plan.kind, plan.filtered, follow_up.as_ref().map(|f| f.map(|(k, r, filt)| format!("{k:?} {r:?} filtered={filt}"))))
+                    });
+                    match follow_up {
                         Ok(Some((kind, range, filtered))) => {
-                            let stepper = make_stepper(thread, kind, range, process.cfg.just_my_code)?;
+                            let stepper = make_stepper(thread, kind, range)?;
                             process.steppers.push(stepper);
                             process.step_plan = Some(StepPlan { kind: plan.kind, start: plan.start, filtered });
                             return Ok(None);
@@ -885,13 +947,14 @@ impl Controller {
             terminating: false,
             pending_stop: None,
             step_plan: None,
+            async_step: None,
         });
         Ok(Reply::Done)
     }
 
     fn step(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
         let mut s = self.take_stopped()?;
-        let result = (|| -> Result<(ComPtr<ICorDebugStepper>, StepPlan)> {
+        let result = (|| -> Result<(Option<ComPtr<ICorDebugStepper>>, Option<AsyncStep>, StepPlan)> {
             let thread = if thread_id == s.thread_id || thread_id == 0 {
                 s.thread.clone()
             } else {
@@ -899,21 +962,45 @@ impl Controller {
             };
             let tid = if thread_id == 0 { s.thread_id } else { thread_id };
             let top = s.walk(tid)?.first().copied();
-            let (range, start) = match (kind, top) {
-                (StepKind::Out, _) | (_, None) => (None, None),
-                (_, Some(i)) => {
-                    let frame = &s.frames[i].1;
-                    (statement_range(frame, &s.process.modules), span_at(frame, &s.process.modules))
-                }
+            let frame = top.map(|i| &s.frames[i].1);
+            let asynch = frame.and_then(|f| async_context(f, &s.process.modules));
+            // At or past the last user line of an async method there is nothing left but
+            // its completion, and a step over or into becomes the step out netcoredbg
+            // makes of it (`AsyncStepper::SetupStep`).
+            let kind = match &asynch {
+                Some(ctx) if kind != StepKind::Out && ctx.at_end => StepKind::Out,
+                _ => kind,
             };
-            let stepper = make_stepper(&thread, kind, range, s.process.cfg.just_my_code)?;
-            Ok((stepper, StepPlan { kind, start, filtered: false }))
+            let (range, start) = match (kind, frame) {
+                (StepKind::Out, _) | (_, None) => (None, None),
+                (_, Some(frame)) => (statement_range(frame, &s.process.modules), span_at(frame, &s.process.modules)),
+            };
+            let mut async_step = None;
+            let stepper = match (kind, asynch) {
+                (StepKind::Out, Some(ctx)) if !ctx.is_void => {
+                    // No stepper at all: the completion breakpoint drives the rest.
+                    async_step = Some(AsyncStep::completing(frame.unwrap(), tid, &ctx)?);
+                    None
+                }
+                (StepKind::Out, _) => Some(make_stepper(&thread, kind, range)?),
+                (_, Some(ctx)) => {
+                    async_step = AsyncStep::yielding(frame.unwrap(), tid, kind, &ctx)?;
+                    Some(make_stepper(&thread, kind, range)?)
+                }
+                (_, None) => Some(make_stepper(&thread, kind, range)?),
+            };
+            trace(|| {
+                let (name, ip) = frame.map(|f| (f.name.clone(), f.ip)).unwrap_or_default();
+                format!("Step {kind:?} from {name} IL_{ip:04X}, async={}", match &async_step { Some(a) => format!("{:?} at {:?}", a.phase, a.breakpoints.iter().map(|(o, _)| format!("IL_{o:04X}")).collect::<Vec<_>>()), None => "none".into() })
+            });
+            Ok((stepper, async_step, StepPlan { kind, start, filtered: false }))
         })();
         match result {
-            Ok((stepper, plan)) => {
+            Ok((stepper, async_step, plan)) => {
                 let tid = s.thread_id;
                 let (mut process, controller) = s.resume();
-                process.steppers.push(stepper);
+                process.steppers.extend(stepper);
+                process.async_step = async_step;
                 process.step_plan = Some(plan);
                 self.state = State::Running(process);
                 self.continue_on(&controller)?;
@@ -1015,12 +1102,20 @@ fn all_methods(module: &Module) -> Result<Vec<u32>> {
 /// The IL range of the statement the frame is on, for a range step.
 /// A stepper for one step: over or into a range of IL (a statement's sequence-point span)
 /// when one is known, else a plain step; out is out.
-fn make_stepper(thread: &ComPtr<ICorDebugThread>, kind: StepKind, range: Option<(u32, u32)>, just_my_code: bool) -> Result<ComPtr<ICorDebugStepper>> {
+/// The runtime's stepper is a just-my-code stepper whatever the session's setting, as
+/// netcoredbg's is: the runtime then steps *through* code without symbols (whose JMC
+/// status `Module::apply_jmc` leaves off) into the next method that has some, which is
+/// what a symbol-less callee that calls back into user code needs (`Start<T>` running an
+/// async method's first segment, a `ForEach` running a lambda). Stepping out of such a
+/// callee instead skips whatever it calls. With just-my-code off the attributes are not
+/// applied, so `[DebuggerNonUserCode]` methods are entered; `[DebuggerHidden]` and
+/// `[DebuggerStepThrough]` are still stepped through by the follow-up.
+fn make_stepper(thread: &ComPtr<ICorDebugThread>, kind: StepKind, range: Option<(u32, u32)>) -> Result<ComPtr<ICorDebugStepper>> {
     let stepper = com_get!(thread, CreateStepper => ICorDebugStepper)?;
     com_call!(stepper, SetInterceptMask, INTERCEPT_NONE)?;
     com_call!(stepper, SetUnmappedStopMask, STOP_NONE)?;
     if let Ok(s2) = stepper.cast::<ICorDebugStepper2>() {
-        let _ = com_call!(s2, SetJMC, i32::from(just_my_code));
+        let _ = com_call!(s2, SetJMC, 1);
     }
     match kind {
         StepKind::Out => com_call!(stepper, StepOut)?,
@@ -1057,9 +1152,10 @@ fn step_follow_up(
     let points = pdb.sequence_points(top.method_token);
     let user: Vec<&ppdb::SequencePoint> = points.iter().filter(|p| !p.hidden).collect();
     if user.is_empty() {
-        // A method with nothing to show (an implicit constructor): keep stepping as asked,
-        // which leaves it, and resume on the way back.
-        return Ok(Some((plan.kind, None, true)));
+        // A method with nothing to show (an implicit constructor, an async method's
+        // kickoff): keep stepping as asked over the whole of it, so a step in stops only
+        // in what it calls or on the way back, and the return resumes the step.
+        return Ok(Some((plan.kind, method_range(top), true)));
     }
     let first_user = user[0].il_offset;
     let at_point = user.iter().any(|p| p.il_offset == top.ip);
@@ -1081,17 +1177,22 @@ fn step_follow_up(
             // The callee's prologue, before its first sequence point.
             Ok(Some((StepKind::Over, Some((top.ip, first_user)), false)))
         }
-        STEP_NORMAL if !at_point => {
+        STEP_NORMAL if !at_point && plan.kind != StepKind::Out => {
             // Compiler-generated code inside user code (a finally's cleanup, a hidden point).
+            // A step out that lands here has arrived: it got in through a method's entry
+            // (just-my-code, a continuation entered from the runtime) and the prologue
+            // follow-up carried it to an await's resume label, which is where netcoredbg
+            // stops too, reported as the await's line.
             Ok(Some((plan.kind, covering, false)))
         }
         STEP_NORMAL if plan.start.is_some() && plan.start == span_at(top, &process.modules) => {
             // The same source span again: several sequence points share it (`using`).
             Ok(Some((plan.kind, covering, false)))
         }
-        STEP_RETURN if plan.filtered => {
+        STEP_RETURN if plan.filtered && plan.kind != StepKind::Out => {
             // Back from a callee that had nothing to show, in the middle of the statement
-            // the step started in: finish that step.
+            // the step started in: finish that step. (A step out that passed through such
+            // a frame, an async method's kickoff, has reached the caller it wanted.)
             Ok(Some((plan.kind, covering, false)))
         }
         // A return into compiler-generated code (a `using`'s finally after its Dispose,
@@ -1099,6 +1200,174 @@ fn step_follow_up(
         // statement before it (`ppdb::location`), the way the caller's line is shown for
         // any return address, and the next step moves on from there.
         _ => Ok(None),
+    }
+}
+
+// ------------------------------------------------------------------ async stepping
+
+/// What a step in an async method's `MoveNext` needs to know about it.
+struct AsyncContext<'a> {
+    module: usize,
+    info: &'a ppdb::AsyncInfo,
+    /// The IP is at or past the last visible sequence point.
+    at_end: bool,
+    /// An `async void` method: there is no task for a caller to await, so a step out of it
+    /// is an ordinary one (netcoredbg: `AsyncVoidMethodBuilder`).
+    is_void: bool,
+    /// Where the method completes: the hidden code after its last visible point, and
+    /// the catch handler.
+    completion_offsets: Vec<u32>,
+}
+
+fn async_context<'a>(frame: &FrameInfo, modules: &'a Modules) -> Option<AsyncContext<'a>> {
+    let module_idx = frame.module?;
+    let module = modules.get(module_idx)?;
+    let pdb = module.pdb.as_ref()?;
+    let info = pdb.async_info(frame.method_token)?;
+    let last_user = pdb.last_user_offset(frame.method_token)?;
+    let is_void = pdb
+        .kickoff_method(frame.method_token)
+        .and_then(|k| module.metadata.method_props(k).ok())
+        .map(|p| crate::types::returns_void(&p.signature))
+        .unwrap_or(false);
+    let mut completion_offsets: Vec<u32> = pdb.sequence_points(frame.method_token).iter().map(|p| p.il_offset).filter(|&o| o > last_user).take(1).collect();
+    completion_offsets.extend(info.catch_handler);
+    Some(AsyncContext { module: module_idx, info, at_end: frame.ip >= last_user, is_void, completion_offsets })
+}
+
+impl AsyncStep {
+    fn yielding(frame: &FrameInfo, thread_id: u32, kind: StepKind, ctx: &AsyncContext) -> Result<Option<Self>> {
+        let Some(next) = ctx.info.next_await(frame.ip) else { return Ok(None) };
+        let bp = il_breakpoint(frame, next.yield_offset)?;
+        Ok(Some(Self {
+            thread_id,
+            kind,
+            module: ctx.module,
+            method_token: frame.method_token,
+            phase: AsyncPhase::Yield { resume_offset: next.resume_offset },
+            instance: state_machine_handle(frame),
+            breakpoints: vec![(next.yield_offset, bp)],
+        }))
+    }
+
+    fn completing(frame: &FrameInfo, thread_id: u32, ctx: &AsyncContext) -> Result<Self> {
+        let mut breakpoints = Vec::new();
+        for &offset in &ctx.completion_offsets {
+            breakpoints.push((offset, il_breakpoint(frame, offset)?));
+        }
+        if breakpoints.is_empty() {
+            return Err(Error::State("the async method has no completion point to wait at".into()));
+        }
+        Ok(Self { thread_id, kind: StepKind::Out, module: ctx.module, method_token: frame.method_token, phase: AsyncPhase::Completing, instance: state_machine_handle(frame), breakpoints })
+    }
+}
+
+fn il_breakpoint(frame: &FrameInfo, il_offset: u32) -> Result<ComPtr<ICorDebugFunctionBreakpoint>> {
+    let function = frame.function.as_ref().ok_or_else(|| Error::State("frame has no function".into()))?;
+    let code = com_get!(function, GetILCode => ICorDebugCode)?;
+    let bp = com_get!(code, CreateBreakpoint => ICorDebugFunctionBreakpoint, il_offset)?;
+    com_call!(bp, base.Activate, 1)?;
+    Ok(bp)
+}
+
+/// A strong handle on the frame's `this`, when it is an object: the state machine of a
+/// Debug build. A struct state machine lives inside its `AsyncStateMachineBox` and has no
+/// handle of its own.
+fn state_machine_handle(frame: &FrameInfo) -> Option<ComPtr<ICorDebugHandleValue>> {
+    let object = this_object(frame)?;
+    let heap = object.cast::<ICorDebugHeapValue2>().ok()?;
+    com_get!(heap, CreateHandle => ICorDebugHandleValue, HANDLE_STRONG).ok()
+}
+
+fn this_object(frame: &FrameInfo) -> Option<ComPtr<ICorDebugValue>> {
+    let il = frame.il_frame.as_ref()?;
+    let this = com_get!(il, GetArgument => ICorDebugValue, 0).ok()?;
+    let r = this.cast::<ICorDebugReferenceValue>().ok()?;
+    let mut is_null = 0i32;
+    com_call!(r, IsNull, &mut is_null).ok()?;
+    if is_null != 0 {
+        return None;
+    }
+    com_get!(r, Dereference => ICorDebugValue).ok()
+}
+
+/// Whether the frame's `this` is the object the handle holds. Without a handle there is
+/// nothing to compare, and the answer is yes.
+fn same_instance(handle: Option<&ComPtr<ICorDebugHandleValue>>, frame: &FrameInfo) -> bool {
+    let Some(handle) = handle else { return true };
+    let (Some(il), Ok(held)) = (frame.il_frame.as_ref(), handle.cast::<ICorDebugReferenceValue>()) else { return true };
+    let Ok(this) = com_get!(il, GetArgument => ICorDebugValue, 0) else { return true };
+    let Ok(this) = this.cast::<ICorDebugReferenceValue>() else { return true };
+    let (mut a, mut b) = (0u64, 0u64);
+    if com_call!(this, GetValue, &mut a).is_err() || com_call!(held, GetValue, &mut b).is_err() {
+        return true;
+    }
+    a == b
+}
+
+/// A `Breakpoint` callback against the async step in progress. `None`: not one of its
+/// breakpoints. `Some(None)`: handled, keep running. `Some(Some(..))`: a stop.
+fn async_breakpoint(process: &mut Process, thread: &ComPtr<ICorDebugThread>, bp: &ComPtr<ICorDebugBreakpoint>) -> Result<Option<Option<(ComPtr<ICorDebugThread>, StopReason)>>> {
+    let Some(step) = process.async_step.as_ref() else { return Ok(None) };
+    let Ok(fbp) = bp.cast::<ICorDebugFunctionBreakpoint>() else { return Ok(None) };
+    let function = com_get!(fbp, GetFunction => ICorDebugFunction)?;
+    let mut offset = 0u32;
+    com_call!(fbp, GetOffset, &mut offset)?;
+    let (module_idx, _, token) = process.modules.for_function(&function)?;
+    if module_idx != step.module || token != step.method_token || !step.breakpoints.iter().any(|(o, _)| *o == offset) {
+        return Ok(None);
+    }
+    let mut tid = 0u32;
+    com_call!(thread, GetID, &mut tid)?;
+    let frames = frames::walk(thread, &process.modules)?;
+    let Some(top) = frames.first() else { return Ok(Some(None)) };
+    // Another instance of the same method (a parallel execution): not this step's.
+    if !same_instance(step.instance.as_ref(), top) {
+        return Ok(Some(None));
+    }
+    let (phase, step_thread) = (step.phase, step.thread_id);
+    trace(|| format!("AsyncBreakpoint {phase:?} at {} IL_{offset:04X} thread {tid} (step's {step_thread})", top.name));
+    match phase {
+        AsyncPhase::Yield { resume_offset } => {
+            if tid != step_thread {
+                return Ok(Some(None));
+            }
+            // The await suspends. The stepper would follow `MoveNext` out into the
+            // runtime; the resume breakpoint is what catches the continuation.
+            for s in process.steppers.drain(..) {
+                let _ = com_call!(s, Deactivate);
+            }
+            let bp = il_breakpoint(top, resume_offset)?;
+            let step = process.async_step.as_mut().unwrap();
+            for (_, old) in step.breakpoints.drain(..) {
+                let _ = com_call!(old, base.Activate, 0);
+            }
+            step.breakpoints.push((resume_offset, bp));
+            step.phase = AsyncPhase::Resume;
+            Ok(Some(None))
+        }
+        AsyncPhase::Resume => {
+            // The continuation, on whichever thread the runtime chose: the step goes on
+            // from here, and from here on it is the ordinary stepper's.
+            let step = process.async_step.take().unwrap();
+            let stepper = make_stepper(thread, step.kind, statement_range(top, &process.modules))?;
+            process.steppers.push(stepper);
+            Ok(Some(None))
+        }
+        AsyncPhase::Completing => {
+            // The method is about to complete. A user frame waiting below is a step out
+            // away (the caller ran `MoveNext` synchronously and has not awaited yet).
+            // Otherwise the awaiting caller's continuation runs inline inside `SetResult`,
+            // and a just-my-code step in through the runtime stops at its `MoveNext`
+            // entry; the prologue follow-up takes it to the resume label.
+            let _ = process.async_step.take();
+            let waiting_below = frames.iter().skip(1).any(|f| f.user_code);
+            let (kind, range) = if waiting_below { (StepKind::Out, None) } else { (StepKind::Into, statement_range(top, &process.modules)) };
+            let stepper = make_stepper(thread, kind, range)?;
+            process.steppers.push(stepper);
+            process.step_plan = Some(StepPlan { kind: StepKind::Out, start: None, filtered: false });
+            Ok(Some(None))
+        }
     }
 }
 
@@ -1123,20 +1392,29 @@ fn is_accessor_or_operator(module: &Module, method_token: u32) -> bool {
         && (props.name.starts_with("get_") || props.name.starts_with("set_") || props.name.starts_with("op_"))
 }
 
+/// The IL range a source-level step from the frame's IP covers: from the last sequence
+/// point at or before it (hidden or not) to the next *visible* one, or the end of the
+/// method. Hidden points inside the range are compiler-generated code the step passes
+/// through without a word: an await's suspend-and-resume plumbing, a `using`'s finally.
+/// The same range netcoredbg computes (`SymbolReader.GetStepRangesFromIP`); ending it at
+/// a hidden point instead made a return from a callee inside the statement land on that
+/// point as a stop.
+/// The whole of a method's IL from the frame's IP, for stepping across a method with
+/// nothing to show.
+fn method_range(frame: &FrameInfo) -> Option<(u32, u32)> {
+    let function = frame.function.as_ref()?;
+    let code = com_get!(function, GetILCode => ICorDebugCode).ok()?;
+    let mut size = 0u32;
+    com_call!(code, GetSize, &mut size).ok()?;
+    Some((frame.ip.min(size), size))
+}
+
 fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
     let module = modules.get(frame.module?)?;
     let pdb = module.pdb.as_ref()?;
     let points = pdb.sequence_points(frame.method_token);
-    let mut start = None;
-    let mut end = None;
-    for (i, p) in points.iter().enumerate() {
-        if p.il_offset <= frame.ip {
-            start = Some(p.il_offset);
-            end = points.get(i + 1).map(|n| n.il_offset);
-        } else {
-            break;
-        }
-    }
+    let start = points.iter().filter(|p| p.il_offset <= frame.ip).map(|p| p.il_offset).last();
+    let end = points.iter().find(|p| p.il_offset > frame.ip && !p.hidden).map(|p| p.il_offset);
     let start = start?;
     let end = end.or_else(|| {
         let function = frame.function.as_ref()?;
@@ -1182,6 +1460,18 @@ fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
 /// `Continue` from inside a managed callback tears the debuggee down and presents as an
 /// attach failure (`NEXT.md` hard-won fact 1). The controller design makes it structurally
 /// impossible; this makes it loud if the structure is ever bypassed.
+/// Stepping trace, appended to the file `HEXDBG_TRACE` names when it is set: every
+/// runtime `StepComplete` with what the follow-up made of it, and every async breakpoint.
+/// Off, it costs a `var_os` per event. A step that lands one line off is otherwise
+/// undiagnosable from the outside.
+fn trace(line: impl FnOnce() -> String) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("HEXDBG_TRACE") else { return };
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{}", line());
+    }
+}
+
 fn guard_not_in_callback() -> Result<()> {
     if inside_callback() {
         return Err(Error::State("Continue called from inside a managed callback; queue the event for the controller thread instead".into()));

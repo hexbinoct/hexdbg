@@ -219,3 +219,34 @@ fn a_line_inside_a_multi_line_statement_binds_to_that_statement() {
     let back = pdb.location(hits[0].method_token, hits[0].il_offset).unwrap();
     assert!(back.start_line == first && back.end_line >= marker);
 }
+
+#[test]
+fn an_async_method_records_where_each_await_yields_and_resumes() {
+    // Stepping.Main awaits once (`call_async`), DelayedAsync once (`inside_async`). The
+    // async-method stepping information names, per await, the IL offset where the state
+    // machine suspends and the one where its continuation re-enters: both after the
+    // statement that awaits and before the next visible one, yield before resume. This is
+    // what a step over an `await` is built from (netcoredbg's stepper_async.cpp).
+    let dll = built("Stepping", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let program = repo_root().join("difftest/corpus/Stepping/Program.cs");
+    let doc = pdb.find_document(&program.to_string_lossy()).unwrap();
+    let at = |marker: &str| {
+        let (_, line) = markers(&program).into_iter().find(|(n, _)| n == marker).unwrap();
+        pdb.resolve_line(doc, line)[0].clone()
+    };
+    for (awaiting, next) in [("call_async", "before_loop"), ("inside_async", "async_return")] {
+        let (hit, after) = (at(awaiting), at(next));
+        assert_eq!(hit.method_token, after.method_token);
+        let info = pdb.async_info(hit.method_token).expect("MoveNext carries async stepping information");
+        assert_eq!(info.awaits.len(), 1, "{awaiting}: one await");
+        let a = info.awaits[0];
+        assert!(hit.il_offset < a.yield_offset && a.yield_offset < a.resume_offset && a.resume_offset < after.il_offset, "{awaiting}: {a:?} between IL_{:04X} and IL_{:04X}", hit.il_offset, after.il_offset);
+        assert_eq!(info.next_await(hit.il_offset), Some(&a), "a step from the awaiting statement suspends at that await");
+        assert_eq!(info.next_await(a.resume_offset), None, "inside the await's plumbing there is nothing to plant");
+        assert_eq!(info.next_await(after.il_offset), None, "past it, nothing");
+        assert!(pdb.last_user_offset(hit.method_token).unwrap() > after.il_offset);
+        // A synchronous method has none.
+        assert!(pdb.async_info(pdb.kickoff_method(hit.method_token).unwrap()).is_none());
+    }
+}

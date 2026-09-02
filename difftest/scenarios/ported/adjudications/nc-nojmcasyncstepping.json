@@ -48,6 +48,14 @@
       "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
       "verdict": "gap"
     },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "044a58333f8868d8": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -648,6 +656,14 @@
       "right": "'System.Threading.TimerQueueTimer.Fire()'",
       "verdict": "expected"
     },
+    "22d6d588a1dfcb81": {
+      "left": "16 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[3].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "230e829865b948b6": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -960,6 +976,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "32d694553285b53d": {
+      "left": "19 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].frames",
+      "right": "20 items",
+      "verdict": "expected"
+    },
     "3473134cbafc4331": {
       "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -1088,6 +1112,14 @@
       "right": "19 items",
       "verdict": "gap"
     },
+    "3d44e545a135b69c": {
+      "left": "16 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[5].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "3e9d7a899a7abdd8": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -1215,6 +1247,14 @@
       "path": ".stops[0].steps[3].marker",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
     },
     "494b933ca0a071d3": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
@@ -1655,6 +1695,14 @@
       "path": ".stops[0].steps[9].frames[6:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult()].line",
       "right": "453",
       "verdict": "gap"
+    },
+    "66ef8f2ee5eadb53": {
+      "left": "7 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[10].frames",
+      "right": "8 items",
+      "verdict": "expected"
     },
     "67020c8f5a3b812e": {
       "left": "7 items",
@@ -2120,6 +2168,14 @@
       "right": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "verdict": "expected"
     },
+    "83850bdca5d0e971": {
+      "left": "16 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[1].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "8415931bb43ac2fd": {
       "left": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -2440,6 +2496,14 @@
       "right": "'AsyncTaskMethodBuilder.cs'",
       "verdict": "gap"
     },
+    "9b1cc0cced3f0ec4": {
+      "left": "16 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[6].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "9cb6a9f07c51d1d7": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -2472,12 +2536,28 @@
       "right": "3",
       "verdict": "gap"
     },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "9fc9c221f83daf10": {
       "left": "86",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[9].frames[7:VSCodeTestNoJMCAsyncStepping.ctest_attr2.<test_func>d__0.MoveNext()].line",
       "right": "0",
+      "verdict": "expected"
+    },
+    "a006e546b88c0a9e": {
+      "left": "16 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[8].frames",
+      "right": "18 items",
       "verdict": "expected"
     },
     "a257ee0495595fea": {
@@ -2616,6 +2696,14 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "a89ee03e82a2125d": {
+      "left": "9 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[12].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "a8a1b453cef2d632": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -2719,6 +2807,14 @@
       "path": ".stops[0].steps[10].frames[6:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
       "right": "1175",
       "verdict": "gap"
+    },
+    "ac4b41970410f1e4": {
+      "left": "16 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[4].frames",
+      "right": "18 items",
+      "verdict": "expected"
     },
     "ac7b3d3884423894": {
       "left": "0",
@@ -3008,6 +3104,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "bdae8ed52792e26b": {
+      "left": "5 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[11].frames",
+      "right": "6 items",
+      "verdict": "expected"
+    },
     "be22015bf619d0ee": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -3126,6 +3230,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[4].frames[8:System.Threading.ExecutionContext.RunInternal()].column",
       "right": "9",
+      "verdict": "expected"
+    },
+    "c2103b40f98a518e": {
+      "left": "16 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[9].frames",
+      "right": "18 items",
       "verdict": "expected"
     },
     "c215954a09594e79": {
@@ -3247,6 +3359,14 @@
       "path": ".stops[0].steps[3].frames[0:VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder.get_Task()'",
       "verdict": "gap"
+    },
+    "cbd9848597ac8b6e": {
+      "left": "19 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 14 steps of this chain, the two step-outs of a [DebuggerNonUserCode] async method included, lands on the same marker with the same reason on both arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[7].frames",
+      "right": "20 items",
+      "verdict": "expected"
     },
     "cc24d0f1c918b349": {
       "left": "'test_async_void3'",
@@ -3688,6 +3808,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "verdict": "expected"
     },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "ea44d951a09f321e": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -4099,6 +4227,12 @@
     {
       "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "pattern": "*.frames[*].name",
       "verdict": "expected"
     }

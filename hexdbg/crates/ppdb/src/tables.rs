@@ -50,6 +50,9 @@ const LOCAL_DEBUGGER_HIDDEN: u16 = 1;
 /// CustomDebugInformation kind `StateMachineHoistedLocalScopes`
 /// (6DA9A61E-F8C7-4874-BE62-68BC5630DF71), as the #GUID heap stores it.
 const KIND_HOISTED_LOCAL_SCOPES: [u8; 16] = [0x1e, 0xa6, 0xa9, 0x6d, 0xc7, 0xf8, 0x74, 0x48, 0xbe, 0x62, 0x68, 0xbc, 0x56, 0x30, 0xdf, 0x71];
+/// CustomDebugInformation kind `AsyncMethodSteppingInformationBlob`
+/// (54FD2AC5-E925-401A-9C2A-F94F171072F8), as the #GUID heap stores it.
+const KIND_ASYNC_METHOD_STEPPING: [u8; 16] = [0xc5, 0x2a, 0xfd, 0x54, 0x25, 0xe9, 0x1a, 0x40, 0x9c, 0x2a, 0xf9, 0x4f, 0x17, 0x10, 0x72, 0xf8];
 /// The line number that marks a hidden sequence point in the wire format.
 const HIDDEN_LINE: u32 = 0xFEEFEE;
 
@@ -68,6 +71,50 @@ pub struct SequencePoint {
     pub end_line: u32,
     pub end_column: u16,
     pub hidden: bool,
+}
+
+/// One `await` of an async method's `MoveNext`, as its IL offsets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Await {
+    /// Where the state machine gives up the thread: the task was not complete, the state
+    /// is saved, and `AwaitUnsafeOnCompleted` is about to be called before `MoveNext`
+    /// returns. Execution passes here only when the await really suspends.
+    pub yield_offset: u32,
+    /// Where the continuation re-enters after the dispatch on `<>1__state`: the awaiter is
+    /// restored and `GetResult` follows. Never reached when the await completed
+    /// synchronously, which jumps past it.
+    pub resume_offset: u32,
+}
+
+/// The async-method stepping information Roslyn records for a state machine's `MoveNext`
+/// (`AsyncMethodSteppingInformationBlob`): what a debugger needs to step over an await
+/// without evaluating anything in the debuggee. netcoredbg reads the same blob
+/// (`SymbolReader.GetAsyncMethodSteppingInfo`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AsyncInfo {
+    /// The IL offset of the catch handler that routes an exception to `SetException`,
+    /// when the compiler recorded one.
+    pub catch_handler: Option<u32>,
+    /// Every await, in IL order.
+    pub awaits: Vec<Await>,
+}
+
+impl AsyncInfo {
+    /// The await a step from `il_offset` would suspend at, if it suspends: the first whose
+    /// yield is at or past the offset, unless the offset is already inside an await's
+    /// suspend-and-resume plumbing, where there is nothing to plant (the same rule as
+    /// netcoredbg's `FindNextAwaitInfo`).
+    pub fn next_await(&self, il_offset: u32) -> Option<&Await> {
+        for a in &self.awaits {
+            if il_offset <= a.yield_offset {
+                return Some(a);
+            }
+            if il_offset < a.resume_offset {
+                return None;
+            }
+        }
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,6 +154,8 @@ pub struct PortablePdb {
     state_machines: HashMap<u32, u32>,
     /// MoveNext MethodDef row -> `(start, length)` per hoisted local field, in slot order.
     hoisted_scopes: HashMap<u32, Vec<(u32, u32)>>,
+    /// MoveNext MethodDef row -> its awaits.
+    async_info: HashMap<u32, AsyncInfo>,
 }
 
 struct Heaps<'a> {
@@ -292,26 +341,47 @@ impl PortablePdb {
             let kickoff = t.index(wide_index(T_METHODDEF))?;
             state_machines.insert(move_next, kickoff);
         }
-        // ---- CustomDebugInformation: only the hoisted-local scopes of state machines.
+        // ---- CustomDebugInformation: the two kinds a state machine's MoveNext carries
+        // for a debugger, the hoisted-local scopes and the async stepping information.
         let mut hoisted_scopes: HashMap<u32, Vec<(u32, u32)>> = HashMap::new();
+        let mut async_info: HashMap<u32, AsyncInfo> = HashMap::new();
         for _ in 0..rows[T_CUSTOMDEBUGINFORMATION] {
             let parent = t.index(wide_coded)?;
             let kind = t.index(wide_guid)?;
             let value = t.index(wide_blob)?;
             // HasCustomDebugInformation: 5 tag bits, tag 0 is MethodDef.
-            if parent & 0x1F != 0 || heaps.guid(kind)? != KIND_HOISTED_LOCAL_SCOPES {
+            if parent & 0x1F != 0 {
                 continue;
             }
-            let blob = heaps.blob(value)?;
-            let mut r = Reader::new(blob);
-            let mut scopes = Vec::with_capacity(blob.len() / 8);
-            while r.remaining() >= 8 {
-                scopes.push((r.u32()?, r.u32()?));
+            let kind = heaps.guid(kind)?;
+            if kind == KIND_HOISTED_LOCAL_SCOPES {
+                let blob = heaps.blob(value)?;
+                let mut r = Reader::new(blob);
+                let mut scopes = Vec::with_capacity(blob.len() / 8);
+                while r.remaining() >= 8 {
+                    scopes.push((r.u32()?, r.u32()?));
+                }
+                hoisted_scopes.insert(parent >> 5, scopes);
+            } else if kind == KIND_ASYNC_METHOD_STEPPING {
+                // Roslyn (`MetadataWriter.PortablePdb.cs`, `SerializeAsyncMethodSteppingInfo`):
+                // the catch handler offset plus one (0 for none), then per await its yield
+                // offset, resume offset and the resume method's row as a compressed integer
+                // (the MoveNext itself).
+                let blob = heaps.blob(value)?;
+                let mut r = Reader::new(blob);
+                let catch_handler = r.u32()?.checked_sub(1);
+                let mut awaits = Vec::with_capacity(blob.len() / 9);
+                while r.remaining() >= 9 {
+                    let yield_offset = r.u32()?;
+                    let resume_offset = r.u32()?;
+                    r.compressed_u32()?;
+                    awaits.push(Await { yield_offset, resume_offset });
+                }
+                async_info.insert(parent >> 5, AsyncInfo { catch_handler, awaits });
             }
-            hoisted_scopes.insert(parent >> 5, scopes);
         }
 
-        Ok(Self { id, entry_point, documents, sequence_points, scopes, variables, state_machines, hoisted_scopes })
+        Ok(Self { id, entry_point, documents, sequence_points, scopes, variables, state_machines, hoisted_scopes, async_info })
     }
 
     /// The 20-byte PDB id: 16 bytes of GUID matching the assembly's CodeView entry, then
@@ -464,6 +534,18 @@ impl PortablePdb {
     /// Whether the PDB recorded hoisted-local scopes for this method at all.
     pub fn has_hoisted_scopes(&self, move_next_token: u32) -> bool {
         rid(move_next_token).is_some_and(|r| self.hoisted_scopes.contains_key(&r))
+    }
+
+    /// The async stepping information of a `MoveNext` with at least one await; `None` for
+    /// any other method, an await-free async method included.
+    pub fn async_info(&self, move_next_token: u32) -> Option<&AsyncInfo> {
+        self.async_info.get(&rid(move_next_token)?).filter(|a| !a.awaits.is_empty())
+    }
+
+    /// The IL offset of the method's last visible sequence point: the `}` of an async
+    /// method, past which only the state machine's completion remains.
+    pub fn last_user_offset(&self, method_token: u32) -> Option<u32> {
+        self.sequence_points(method_token).iter().filter(|p| !p.hidden).map(|p| p.il_offset).max()
     }
 
     /// For an async/iterator `MoveNext`, the user method it was generated from.

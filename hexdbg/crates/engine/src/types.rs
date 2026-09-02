@@ -324,6 +324,35 @@ pub fn method_param_types(metadata: &Metadata, signature: &[u8], type_generics: 
     (0..count).map(|_| r.type_name()).collect()
 }
 
+/// Whether a MethodDef signature's return type is `void`.
+pub fn returns_void(signature: &[u8]) -> bool {
+    let mut pos = 0usize;
+    let mut byte = || {
+        let b = signature.get(pos).copied();
+        pos += 1;
+        b
+    };
+    let Some(conv) = byte() else { return false };
+    let mut compressed = || -> Option<u32> {
+        let b0 = byte()? as u32;
+        if b0 & 0x80 == 0 {
+            Some(b0)
+        } else if b0 & 0xC0 == 0x80 {
+            Some(((b0 & 0x3F) << 8) | byte()? as u32)
+        } else {
+            let (b1, b2, b3) = (byte()? as u32, byte()? as u32, byte()? as u32);
+            Some(((b0 & 0x1F) << 24) | (b1 << 16) | (b2 << 8) | b3)
+        }
+    };
+    if conv & 0x10 != 0 && compressed().is_none() {
+        return false;
+    }
+    if compressed().is_none() {
+        return false;
+    }
+    byte() == Some(ELEMENT_TYPE_VOID as u8)
+}
+
 /// The declared type of a field, from its signature.
 pub fn field_type_name(metadata: &Metadata, signature: &[u8], type_generics: &[String]) -> String {
     let mut r = SigReader { data: signature, pos: 0, metadata, type_generics, method_generics: &[] };

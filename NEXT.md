@@ -53,7 +53,26 @@ unconditional quirk; `stepping.json` now sets it off and netcoredbg enters the g
 like the other arms (15 stale entries pruned, the README paragraph carries the
 correction). All sixteen hexdbg scenarios green live at the end. `--accept-pair` added
 to the runner after a note landed on the wrong pairing. `tools/pdbdump` added.
-**Next engine item: async-aware stepping**, see item 0 below.
+
+**Same day, night: async-aware stepping, and the two async chains are green with
+hexdbg.** `nc-asyncstepping` (45 steps) and `nc-nojmcasyncstepping` (14) land on
+netcoredbg's marker with netcoredbg's reason at every step, step-outs of async methods
+included; the only judgements are the three classes already recorded for every other
+continuation-bearing scenario (frame naming, the pool thread's bottom frames, breakpoints
+verified before launch). No func-eval anywhere: `ppdb` reads the async-method stepping
+blob (yield/resume offset per await); a step over or into plants a breakpoint at the next
+yield, then at its resume, filtered on a strong handle to the state-machine object; a
+step out (and a step over/into at the method's last line, netcoredbg's rule) plants one
+at the method's completion trailer and catch handler and, from there, steps out to a
+caller waiting below or just-my-code-steps *in* through `SetResult` to the caller's
+inline continuation, where the prologue follow-up reaches the resume label. Two stepper
+corrections came out of the NoJMC chain, both netcoredbg's mechanism adopted: a step's
+range ends at the next *visible* sequence point, and the runtime's stepper is always a
+just-my-code stepper with every symbol-bearing module marked (attributes only with the
+setting on), so symbol-less callees are stepped *through* rather than out of. Write-up:
+`difftest/README.md` "Async-aware stepping". `HEXDBG_TRACE=<file>` traces every
+`StepComplete` decision. All eighteen hexdbg scenarios re-run green; `cargo test` is 18.
+**Next engine item: the fourteen `--all` ports as arms**, see item 0 below.
 
 ## The answer to "what's next"
 
@@ -94,7 +113,7 @@ makes the read-back after a set fresh — difftest's self-check caught the stale
 version of this on the first ported run, and it is the same bug netcoredbg still has.
 
 ```
-cd hexdbg && cargo build --release && cargo test        # 17 tests; needs dotnet + dbgshim
+cd hexdbg && cargo build --release && cargo test        # 18 tests; needs dotnet + dbgshim
 cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/nc-generic.json scenarios/ported/nc-variables.json
 ```
 
@@ -266,23 +285,18 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      ~~`nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`,
      `nc-extensionmethods`~~ **done 2026-09-02** (dump once, triage with `--from-dump`,
      confirm live). ~~`nc-stepping`, `nc-nojmcnofilterstepping`~~ **done 2026-09-02,
-     evening**, every step on netcoredbg's marker. **Next: async-aware stepping**, then
-     `nc-asyncstepping` (45) and `nc-nojmcasyncstepping` (14) as arms. The engine has
-     no notion of an `await` today: a step over one returns from `MoveNext` into the
-     runtime and runs to the next breakpoint. The func-eval-free half of what
-     netcoredbg does (`stepper_async.cpp`, `async_info.cpp`): `ppdb` reads the
-     async-method stepping custom debug information (kind
-     `54FD2AC5-E925-401A-9C2A-F94F171072F8`: catch-handler offset, then yield/resume
-     offset pairs; `tools/pdbdump` prints it); on a step in a method that has awaits,
-     plant a breakpoint at the next await's yield offset and, when it hits, one at its
-     resume offset, filtered on the same state-machine instance, and report the step
-     when that one hits. Step out of an async method is the other half and needs
-     `SetNotificationForWaitCompletion`, a func-eval: Phase 3; until then a step out
-     that returns into the runtime should say so rather than run on. Then the four
-     stepping tests (`entry_steps`, 342 steps — the
-     first real test of the stepper beyond `stepping.json`), then the fourteen `--all`
-     ports (exception stops: `Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops;
-     first-chance filters do not exist yet; `nc-threads`, `nc-funcbreak`).
+     evening**, every step on netcoredbg's marker. ~~Async-aware stepping, then `nc-asyncstepping` (45) and
+     `nc-nojmcasyncstepping` (14) as arms~~ **done 2026-09-02, night**, every step on
+     netcoredbg's marker, no func-eval (the summary at the top of this file; the design
+     in `difftest/README.md` "Async-aware stepping"). What was the "other half", step out
+     via `SetNotificationForWaitCompletion`, turned out not to need the func-eval: a
+     breakpoint on the method's completion trailer plus a just-my-code step in through
+     `SetResult` reaches the caller's inline continuation. The one case that does not
+     cover, a continuation the runtime schedules rather than inlines, is recorded there
+     as a limitation for a scenario to catch. All four stepping tests (342 steps) now
+     run the stepper. **Next: the fourteen `--all` ports** as arms (exception stops:
+     `Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops; first-chance filters do
+     not exist yet; `nc-threads`, `nc-funcbreak`).
    * **Attach** (`DebugActiveProcess` on a pid — the spike's path; `nc-attach` wants it).
    * **Harness**: a report of adjudication entries that no longer match anything, so a
      fixed gap can be pruned instead of lingering under a stale note (the four
@@ -528,7 +542,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and the two non-async ported stepping tests (283 steps, every one on netcoredbg's marker) green with it, sixteen scenarios, 4,400 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. Next: async-aware stepping, then the two async stepping ports, the fourteen `--all` ports, attach — "Do these next" item 0. |
+| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. Next: the fourteen `--all` ports, attach — "Do these next" item 0. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); two new sharpdbg findings to report (debugger attributes ignored; captured parameter listed twice). |
 
 ## What difftest has already measured
