@@ -120,6 +120,14 @@
       "right": "5",
       "verdict": "gap"
     },
+    "05f8762044bd5068": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[2:VSCodeTestNoJMCAsyncStepping.ctest_attr2.test_func()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "06355ece47f2c9ec": {
       "left": "'VSCodeTestNoJMCAsyncStepping.ctest_attr2.<test_func>d__0.MoveNext()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -448,12 +456,28 @@
       "right": "4",
       "verdict": "gap"
     },
+    "18f6e6dc6aef457e": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].line",
+      "right": "55",
+      "verdict": "gap"
+    },
     "19517fecf7529aa4": {
       "left": "'VSCodeTestNoJMCAsyncStepping.Program.<>c.<<Main>b__0_0>d.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[11].frames[0:VSCodeTestNoJMCAsyncStepping.Program.<>c.<<Main>b__0_0>d.MoveNext()].name",
       "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.<>c.<Main>b__0_0()'",
+      "verdict": "gap"
+    },
+    "19e207db1a37b6d1": {
+      "left": "'Program.cs'",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[0:VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0.MoveNext()].source",
+      "right": "'AsyncTaskMethodBuilder.cs'",
       "verdict": "gap"
     },
     "19f86df527f7dce3": {
@@ -592,6 +616,14 @@
       "right": "'AsyncTaskMethodBuilder.cs'",
       "verdict": "gap"
     },
+    "2197dbee9f4f20d7": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[11].frames[4:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "gap"
+    },
     "21b8d7cd5416b0a0": {
       "left": "'VSCodeTestNoJMCAsyncStepping.ctest_attr1.<test_func>d__0.MoveNext()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -702,6 +734,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[10].frames[3:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
       "right": "226",
+      "verdict": "gap"
+    },
+    "23d0fb58df9c4d09": {
+      "left": "13",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[0:VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0.MoveNext()].column",
+      "right": "3",
       "verdict": "gap"
     },
     "240db4069db47986": {
@@ -824,6 +864,14 @@
       "right": "'AwaitTaskContinuation.cs'",
       "verdict": "gap"
     },
+    "28c90f688169c7e1": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[1:System.Threading.ExecutionContext.RunInternal()].line",
+      "right": "174",
+      "verdict": "gap"
+    },
     "2a31a603457d7eb2": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -920,6 +968,14 @@
       "right": "'AsyncTaskMethodBuilder.cs'",
       "verdict": "gap"
     },
+    "31192310d5ed5e19": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[11].frames[3:System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "761",
+      "verdict": "gap"
+    },
     "312cb8c1e42897c4": {
       "left": "'System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -958,6 +1014,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[3].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
+      "verdict": "gap"
+    },
+    "3222a2ee6e8771d1": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[8:System.Threading.ExecutionContext.RunInternal()].column",
+      "right": "3",
       "verdict": "gap"
     },
     "3247c216e3b0d926": {
@@ -1216,6 +1280,14 @@
       "right": "'System.Threading.Tasks.Task.TrySetResult()'",
       "verdict": "expected"
     },
+    "469a25ae67787d28": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[2:VSCodeTestNoJMCAsyncStepping.ctest_attr2.test_func()].line",
+      "right": "174",
+      "verdict": "gap"
+    },
     "47639b21bcc8d1ad": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -1246,6 +1318,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[3].marker",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "49133a90ae9b33bc": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[8:System.Threading.ExecutionContext.RunInternal()].line",
+      "right": "174",
       "verdict": "gap"
     },
     "49173231b094f4c4": {
@@ -1320,6 +1400,14 @@
       "right": "30",
       "verdict": "gap"
     },
+    "4c639cb841516828": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].source",
+      "right": "'Program.cs'",
+      "verdict": "gap"
+    },
     "4ca01241e346ac13": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -1352,6 +1440,22 @@
       "right": "'PortableThreadPool.cs'",
       "verdict": "gap"
     },
+    "4e5c56c8b8e10942": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
+    "4f26327390fd9e1b": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[10].frames[3:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "4f32bf23357dd91d": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -1359,6 +1463,14 @@
       "path": ".stops[0].steps[1].frames[8:System.Threading.ExecutionContext.RunInternal()].name",
       "right": "'VSCodeTestNoJMCAsyncStepping.Program.<test_attr_func1>d__1.MoveNext()'",
       "verdict": "expected"
+    },
+    "4f3fc83473369342": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[10].frames[3:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "232",
+      "verdict": "gap"
     },
     "4f81bd7c488d0d98": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
@@ -1480,6 +1592,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "verdict": "gap"
     },
+    "57e7856d71287da7": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[10].frames[5:System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "761",
+      "verdict": "gap"
+    },
     "5832ba7131277997": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -1487,6 +1607,14 @@
       "path": ".stops[0].steps[9].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Threading.ExecutionContext.RunInternal()'",
       "verdict": "expected"
+    },
+    "58dd0c0e9ba17ab8": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[10].frames[6:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "gap"
     },
     "593ce9f1c95dddaf": {
       "left": "0",
@@ -1728,6 +1856,14 @@
       "right": "56",
       "verdict": "gap"
     },
+    "6b5aa61292d0c47f": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[1:System.Threading.ExecutionContext.RunInternal()].line",
+      "right": "174",
+      "verdict": "gap"
+    },
     "6b8c6f465367d550": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -1831,6 +1967,14 @@
       "path": ".stops[0].steps[3].frames",
       "right": "19 items",
       "verdict": "expected"
+    },
+    "711cdc0ce9f74fc5": {
+      "left": "16 items",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames",
+      "right": "6 items",
+      "verdict": "gap"
     },
     "712c6b5029415ac3": {
       "left": "0",
@@ -2006,6 +2150,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[3].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].line",
       "right": "30",
+      "verdict": "gap"
+    },
+    "7a73c6e28d98f4de": {
+      "left": "47",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[0:VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0.MoveNext()].line",
+      "right": "232",
       "verdict": "gap"
     },
     "7aaa9db64722037a": {
@@ -2214,6 +2366,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[7].frames[10:VSCodeTestNoJMCAsyncStepping.ctest_attr1.<test_func>d__0.MoveNext()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<VSCodeTestNoJMCAsyncStepping.Program.<test_attr_func1>d__1>.MoveNext(System.Threading.Thread threadPoolThread)'",
+      "verdict": "gap"
+    },
+    "856d9ee82f3f4d42": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[4:System.Threading.Tasks.Task.RunContinuations()].line",
+      "right": "485",
       "verdict": "gap"
     },
     "857310dd7503b5fa": {
@@ -2432,6 +2592,14 @@
       "right": "6",
       "verdict": "gap"
     },
+    "93398a76b8044fff": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[1:System.Threading.ExecutionContext.RunInternal()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "940b5cb2d5338668": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -2456,12 +2624,28 @@
       "right": "30",
       "verdict": "gap"
     },
+    "95ccc0b63f21da08": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].column",
+      "right": "4",
+      "verdict": "gap"
+    },
     "96ad1510571a87ec": {
       "left": "9 items",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[12].frames",
       "right": "6 items",
+      "verdict": "gap"
+    },
+    "96bf10a35b9dca2a": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[18:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "485",
       "verdict": "gap"
     },
     "9781f47dcf59188f": {
@@ -2543,6 +2727,14 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "9ecef232114e12c2": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[11].frames[1:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].line",
+      "right": "232",
+      "verdict": "gap"
     },
     "9fc9c221f83daf10": {
       "left": "86",
@@ -2680,6 +2872,14 @@
       "right": "'AwaitTaskContinuation.cs'",
       "verdict": "gap"
     },
+    "a7a1eafb49febf02": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[8:System.Threading.ExecutionContext.RunInternal()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "a7ca2ff877f3d955": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -2718,6 +2918,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[3].frames[5:System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult>.TrySetResult()].name",
       "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.<Main>(string[] args)'",
+      "verdict": "gap"
+    },
+    "a8dfdd9020f32954": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[8:System.Threading.ExecutionContext.RunInternal()].line",
+      "right": "174",
       "verdict": "gap"
     },
     "a904298045041907": {
@@ -3016,6 +3224,14 @@
       "right": "'AsyncMethodBuilderCore.cs'",
       "verdict": "gap"
     },
+    "b6725f06b55fd33c": {
+      "left": "13",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[0:VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0.MoveNext()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "b74f0dc7ae49c300": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -3046,6 +3262,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[1].frames[0:VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0.MoveNext()].column",
       "right": "2",
+      "verdict": "gap"
+    },
+    "b860ecacf3297c0a": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].line",
+      "right": "1062",
       "verdict": "gap"
     },
     "b957b6cda83dcbf8": {
@@ -3094,6 +3318,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[7].frames[8:System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult>.TrySetResult()].source",
       "right": "'Program.cs'",
+      "verdict": "gap"
+    },
+    "badad405d965dd47": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[16:System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()].line",
+      "right": "700",
       "verdict": "gap"
     },
     "bca27c1eeae02cdd": {
@@ -3223,6 +3455,14 @@
       "path": ".stops[0].steps[3].frames[15:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Threading.TimerQueueTimer.Fire()'",
       "verdict": "expected"
+    },
+    "c1548e530f7a24ef": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].column",
+      "right": "13",
+      "verdict": "gap"
     },
     "c1ef1f852307b717": {
       "left": "0",
@@ -3454,6 +3694,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[5].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].column",
       "right": "4",
+      "verdict": "gap"
+    },
+    "d1170dcce1447818": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[17:System.Threading.TimerQueueTimer.Fire()].line",
+      "right": "1062",
       "verdict": "gap"
     },
     "d311644c5ace8f04": {
@@ -3840,6 +4088,14 @@
       "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.<>c.<Main>b__0_0()'",
       "verdict": "gap"
     },
+    "ea7f2516c39e1078": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].line",
+      "right": "761",
+      "verdict": "gap"
+    },
     "eac209564ac33436": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<VSCodeTestNoJMCAsyncStepping.ctest_attr1.<test_func>d__0>.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -3902,6 +4158,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[0].frames[3:VSCodeTestNoJMCAsyncStepping.Program.<Main>()].name",
       "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.<Main>(string[] args)'",
+      "verdict": "gap"
+    },
+    "ed7e687559948d7e": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[11].frames[1:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].column",
+      "right": "3",
       "verdict": "gap"
     },
     "ed81a924c4900a2b": {
@@ -4064,6 +4328,14 @@
       "right": "'VSCodeTestNoJMCAsyncStepping.ctest_attr1.<test_func>d__0.MoveNext()'",
       "verdict": "expected"
     },
+    "f6f3937c3e1f53d0": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[15:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "700",
+      "verdict": "gap"
+    },
     "f722ec6ae479b33b": {
       "left": "0",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -4078,6 +4350,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[12].frames[1:System.Threading.ExecutionContext.RunInternal()].column",
       "right": "4",
+      "verdict": "gap"
+    },
+    "f79ae21a727535ae": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[15:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "700",
       "verdict": "gap"
     },
     "f7e622060dd246e0": {
@@ -4160,6 +4440,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()'",
       "verdict": "expected"
     },
+    "fc6831c32148c9d5": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[1:System.Threading.ExecutionContext.RunInternal()].column",
+      "right": "3",
+      "verdict": "gap"
+    },
     "fd22fb89cfe5d665": {
       "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -4192,6 +4480,14 @@
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
       "verdict": "expected"
     },
+    "fea587c9fcf9197e": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].line",
+      "right": "30",
+      "verdict": "gap"
+    },
     "feaa52e97593d632": {
       "left": "31",
       "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops.",
@@ -4208,6 +4504,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "ff62d6f222fe1114": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult()].line",
+      "right": "174",
+      "verdict": "gap"
+    },
     "ff7ee37dafaa96b1": {
       "left": "0",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -4215,6 +4519,14 @@
       "path": ".stops[0].steps[8].frames[8:System.Threading.ExecutionContext.RunInternal()].line",
       "right": "86",
       "verdict": "expected"
+    },
+    "ff8dcdc87360d7c7": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 walks this 14-step chain. With just-my-code off, its stepIn on `await test_attr_func1()` lands in System.Object..ctor() inside System.Private.CoreLib, with a source line attributed to it, and the next steps in AsyncTaskMethodBuilder: with just-my-code off sharpdbg steps into the runtime's own code, where netcoredbg steps only in code that has a PDB regardless of just-my-code, and still steps through [DebuggerStepThrough]. Gap on sharpdbg; every later landing is the consequence, re-synchronising only at the breakpoint stops. PLATFORM: the line, column and source sharpdbg attributes to a runtime frame come from a PDB it generates by decompiling System.Private.CoreLib (SharpIdeSymbolCache), and CoreLib's IL is platform-specific, so those numbers differ per machine (ExecutionContext.RunInternal is line 168 on win-x64 and 174 on osx-arm64; the frame count at step 1 is 6 here against 16 for netcoredbg). Same cause, same verdict, recorded again with this platform's values because a value-keyed entry cannot be portable for a value that is not; a path rule over runtime frames would also hide a real landing change.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].source",
+      "right": "'AsyncMethodBuilderCore.cs'",
+      "verdict": "gap"
     }
   },
   "rules": [

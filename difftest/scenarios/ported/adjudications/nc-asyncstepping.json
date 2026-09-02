@@ -344,6 +344,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task<System.__Canon>.TrySetResult(System.__Canon result)'",
       "verdict": "gap"
     },
+    "0a96150e53aad9e8": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count. PLATFORM: on macOS/arm64 netcoredbg's list at these two steps is one shorter again than on Windows (10 against 11): it also omits System.Threading.Tasks.Task.ExecuteWithThreadLocal(), which hexdbg and sharpdbg both list, on both platforms. hexdbg's own count is the same 12 on both machines, so the second entry is for netcoredbg's platform-specific count, not ours.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[34].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "0a9ea13d3f8f5c5d": {
       "left": "'System.Threading.Tasks.Task.TrySetResult()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -2223,6 +2231,14 @@
       "path": ".stops[0].steps[8].frames[10:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "verdict": "gap"
+    },
+    "3ae7926ffcbd2a23": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count. PLATFORM: on macOS/arm64 netcoredbg's list at these two steps is one shorter again than on Windows (10 against 11): it also omits System.Threading.Tasks.Task.ExecuteWithThreadLocal(), which hexdbg and sharpdbg both list, on both platforms. hexdbg's own count is the same 12 on both machines, so the second entry is for netcoredbg's platform-specific count, not ours.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[35].frames",
+      "right": "12 items",
+      "verdict": "expected"
     },
     "3aea4a7115805e74": {
       "left": "'VSCodeTestAsyncStepping.Program.test_func2()'",
@@ -4584,6 +4600,14 @@
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.test_attr_func1()'",
       "verdict": "gap"
     },
+    "7a10924f4e6ecc59": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint. PLATFORM: at steps 34 and 35 the frame count is recorded per platform because netcoredbg's list is one shorter on macOS/arm64 than on Windows (10 against 11; it omits Task.ExecuteWithThreadLocal() there), while sharpdbg lists the same 13 on both machines.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[34].frames",
+      "right": "13 items",
+      "verdict": "gap"
+    },
     "7a3747bc13c0de19": {
       "left": "'Program.cs'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -4862,6 +4886,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[26].frames[7:System.Threading.Tasks.Task.RunContinuations()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
+      "verdict": "gap"
+    },
+    "816feb0bbaa273db": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint. PLATFORM: at steps 34 and 35 the frame count is recorded per platform because netcoredbg's list is one shorter on macOS/arm64 than on Windows (10 against 11; it omits Task.ExecuteWithThreadLocal() there), while sharpdbg lists the same 13 on both machines.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[35].frames",
+      "right": "13 items",
       "verdict": "gap"
     },
     "81d28d0b415d252b": {

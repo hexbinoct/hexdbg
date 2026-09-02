@@ -1,8 +1,29 @@
 # Resume here
 
-Last session: 2026-09-02 (Windows, office). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-02, night (Mac). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
+
+**Done 2026-09-02, night (Mac): hexdbg built, tested and green on macOS/arm64 — all 32
+scenarios with the hexdbg arm, `cargo test` 18, the suite dumped to
+`difftest/captures-osx-arm64` and packed to `captures-osx-arm64.zip` (gitignored) for the
+crossdiff trip.** Three fixes, one platform-sized: a libc `pipe` name collision that had
+never compiled (Windows skips the module); **every stop after an `await` hung**, because
+the runtime's `NameChange` for a pool thread arrives with a null app domain on macOS, the
+callback thunk emitted it without a controller, and nothing called `Continue` — the
+session now falls back to the process as controller for any callback that has none
+(`sample` on the wedged debuggee was the evidence; `HEXDBG_TRACE` logs every event and
+`Continue` now); and an unloaded type's static answers `E_FAIL` here where Windows answers
+`CORDBG_E_CLASS_NOT_LOADED`, mapped to the same refusal. Two platform findings on the
+oracles, both recorded per platform as value-keyed entries under the existing notes:
+sharpdbg's line numbers for runtime frames come from decompiling CoreLib, whose IL is
+platform-specific (39 entries re-opened in `nc-nojmcasyncstepping`); and netcoredbg lists
+one frame fewer in a pool thread's stack on macOS (`Task.ExecuteWithThreadLocal`, steps
+34-35 of `nc-asyncstepping`) where hexdbg and sharpdbg list it on both machines. The
+`stepping` race hit one run in three under Docker load and was green otherwise: the rule's
+own description. Write-up: `difftest/README.md` "hexdbg on macOS/arm64: the first run".
+`ci_local.py --docker` names its row after the daemon's architecture (`linux-arm64` on
+this machine); the container run's result is under "Resuming on the Mac".
 
 **Done 2026-09-02 (Windows, office): `nc-evaluate` is green with hexdbg as the fourth
 arm** (471 expressions, 14 stops; 1,399 divergences in fifteen classes, all adjudicated).
@@ -360,9 +381,16 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    * **Measure on a clean machine** — `python tools/bench_ready.py` must print CLEAN
      before any number that decides anything (NEXT "Before any deciding measurement").
 
-3. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
-   `difftest/captures-win/` (a full refresh with the hexdbg arm was started 2026-09-02 night and stopped at scenario 7 of 32 when the office closed: `python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win` on the next Windows session finishes it, ~15 minutes) — the
-   platform axis has never actually been exercised on real captures from two machines.
+3. **Run `crossdiff` on the two real archives.** The Mac half exists now:
+   `difftest/captures-osx-arm64.zip`, taken 2026-09-02 night with the hexdbg arm, all 32
+   green. The Windows half is `difftest/captures-win/` on the office box, a refresh with
+   the hexdbg arm that stopped at scenario 7 of 32 when the office closed:
+   `python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win`
+   on the next Windows session finishes it (~15 minutes), then carry one zip to the other
+   machine (`ci_local.py --pack`) and `python tools/ci_local.py --crossdiff captures-win
+   captures-osx-arm64`. The platform axis has never been exercised on real captures from
+   two machines; one difference it will find is already known (netcoredbg's pool-thread
+   frame count, README "hexdbg on macOS/arm64"), which makes a good first control.
 
 4. ~~**Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).**~~
    **Both fixed upstream in 0.1.17; pin bumped to `293d77f` on 2026-09-02 and the whole
@@ -437,50 +465,38 @@ licensing artifact is `difftest/corpus/ported/NOTICE.md`), which ROADMAP §8 rul
 before shipping MIT-derived Samsung material. Until then, re-enabling automatic runs is a
 decision to price first, not a default to drift back into.
 
-## Resuming on the Mac — do these first, in this order
+## Resuming on the Mac
 
-`hexdbg/` has **never been built or run on macOS/arm64**. The spike's Rust arm was, so the
-COM layer is known good there; what is new and Darwin-specific is in `engine` and
-`icordebug::proc`: the `dup2` stdio swap around `CreateProcessForLaunch`, the pipe reader
-threads, the environment block, and dbgshim's startup semaphore. Until this list is green,
-a Mac finding may be a platform bug rather than a debugger one, so do it before regular
-work there.
+**Done 2026-09-02 night: `hexdbg/` builds, tests and runs the whole suite green on
+macOS/arm64.** The list that used to be here is finished; what it found is in
+`difftest/README.md` "hexdbg on macOS/arm64: the first run" and the summary at the top.
 
 ```
 git pull
 export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"   # .NET 10 SDK is user-local there
-python3 tools/get_netcoredbg.py && python3 tools/get_sharpdbg.py          # only if refs/ or tools/netcoredbg/ are missing
-cd hexdbg && cargo build --release && cargo test                          # 18 tests; dbgshim comes from ~/.nuget/packages/microsoft.diagnostics.dbgshim.osx-arm64 (the spike restored it)
-cd ../difftest && python3 -m difftest.run scenarios/basics.json           # hexdbg as an arm, first time on this platform
+python3 tools/get_sharpdbg.py --update   # refs/ is per machine: check refs/sharpdbg-version.txt says 293d77f first
+cd hexdbg && cargo build --release && cargo test
+cd ../difftest && python3 -m difftest.run scenarios/*.json scenarios/ported/*.json
 ```
 
-1. **If `cargo test` fails in `engine`'s `basics` test**, the suspects in order: `launch.rs`
-   (`find_dotnet` needs `dotnet` on `PATH` or `DOTNET_ROOT`; the Unix `StdioSwap` and
-   `pipe` in `icordebug/src/proc.rs` have never executed), the startup callback not
-   firing (dbgshim's `RegisterForRuntimeStartup` semaphore; the spike used attach, not
-   launch, on the Mac), then `exit_code` (Unix returns 0, deliberately). Everything else
-   ran on Windows today. `hexdbg --log FILE` records the whole DAP conversation.
-2. **Run the seven hand-written scenarios**, then the eleven ported ones that carry the
-   arm (`grep -l hexdbg scenarios/ported/*.json`), or simply the whole suite. Expect the
-   platform axis to show through in a few places (paths and CRLF were normalised on
-   2026-08-31; the pool thread's bottom frames are the likeliest new one). The two async
-   chains (`nc-asyncstepping`, `nc-nojmcasyncstepping`) are the ones to watch: their
-   resume and completion breakpoints fire on pool threads and compare object addresses
-   through a strong handle, none of which has run on Darwin; `HEXDBG_TRACE=<file>`
-   writes every stepper decision if a landing is off. Triage per class as usual;
-   anything hexdbg-specific that is not in the Windows adjudications is a Mac finding
-   worth a note in `difftest/README.md`.
-3. **Item 3 below (crossdiff)** can only be done from the Mac: `python tools/ci_local.py
-   --suite` there (dumps `captures-osx-arm64`), then compare against
-   `difftest/captures-win/` (partly refreshed 2026-09-02 night with the hexdbg arm, 7 of
-   32 scenarios; the next Windows session re-dumps the whole suite, see item 3 below). `--pack` zips either one for the trip — git does not carry them.
-4. **The Mac owns two of the four §0 targets.** After the native run, `python
-   tools/ci_local.py --docker` gives `linux-arm64` from a clean clone, natively rather
-   than under QEMU — that row exists nowhere else now that the hosted matrix is manual.
-   The image build is unverified on macOS; it is verified on Windows/Docker Desktop.
-5. `python tools/ci_local.py --install-hook` there too — hooks live in `.git/`, so they do
-   not travel with a clone and each machine installs its own.
-6. Then continue with "Do these next" item 0 as on Windows.
+Still open on this machine, in order:
+
+1. **Crossdiff** — item 3 under "Do these next". Needs the Windows archive carried here
+   (or this one carried there); `difftest/captures-osx-arm64.zip` is packed and waiting.
+2. **The `linux-arm64` row**: `python tools/ci_local.py --docker` builds the image and runs
+   the suite from a clean clone inside it, dumping `difftest/captures-linux-arm64`. The
+   image is built and the first run's result is recorded below when it lands. Note the
+   container has no Rust toolchain, so the hexdbg arm reports unavailable there and the
+   row covers the two oracles only — adding `cargo` to `tools/ci_local.Dockerfile` (and a
+   `cargo build --release` in the script) is the follow-up that makes it a three-arm row.
+3. The pre-push hook is installed here (`--install-hook`, 2026-09-02).
+4. Then "Do these next" item 0, as on Windows.
+
+Facts that cost time on this run, not to rediscover: `refs/` and `tools/netcoredbg/` are
+per machine, so a pin bump on one box leaves the other's oracle stale (sharpdbg here was
+still `c182eb2` and exited on every `setVariable` until `--update`); `timeout` is not on
+macOS; `sample PID 1 -file OUT` on both the debuggee and hexdbg is the fastest way to see
+who is waiting for whom when a stop never arrives.
 
 ## Resuming on Windows
 
@@ -497,8 +513,7 @@ steps above before the suite will run. The `net9.0` arm needs the .NET 9 **runti
 as the .NET 10 SDK; without it that arm reports unavailable rather than failing, which is a
 thinner run that still looks green.
 
-**Building the engine** (any of the four platforms; the Mac is the one to try next, it has
-never run `hexdbg/`):
+**Building the engine** (Windows and macOS/arm64 both verified; Linux not yet):
 
 ```
 python tools/fetch_idl.py                       # only to re-run tools/gen_cordebug.py

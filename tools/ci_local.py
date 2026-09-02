@@ -4,7 +4,7 @@
     python tools/ci_local.py --suite             # full suite, native, dumped for the axis
     python tools/ci_local.py --engine            # hexdbg + spike: build, test, clippy
     python tools/ci_local.py --all               # the three above, in that order
-    python tools/ci_local.py --docker            # linux-x64 from a clean clone, in a container
+    python tools/ci_local.py --docker            # linux-x64 (or -arm64 on the M4) from a clean clone, in a container
     python tools/ci_local.py --crossdiff A B     # the platform axis, offline
     python tools/ci_local.py --pack DIR          # zip a capture archive to carry to the other machine
     python tools/ci_local.py --install-hook      # pre-push runs --controls
@@ -54,9 +54,20 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 DIFFTEST = REPO / "difftest"
 
-# The container image for the linux-x64 row. Built once and reused; rebuilding it on every
+# The container image for the linux row. Built once and reused; rebuilding it on every
 # run would put an apt install and a sharpdbg source build in front of every suite.
-IMAGE = "hexdbg-ci:linux-x64"
+# The row it gives is the daemon's architecture: linux-x64 on the office box, linux-arm64
+# on the M4 (Docker Desktop runs arm64 containers natively there) -- `docker_rid()` names
+# the image and the capture directory after it, so the two archives cannot collide.
+IMAGE = "hexdbg-ci"
+
+
+def docker_rid() -> str:
+    """The ROADMAP §0 target the container is, from the daemon rather than the host."""
+    probe = subprocess.run(["docker", "info", "--format", "{{.Architecture}}"],
+                           capture_output=True, text=True)
+    machine = probe.stdout.strip().lower()
+    return "linux-arm64" if machine in ("aarch64", "arm64") else "linux-x64"
 DOCKERFILE = REPO / "tools" / "ci_local.Dockerfile"
 
 
@@ -143,7 +154,7 @@ def engine() -> int:
 
 
 def docker(build_only: bool = False) -> int:
-    """The linux-x64 row, from a checkout that has never been built in.
+    """The linux row (x64 or arm64, whichever the daemon is), from a checkout that has never been built in.
 
     This is the one thing a developer box cannot give you: the container clones the repo
     from a read-only mount, so `get_netcoredbg.py` and `get_sharpdbg.py` run against a bare
@@ -153,8 +164,10 @@ def docker(build_only: bool = False) -> int:
     if shutil.which("docker") is None:
         print("docker not found on PATH")
         return 1
-    code = run(["docker", "build", "-f", str(DOCKERFILE), "-t", IMAGE, str(REPO / "tools")],
-               REPO, f"build {IMAGE}")
+    rid = docker_rid()
+    image = f"{IMAGE}:{rid}"
+    code = run(["docker", "build", "-f", str(DOCKERFILE), "-t", image, str(REPO / "tools")],
+               REPO, f"build {image}")
     if code != 0 or build_only:
         return code
     script = (
@@ -166,9 +179,9 @@ def docker(build_only: bool = False) -> int:
         "cd difftest && "
         "python3 tests/test_diffing.py && "
         "python3 -m difftest.run scenarios/*.json scenarios/ported/*.json "
-        "--dump /out/captures-linux-x64"
+        f"--dump /out/captures-{rid}"
     )
-    out = DIFFTEST / "captures-linux-x64"
+    out = DIFFTEST / f"captures-{rid}"
     out.mkdir(parents=True, exist_ok=True)
     return run(
         ["docker", "run", "--rm",
@@ -176,9 +189,9 @@ def docker(build_only: bool = False) -> int:
          # as the number one support question, so the local runner had better model it.
          "--cap-add=SYS_PTRACE",
          "-v", f"{REPO}:/src:ro",
-         "-v", f"{out}:/out/captures-linux-x64",
-         IMAGE, "bash", "-lc", script],
-        REPO, "suite (linux-x64, clean clone in container)")
+         "-v", f"{out}:/out/captures-{rid}",
+         image, "bash", "-lc", script],
+        REPO, f"suite ({rid}, clean clone in container)")
 
 
 def crossdiff(left: str, right: str) -> int:
@@ -248,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dump", metavar="DIR", default=None,
                         help="capture directory (default captures-<host rid>)")
     parser.add_argument("--docker", action="store_true",
-                        help="linux-x64 suite from a clean clone inside a container")
+                        help="linux suite from a clean clone inside a container; the row is the daemon's arch")
     parser.add_argument("--docker-build", action="store_true",
                         help="build the container image and stop")
     parser.add_argument("--crossdiff", nargs=2, metavar=("A", "B"),

@@ -1083,6 +1083,80 @@ were pruned; nine scenarios needed new notes; every arm now reports `ok` on all 
   `expected` rules rather than normalised away, so the judgement is visible in a file
   instead of buried in `normalize.py`.
 
+### hexdbg on macOS/arm64: the first run
+
+`hexdbg/` had never been built or run on macOS until 2026-09-02 (M4 Pro, macOS 26.6.2,
+.NET 10.0.400 user-local). What that first run cost, in order, so the next platform is
+cheaper. **Everything below is re-run green: all 32 scenarios with the hexdbg arm on
+`osx-arm64`, `cargo test` 18, dumped to `captures-osx-arm64` and packed.**
+
+**The build failed once, on a name.** The Unix half of `icordebug::proc` declared the
+libc `pipe` in an `extern "C"` block and defined its own `pub fn pipe` wrapper in the same
+module; Windows never compiles that module, so nobody had seen the collision. The import is
+`libc_pipe` now (`#[link_name = "pipe"]`). Nothing else in the Darwin-specific code — the
+`dup2` stdio swap, the pipe reader threads, dbgshim's startup callback — needed touching:
+`cargo test`'s live launch of `corpus/Basics` passed first time.
+
+**Every stop after an `await` hung, and the cause was a callback with a null app domain.**
+`asynciter`, `stepping`, `nc-asynclambdaevaluate` and `nc-asyncstepping` all timed out at
+the first stop that a continuation reaches on a pool thread: two `thread started` events,
+then silence, no output from the line after the await, no exit. The evidence that settled
+it was `sample` on both processes while hung: the debuggee's pool thread was parked inside
+`Debugger::NameChangeEvent → WaitSuspendEventsHelper` (the runtime had sent the event and
+was waiting to be continued), its main thread was suspended with it, and every hexdbg
+thread was idle in a `recv`. A trace added to the session loop (`HEXDBG_TRACE` now logs
+every event and every `Continue`) showed the last callback arriving as
+`Other, controller=false`: the runtime's `NameChange` for a pool thread's `.NET TP Worker`
+name came with a **null `pAppDomain`** on macOS/arm64, where on Windows the same callback
+carries the app domain. The callback thunk's `take!` bailed on the null pointer, emitted
+`Other` with no controller, and the controller thread had nothing to call `Continue` on.
+The fix is a contract rather than a special case: **every managed callback synchronises
+the runtime and gets exactly one `Continue`**, so the session now falls back to the process
+itself (`ICorDebugProcess` is an `ICorDebugController`) whenever a callback's own controller
+pointer is null. Three null-app-domain `NameChange`s per `asynciter` run, one per pool
+thread. Why the pointer is null there is not known; the fix does not depend on the answer.
+
+**An unloaded type's static reads as `E_FAIL` here, not `CORDBG_E_CLASS_NOT_LOADED`.**
+`nc-evaluate` stop 4 asks for `test_nested_3.nested_static_i`, a static of the one type
+the program never touches. On Windows `GetStaticFieldValue` answers
+`CORDBG_E_CLASS_NOT_LOADED` and hexdbg turns that into its "no storage yet, Phase 3"
+refusal (recorded as `gap`); on macOS the same call answers a bare `E_FAIL` and the
+refusal named the HRESULT instead, re-opening the two entries. Every loaded-but-
+uninitialised static there reads as 0 on both platforms, so the `E_FAIL` is specific to
+the unloaded case; `static_read_error` maps it to the same refusal, for that one call only.
+
+**sharpdbg's line numbers for runtime frames are per platform, because it decompiles.**
+`nc-nojmcasyncstepping`'s sharpdbg arm, with just-my-code off, lands in
+`System.Private.CoreLib` (the recorded gap) and attributes a source line, column and file
+to every runtime frame — it generates a PDB by decompiling the assembly into
+`SharpIdeSymbolCache`. CoreLib's IL is platform-specific, so the decompiled lines are too:
+`ExecutionContext.RunInternal` is line 168 on win-x64 and 174 on osx-arm64, and the 39
+value-keyed entries recorded on Windows all re-opened here. They are recorded again with
+this platform's values under the same note and verdict. **This is the one kind of
+judgement that cannot be portable** — the value itself is not — and it is still recorded
+as entries rather than a rule over runtime frames, because such a rule would also hide a
+real landing change. The cost is one set of entries per platform; the harness says which
+set matched.
+
+**netcoredbg lists one frame fewer in a pool thread's stack on macOS.** At steps 34 and
+35 of `nc-asyncstepping` netcoredbg reports 10 frames on osx-arm64 against the 11 it
+reported on win-x64: it omits `Task.ExecuteWithThreadLocal()` here. hexdbg (12) and
+sharpdbg (13) list the same counts on both machines, and both list that frame. Two arms
+against one, and a debugger answering differently per platform — exactly the shape the
+platform axis exists to catch, found here because the count entries are value-keyed and
+re-opened. Recorded per platform under the existing pool-thread-bottom-frames notes.
+
+**The stepping race is here too, and is still a race.** `stepping`'s runtime pairing hit
+the async-continuation flake (12 frames against 5, six untriaged counts) on one run of
+three, while a Docker image pull was loading the machine, and was green on the other two.
+That is the rule's own description — load-sensitive, the count deliberately visible once
+per affected stop — so nothing was added; the dumped run is a clean one.
+
+Two resume facts, both in `NEXT.md`: `refs/` is per machine, so the Mac's sharpdbg was
+still the `c182eb2` build with the `setVariable` exit (sharpdbg#48) until
+`get_sharpdbg.py --update` was run; and `tools/ci_local.py --docker` names its row after
+the daemon's architecture now, so this machine dumps `captures-linux-arm64`.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
@@ -1142,5 +1216,8 @@ were pruned; nine scenarios needed new notes; every arm now reports `ok` on all 
 - **The platform axis is exercised but not yet *diffed*.** Running the suite on macOS
   proves the arms behave the same there and that a judgement travels; it does not compare
   a macOS capture against a Windows one. Two debuggers that both change behaviour on a
-  platform would still agree, and this would not notice. Capture archival plus a
-  cross-platform pairing is the missing piece.
+  platform would still agree, and this would not notice. `crossdiff` and the archives
+  exist now (`captures-win` on the office box, `captures-osx-arm64.zip` on the Mac); the
+  pairing has still not been run on real captures from two machines, and one archive has
+  to be carried to the other. One such difference was caught without it, by a re-opened
+  count entry: netcoredbg lists one frame fewer in a pool thread's stack on macOS.

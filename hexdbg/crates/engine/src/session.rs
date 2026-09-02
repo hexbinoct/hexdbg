@@ -469,7 +469,9 @@ impl Controller {
     /// failure mode of `NEXT.md` hard-won fact 1.
     fn continue_on(&self, controller: &ComPtr<ICorDebugController>) -> Result<()> {
         guard_not_in_callback()?;
-        com_call!(controller, Continue, 0)?;
+        let r = com_call!(controller, Continue, 0);
+        trace(|| format!("Continue -> {:?}", r.as_ref().err()));
+        r?;
         Ok(())
     }
 
@@ -485,6 +487,11 @@ impl Controller {
 
     fn handle_event(&mut self, ev: Event) {
         let Event { controller, kind } = ev;
+        trace(|| {
+            let name = format!("{kind:?}");
+            let name = name.split(|c: char| !c.is_alphanumeric()).next().unwrap_or("").to_string();
+            format!("Event {name} controller={} state={}", controller.is_some(), match &self.state { State::Running(_) => "running", State::Stopped(_) => "stopped", _ => "other" })
+        });
         if let EventKind::ExitProcess { process } = &kind {
             self.on_exit(process);
             return;
@@ -501,6 +508,15 @@ impl Controller {
             }
         };
 
+        // A callback whose `[in]` controller pointer was null still synchronised the
+        // runtime and still needs a Continue, or the debuggee stays suspended forever: on
+        // macOS/arm64 a pool thread's `NameChange` arrives with a null app domain (its
+        // first run there hung every scenario with a continuation on a pool thread). The
+        // process is a controller too, and the session always knows it.
+        let controller = controller.or_else(|| {
+            trace(|| format!("Event with no controller ({kind:?}); continuing on the process"));
+            process.attached.process.cast::<ICorDebugController>().ok()
+        });
         let mut stop = self.bookkeeping(&mut process, &kind);
         // One synchronisation point can arrive as several callbacks, each needing its own
         // Continue: a step that completes on a line with a breakpoint is a Breakpoint

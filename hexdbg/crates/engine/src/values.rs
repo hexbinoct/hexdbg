@@ -332,9 +332,15 @@ fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Option<&ComPtr
 /// func-eval with side effects: the initializer runs, an object is allocated); hexdbg
 /// says what it will not do until Phase 3. A type that *is* loaded but whose initializer
 /// has not run yet reads as zeroes, and nothing in ICorDebug says which case that is.
+///
+/// Which HRESULT says "not loaded" is per platform: Windows answers
+/// `CORDBG_E_CLASS_NOT_LOADED`, macOS/arm64 a bare `E_FAIL` for the same type at the same
+/// stop (`nc-evaluate`'s `test_nested_3`, the one type the program never touches; every
+/// loaded-but-uninitialised static there reads as 0 on both). `GetStaticFieldValue` is the
+/// only call this maps, so a generic failure elsewhere still names itself.
 fn static_read_error(e: icordebug::ComError) -> crate::Error {
     match e.hr {
-        icordebug::com::CORDBG_E_CLASS_NOT_LOADED | icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE => crate::Error::Unsupported(
+        icordebug::com::CORDBG_E_CLASS_NOT_LOADED | icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE | icordebug::com::E_FAIL => crate::Error::Unsupported(
             "the type has not been loaded by the runtime, so its static fields have no storage yet; \
              reading them means running its type initializer, a func-eval, which is Phase 3"
                 .into(),

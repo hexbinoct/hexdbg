@@ -207,7 +207,8 @@ mod imp {
     use std::os::unix::io::{AsRawFd, FromRawFd};
 
     extern "C" {
-        fn pipe(fds: *mut i32) -> i32;
+        #[link_name = "pipe"]
+        fn libc_pipe(fds: *mut i32) -> i32;
         fn fcntl(fd: i32, cmd: i32, ...) -> i32;
         fn dup(fd: i32) -> i32;
         fn dup2(oldfd: i32, newfd: i32) -> i32;
@@ -232,7 +233,7 @@ mod imp {
     pub fn pipe(child_gets_write_end: bool) -> std::io::Result<super::Pipe> {
         unsafe {
             let mut fds = [0i32; 2];
-            if pipe(fds.as_mut_ptr()) != 0 {
+            if libc_pipe(fds.as_mut_ptr()) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
             let ours = if child_gets_write_end { fds[0] } else { fds[1] };
