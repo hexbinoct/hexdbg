@@ -86,10 +86,8 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                 // one enclosing it, or fully qualified) and the segment after it a static.
                 let mut chain = vec![name.clone()];
                 let mut ahead = it.clone();
-                let mut consumed = 0usize;
                 while let (Some(Tok::Dot), Some(Tok::Ident(next))) = (ahead.next(), ahead.next()) {
                     chain.push(next);
-                    consumed += 2;
                 }
                 if chain.len() < 2 {
                     return Err(not_found);
@@ -101,7 +99,6 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                         for _ in 0..(used - 1) * 2 {
                             it.next();
                         }
-                        let _ = consumed;
                         v
                     }
                     None => return Err(not_found),
@@ -133,9 +130,9 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                     }
                 }
                 current = if indices.len() == 1 {
-                    values::array_element(&current, indices[0])?
+                    values::array_element(&current, indices[0], modules)?
                 } else {
-                    values::array_element_at(&current, &indices)?
+                    values::array_element_at(&current, &indices, modules)?
                 };
             }
             _ => return Err(unsupported(expr)),

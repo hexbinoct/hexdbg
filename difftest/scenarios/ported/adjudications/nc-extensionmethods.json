@@ -8,12 +8,60 @@
       "right": "True",
       "verdict": "gap"
     },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "0b34915b595f061c": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.lists.ElementAt(\"first\").message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1006a8baaa2ae882": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(1,2).message",
+      "right": "\"'lists.ElementAt(1,2)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "10e3447c565b9884": {
+      "left": "'11'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1434cdb3ad520dc8": {
+      "left": "'string'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(1).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "160c33913d0a31ca": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(0).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "1b921affeb3e2d1e": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).success",
+      "right": "False",
       "verdict": "gap"
     },
     "1ca416a332325f88": {
@@ -24,11 +72,123 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
+    "221384999c8bd790": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).message",
+      "right": "\"'s.WordCount(1,1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "22c2776250e9bc65": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1,1).message",
+      "right": "\"'s.WordCount(1,1,1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "31872bc9d09d5c97": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "319dcc42325ab970": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "32c509131e0bf721": {
+      "left": "'\"third\"'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(3).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "36e8b04e99bf5bf8": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3937f30eddcc0bfe": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "3b5634e839e96295": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1, \"first\").message",
+      "right": "'\\'s.WordCount(1, \"first\")\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "3ceea6b0ee370002": {
+      "left": "'string'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(0).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4160f97ab0a8470e": {
+      "left": "'string'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(2).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "42812ff8eb7f79bb": {
+      "left": "'11'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4a215b07d2c720ae": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).message",
+      "right": "\"'s.WordCount( 1+1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "4b387b47747c8fc5": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(\"first\", 1).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4c49742af858420c": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).message",
+      "right": "\"'s.WordCount( 1 + 1 )' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "4fb38d1bea4aef66": {
+      "left": "'11'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).result",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -48,12 +208,60 @@
       "right": "True",
       "verdict": "gap"
     },
+    "5df1dac0adde7456": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(\"first\").message",
+      "right": "'\\'lists.ElementAt(\"first\")\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "60c5083f7f051495": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).message",
+      "right": "\"'s.WordCount( 1+1 )' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "616d679256682150": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).message",
+      "right": "\"'s.WordCount(1+1 )' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "61e47a9fd826da1e": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(3).message",
+      "right": "\"'lists.ElementAt(3)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "64bc4037c72cbc06": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(\"first\").result",
       "right": "\"error: Argument 2: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "66a44db4d18bff93": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(3).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "68ea7c6bcf1a90a1": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).success",
+      "right": "False",
       "verdict": "gap"
     },
     "6cfb591b26245c08": {
@@ -72,11 +280,35 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "721ff606bf97ef02": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(\"first\").message",
+      "right": "'\\'s.WordCount(\"first\")\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
     "73a1a2e1d217fc88": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1, \"first\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7435fc21f71f74ee": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(1).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "7668962500adff35": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -88,6 +320,22 @@
       "right": "\"error: No overload for method 'ElementAt' takes 2 arguments\"",
       "verdict": "gap"
     },
+    "79675ad21198f657": {
+      "left": "'10'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7b87b18a90b3c60d": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(1).message",
+      "right": "\"'lists.ElementAt(1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "7d960374342f97c3": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -96,12 +344,132 @@
       "right": "True",
       "verdict": "gap"
     },
+    "83fa6c1f06b36a9d": {
+      "left": "13",
+      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:lists].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "8637cef0519ffb0a": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElemetAt().message",
+      "right": "\"'lists.ElemetAt()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "8cfe6d3fc3e57d08": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(\"first\", 1).message",
+      "right": "'\\'s.WordCount(\"first\", 1)\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "8e2cde1147210fd6": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(2).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "8eea6a8842c93513": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(0).message",
+      "right": "\"'lists.ElementAt(0)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "8f3b1fded5d6fc2a": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "919552be695799a6": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1,1).result",
       "right": "\"error: No overload for method 'WordCount' takes 3 arguments\"",
+      "verdict": "gap"
+    },
+    "934261d40d374a52": {
+      "left": "'\"second\"'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(2).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "94f415786314c352": {
+      "left": "'\"first\"'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(1).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "96e7329d9379ebf7": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).message",
+      "right": "\"'s.WordCount(1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "a000fca5a8865a30": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a1757aa38cf4cede": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a9577e7a8ce78489": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "aa124e8953f8275d": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(2).message",
+      "right": "\"'lists.ElementAt(2)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "aa483913e320f381": {
+      "left": "'11'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "ad55bc0b9da7f042": {
@@ -120,12 +488,60 @@
       "right": "\"error: Argument 2: cannot convert from 'string' to 'int'\"",
       "verdict": "gap"
     },
+    "b3a7c9f97ed73259": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b448b41d0ee23ec9": {
+      "left": "8",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:lists].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b64e19e02ec9ddf2": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().message",
+      "right": "\"'s.WordCount()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "bf4738a4dca58ff9": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(4).message",
+      "right": "\"'lists.ElementAt(4)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "c20b411ee22c93a5": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "c8305db854cf58a9": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.lists.ElemetAt().result",
       "right": "\"error: 'List<string>' does not contain a definition for 'ElemetAt' and no accessible extension method 'ElemetAt' accepting a first argument of type 'List<string>' could be found (are you missing a using directive or an assembly reference?)\"",
+      "verdict": "gap"
+    },
+    "c96633fb22562dc3": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).success",
+      "right": "False",
       "verdict": "gap"
     },
     "cd48620c9cd9d889": {
@@ -144,11 +560,67 @@
       "right": "True",
       "verdict": "gap"
     },
+    "d13273f153f62cc5": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "d930e7036eee6175": {
+      "left": "'11'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d9d819eb971684a9": {
+      "left": "'11'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "da8fbf80ac3d0dc2": {
+      "left": "'string'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(4).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "db0cff63335611ec": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.lists.ElementAt(1,2).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "db5b60c26b8e3cf1": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "db5d68e3d58eb2db": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:lists].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "dc6a6a69c38a1e47": {
+      "left": "'string'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(3).type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -160,12 +632,60 @@
       "right": "\"error: Argument 3: cannot convert from 'string' to 'int'\"",
       "verdict": "gap"
     },
+    "e27e5b74fb41187b": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(4).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "e3ae1a0f69e912ae": {
+      "left": "'\"fourth\"'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(4).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e597061e8c8323fd": {
+      "left": "'\"null\"'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(0).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e636a311e40cd952": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).message",
+      "right": "\"'s.WordCount(1+1,1+1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "e89f2975346e2895": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(\"first\").success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "e9db6dde7400e273": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).message",
+      "right": "\"'s.WordCount(1+1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "ea35f322f270a9b2": {
+      "left": "'13'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "eea630fb8dda68a4": {
@@ -182,6 +702,30 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.lists.ElementAt(\"first\").result",
       "right": "\"error: Argument 2: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "eef9ad2622dfcc35": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "eff09b75ccada17e": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "f585c93be01c4087": {
+      "left": "'9'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "fa9b2f9a136e350c": {
@@ -210,6 +754,18 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "hexdbg reports an array's element count as indexedVariables, DAP's paging hint for indexed children; netcoredbg never sets indexedVariables and puts the count in namedVariables instead. Same count, different field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.indexedVariables",
       "verdict": "expected"
     }
   ]

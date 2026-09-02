@@ -218,18 +218,36 @@ pub fn locals(frame: &FrameInfo, modules: &Modules) -> Result<Vec<(String, ComPt
 /// singleton (a lambda that captured nothing) is hidden outright.
 fn lift_closures(locals: Vec<(String, ComPtr<ICorDebugValue>)>, modules: &Modules) -> Vec<(String, ComPtr<ICorDebugValue>)> {
     use crate::values::Closure;
+    // A captured parameter keeps its own slot *and* gets a copy in the environment, and
+    // the copy is the one the code reads and writes from the capture point on, so a lifted
+    // field replaces a same-named entry in place. An environment reached twice (an inner
+    // scope's environment links to the outer one, which is also `this` or its own local)
+    // lifts each name once.
+    fn place(out: &mut Vec<(String, ComPtr<ICorDebugValue>)>, name: String, value: ComPtr<ICorDebugValue>, lifted: bool) {
+        match out.iter().position(|(n, _)| *n == name) {
+            Some(pos) if lifted => out[pos].1 = value,
+            Some(_) => {}
+            None => out.push((name, value)),
+        }
+    }
     let mut out = Vec::new();
     let mut captured = Vec::new();
     for (name, value) in locals {
         let kind = crate::values::closure_kind(&value, modules);
         match kind {
             Some(Closure::DisplayClass) if name == "this" => captured.extend(environment_fields(&value, modules)),
-            Some(Closure::DisplayClass) if name.starts_with("CS$<>8__locals") => out.extend(environment_fields(&value, modules)),
+            Some(Closure::DisplayClass) if name.starts_with("CS$<>8__locals") => {
+                for (n, v) in environment_fields(&value, modules) {
+                    place(&mut out, n, v, true);
+                }
+            }
             Some(Closure::LambdaCache) if name == "this" => {}
-            _ => out.push((name, value)),
+            _ => place(&mut out, name, value, false),
         }
     }
-    out.extend(captured);
+    for (n, v) in captured {
+        place(&mut out, n, v, true);
+    }
     // A captured `this` is the user's `this`, and belongs first.
     if let Some(pos) = out.iter().position(|(n, _)| n == "this") {
         if pos > 0 {

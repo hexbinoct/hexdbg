@@ -23,6 +23,19 @@ is how fifteen classes were recorded in a minute. All nine earlier hexdbg scenar
 re-run green; three `nc-variables` entries re-opened on the new property wording and were
 re-recorded under their note, the stale three pruned by hand.
 
+**Same day, later: `nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof` and
+`nc-extensionmethods` are green with hexdbg too** (978 + 107 + 105 + 70, all adjudicated;
+thirteen scenarios carry the arm, 4,023 divergences judged against it). Two more engine
+fixes: indexing a type with an indexer, or a string, is refused as "indexer, a property,
+Phase 3" rather than "not an array"; and a captured *parameter* was listed twice by the
+morning's closure lifting (Roslyn keeps the slot and copies it into the environment), so a
+lifted field now replaces a same-named entry in place. Findings, in `difftest/README.md`
+under the same heading: netcoredbg calls `Item` (an indexer) as a property when expanding
+and shows the `TargetParameterCountException` it gets; exceptions-as-success measured
+against the engine (24); the pool thread's bottom frames are two arms against one now.
+All thirteen re-run green at the end; two `collections` entries re-opened on the new
+indexer wording and were re-recorded, the stale two pruned.
+
 ## The answer to "what's next"
 
 **Spike S0 is finished and the language decision is recorded: Rust** (`WHY-RUST.md`).
@@ -230,9 +243,10 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      with the `NewString` reason; those entries re-open with func-eval.
    * **The rest of the ported suite as arms**, one scenario at a time: ~~`nc-evaluate`~~
      **done 2026-09-02** (the Phase 3 and `0xADDR` notes from `nc-generic` reused
-     verbatim; the type-initializer finding is new, see the top of this file), next
-     `nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`,
-     `nc-extensionmethods` (dump once, triage with `--from-dump`, confirm live), then the four stepping tests (`entry_steps`, 342 steps — the
+     verbatim; the type-initializer finding is new, see the top of this file),
+     ~~`nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`,
+     `nc-extensionmethods`~~ **done 2026-09-02** (dump once, triage with `--from-dump`,
+     confirm live), next the four stepping tests (`entry_steps`, 342 steps — the
      first real test of the stepper beyond `stepping.json`), then the fourteen `--all`
      ports (exception stops: `Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops;
      first-chance filters do not exist yet; `nc-threads`, `nc-funcbreak`).
@@ -476,7 +490,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus `nc-generic`, `nc-variables` and (2026-09-02) `nc-evaluate` green with it, 2,763 divergences adjudicated. Design in `hexdbg/DESIGN.md`. Next: `nc-evalarraysindexers` and the rest of the ported suite as arms, attach — "Do these next" item 0. |
+| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus six ported evaluation tests (`nc-generic`, `nc-variables`, `nc-evaluate`, `nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`, `nc-extensionmethods`) green with it, 4,023 divergences adjudicated. Design in `hexdbg/DESIGN.md`. Next: the four ported stepping tests as arms, then the fourteen `--all` ports, attach — "Do these next" item 0. |
 | Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured

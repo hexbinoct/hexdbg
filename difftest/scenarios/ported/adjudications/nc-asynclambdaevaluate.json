@@ -8,6 +8,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "05f1164894a08120": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -21,6 +29,22 @@
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.scope_i.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "08b5161ebb307c89": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct1().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "0af669182b67453e": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct2().type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -48,6 +72,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "0f6f057d361ae5e9": {
+      "left": "\"error: The name 'lambda1' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.lambda1.message",
+      "right": "\"The name 'lambda1' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "10da121376509047": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -62,6 +94,30 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[4].frames",
       "right": "11 items",
+      "verdict": "expected"
+    },
+    "13156450e658af21": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct1().message",
+      "right": "\"'test_funct1()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "13f6e77f2d762e80": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct2().message",
+      "right": "\"'test_funct2()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "14b911d099979b97": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.scope_i.message",
+      "right": "\"The name 'scope_i' does not exist in the current context\"",
       "verdict": "expected"
     },
     "150a8259e5c443df": {
@@ -80,6 +136,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "18146eb146c19d3b": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -94,6 +158,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].scopes[0:Locals].variables",
       "right": "3 members; only here: scope_i",
+      "verdict": "gap"
+    },
+    "1a35146e7b912fb6": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct1().message",
+      "right": "\"'test_funct1()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "1a9583a8a0ec352a": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct1().type",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "1d485fb3848bb02d": {
@@ -112,6 +192,22 @@
       "right": "\"error: The name 'localVar' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "217f2aca06b5cc30": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct1().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "223dc241e893c63b": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct2().message",
+      "right": "\"'test_funct2()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "2458313eeb0089a1": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -120,6 +216,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "2658a9894375a00b": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "29e19ba27fa4b4b3": {
       "left": "\"error: The name 'local_i' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -127,6 +231,30 @@
       "path": ".stops[2].evaluate.local_i.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "29f7f0669a72b2b9": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct1().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2e54c7bb1fff903a": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.scope_i.message",
+      "right": "\"The name 'scope_i' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "2ed4901b2fd00f74": {
+      "left": "\"error: The name 'argVar' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.argVar.message",
+      "right": "\"The name 'argVar' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "2edaa70844826fe6": {
       "left": "False",
@@ -144,6 +272,14 @@
       "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
+    "341a5804615bc8bf": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct1().message",
+      "right": "\"'test_funct1()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "34effbde72e79be2": {
       "left": "\"error: The name 'scope_i' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -152,6 +288,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "356d4c883262c667": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct2().message",
+      "right": "\"'test_funct2()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "379b03ab9e84bd0b": {
+      "left": "\"error: The name 'argVar' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.argVar.message",
+      "right": "\"The name 'argVar' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "37bea455abc2a66b": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -159,6 +311,46 @@
       "path": ".stops[3].evaluate.scope_i.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "38314fd1d3e970a8": {
+      "left": "'2'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct2().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3a75e2136db0d967": {
+      "left": "9 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the nine frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "3d3279cb292a50e7": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.scope_i.message",
+      "right": "\"The name 'scope_i' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "3e04e56151b87a36": {
+      "left": "\"error: The name 'this' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.this.message",
+      "right": "\"The name 'this' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "4062c14634cffea3": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.scope_i.message",
+      "right": "\"The name 'scope_i' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "462630ce59193ec7": {
       "left": "False",
@@ -192,12 +384,44 @@
       "right": "True",
       "verdict": "gap"
     },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "4d9a9345e82739a7": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct1().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "4e81dfaa9a971c0c": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].evaluate.scope_i.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "51895854eb197512": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct1().message",
+      "right": "\"'test_funct1()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "54da74e162a39fab": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct2().type",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "562ebb2760944ec5": {
@@ -216,6 +440,22 @@
       "right": "5 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
+    "5884d28accf8e3c6": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct2().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5b428aac55d81beb": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct2().message",
+      "right": "\"'test_funct2()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "5b8acb1d07cfb5cd": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -232,12 +472,28 @@
       "right": "11 items",
       "verdict": "expected"
     },
+    "5d0a6c87d7426173": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "5d4a3f39db3c28e3": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].evaluate.local_i.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "5d715ecae91673d6": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct1().result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "5e45730b82eaf725": {
@@ -256,6 +512,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5ede7f883027c6b8": {
+      "left": "\"error: The name 'lambda1' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.lambda1.message",
+      "right": "\"The name 'lambda1' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "5f09f34fdf6bf654": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -272,6 +536,14 @@
       "right": "\"error: The name 'scope_i' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "63c04b46868bd4e6": {
+      "left": "'2'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct2().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "65dcc7ba68cfff85": {
       "left": "'VSCodeTestAsyncLambdaEvaluate.Program.<FuncAsync>d__6.MoveNext()'",
       "note": "The top frame of a stopped async method, recorded as an ENTRY so that the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that. netcoredbg names the top frame after the compiler-generated state machine, 'Program.<FuncAsync>d__6.MoveNext()'; sharpdbg names it after the method the user wrote, 'Program.FuncAsync(int arg_i)'. A user who set a breakpoint in FuncAsync should be told they are in FuncAsync, so sharpdbg is right here, and letting the naming rule cover it would have buried a substantive difference under a cosmetic one.",
@@ -280,12 +552,44 @@
       "right": "'VSCodeTestAsyncLambdaEvaluate.dll!VSCodeTestAsyncLambdaEvaluate.Program.FuncAsync(int arg_i)'",
       "verdict": "gap"
     },
+    "6656d09bf67e948f": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "68b1d88ed79a17e8": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.i.message",
+      "right": "\"The name 'i' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "6a51e5ccb784f73b": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct1().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "6a627b80ee757b37": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.this.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "6ac9b3dcdbdad9ec": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct1().type",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "6c03e212ddd00cea": {
@@ -304,12 +608,28 @@
       "right": "'VSCodeTestAsyncLambdaEvaluate.dll!VSCodeTestAsyncLambdaEvaluate.TestWithThis.FuncAsync(int arg_i)'",
       "verdict": "gap"
     },
+    "70ea1d11fe1d2178": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.scope_i.message",
+      "right": "\"The name 'scope_i' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "717e5ab2d97b35cf": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.test_funct2().success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "722e2c24dbadce10": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct1().success",
+      "right": "False",
       "verdict": "gap"
     },
     "72ef9104e9ed90aa": {
@@ -319,6 +639,14 @@
       "path": ".stops[0].evaluate.test_funct2().result",
       "right": "\"error: An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\"",
       "verdict": "gap"
+    },
+    "7365a82506c1cd65": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.i.message",
+      "right": "\"The name 'i' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "744367b4116968dd": {
       "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
@@ -336,6 +664,14 @@
       "right": "\"error: The name 'local_i' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "7b1f502a749202f9": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct2().success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "7c1c236daabcb1bf": {
       "left": "\"error: The name 'localVar' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -344,6 +680,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7de36aff6be9e4f9": {
+      "left": "\"error: The name 'localVar' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.localVar.message",
+      "right": "\"The name 'localVar' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "7f6f06bc574f02bb": {
+      "left": "\"error: The name 'localVar2' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.localVar2.message",
+      "right": "\"The name 'localVar2' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "8028d4f372e2f03b": {
       "left": "\"error: The name 'lambda1' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -351,6 +703,14 @@
       "path": ".stops[2].evaluate.lambda1.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "82053ea596c5cf57": {
+      "left": "\"error: The name 'i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.i.message",
+      "right": "\"The name 'i' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "84032a11f1c30b88": {
       "left": "\"error: The name 'argVar' does not exist in the current context\"",
@@ -416,6 +776,22 @@
       "right": "12 items",
       "verdict": "gap"
     },
+    "8c239d409407372d": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct1().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "928162a741b935d5": {
       "left": "\"error: The name 'this' does not exist in the current context\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -440,6 +816,30 @@
       "right": "\"error: An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\"",
       "verdict": "gap"
     },
+    "98820ed69bce3091": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9a4fbcfcd6ec1554": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9a9f4e3a70f470c8": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct1().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "9c21ca6f96484eab": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -454,6 +854,38 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].evaluate.scope_i.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9fa242407194512c": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct1().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a07777affd346386": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct1().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a20728b861a0094c": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct1().type",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "a4c99b40c69c08f8": {
@@ -488,12 +920,36 @@
       "right": "\"error: The name 'localVar2' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "aa94b5253a7699a9": {
+      "left": "\"error: The name 'local_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.local_i.message",
+      "right": "\"The name 'local_i' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "ab0773468aa69509": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct1().message",
+      "right": "\"'test_funct1()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "ace9bfdbadc3ca62": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.this.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "aead724e76bd8be0": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_funct2().message",
+      "right": "\"'test_funct2()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "af0d79b3f52e8bc2": {
@@ -504,12 +960,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "af686512c744fb34": {
+      "left": "\"error: The name 'this' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.this.message",
+      "right": "\"The name 'this' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "b0a60d96f30d6d8f": {
       "left": "10 items",
       "note": "Runtime-version axis, correctly reported by both arms. On .NET 9 the thread-pool stack under an async continuation carries System.Threading.TimerQueue.FireNextTimers and System.Threading.ThreadPoolWorkQueue.Dispatch, which .NET 10 does not, so the same stop yields 11 frames instead of 9. This is a real difference between the two runtimes, not between two debuggers: the same netcoredbg build produces both.",
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[5].frames",
       "right": "12 items",
+      "verdict": "expected"
+    },
+    "b173cf1f6f1155f0": {
+      "left": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.scope_i.message",
+      "right": "\"The name 'scope_i' does not exist in the current context\"",
       "verdict": "expected"
     },
     "b1e8829697a1edc3": {
@@ -519,6 +991,14 @@
       "path": ".stops[5].evaluate.i.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "b4e34064e498083d": {
+      "left": "\"error: The name 'this' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.this.message",
+      "right": "\"The name 'this' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "b4ee646dad1698e4": {
       "left": "\"error: The name 'scope_i' does not exist in the current context\"",
@@ -542,6 +1022,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[3].evaluate.localVar.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "b9304a25db1f68f1": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct2().message",
+      "right": "\"'test_funct2()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "ba08833830b34012": {
@@ -568,6 +1056,14 @@
       "right": "\"error: The name 'localVar' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "bf68ca8327daf192": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct1().success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "c0afdea1eaacb486": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -582,6 +1078,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.test_funct2().message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c49bc68e5cec75f7": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct2().success",
+      "right": "False",
       "verdict": "gap"
     },
     "c5634203d4730fc8": {
@@ -608,6 +1112,14 @@
       "right": "\"error: The name 'lambda1' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "caa2085a62a22aa8": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "cca3766798be0123": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -631,6 +1143,22 @@
       "path": ".stops[2].frames",
       "right": "13 items",
       "verdict": "gap"
+    },
+    "d6b59602b7d3ff0d": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct1().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "d8ad81bf1842911a": {
+      "left": "\"error: The name 'localVar2' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.localVar2.message",
+      "right": "\"The name 'localVar2' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "d900ea613127dcbc": {
       "left": "<absent>",
@@ -656,6 +1184,30 @@
       "right": "12 items",
       "verdict": "expected"
     },
+    "db1cfc4da7dd6a7b": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_funct1().message",
+      "right": "\"'test_funct1()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "db6c91c1c5e6884c": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the nine frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
+    "dc68f582b76296d4": {
+      "left": "'int'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct1().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "e3262bf089e584f6": {
       "left": "\"error: The name 'lambda1' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -672,6 +1224,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "e35cffd272cc713e": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the nine frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "12 items",
+      "verdict": "expected"
+    },
     "e3cbadb79b029d8e": {
       "left": "\"error: The name 'localVar' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -680,12 +1240,36 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "e3fd75d44da6566c": {
+      "left": "9 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the nine frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "e5588919db2737a8": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.i.result",
       "right": "\"error: The name 'i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "e7a335ba5c359cbb": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct2().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "e88f9e3509422087": {
+      "left": "'2'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.test_funct2().result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "e8b5cbee6cb52cc6": {
@@ -704,12 +1288,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "eec4bfd8352bab2f": {
       "left": "\"error: The name 'i' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[3].evaluate.i.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "eee29ea7a487b5e1": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct1().success",
+      "right": "False",
       "verdict": "gap"
     },
     "f49e997b5924a8ba": {
@@ -719,6 +1319,14 @@
       "path": ".stops[1].frames",
       "right": "12 items",
       "verdict": "gap"
+    },
+    "f5639ceb2d03aec9": {
+      "left": "\"error: The name 'local_i' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.local_i.message",
+      "right": "\"The name 'local_i' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "f69e3562e3d0267a": {
       "left": "\"error: The name 'scope_i' does not exist in the current context\"",
@@ -752,6 +1360,14 @@
       "right": "\"error: The name 'scope_i' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "fd97efe2babd6236": {
+      "left": "\"error: The name 'localVar' does not exist in the current context\"",
+      "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.localVar.message",
+      "right": "\"The name 'localVar' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "fee796c925ef4d83": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -778,6 +1394,12 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
       "verdict": "expected"
     }
   ]

@@ -653,13 +653,32 @@ pub fn array_length(v: &ComPtr<ICorDebugValue>) -> Result<Option<u32>> {
     Ok(Some(n))
 }
 
+/// Why `[]` cannot be applied to a value that is not an array: a string or a type with
+/// an indexer (`get_Item`, a property) is Phase 3 and says so; anything else is C#'s
+/// CS0021.
+fn not_indexable(peeled: &Peeled, modules: &Modules) -> crate::Error {
+    let tname = type_name(&peeled.ty, modules).unwrap_or_default();
+    let mut et = 0u32;
+    let _ = com_call!(peeled.ty, GetType, &mut et);
+    let has_indexer = et == ELEMENT_TYPE_STRING
+        || ((et == ELEMENT_TYPE_CLASS || et == ELEMENT_TYPE_VALUETYPE)
+            && com_get!(peeled.ty, GetClass => ICorDebugClass).map(|c| class_has_accessor(&c, "Item", modules)).unwrap_or(false));
+    if has_indexer {
+        crate::Error::Unsupported(format!(
+            "indexing a '{tname}' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3"
+        ))
+    } else {
+        crate::Error::Message(format!("Cannot apply indexing with [] to an expression of type '{tname}'"))
+    }
+}
+
 /// An element of an array value by flat position.
-pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32) -> Result<ComPtr<ICorDebugValue>> {
+pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;
     if peeled.is_null {
         return msg("Object reference not set to an instance of an object.");
     }
-    let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| crate::Error::Message("Cannot apply indexing with [] to a value that is not an array".into()))?;
+    let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
     let mut n = 0u32;
     com_call!(a, GetCount, &mut n)?;
     if index >= n {
@@ -831,12 +850,12 @@ pub fn display_field_name(name: &str) -> String {
 }
 
 /// An element of an array by per-dimension indices (`grid[1, 2]`).
-pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32]) -> Result<ComPtr<ICorDebugValue>> {
+pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;
     if peeled.is_null {
         return msg("Object reference not set to an instance of an object.");
     }
-    let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| crate::Error::Message("Cannot apply indexing with [] to a value that is not an array".into()))?;
+    let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
     let mut rank = 0u32;
     com_call!(a, GetRank, &mut rank)?;
     if rank as usize != indices.len() {

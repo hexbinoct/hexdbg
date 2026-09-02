@@ -1,5 +1,21 @@
 {
   "entries": {
+    "013b43bf79d666d2": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(long).message",
+      "right": "\"'sizeof(long)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "05c24d9e94fa5f17": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -24,12 +40,28 @@
       "right": "\"error: 'tc' is a variable but is used like a type\"",
       "verdict": "gap"
     },
+    "0c4181365d6a8cb3": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(byte).success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "0c464c4cef6bb26c": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(abcd).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "0d4a3284a46a3853": {
+      "left": "'4'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Single).result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "0d4c861ce753f932": {
@@ -40,11 +72,51 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "0f17184c2cb4a89b": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Single).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0f93304b4a7b977b": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Boolean).message",
+      "right": "\"'sizeof(System.Boolean)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "0fd28cd05d3b4c26": {
       "left": "\"error: 'a' is a variable but is used like a type\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(a).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "14277bc952f75e7c": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(float).message",
+      "right": "\"'sizeof(float)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "15bb3c427c6d5eb4": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Single).message",
+      "right": "\"'sizeof(System.Single)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "1777233db82418e6": {
+      "left": "'16'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Decimal).result",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -56,12 +128,36 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
+    "1ed47114525f81a0": {
+      "left": "'2'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt16).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "200a27cf0df9ac66": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.UInt32).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "2645c5f164359bbe": {
+      "left": "'8'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(ulong).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2a6f94359a22b0f6": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.SByte).type",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "2ce89e37933b72fc": {
@@ -72,12 +168,60 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "2d21feefe457137a": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(ulong).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "3129b81a80e683b7": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Char).message",
+      "right": "\"'sizeof(System.Char)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "32aa80b480dabdfb": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int16).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "348bf68d7d6c8e27": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int64).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "34ff9e3d0fe787bf": {
+      "left": "'2'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(char).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "37d131bac6f1865d": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(tc.a).result",
       "right": "\"error: 'tc' is a variable but is used like a type\"",
+      "verdict": "gap"
+    },
+    "38df385054a06502": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(bool).result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "3b195f6f87be12c2": {
@@ -88,12 +232,44 @@
       "right": "\"error: The type or namespace name 'abcd' could not be found (are you missing a using directive or an assembly reference?)\"",
       "verdict": "gap"
     },
+    "3c044c85aad36a09": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Boolean).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3e101213d3a44be5": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt16).success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "4300e904b14e7ec0": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(tc).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "43ebd80d3f1fa5e5": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(sbyte).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "43f4ae0a7977e03e": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.SByte).result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "4456fe4360b544d2": {
@@ -120,12 +296,44 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "4ed0f830ddffa876": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(double).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "4ede306d60955047": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(long).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "50b22f3ba363567d": {
+      "left": "\"error: 'str1' is a variable but is used like a type\"",
+      "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(str1).message",
+      "right": "\"'sizeof(str1)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "51169fbfa0bfa12d": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(long).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "5191aa129ae51dd4": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.SByte).message",
+      "right": "\"'sizeof(System.SByte)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "5266230f9ef0980a": {
@@ -144,12 +352,100 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "5d24291ccd21e24d": {
+      "left": "'4'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(uint).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5e7276f2fc80e3f3": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(int).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "64f7bb73951286d6": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Double).success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "6507236c50bc084f": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.Int16).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "672c7092072c294f": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(bool).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "68fc4d70fb8de59c": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int32).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "6978559d3b27e638": {
+      "left": "'8'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Double).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6c98a1b0afdd5115": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt64).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "6d0717c8f9bad0eb": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Byte).message",
+      "right": "\"'sizeof(System.Byte)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "7043701547314435": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(ulong).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "73f420c43c9e0929": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Char).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "7419dcc71b82e1e8": {
+      "left": "'2'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Char).result",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "752fc9a49bf9af03": {
@@ -176,6 +472,62 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7f6d7b7fbc548904": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Byte).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "802a2e20608faede": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Double).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "810ebc06b627838a": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(char).message",
+      "right": "\"'sizeof(char)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "81bb5fa568341a64": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(byte).message",
+      "right": "\"'sizeof(byte)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "81e6b34fdfc7afce": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(double).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "87b68cf830a7135e": {
+      "left": "'4'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(float).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "88cbb5380c5c1b34": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(float).success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "894f640c1b91d6ba": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -184,11 +536,75 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "8959f37c49386392": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(char).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8d0bb7a747adbce9": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(bool).message",
+      "right": "\"'sizeof(bool)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "8d632e5db646ff97": {
       "left": "\"error: 'str1' is a variable but is used like a type\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(str1).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8da8354676e91e87": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(byte).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8db44969bea16197": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(sbyte).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8f415a6cf8510034": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int64).message",
+      "right": "\"'sizeof(System.Int64)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "8f4e2a827abc8717": {
+      "left": "'2'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int16).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "904dfeeb257046d9": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt32).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "90d66ebad3a8d16c": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int32).type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -200,6 +616,14 @@
       "right": "\"error: CIL opcode 'sizeof' at IL_0000 is not supported yet\"",
       "verdict": "gap"
     },
+    "9185f2ff15775969": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(long).success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "932d883351070bdb": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -208,12 +632,116 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "9563755da9584b7c": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt64).message",
+      "right": "\"'sizeof(System.UInt64)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "97fc84a68290100e": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(float).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "995daa2de6d6de86": {
+      "left": "'1'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Boolean).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "999dfcbb8200830e": {
+      "left": "'16'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(decimal).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9b38bc90e0663f2e": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int64).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "a627151f776fa679": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt32).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "a71f015c63f37d91": {
+      "left": "\"error: 'tc.a' is a variable but is used like a type\"",
+      "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc.a).message",
+      "right": "\"'sizeof(tc.a)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "a8862ee92e58542f": {
+      "left": "'8'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(long).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "a8f08c952f926998": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(str1).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "a94748d17aeb0625": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(decimal).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ad473146d01141df": {
+      "left": "'4'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(int).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "adf374425bb377e5": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(uint).message",
+      "right": "\"'sizeof(uint)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "aef809aed26b13e4": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt16).type",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "afb370dd0bfb2186": {
@@ -232,12 +760,60 @@
       "right": "True",
       "verdict": "gap"
     },
+    "b1a0c88ab8edc0ff": {
+      "left": "'8'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(double).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b5d24e4c34607977": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(sbyte).message",
+      "right": "\"'sizeof(sbyte)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "b6108317981c6f58": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(Program).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "b6f7ea053a9f9dc1": {
+      "left": "'4'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int32).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b6fdd1e79933c027": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(decimal).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "b70b5003e9c40eff": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt32).message",
+      "right": "\"'sizeof(System.UInt32)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "b9f19b8b4eca8388": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int16).message",
+      "right": "\"'sizeof(System.Int16)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "bc20c8151ef64f52": {
@@ -256,6 +832,30 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "bca607e55716f414": {
+      "left": "\"error: 'tc' is a variable but is used like a type\"",
+      "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(tc).message",
+      "right": "\"'sizeof(tc)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "bd3fe42023e66c08": {
+      "left": "'4'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt32).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "be8b12b6e1888756": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Double).message",
+      "right": "\"'sizeof(System.Double)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "bf24820e4d8b5321": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -272,12 +872,100 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "c0b14d60452c76c9": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt16).message",
+      "right": "\"'sizeof(System.UInt16)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "c27f380351d1a888": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.SByte).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "c38407dc29cfbbc2": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(uint).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "c52d89ffde9af01d": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(Program).message",
+      "right": "\"'sizeof(Program)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
     "c9d8ed90584aa3f0": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(char).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "cae3f15ed0b755ff": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Char).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cb4c394299c60fc7": {
+      "left": "'8'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt64).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cc6e148e9d7426ba": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(double).message",
+      "right": "\"'sizeof(double)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "cc6e18e290de3727": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int16).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "cd3ef1dfae803c77": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Boolean).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "cd5477b27d531c02": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(char).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "d09180917392b350": {
+      "left": "\"error: 'a' is a variable but is used like a type\"",
+      "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(a).message",
+      "right": "\"'sizeof(a)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "d2c1202fa778ccfd": {
@@ -288,6 +976,30 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "d41a6d9dc172988f": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Decimal).message",
+      "right": "\"'sizeof(System.Decimal)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "d57bf355bb16548b": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(decimal).message",
+      "right": "\"'sizeof(decimal)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "d99e1ca95a519de3": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(bool).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "ddf6333b5f29e32d": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -296,12 +1008,60 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "e36f72b9603a2b8a": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(byte).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "e4d9abdc52d83326": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.Int64).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "e523c8c373a1cfc8": {
+      "left": "\"error: The type or namespace name 'abcd' couldn't be found\"",
+      "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(abcd).message",
+      "right": "\"'sizeof(abcd)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "e6f276cd486bc5f9": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Byte).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e784638d716dbdd0": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int32).message",
+      "right": "\"'sizeof(System.Int32)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "e79a43bd6fc5b0e4": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Decimal).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e88c570f6007c4d4": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(uint).type",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "e8b0f71db9540804": {
@@ -320,6 +1080,38 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "eb0593c8756b2b1b": {
+      "left": "'uint'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt64).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ed5af3cb301c7178": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Single).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "ee611b478cd822ad": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Byte).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "f0a1a68fbff81ee8": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Decimal).success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "f1480f3e87da83e8": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -328,12 +1120,52 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "f3e735054dbb2c5f": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(ulong).message",
+      "right": "\"'sizeof(ulong)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "f59e55c07880be38": {
+      "left": "<absent>",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(int).message",
+      "right": "\"'sizeof(int)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "f5abe67ece74a154": {
+      "left": "'8'",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int64).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "f5ae2d8e8326beef": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(a).result",
       "right": "\"error: 'a' is a variable but is used like a type\"",
+      "verdict": "gap"
+    },
+    "f61d149e599767a2": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(int).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "f8152858f92705c0": {
+      "left": "True",
+      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(sbyte).success",
+      "right": "False",
       "verdict": "gap"
     },
     "fe5af86b64ba9d24": {
@@ -362,6 +1194,12 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
       "verdict": "expected"
     }
   ]

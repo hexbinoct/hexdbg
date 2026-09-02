@@ -241,9 +241,9 @@ impl Stopped {
             Source::Element { parent, indices } => {
                 let value = self.resolve(parent)?;
                 if indices.len() == 1 {
-                    values::array_element(&value, indices[0])
+                    values::array_element(&value, indices[0], &self.process.modules)
                 } else {
-                    values::array_element_at(&value, indices)
+                    values::array_element_at(&value, indices, &self.process.modules)
                 }
             }
         }

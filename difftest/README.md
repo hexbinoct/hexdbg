@@ -249,8 +249,9 @@ it took the suite from 0 divergences to 441 — see Findings.
 **Our engine landed on 2026-09-01 and is the `hexdbg` adapter** (`hexdbg/`, built with
 `cargo build --release`; the adapter finds `hexdbg/target/{release,debug}/hexdbg`).
 Nothing else here changed. Add `{"adapter": "hexdbg", "framework": "net10.0"}` to a
-scenario's `arms` to score it; the seven hand-written scenarios and `nc-generic` /
-`nc-variables` / `nc-evaluate` carry it. What the third arm found in its first day is in `NEXT.md`, and
+scenario's `arms` to score it; the seven hand-written scenarios and `nc-generic`,
+`nc-variables`, `nc-evaluate`, `nc-evalarraysindexers`, `nc-asynclambdaevaluate`,
+`nc-sizeof` and `nc-extensionmethods` carry it. What the third arm found in its first day is in `NEXT.md`, and
 each judgement is in the scenario's adjudications file under the
 `netcoredbg/net10.0 vs hexdbg/net10.0` pair. One thing the self-check found *in hexdbg*
 is worth recording here because it is the same class as netcoredbg's stale tree: a node
@@ -824,6 +825,40 @@ adjudicated. Findings:
   breakpoint, frame-name and paging-hint judgements from the other scenarios carried over
   unchanged. `System.IntPtr` is rendered `nint` by hexdbg and `IntPtr` by netcoredbg, the
   way both render `Int32` as `int`; `expected`.
+
+#### `nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`, `nc-extensionmethods`
+
+Same day, same flow: 978 + 107 + 105 + 70 divergences, all adjudicated, two engine
+fixes first. Indexing a non-array (`dictis[4]`, `simpleInt[4]`, `span[3]`, `list[999]`) was
+refused as "not an array", which is true and not the answer: a type with `get_Item`, or a
+string, now says it indexes through an indexer, a property, Phase 3, and anything else
+gets C#'s CS0021 with the type named. And the closure lifting from the morning listed a
+captured *parameter* twice: Roslyn keeps the parameter's own slot and copies it into the
+environment, and the copy is the one the code reads from the capture point on, so a
+lifted field now replaces a same-named entry in place, and an environment reached twice
+(an inner scope's environment links to the outer one, which is also `this`) lifts each
+name once. What the four found:
+
+- **An expression that throws is a successful evaluation to netcoredbg**, again, and now
+  measured against the engine: `indexAsString[11]` answers `{System.IndexOutOfRangeException}`
+  with `success: true`, `dictis[5]` a `KeyNotFoundException`, an indexer on a null a
+  `NullReferenceException`. 24 expressions. hexdbg does not run the indexer (Phase 3), or
+  for the null refuses before any call. `gap` on both, and the Phase 3 contract restated:
+  `success: false`, the exception's type and message.
+- **`Item` is an indexer, and netcoredbg calls it as a property.** Expanding `SimpleInt`,
+  its subclasses, a `List<T>` or a `Dictionary<K,V>`, netcoredbg lists every property and
+  evaluates each getter; for `Item` that is a call with no arguments, so the row reads
+  `{System.Reflection.TargetParameterCountException}`, once per declaring class in the
+  hierarchy. The hand-written suite had this as a race (`flaky`); the ported corpus shows
+  it is the default for any type with an indexer. `gap` on hexdbg for the properties it
+  does not list; the exception rows are recorded as netcoredbg's own.
+- **The bottom of a thread-pool stack, third arm.** At an async continuation hexdbg lists
+  `ThreadPoolWorkQueue.Dispatch()` and `Thread.StartCallback()` below `WorkerThreadStart`,
+  exactly as sharpdbg does; netcoredbg ends the list at `WorkerThreadStart`. Two arms
+  against one now. Still `expected`, keyed on the count, as the sharpdbg pairing was.
+- `sizeof(...)`, extension-method calls (`lists.ElementAt(0)`) and the rest are the Phase 3
+  class; `sizeof(a)` on a variable and `sizeof(abcd)` on nothing are netcoredbg
+  diagnostics against a blanket refusal, the diagnostic-quality gap on hexdbg.
 
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
