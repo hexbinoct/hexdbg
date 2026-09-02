@@ -80,6 +80,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult>.TrySetResult(System.Threading.Tasks.VoidTaskResult result)'",
       "verdict": "gap"
     },
+    "02550e3c13765104": {
+      "left": "12 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[35].frames",
+      "right": "13 items",
+      "verdict": "gap"
+    },
     "0278676f0aae4b79": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -184,12 +192,36 @@
       "right": "'System.Threading.Tasks.Task.TrySetResult()'",
       "verdict": "expected"
     },
+    "056b689468079997": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[39].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "059882fead01bbb4": {
       "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[41].frames[5:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "gap"
+    },
+    "05c66adbeb71eb9c": {
+      "left": "13 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[5].frames",
+      "right": "14 items",
+      "verdict": "expected"
+    },
+    "05d0e3e174f2adb5": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[43].frames",
+      "right": "12 items",
       "verdict": "gap"
     },
     "05f633e9538699d0": {
@@ -224,6 +256,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
       "verdict": "gap"
     },
+    "0714b4543de8e9ba": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[37].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "074d5ae12eb5ed80": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -256,6 +296,14 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "08537a6cc81d6df6": {
+      "left": "12 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[35].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "08bd9fc7e0691a57": {
       "left": "0",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -269,6 +317,14 @@
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[34].frames[9:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "091d8037f2ff4ca7": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[3].frames[9:System.Threading.Thread.StartCallback()].name",
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
     },
@@ -360,6 +416,14 @@
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
       "verdict": "expected"
     },
+    "0ab95929bd9f2415": {
+      "left": "13 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[6].frames",
+      "right": "14 items",
+      "verdict": "expected"
+    },
     "0ad1c273a65faf47": {
       "left": "<absent>",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -415,6 +479,14 @@
       "path": ".stops[0].steps[11].frames",
       "right": "11 items",
       "verdict": "expected"
+    },
+    "0c44ce4e07b20fa6": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[31].frames",
+      "right": "19 items",
+      "verdict": "gap"
     },
     "0c759143f4d01b11": {
       "left": "<absent>",
@@ -544,6 +616,14 @@
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
       "verdict": "expected"
     },
+    "0f0dd34636a17cbe": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "0f2707329f5343c1": {
       "left": "'System.Threading.Tasks.Task<int>.TrySetResult()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -582,6 +662,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[30].frames[11:System.Threading.Tasks.Task.RunContinuations()].name",
       "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "expected"
+    },
+    "109dc675fefecc80": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[23].frames",
+      "right": "11 items",
       "verdict": "expected"
     },
     "10d93eb700b393bd": {
@@ -688,6 +776,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.TimerQueueTimer.Fire(bool isThreadPool)'",
       "verdict": "gap"
     },
+    "13a5abd6e9316945": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[19].frames",
+      "right": "19 items",
+      "verdict": "gap"
+    },
     "13b21a5066f86d24": {
       "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -767,6 +863,14 @@
       "path": ".stops[0].steps[8].frames[7:VSCodeTestAsyncStepping.Program.<test_func1>d__1.MoveNext()].line",
       "right": "0",
       "verdict": "expected"
+    },
+    "15a78925a5fec4ad": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[17].frames",
+      "right": "13 items",
+      "verdict": "gap"
     },
     "15c30c2d0ec41464": {
       "left": "'VSCodeTestAsyncStepping.Program.<Main>d__0.MoveNext()'",
@@ -912,6 +1016,14 @@
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)'",
       "verdict": "gap"
     },
+    "192d79253fa60a78": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[39].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "19341d9a7cb57ba4": {
       "left": "<absent>",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -991,6 +1103,14 @@
       "path": ".stops[0].steps[6].frames[10:System.Threading.TimerQueueTimer.Fire()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.TimerQueueTimer.Fire(bool isThreadPool)'",
       "verdict": "gap"
+    },
+    "1b9716a4cf823fca": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[15].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "1bce0d3d868f46a2": {
       "left": "0",
@@ -1200,6 +1320,22 @@
       "right": "19 items",
       "verdict": "expected"
     },
+    "212030f10dd7970b": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[17].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "217d519ae84f0c14": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[23].frames",
+      "right": "13 items",
+      "verdict": "gap"
+    },
     "21920c929bec6799": {
       "left": "'VSCodeTestAsyncStepping.Program.<Main>d__0.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -1312,6 +1448,14 @@
       "right": "'System.Threading.Tasks.Task.TrySetResult()'",
       "verdict": "expected"
     },
+    "2390d76eb7ad1897": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[18].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "23a346465bdf459d": {
       "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -1366,6 +1510,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[16].frames",
       "right": "20 items",
+      "verdict": "expected"
+    },
+    "24e81a98b25d212d": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[38].frames",
+      "right": "19 items",
       "verdict": "expected"
     },
     "252e021e9f144295": {
@@ -1520,6 +1672,14 @@
       "right": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "verdict": "expected"
     },
+    "2817fd2e3d1b9e6a": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[28].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "284819f59ea3db6a": {
       "left": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -1584,6 +1744,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
     },
+    "2981ea5dd05885f5": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[32].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "29a75c8ff15dc555": {
       "left": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -1638,6 +1806,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[18].frames[13:System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()].name",
       "right": "'System.Threading.Tasks.Task.TrySetResult()'",
+      "verdict": "expected"
+    },
+    "2ca0949b159facc1": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[19].frames",
+      "right": "18 items",
       "verdict": "expected"
     },
     "2cd3f2f9cdf6cacf": {
@@ -1736,6 +1912,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
       "verdict": "gap"
     },
+    "2e6a8a69765b7d2f": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[36].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "2e84c7a53ca1745c": {
       "left": "9",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -1799,6 +1983,14 @@
       "path": ".stops[0].steps[38].frames[12:System.Threading.Tasks.Task.TrySetResult()].name",
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)'",
       "verdict": "gap"
+    },
+    "30245cb4c3d40685": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[21].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "306559dd4903546e": {
       "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
@@ -1903,6 +2095,14 @@
       "path": ".stops[0].steps[2].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "gap"
+    },
+    "33377d7022808dd7": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[43].frames",
+      "right": "11 items",
+      "verdict": "expected"
     },
     "33c3f53c19da7c02": {
       "left": "0",
@@ -2080,6 +2280,14 @@
       "right": "'System.Threading.TimerQueueTimer.Fire()'",
       "verdict": "expected"
     },
+    "36fe84140f29912b": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[7].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "375f7c2d7f620120": {
       "left": "'VSCodeTestAsyncStepping.Program.<test_func3>d__3.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -2134,6 +2342,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[21].frames[13:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
+      "verdict": "expected"
+    },
+    "38c7c0ae18d87fe1": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[38].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
     "390a4ed77a89448a": {
@@ -2248,12 +2464,36 @@
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.test_func2()'",
       "verdict": "gap"
     },
+    "3b3bab47954b498d": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[3].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "3ba6edf3f8987f29": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[3].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "3c2312e5bf6a1029": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[29].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
+      "verdict": "gap"
+    },
+    "3c74f4b47a759e43": {
+      "left": "13 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[5].frames",
+      "right": "15 items",
       "verdict": "gap"
     },
     "3c94ced5de81dcf6": {
@@ -2327,6 +2567,14 @@
       "path": ".stops[0].steps[20].frames[18:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "gap"
+    },
+    "3df1983c9630ef95": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[20].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "3e321a004ffa44d0": {
       "left": "9",
@@ -2408,6 +2656,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult(System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult> task, System.Threading.Tasks.VoidTaskResult result)'",
       "verdict": "gap"
     },
+    "3f8e3e3c551c23e2": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[43].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "3fa7a36047b177f0": {
       "left": "'System.Threading.TimerQueueTimer.Fire()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -2447,6 +2703,14 @@
       "path": ".stops[0].steps[11].frames[1:System.Threading.ExecutionContext.RunInternal()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
       "verdict": "gap"
+    },
+    "41437b43a87d4dda": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[25].frames",
+      "right": "18 items",
+      "verdict": "expected"
     },
     "41797f8eac1e3b40": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
@@ -2510,6 +2774,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[14].frames[17:System.Threading.TimerQueueTimer.Fire()].name",
       "right": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
+      "verdict": "expected"
+    },
+    "4338d9302c84ad53": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[5].frames[12:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
     },
     "4398006bf9e78086": {
@@ -2591,6 +2863,14 @@
       "path": ".stops[0].steps[35].frames[10:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
       "verdict": "gap"
+    },
+    "45893f747e700462": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[11].frames",
+      "right": "11 items",
+      "verdict": "expected"
     },
     "458ab3361d7d7485": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetExistingTaskResult()'",
@@ -2718,6 +2998,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".breakpoints[1].verified",
       "right": "True",
+      "verdict": "expected"
+    },
+    "491aed2918c220b2": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[40].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
     "49638f5de97b91c5": {
@@ -2896,6 +3184,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
       "verdict": "gap"
     },
+    "4f32de4f6766b0eb": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[29].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
     "4f38530ae62406d2": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -2936,12 +3232,28 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "gap"
     },
+    "50343630084a6502": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[13].frames",
+      "right": "19 items",
+      "verdict": "gap"
+    },
     "50939341dddf54e4": {
       "left": "16 items",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[38].frames",
       "right": "19 items",
+      "verdict": "expected"
+    },
+    "50e37c6ccee09914": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[18].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
     "51410d35e108bc88": {
@@ -2960,6 +3272,14 @@
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.<Main>(string[] args)'",
       "verdict": "gap"
     },
+    "5192c2dbb4a6bb5d": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[18].frames",
+      "right": "19 items",
+      "verdict": "gap"
+    },
     "51e99aa13ac792c8": {
       "left": "'Program.cs'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -2974,6 +3294,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[10].frames[12:System.Threading.ExecutionContext.RunInternal()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
+      "verdict": "gap"
+    },
+    "52540b141775fc63": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[29].frames",
+      "right": "13 items",
       "verdict": "gap"
     },
     "52fdccf271b32cd3": {
@@ -3104,6 +3432,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
       "verdict": "gap"
     },
+    "569b2c7f2b031552": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[23].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "56b58fef20095aca": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -3176,6 +3512,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult(System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult> task, System.Threading.Tasks.VoidTaskResult result)'",
       "verdict": "gap"
     },
+    "5868e128771978fd": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[24].frames",
+      "right": "19 items",
+      "verdict": "gap"
+    },
     "588b4db3df3fc4ca": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -3190,6 +3534,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].steps[14].frames",
       "right": "20 items",
+      "verdict": "expected"
+    },
+    "592bb6ef2670778e": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[36].frames",
+      "right": "19 items",
       "verdict": "expected"
     },
     "596ba1acdc430dc2": {
@@ -3231,6 +3583,14 @@
       "path": ".stops[0].steps[17].frames[8:System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "gap"
+    },
+    "5a27b5d89a2efd7a": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[24].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "5a4d5d405cb7ec85": {
       "left": "'VSCodeTestAsyncStepping.ctest_attr2.<test_func>d__0.MoveNext()'",
@@ -3280,6 +3640,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
     },
+    "5af4810e83b07456": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[30].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "5af628e9e7233719": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -3310,6 +3678,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[33].frames[7:VSCodeTestAsyncStepping.Program.<test_func3>d__3.MoveNext()].source",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "5bb96fd89348b443": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[19].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
       "verdict": "expected"
     },
     "5bc683600dd1671a": {
@@ -3384,6 +3760,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetExistingTaskResult(System.Threading.Tasks.Task<int> task, int result)'",
       "verdict": "gap"
     },
+    "5dcd1cb2dadb466d": {
+      "left": "8 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[41].frames",
+      "right": "7 items",
+      "verdict": "expected"
+    },
     "5de187cfc4b47260": {
       "left": "0",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -3399,6 +3783,14 @@
       "path": ".stops[0].steps[4].frames[2:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
+    },
+    "5e1daae9f3a7c233": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[24].frames",
+      "right": "18 items",
+      "verdict": "expected"
     },
     "5e202435f0f499a6": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
@@ -3624,6 +4016,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
       "verdict": "gap"
     },
+    "62ca61b38bbd094b": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[24].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "62f3da5c7d1c5080": {
       "left": "7 items",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -3752,6 +4152,22 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
     },
+    "6568882d565793b1": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[29].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
+    "656a8172c92dd362": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[25].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "65b78cf855b587a5": {
       "left": "'VSCodeTestAsyncStepping.Program.<Main>d__0.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -3840,6 +4256,14 @@
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.test_func1()'",
       "verdict": "gap"
     },
+    "6821dc036ac096a4": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[38].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "6847e5343ef8c310": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -3911,6 +4335,14 @@
       "path": ".stops[0].steps[9].frames[8:System.Threading.Tasks.Task.RunContinuations()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
       "verdict": "gap"
+    },
+    "69ce8211e5f67b10": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[13].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "69d5ec113e9ce177": {
       "left": "0",
@@ -3984,6 +4416,30 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "verdict": "gap"
     },
+    "6bd372be3e3fda0c": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[32].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
+    "6bd7c3f248318f8d": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[32].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
+    "6c0088408431d492": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[38].frames",
+      "right": "13 items",
+      "verdict": "gap"
+    },
     "6c842a4200c70c6f": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -3991,6 +4447,14 @@
       "path": ".stops[0].steps[40].frames[6:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult(System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult> task, System.Threading.Tasks.VoidTaskResult result)'",
       "verdict": "gap"
+    },
+    "6c8eac3ddf3b1649": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[26].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "6c949d73f3c8c140": {
       "left": "<absent>",
@@ -4088,6 +4552,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
     },
+    "6db7a5873fb65589": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[22].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "6df4579ce1ef9140": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -4095,6 +4567,14 @@
       "path": ".stops[0].steps[14].frames[11:System.Threading.ExecutionContext.RunInternal()].name",
       "right": "'VSCodeTestAsyncStepping.Program.<test_func4>d__4.MoveNext()'",
       "verdict": "expected"
+    },
+    "6df46a4a8406ab92": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[40].frames",
+      "right": "19 items",
+      "verdict": "gap"
     },
     "6e1cfa83dc20e6dc": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
@@ -4304,6 +4784,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<VSCodeTestAsyncStepping.ctest_attr2.<test_func>d__0>.MoveNext()'",
       "verdict": "expected"
     },
+    "7102987a9fcad838": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[8].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "7132c7b077592a19": {
       "left": "'System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult>.TrySetResult()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -4343,6 +4831,14 @@
       "path": ".stops[0].steps[38].frames[7:VSCodeTestAsyncStepping.Program.<test_attr_func3>d__9.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "71bfc3994054a78e": {
+      "left": "12 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[34].frames",
+      "right": "13 items",
+      "verdict": "gap"
     },
     "721b62cf3f12605a": {
       "left": "0",
@@ -4400,6 +4896,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "72d2ee90bddba22d": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[30].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "732baeb35ad4ea1d": {
       "left": "'VSCodeTestAsyncStepping.Program.<test_func4>d__4.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -4440,6 +4944,14 @@
       "right": "'VSCodeTestAsyncStepping.Program.<test_func1>d__1.MoveNext()'",
       "verdict": "expected"
     },
+    "743aa72443590704": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[32].frames",
+      "right": "19 items",
+      "verdict": "gap"
+    },
     "745c1eb97f8a5068": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -4479,6 +4991,14 @@
       "path": ".stops[0].steps[31].frames[11:System.Threading.Tasks.Task.RunContinuations()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.RunContinuations(object continuationObject)'",
       "verdict": "gap"
+    },
+    "75f5c5f3c90771c5": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[6].frames[12:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
     },
     "7620cd715866916c": {
       "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
@@ -4543,6 +5063,14 @@
       "path": ".stops[0].steps[14].frames",
       "right": "20 items",
       "verdict": "gap"
+    },
+    "77d8f07bc6d9264d": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[14].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "786b9a22fd32bb64": {
       "left": "'System.Threading.Tasks.Task.TrySetResult()'",
@@ -4624,6 +5152,14 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "7a6da4343b74c047": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[11].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "7a9a69f5f9c5210e": {
       "left": "113",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -4696,6 +5232,22 @@
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.test_func3()'",
       "verdict": "gap"
     },
+    "7c9c9b0afa102174": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[19].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
+    "7cb165466091e916": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[40].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "7cd7735fda10add0": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -4727,6 +5279,14 @@
       "path": ".stops[0].steps[43].frames[3:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "verdict": "gap"
+    },
+    "7da0700736bce2bc": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[33].frames",
+      "right": "19 items",
+      "verdict": "expected"
     },
     "7e0a81e219b46b4a": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
@@ -4790,6 +5350,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[27].frames[11:System.Threading.ExecutionContext.RunInternal()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)'",
+      "verdict": "gap"
+    },
+    "7ed21f827ef5208e": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[36].frames",
+      "right": "16 items",
       "verdict": "gap"
     },
     "7f09b8977b6d602b": {
@@ -4880,6 +5448,14 @@
       "right": "19 items",
       "verdict": "gap"
     },
+    "8124993d6644ffba": {
+      "left": "13 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[6].frames",
+      "right": "15 items",
+      "verdict": "gap"
+    },
     "8137fc14d0329ea5": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -4958,6 +5534,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].steps[43].frames",
       "right": "11 items",
+      "verdict": "expected"
+    },
+    "8297f4ac3a2b9a0b": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[37].frames",
+      "right": "18 items",
       "verdict": "expected"
     },
     "8317174e81f3fb81": {
@@ -5056,6 +5640,14 @@
       "right": "'test_async_void3'",
       "verdict": "gap"
     },
+    "85595a93a17153fe": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[12].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "855f3b97a7dbb551": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -5110,6 +5702,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[26].frames[6:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
+      "verdict": "gap"
+    },
+    "86f5ea9ebbbcef8a": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[30].frames",
+      "right": "19 items",
       "verdict": "gap"
     },
     "870a7960dbf7a731": {
@@ -5167,6 +5767,14 @@
       "path": ".stops[0].steps[10].frames[6:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
+    },
+    "8863daa10606019f": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[4].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
     },
     "88ac0a778e174e31": {
       "left": "19 items",
@@ -5392,6 +6000,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()'",
       "verdict": "expected"
     },
+    "8dc10c335695c5af": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[12].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "8e3761c1cfc76e26": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -5406,6 +6022,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[27].frames",
       "right": "20 items",
+      "verdict": "expected"
+    },
+    "8e887847489153be": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[23].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
     },
     "8ebcc3977716e456": {
@@ -5438,6 +6062,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[12].frames[14:System.Threading.TimerQueueTimer.Fire()].name",
       "right": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
+      "verdict": "expected"
+    },
+    "8f5ebf300f194f57": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[18].frames",
+      "right": "18 items",
       "verdict": "expected"
     },
     "8f7923c34cb3d872": {
@@ -5656,6 +6288,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.ExecuteWithThreadLocal(ref System.Threading.Tasks.Task currentTaskSlot, System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
     },
+    "96907609164c0334": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[7].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "96eba866c72d9eda": {
       "left": "'System.Threading.TimerQueueTimer.Fire()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -5704,6 +6344,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()'",
       "verdict": "expected"
     },
+    "9815fb0de02b74d8": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[17].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "98339f32b44e97a5": {
       "left": "'System.Threading.TimerQueueTimer.Fire()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -5719,6 +6367,14 @@
       "path": ".stops[0].steps[22].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.SetExistingTaskResult(System.Threading.Tasks.Task<System.Threading.Tasks.VoidTaskResult> task, System.Threading.Tasks.VoidTaskResult result)'",
       "verdict": "gap"
+    },
+    "985c190c027f4acb": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[2].frames",
+      "right": "11 items",
+      "verdict": "expected"
     },
     "9861e68727da25d1": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
@@ -5742,6 +6398,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[37].frames[12:System.Threading.Tasks.Task.TrySetResult()].name",
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
+      "verdict": "expected"
+    },
+    "98d73da883ffc6bb": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[11].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
     },
     "98e85622b04a5389": {
@@ -5783,6 +6447,14 @@
       "path": ".stops[0].steps[16].frames[17:System.Threading.TimerQueueTimer.Fire()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.TimerQueueTimer.Fire(bool isThreadPool)'",
       "verdict": "gap"
+    },
+    "997b3e33c4cca87d": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[36].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "99a86ab74d1c8b30": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
@@ -5840,6 +6512,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "gap"
     },
+    "9af5701ceffadf0e": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].frames",
+      "right": "12 items",
+      "verdict": "gap"
+    },
     "9b729ff9f682d37e": {
       "left": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -5862,6 +6542,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[20].frames[0:VSCodeTestAsyncStepping.Program.<test_func3>d__3.MoveNext()].name",
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.test_func3()'",
+      "verdict": "gap"
+    },
+    "9bbfe0ff58fe3064": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[25].frames",
+      "right": "19 items",
       "verdict": "gap"
     },
     "9bfc7500d06ebbc1": {
@@ -6144,6 +6832,14 @@
       "right": "'System.Threading.Tasks.Task.TrySetResult()'",
       "verdict": "expected"
     },
+    "a1ddabeec275f2c0": {
+      "left": "10 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[4].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "a23b8219a954b3e5": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -6328,6 +7024,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.TrySetResult()'",
       "verdict": "gap"
     },
+    "a6a57ad1c113e081": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[4].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "a726feccfea8bbb1": {
       "left": "'VSCodeTestAsyncStepping.Program.<Main>d__0.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -6399,6 +7103,22 @@
       "path": ".stops[0].steps[1].frames[0:VSCodeTestAsyncStepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)'",
       "verdict": "gap"
+    },
+    "a91f732166a323ac": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[2].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
+    "a94c8c000c98d639": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[31].frames",
+      "right": "19 items",
+      "verdict": "expected"
     },
     "a9736c16ba277969": {
       "left": "'VSCodeTestAsyncStepping.Program.<Main>d__0.MoveNext()'",
@@ -6480,6 +7200,14 @@
       "right": "18 items",
       "verdict": "expected"
     },
+    "ab5b11ee7d0b7fbd": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[13].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "ab9fa4ff88406441": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -6504,6 +7232,14 @@
       "right": "'System.Threading.ExecutionContext.RunInternal()'",
       "verdict": "expected"
     },
+    "ac2203c8700f3ee9": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[31].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "ac2a64e102b16c70": {
       "left": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -6520,6 +7256,14 @@
       "right": "9",
       "verdict": "expected"
     },
+    "ac4aa944ac47bd4e": {
+      "left": "13 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[5].frames",
+      "right": "14 items",
+      "verdict": "expected"
+    },
     "acb6f26ceb8748db": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -6534,6 +7278,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[0].steps[19].frames[11:System.Threading.Tasks.Task.RunContinuations()].name",
       "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
+      "verdict": "expected"
+    },
+    "ace5c74fef77f862": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[37].frames",
+      "right": "19 items",
       "verdict": "expected"
     },
     "ad37df1fbdcf4849": {
@@ -6784,6 +7536,14 @@
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)'",
       "verdict": "gap"
     },
+    "b2dcd2a2e8b434c9": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[33].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "b2e2b3a934a8dbad": {
       "left": "16 items",
       "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the frames above are the same in the same order (where the capture's 20-frame cap cuts hexdbg's list, one of the two shows). The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was. Every one of the 45 steps of this chain lands on the same marker with the same reason on both arms.",
@@ -6848,6 +7608,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "verdict": "expected"
     },
+    "b48e115f6c1c102a": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames",
+      "right": "19 items",
+      "verdict": "gap"
+    },
     "b4b319f1bc639622": {
       "left": "19 items",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -6863,6 +7631,14 @@
       "path": ".stops[0].steps[13].frames[14:System.Threading.TimerQueueTimer.Fire()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.TimerQueueTimer.Fire(bool isThreadPool)'",
       "verdict": "gap"
+    },
+    "b4e70b8f06c75d8e": {
+      "left": "6 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[42].frames",
+      "right": "5 items",
+      "verdict": "expected"
     },
     "b566dd0801696144": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
@@ -7096,6 +7872,14 @@
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "verdict": "gap"
     },
+    "baf91b33e52481bd": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].frames",
+      "right": "12 items",
+      "verdict": "gap"
+    },
     "bb0c1982591d335a": {
       "left": "9",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -7320,6 +8104,14 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "c028624fd72fe50d": {
+      "left": "6 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[42].frames",
+      "right": "7 items",
+      "verdict": "gap"
+    },
     "c04efe4f5e63810b": {
       "left": "0",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -7366,6 +8158,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[16].frames[16:System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
+      "verdict": "gap"
+    },
+    "c18a87bcdfccc367": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[4].frames",
+      "right": "12 items",
       "verdict": "gap"
     },
     "c1e8d95268efc9b6": {
@@ -7600,6 +8400,14 @@
       "right": "19 items",
       "verdict": "expected"
     },
+    "c7799cc979653601": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[8].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "c7a281f8a9a48e7e": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<VSCodeTestAsyncStepping.ctest_attr2.<test_func>d__0>.MoveNext()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -7640,6 +8448,14 @@
       "right": "'VSCodeTestAsyncStepping.Program.<test_func3>d__3.MoveNext()'",
       "verdict": "expected"
     },
+    "c8d50c2ca1831006": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[39].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "c8ff68e843e9d132": {
       "left": "0",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -7671,6 +8487,14 @@
       "path": ".stops[0].steps[5].frames",
       "right": "14 items",
       "verdict": "expected"
+    },
+    "c966d0aea4dac509": {
+      "left": "10 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[11].frames",
+      "right": "13 items",
+      "verdict": "gap"
     },
     "c9bd891c7b7e2cb1": {
       "left": "'System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
@@ -7760,6 +8584,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestAsyncStepping.Program.<test_attr_func1>d__7>(ref VSCodeTestAsyncStepping.Program.<test_attr_func1>d__7 stateMachine)'",
       "verdict": "gap"
     },
+    "cc2e4efbfc929dfe": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[27].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "ccd0d52ea4a2edae": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -7783,6 +8615,14 @@
       "path": ".stops[0].steps[26].frames[12:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
       "verdict": "gap"
+    },
+    "cd7f629e72209dcc": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[12].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
     },
     "cd85e9e8df9e3a52": {
       "left": "9 items",
@@ -7864,6 +8704,14 @@
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
       "verdict": "expected"
     },
+    "cfbd715649a79b3e": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[37].frames",
+      "right": "16 items",
+      "verdict": "gap"
+    },
     "cfef950fb5f0b9f0": {
       "left": "'System.Threading.Tasks.Task.ExecuteWithThreadLocal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -7879,6 +8727,14 @@
       "path": ".stops[0].steps[34].frames[9:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "gap"
+    },
+    "d01cafe157a477cb": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[13].frames",
+      "right": "19 items",
+      "verdict": "expected"
     },
     "d02a5d277a6644bc": {
       "left": "0",
@@ -7928,6 +8784,14 @@
       "right": "12 items",
       "verdict": "expected"
     },
+    "d10199e189f2fe33": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[17].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
     "d1549bed9e4d6832": {
       "left": "13",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -7950,6 +8814,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[28].frames[12:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext(System.Threading.Thread threadPoolThread)'",
+      "verdict": "gap"
+    },
+    "d3082c7bba1d1567": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[39].frames",
+      "right": "19 items",
       "verdict": "gap"
     },
     "d37d0e5d75064180": {
@@ -7984,6 +8856,14 @@
       "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "verdict": "expected"
     },
+    "d4c12b785ac46acc": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[7].frames",
+      "right": "18 items",
+      "verdict": "expected"
+    },
     "d4c560d837bf0d1e": {
       "left": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -7991,6 +8871,14 @@
       "path": ".stops[0].steps[9].frames[14:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()'",
       "verdict": "expected"
+    },
+    "d4c6d269efce8640": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[33].frames",
+      "right": "19 items",
+      "verdict": "gap"
     },
     "d50ede1ccd28132c": {
       "left": "9",
@@ -8176,6 +9064,14 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestAsyncStepping.Program.<test_func3>d__3>(ref VSCodeTestAsyncStepping.Program.<test_func3>d__3 stateMachine)'",
       "verdict": "gap"
     },
+    "d99ff3d843008e68": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[25].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "d9bcb0ba16beb388": {
       "left": "'System.Threading.TimerQueueTimer.Fire()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -8328,6 +9224,14 @@
       "right": "'System.Threading.TimerQueueTimer.Fire()'",
       "verdict": "expected"
     },
+    "ddca1afa4e6629b0": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[33].frames[16:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "ddfba952ac748ce3": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -8431,6 +9335,14 @@
       "path": ".stops[0].steps[27].frames[13:System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(System.Runtime.CompilerServices.IAsyncStateMachineBox box, bool allowInlining)'",
       "verdict": "gap"
+    },
+    "e0e2740d67256e57": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[31].frames",
+      "right": "18 items",
+      "verdict": "expected"
     },
     "e0e69f5f4d0b7ff5": {
       "left": "0",
@@ -8583,6 +9495,14 @@
       "path": ".stops[0].steps[10].frames[4:VSCodeTestAsyncStepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)'",
       "verdict": "gap"
+    },
+    "e5e8b7eea68fe18a": {
+      "left": "12 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[34].frames",
+      "right": "11 items",
+      "verdict": "expected"
     },
     "e5efd8be37079793": {
       "left": "0",
@@ -8904,6 +9824,14 @@
       "right": "19 items",
       "verdict": "expected"
     },
+    "ecdb869c847838d4": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[30].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
     "ed22188c10dfc2a2": {
       "left": "'System.Threading.Tasks.Task<System.__Canon>.TrySetResult()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -8911,6 +9839,14 @@
       "path": ".stops[0].steps[34].frames[5:System.Threading.Tasks.Task<System.__Canon>.TrySetResult()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task<System.__Canon>.TrySetResult(System.__Canon result)'",
       "verdict": "gap"
+    },
+    "ed46fb7c85114ddd": {
+      "left": "17 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[8].frames",
+      "right": "18 items",
+      "verdict": "expected"
     },
     "ed8a0ca7d65d2cc0": {
       "left": "9 items",
@@ -9072,6 +10008,14 @@
       "right": "'System.Threading.ExecutionContext.RunInternal()'",
       "verdict": "expected"
     },
+    "f0dbe3a21339ef8a": {
+      "left": "8 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[41].frames",
+      "right": "9 items",
+      "verdict": "gap"
+    },
     "f0fc0814d28422c8": {
       "left": "'System.Threading.Tasks.Task.TrySetResult()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -9112,12 +10056,28 @@
       "right": "'System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction()'",
       "verdict": "expected"
     },
+    "f21588cce2efc8ea": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[43].frames[9:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "expected"
+    },
     "f21967dafcda0f32": {
       "left": "'System.Threading.Tasks.Task<System.__Canon>.TrySetResult()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[35].frames[5:System.Threading.Tasks.Task<System.__Canon>.TrySetResult()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task<System.__Canon>.TrySetResult(System.__Canon result)'",
+      "verdict": "gap"
+    },
+    "f24895868a562d9c": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames",
+      "right": "19 items",
       "verdict": "gap"
     },
     "f25253405a9aaf55": {
@@ -9272,6 +10232,14 @@
       "right": "'System.Threading.Tasks.Task.RunContinuations()'",
       "verdict": "expected"
     },
+    "f70b8856ab98a78d": {
+      "left": "10 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[29].frames",
+      "right": "11 items",
+      "verdict": "expected"
+    },
     "f70d899851adb33b": {
       "left": "'System.Threading.Tasks.Task.RunContinuations()'",
       "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right. Stepping through an async method, netcoredbg on .NET 10 shows the continuation resuming through Task.RunContinuations / AwaitTaskContinuation.RunOrScheduleAction, where on .NET 9 the same landing sits under PortableThreadPool.WorkerThread.WorkerThreadStart and TimerQueueTimer.Fire. The runtimes genuinely schedule the continuation differently; the debugger is reporting each one accurately, so neither arm is wrong and there is nothing for our engine to do differently. CONTROL EXPERIMENT: three runs produced exactly 472 divergences every time, so this is a systematic runtime difference and NOT the load-sensitive race quarantined as `flaky` in the hand-written `stepping` scenario -- same region of the stack, different character. Recorded as fingerprinted entries rather than a rule precisely because it IS stable: if the composition changes, the judgement should stop applying and be looked at again. Only frame data under a step landing is covered; the user's own frames and every non-frame field are untouched.",
@@ -9392,6 +10360,22 @@
       "right": "0",
       "verdict": "expected"
     },
+    "f94d4602b3f38395": {
+      "left": "17 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[40].frames",
+      "right": "19 items",
+      "verdict": "expected"
+    },
+    "f966d647b00753d1": {
+      "left": "'System.Threading.Thread.StartCallback()'",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].steps[16].frames[19:System.Threading.Thread.StartCallback()].name",
+      "right": "'System.Threading.TimerQueue.FireNextTimers()'",
+      "verdict": "expected"
+    },
     "f98c41ed95c5e65c": {
       "left": "'System.Threading.ExecutionContext.RunInternal()'",
       "note": "sharpdbg 0.1.17 walks this 45-step chain and lands where netcoredbg does for the first 36 steps, async continuations included. At step 36 a stepIn on `await test_attr_func1()` enters the [DebuggerStepThrough] async method where netcoredbg steps through it: the attribute gap recorded on nc-stepping. Steps 36 to 40 are the consequence; the chain re-synchronises at step 41, a continue to a breakpoint.",
@@ -9471,6 +10455,14 @@
       "path": ".stops[0].steps[18].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Threading.Tasks.VoidTaskResult>.AsyncStateMachineBox<System.Runtime.CompilerServices.IAsyncStateMachine>.MoveNext()].name",
       "right": "'System.Threading.ExecutionContext.RunInternal()'",
       "verdict": "expected"
+    },
+    "fac9f17a030d2720": {
+      "left": "17 items",
+      "note": "sharpdbg 0.1.17 walks this chain and lands where netcoredbg does except where the recorded attribute and just-my-code gaps take it into runtime code. PLATFORM linux-arm64: the frame counts, and the decompiled line, column and source it attributes to runtime frames, are per platform -- netcoredbg omits ThreadPoolWorkQueue.Dispatch() and lists Thread.StartCallback() here, and CoreLib's IL, hence sharpdbg's decompiled lines, differs per platform. Same cause and verdict as the win-x64 and osx-arm64 entries, recorded again with this platform's values.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[12].frames",
+      "right": "19 items",
+      "verdict": "gap"
     },
     "fae7637ea54b98e1": {
       "left": "'Program.cs'",
@@ -9567,6 +10559,14 @@
       "path": ".stops[0].steps[21].frames[16:System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()].name",
       "right": "'System.Private.CoreLib.dll!System.Threading.Tasks.Task.DelayPromise.CompleteTimedOut()'",
       "verdict": "gap"
+    },
+    "fccfa094d747617e": {
+      "left": "13 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg composes the bottom of the list differently and the frames above are the same in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here but omits Dispatch() (hexdbg 11 against its 10 at nc-asyncstepping step 3), the third platform-specific count for netcoredbg after win-x64 and osx-arm64; hexdbg's own counts match its osx-arm64 run. Two arms against one; recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[6].frames",
+      "right": "14 items",
+      "verdict": "expected"
     },
     "fd2ac2007bf4cb51": {
       "left": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",

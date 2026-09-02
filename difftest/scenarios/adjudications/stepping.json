@@ -16,6 +16,14 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
     },
+    "07f69f3dde7b1c4c": {
+      "left": "'inside_property'",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].marker",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "080adb3ab99a19c3": {
       "left": "'Program.cs'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -296,6 +304,14 @@
       "right": "59",
       "verdict": "expected"
     },
+    "3a4d1bd9c0afae5a": {
+      "left": "'step'",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].reason",
+      "right": "'breakpoint'",
+      "verdict": "gap"
+    },
     "3c1f418b9086e939": {
       "left": "59",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -327,6 +343,14 @@
       "path": ".stops[5].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "420f6d7b631860f1": {
+      "left": "5 items",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].frames",
+      "right": "0 items",
+      "verdict": "gap"
     },
     "4223ee5ab74986ca": {
       "left": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()'",
@@ -375,6 +399,14 @@
       "path": ".breakpoints[1].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "4c8296c6f81c9d5a": {
+      "left": "0",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops_without_stack",
+      "right": "6",
+      "verdict": "gap"
     },
     "4ff3c2e855213abb": {
       "left": "12 items",
@@ -824,6 +856,14 @@
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
     },
+    "b3a09408889dddb3": {
+      "left": "'breakpoint'",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].reason",
+      "right": "'step'",
+      "verdict": "gap"
+    },
     "b3a2d02338dd5a59": {
       "left": "<absent>",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -839,6 +879,14 @@
       "path": ".stops[3].steps[1].frames[8:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source",
       "right": "'Program.cs'",
       "verdict": "expected"
+    },
+    "b450f42255ab049b": {
+      "left": "0 items",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".errors",
+      "right": "1 items",
+      "verdict": "gap"
     },
     "b5813387104e4895": {
       "left": "13 items",
@@ -1118,6 +1166,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].steps[0].frames",
       "right": "14 items",
+      "verdict": "gap"
+    },
+    "f4a7591f144c0321": {
+      "left": "6 members; only here: before_loop, call_lambda, call_local",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "3 members; call_add, read_property, call_async",
       "verdict": "gap"
     },
     "f4ce6c26d62661cb": {

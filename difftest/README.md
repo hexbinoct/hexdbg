@@ -1157,6 +1157,44 @@ still the `c182eb2` build with the `setVariable` exit (sharpdbg#48) until
 `get_sharpdbg.py --update` was run; and `tools/ci_local.py --docker` names its row after
 the daemon's architecture now, so this machine dumps `captures-linux-arm64`.
 
+**The `linux-arm64` row, from a clean clone in a container (same night).** `tools/ci_local.py
+--docker` on the M4 builds the image and runs the suite from a bare clone inside it;
+`get_netcoredbg.py` and `get_sharpdbg.py` both worked from nothing on arm64 Linux, which is
+the fresh-machine guarantee the hosted matrix used to give. **Second run: all three arms,
+32 of 32 captured and dumped to `captures-linux-arm64`, every divergence judged, all 32
+green from the dump.** What the two runs found:
+
+- **A missing arm makes the whole scenario unavailable, not thinner.** The first image had
+  no Rust, so hexdbg was `SKIP` and every one of the 18 scenarios that carries it exited
+  `unavailable`, undiffed and undumped: 14 of 32. Honest, and the opposite of a silent
+  green, but not a row. The image now installs a minimal Rust toolchain and the
+  `Microsoft.Diagnostics.DbgShim.<rid>` package for the container's own architecture
+  (`HEXDBG_DBGSHIM` points at it), and the script builds hexdbg before the suite.
+- **netcoredbg composes a pool thread's stack differently on every platform it has run
+  on.** On linux-arm64 with .NET 10 it lists `Thread.StartCallback()` at the bottom and
+  *omits* `ThreadPoolWorkQueue.Dispatch()` (and `TimerQueue.FireNextTimers()` under a
+  timer), where with .NET 9 there, and with both runtimes on win-x64 and osx-arm64, it
+  lists `Dispatch` and ends at `WorkerThreadStart`. hexdbg and sharpdbg list `Dispatch`
+  and `StartCallback` on every platform and runtime, so the omission is netcoredbg's
+  walker, not the runtime. Every re-opened count and positional-name entry in
+  `asynciter`, `nc-asynclambdaevaluate`, `nc-asyncstepping`, `nc-nojmcasyncstepping` and
+  `nc-unhandledexception` was this, on all three pairings; recorded per platform under the
+  existing bottom-of-the-stack notes. hexdbg's own counts match its osx-arm64 run.
+- **sharpdbg emits stack-less `stopped` events far more often on Linux.** The capture
+  tolerates a few (the recorded intermittent one during `nc-evaluate`), but on linux-arm64
+  sharpdbg produced 92 of them across `nc-stepping`'s 131 steps, and past the limit of six
+  in `stepping` and `nc-evaluate`, where the capture gives up (`PROBLEM`). Each skipped one
+  shifts every later landing against the script, so 261 markers, reasons and frames in
+  `nc-stepping` are one consequence, recorded as one `gap` class on sharpdbg, linux-arm64
+  only. Worth an upstream report with a DAP log taken in the container; not filed yet.
+- **One unexplained failure, seen once.** In the full-suite container run hexdbg's
+  `nc-variables` arm answered `stackTrace` with "the program is running" at stops 2 and
+  3 after reporting each as `stopped`. Three isolated re-runs in the same container (one
+  hexdbg-only, two with all four arms, DAP log and trace on) were green with exactly four
+  `stopped` events each, so it is load-dependent and not yet caught with a log. The
+  archive holds the clean re-run's `nc-variables` capture (the failed one is kept aside);
+  the observation is an open item in `NEXT.md`, not a judgement.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to

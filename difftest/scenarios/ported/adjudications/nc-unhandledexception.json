@@ -1,5 +1,13 @@
 {
   "entries": {
+    "53f0079b07e66641": {
+      "left": "7 items",
+      "note": "The bottom of the stack. sharpdbg lists two more frames below WorkerThreadStart, System.Threading.Thread.StartCallback() and the [Native to Managed Transition] pseudo-frame; netcoredbg ends the list at WorkerThreadStart. The six real frames above are the same, in the same order. A presentation choice about where the managed stack ends; recorded as expected, value-keyed on the count. PLATFORM: on linux-arm64 netcoredbg (.NET 10) lists StartCallback too, so the pairing is 7 against 8 there against 6 against 8 on win-x64 and osx-arm64; sharpdbg's own count is 8 everywhere.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "8 items",
+      "verdict": "expected"
+    },
     "d2c3d90fd6919275": {
       "left": "6 items",
       "note": "The bottom of the stack. sharpdbg lists two more frames below WorkerThreadStart, System.Threading.Thread.StartCallback() and the [Native to Managed Transition] pseudo-frame; netcoredbg ends the list at WorkerThreadStart. The six real frames above are the same, in the same order. A presentation choice about where the managed stack ends; recorded as expected, value-keyed on the count.",
@@ -14,6 +22,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].frames[1:VSCodeTestUnhandledException.Program.<Main>d__1.MoveNext()].name",
       "right": "'VSCodeTestUnhandledException.dll!VSCodeTestUnhandledException.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "df928f6ddad02523": {
+      "left": "7 items",
+      "note": "The bottom of the stack. netcoredbg on .NET 10 lists System.Threading.Thread.StartCallback() below WorkerThreadStart where on .NET 9 the list ends at WorkerThreadStart. The six real frames above are the same, in the same order; where the managed stack is said to end, not a different stop. PLATFORM: seen on linux-arm64 only (7 against 6); on win-x64 and osx-arm64 netcoredbg lists 6 on both runtimes, so the count is recorded per platform. Same class as the pool-thread-bottom notes in the stepping chains.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].frames",
+      "right": "6 items",
       "verdict": "expected"
     },
     "e9f080b71e42b001": {

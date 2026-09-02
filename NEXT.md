@@ -22,8 +22,16 @@ one frame fewer in a pool thread's stack on macOS (`Task.ExecuteWithThreadLocal`
 34-35 of `nc-asyncstepping`) where hexdbg and sharpdbg list it on both machines. The
 `stepping` race hit one run in three under Docker load and was green otherwise: the rule's
 own description. Write-up: `difftest/README.md` "hexdbg on macOS/arm64: the first run".
-`ci_local.py --docker` names its row after the daemon's architecture (`linux-arm64` on
-this machine); the container run's result is under "Resuming on the Mac".
+**The `linux-arm64` row ran too**, from a clean clone in a container, all three arms
+(the image now carries Rust and dbgshim): 32 of 32 captured to `captures-linux-arm64`,
+every divergence judged per class. Its findings: netcoredbg omits
+`ThreadPoolWorkQueue.Dispatch()` from a pool thread's stack there (its frame count now
+differs on all three platforms; hexdbg's and sharpdbg's do not); sharpdbg emits 92
+stack-less `stopped` events across `nc-stepping` on Linux and desynchronises its chain
+(one `gap` class, worth reporting upstream with a container DAP log); and one
+unexplained hexdbg failure seen once under full-suite load, `stackTrace` answering "the
+program is running" at two stops of `nc-variables`, not reproduced in three logged
+re-runs — an open item below, not a judgement.
 
 **Done 2026-09-02 (Windows, office): `nc-evaluate` is green with hexdbg as the fourth
 arm** (471 expressions, 14 stops; 1,399 divergences in fifteen classes, all adjudicated).
@@ -483,12 +491,23 @@ Still open on this machine, in order:
 
 1. **Crossdiff** — item 3 under "Do these next". Needs the Windows archive carried here
    (or this one carried there); `difftest/captures-osx-arm64.zip` is packed and waiting.
-2. **The `linux-arm64` row**: `python tools/ci_local.py --docker` builds the image and runs
-   the suite from a clean clone inside it, dumping `difftest/captures-linux-arm64`. The
-   image is built and the first run's result is recorded below when it lands. Note the
-   container has no Rust toolchain, so the hexdbg arm reports unavailable there and the
-   row covers the two oracles only — adding `cargo` to `tools/ci_local.Dockerfile` (and a
-   `cargo build --release` in the script) is the follow-up that makes it a three-arm row.
+2. **The `linux-arm64` row is real now**: `python tools/ci_local.py --docker` builds the
+   image (Rust, dbgshim for the container's arch, the two oracles from a bare clone) and
+   runs the suite with all three arms, dumping `difftest/captures-linux-arm64`; 32 of 32
+   green from the dump on 2026-09-02 night, findings in `difftest/README.md` under
+   "hexdbg on macOS/arm64: the first run". **Open from it, in order:**
+   * **hexdbg `nc-variables` on linux-arm64, seen once**: after `continue` from stop 1
+     (437 sets), the harness got `stopped` for stops 2 and 3 and `stackTrace` answered
+     "the program is running" for both; the program then ran out. Only in the full-suite
+     container run; three isolated container re-runs with `HEXDBG_LOG`/`HEXDBG_TRACE`
+     were green with exactly four `stopped` events. The shape fits a stray extra
+     `stopped` (the harness would be one stop behind, and the two errors and the missing
+     fourth stop follow), but that is a hypothesis. To catch it: run the whole suite in
+     the container with `HEXDBG_LOG` pointed at `/out` and diff the event count against
+     the stop count for `nc-variables`. The failed capture is kept in the session
+     scratchpad only; the archive holds the clean re-run's.
+   * **sharpdbg's stack-less stops on Linux**: take a sharpdbg DAP log in the container
+     for `nc-stepping` and report upstream (MattParkerDev/sharpdbg) with it.
 3. The pre-push hook is installed here (`--install-hook`, 2026-09-02).
 4. Then "Do these next" item 0, as on Windows.
 

@@ -16,7 +16,25 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0
 # that still looks green, which CLAUDE.md calls out as the trap here.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python-is-python3 git ca-certificates curl \
+        build-essential unzip \
  && rm -rf /var/lib/apt/lists/*
+
+# The third arm. hexdbg is Rust, and needs a C linker (build-essential above) and dbgshim,
+# which stopped shipping inside the runtime after .NET 6 and comes from the NuGet package
+# for the container's own architecture -- linux-arm64 on the M4, linux-x64 on the office
+# box (`icordebug::shim::locate` reads HEXDBG_DBGSHIM first). Without these the hexdbg arm
+# is unavailable and the runner marks every scenario that carries it unavailable, which
+# left this row covering 14 of 32 scenarios on its first run (2026-09-02).
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+ENV PATH="/root/.cargo/bin:${PATH}"
+ARG DBGSHIM_VERSION=9.0.661903
+RUN set -e; \
+    case "$(uname -m)" in aarch64|arm64) RID=linux-arm64 ;; *) RID=linux-x64 ;; esac; \
+    curl -sSL -o /tmp/dbgshim.nupkg "https://www.nuget.org/api/v2/package/Microsoft.Diagnostics.DbgShim.$RID/$DBGSHIM_VERSION"; \
+    mkdir -p /opt/dbgshim; \
+    unzip -o -j /tmp/dbgshim.nupkg "runtimes/$RID/native/libdbgshim.so" -d /opt/dbgshim; \
+    rm /tmp/dbgshim.nupkg
+ENV HEXDBG_DBGSHIM=/opt/dbgshim/libdbgshim.so
 
 RUN curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
  && bash /tmp/dotnet-install.sh --channel 9.0 --runtime dotnet --install-dir /usr/share/dotnet \

@@ -80,6 +80,14 @@
       "right": "\"error: The name 'collected' does not exist in the current context\"",
       "verdict": "gap"
     },
+    "1c72ab1b97047da5": {
+      "left": "6 items",
+      "note": "The stack BELOW an async continuation is composed differently by .NET 9 and .NET 10, and both are right (the note on the stepping chains). PLATFORM linux-arm64: netcoredbg's list of a pool thread's frames differs here from win-x64 and osx-arm64 as well. On .NET 10 it lists System.Threading.Thread.StartCallback() at the bottom and omits System.Threading.ThreadPoolWorkQueue.Dispatch() (and TimerQueue.FireNextTimers() under a timer), where on .NET 9 it lists Dispatch and FireNextTimers and ends at WorkerThreadStart. hexdbg and sharpdbg list Dispatch and StartCallback on both runtimes here, so the omission is netcoredbg's walker, not the runtime. Recorded per platform, value-keyed on the count and the positional names; runtime frames only, the user's frames agree.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[3].frames",
+      "right": "5 items",
+      "verdict": "expected"
+    },
     "1e6d561c74b8820c": {
       "left": "4",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -351,6 +359,14 @@
       "path": ".stops[1].evaluate.before.result",
       "right": "\"error: The name 'before' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "a5e8ec206a786bbd": {
+      "left": "6 items",
+      "note": "The bottom of the stack. sharpdbg lists System.Threading.Thread.StartCallback() and the [Native to Managed Transition] pseudo-frame below WorkerThreadStart; netcoredbg's list ends earlier. The real frames above are the same, in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here too and omits ThreadPoolWorkQueue.Dispatch(), so the pairing's count differs from win-x64 and osx-arm64 (asynciter after_await: 6 against 8; sharpdbg's own count is the same on all three). Recorded per platform, value-keyed on the count.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].frames",
+      "right": "8 items",
+      "verdict": "expected"
     },
     "a7f81a8448e696a9": {
       "left": "\"error: The name 'running' does not exist in the current context\"",

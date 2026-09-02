@@ -11224,6 +11224,14 @@
       "right": "\"error: Operator '??' cannot be applied to operands of type 'coalesce_test_A' and 'int'\"",
       "verdict": "gap"
     },
+    "b450f42255ab049b": {
+      "left": "0 items",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".errors",
+      "right": "1 items",
+      "verdict": "gap"
+    },
     "b4530b51d08622b5": {
       "left": "\"error: The name 'VSCodeTestEvaluate.test_this_t.this_static_str' does not exist in the current context\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -15366,6 +15374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[11].evaluate.-(-7).type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f9732663205c56d2": {
+      "left": "14 members; only here: BREAK10, BREAK11, BREAK12, BREAK13, BREAK14, BREAK4, BREAK5, BREAK6, BREAK8, BREAK9",
+      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "4 members; BREAK1, BREAK2, BREAK3, BREAK7",
       "verdict": "gap"
     },
     "f990dd514ad30acc": {

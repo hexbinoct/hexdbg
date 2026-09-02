@@ -176,6 +176,7 @@ def docker(build_only: bool = False) -> int:
         "cd /work && "
         "python3 tools/get_netcoredbg.py && "
         "python3 tools/get_sharpdbg.py && "
+        "(cd hexdbg && cargo build --release) && "
         "cd difftest && "
         "python3 tests/test_diffing.py && "
         "python3 -m difftest.run scenarios/*.json scenarios/ported/*.json "
