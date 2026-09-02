@@ -361,7 +361,7 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      before any number that decides anything (NEXT "Before any deciding measurement").
 
 3. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
-   `difftest/captures-win/` (refreshed 2026-09-01 after every change above) — the
+   `difftest/captures-win/` (refreshed 2026-09-02, night, whole suite, hexdbg arm included) — the
    platform axis has never actually been exercised on real captures from two machines.
 
 4. ~~**Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).**~~
@@ -450,7 +450,7 @@ work there.
 git pull
 export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"   # .NET 10 SDK is user-local there
 python3 tools/get_netcoredbg.py && python3 tools/get_sharpdbg.py          # only if refs/ or tools/netcoredbg/ are missing
-cd hexdbg && cargo build --release && cargo test                          # 17 tests; dbgshim comes from ~/.nuget/packages/microsoft.diagnostics.dbgshim.osx-arm64 (the spike restored it)
+cd hexdbg && cargo build --release && cargo test                          # 18 tests; dbgshim comes from ~/.nuget/packages/microsoft.diagnostics.dbgshim.osx-arm64 (the spike restored it)
 cd ../difftest && python3 -m difftest.run scenarios/basics.json           # hexdbg as an arm, first time on this platform
 ```
 
@@ -460,17 +460,20 @@ cd ../difftest && python3 -m difftest.run scenarios/basics.json           # hexd
    firing (dbgshim's `RegisterForRuntimeStartup` semaphore; the spike used attach, not
    launch, on the Mac), then `exit_code` (Unix returns 0, deliberately). Everything else
    ran on Windows today. `hexdbg --log FILE` records the whole DAP conversation.
-2. **Run the seven hand-written scenarios**, then `nc-generic` and `nc-variables`. Expect
-   the platform axis to show through in a few places (paths and CRLF were normalised on
-   2026-08-31; the pool thread's bottom frames are the likeliest new one). Triage per
-   class as usual; anything hexdbg-specific that is not in the Windows adjudications is a
-   Mac finding worth a note in `difftest/README.md`.
+2. **Run the seven hand-written scenarios**, then the eleven ported ones that carry the
+   arm (`grep -l hexdbg scenarios/ported/*.json`), or simply the whole suite. Expect the
+   platform axis to show through in a few places (paths and CRLF were normalised on
+   2026-08-31; the pool thread's bottom frames are the likeliest new one). The two async
+   chains (`nc-asyncstepping`, `nc-nojmcasyncstepping`) are the ones to watch: their
+   resume and completion breakpoints fire on pool threads and compare object addresses
+   through a strong handle, none of which has run on Darwin; `HEXDBG_TRACE=<file>`
+   writes every stepper decision if a landing is off. Triage per class as usual;
+   anything hexdbg-specific that is not in the Windows adjudications is a Mac finding
+   worth a note in `difftest/README.md`.
 3. **Item 3 below (crossdiff)** can only be done from the Mac: `python tools/ci_local.py
    --suite` there (dumps `captures-osx-arm64`), then compare against
-   `difftest/captures-win/` (taken on Windows 2026-09-01, before hexdbg existed, so for
-   the two-oracle arms only; a fresh Windows dump with the hexdbg arm is a five-minute job
-   on the next Windows session). `--pack` zips either one for the trip — git does not
-   carry them.
+   `difftest/captures-win/` (refreshed 2026-09-02, night, whole suite with the hexdbg
+   arm). `--pack` zips either one for the trip — git does not carry them.
 4. **The Mac owns two of the four §0 targets.** After the native run, `python
    tools/ci_local.py --docker` gives `linux-arm64` from a clean clone, natively rather
    than under QEMU — that row exists nowhere else now that the hosted matrix is manual.
