@@ -361,7 +361,7 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      before any number that decides anything (NEXT "Before any deciding measurement").
 
 3. **Take the Mac's `--dump captures-mac` and run `crossdiff`** against
-   `difftest/captures-win/` (refreshed 2026-09-02, night, whole suite, hexdbg arm included) — the
+   `difftest/captures-win/` (a full refresh with the hexdbg arm was started 2026-09-02 night and stopped at scenario 7 of 32 when the office closed: `python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win` on the next Windows session finishes it, ~15 minutes) — the
    platform axis has never actually been exercised on real captures from two machines.
 
 4. ~~**Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).**~~
@@ -472,8 +472,8 @@ cd ../difftest && python3 -m difftest.run scenarios/basics.json           # hexd
    worth a note in `difftest/README.md`.
 3. **Item 3 below (crossdiff)** can only be done from the Mac: `python tools/ci_local.py
    --suite` there (dumps `captures-osx-arm64`), then compare against
-   `difftest/captures-win/` (refreshed 2026-09-02, night, whole suite with the hexdbg
-   arm). `--pack` zips either one for the trip — git does not carry them.
+   `difftest/captures-win/` (partly refreshed 2026-09-02 night with the hexdbg arm, 7 of
+   32 scenarios; the next Windows session re-dumps the whole suite, see item 3 below). `--pack` zips either one for the trip — git does not carry them.
 4. **The Mac owns two of the four §0 targets.** After the native run, `python
    tools/ci_local.py --docker` gives `linux-arm64` from a clean clone, natively rather
    than under QEMU — that row exists nowhere else now that the hosted matrix is manual.
