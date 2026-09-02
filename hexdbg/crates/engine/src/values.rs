@@ -232,11 +232,13 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules, frame: Opt
             }
             let count = instance_field_count(&peeled.ty, modules).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let _ = object;
+            // An object with nothing to expand is not expandable, and a paging hint of
+            // zero on a reference of zero says nothing a client can use.
             Ok(Described {
                 value: format!("{{{tname}}}"),
                 type_name: tname,
                 expand: if count > 0 { Expand::Object } else { Expand::No },
-                named: Some(count),
+                named: if count > 0 { Some(count) } else { None },
                 indexed: None,
             })
         }
@@ -321,7 +323,24 @@ fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
 
 fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
     let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
-    Ok(com_get!(ty, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr)?)
+    com_get!(ty, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr).map_err(static_read_error)
+}
+
+/// A static read fails in one way that deserves words: the type has never been touched
+/// by the running program, so its statics have no storage yet. Both oracles answer that
+/// by allocating an instance without a constructor to force the type initializer (a
+/// func-eval with side effects: the initializer runs, an object is allocated); hexdbg
+/// says what it will not do until Phase 3. A type that *is* loaded but whose initializer
+/// has not run yet reads as zeroes, and nothing in ICorDebug says which case that is.
+fn static_read_error(e: icordebug::ComError) -> crate::Error {
+    match e.hr {
+        icordebug::com::CORDBG_E_CLASS_NOT_LOADED | icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE => crate::Error::Unsupported(
+            "the type has not been loaded by the runtime, so its static fields have no storage yet; \
+             reading them means running its type initializer, a func-eval, which is Phase 3"
+                .into(),
+        ),
+        _ => e.into(),
+    }
 }
 
 fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&ComPtr<ICorDebugFrame>>, modules: &Modules, table: &mut ValueTable) -> Result<Vec<Variable>> {
@@ -703,15 +722,44 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: 
 /// `ICorDebugType`, which `ICorDebugClass2::GetParameterizedType` cannot give without the
 /// arguments, so those fail with a message until the evaluator knows the frame's type.
 pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<ComPtr<ICorDebugValue>>> {
-    let (module, token) = modules.for_class(class)?;
-    for fd in module.metadata.enum_fields(token)? {
-        let f = module.metadata.field_props(fd)?;
-        if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
-            let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
-            return Ok(Some(com_get!(class, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr)?));
+    // C# lets a base class's static be named through a derived type (`Child.ParentStatic`),
+    // so the search walks `extends`. A base in another module is a TypeRef, which this does
+    // not resolve yet; the walk stops there.
+    let mut class = class.clone();
+    loop {
+        let (module, token) = modules.for_class(&class)?;
+        for fd in module.metadata.enum_fields(token)? {
+            let f = module.metadata.field_props(fd)?;
+            if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
+                let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
+                return Ok(Some(com_get!(class, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr).map_err(static_read_error)?));
+            }
         }
+        let extends = module.metadata.type_def_props(token)?.extends;
+        if extends >> 24 != 0x02 || extends & 0x00ff_ffff == 0 {
+            return Ok(None);
+        }
+        class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, extends)?;
     }
-    Ok(None)
+}
+
+/// Whether a type (or a base of it in the same module) declares a property or method of
+/// this name: the difference between "that is Phase 3" and "no such name".
+pub fn class_has_accessor(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules) -> bool {
+    let getter = format!("get_{name}");
+    let mut class = class.clone();
+    loop {
+        let Ok((module, token)) = modules.for_class(&class) else { return false };
+        if module.metadata.has_method(token, name) || module.metadata.has_method(token, &getter) {
+            return true;
+        }
+        let Ok(props) = module.metadata.type_def_props(token) else { return false };
+        if props.extends >> 24 != 0x02 || props.extends & 0x00ff_ffff == 0 {
+            return false;
+        }
+        let Ok(base) = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.extends) else { return false };
+        class = base;
+    }
 }
 
 /// True if this is a generic instantiation (used by callers that render differently).
@@ -740,6 +788,37 @@ pub fn instance_fields(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Result<
         }
     }
     Ok(out)
+}
+
+/// What Roslyn made a value's type for, when it made it for a lambda.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Closure {
+    /// `<>c__DisplayClassN_M`: the environment a lambda captured. Its fields are the
+    /// user's captured locals (by their own names), `<>4__this` for a captured `this`,
+    /// and `CS$<>8__localsN` for an outer scope's environment.
+    DisplayClass,
+    /// `<>c`: the singleton that holds lambdas capturing nothing. No user state at all.
+    LambdaCache,
+}
+
+/// Whether a value is a compiler-generated closure environment, by its type's name.
+pub fn closure_kind(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<Closure> {
+    let peeled = peel(v).ok()?;
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et).ok()?;
+    if et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE {
+        return None;
+    }
+    let class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
+    let (module, token) = modules.for_class(&class).ok()?;
+    let name = module.metadata.type_def_props(token).ok()?.name;
+    if name.starts_with("<>c__DisplayClass") {
+        Some(Closure::DisplayClass)
+    } else if name == "<>c" {
+        Some(Closure::LambdaCache)
+    } else {
+        None
+    }
 }
 
 /// `<Amount>k__BackingField` is how the compiler stores the auto-property `Amount`; show it

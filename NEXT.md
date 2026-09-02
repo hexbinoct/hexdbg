@@ -1,8 +1,27 @@
 # Resume here
 
-Last session: 2026-09-01 (Windows, office). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-02 (Windows, office). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
+
+**Done 2026-09-02 (Windows, office): `nc-evaluate` is green with hexdbg as the fourth
+arm** (471 expressions, 14 stops; 1,399 divergences in fifteen classes, all adjudicated).
+Five engine fixes fell out first, none of them triage: namespace-qualified and nested
+type names in the evaluator (and a type by simple name from inside a nested class, whose
+namespace was read off the wrong end of `Outer.Inner`), a base's static through the
+derived type name, a lambda's captured locals lifted out of the `CS$<>8__locals0` /
+`<>c__DisplayClass` environment under their own names (in the declaring method and in
+the lambda body), no `namedVariables: 0` on a memberless object, and "property, Phase 3"
+instead of "does not exist" for a static property. `ComError` now names its HRESULT.
+**The finding worth carrying into Phase 3**: both oracles force a type's initializer with
+a func-eval before reading a static (allocate-without-constructor, then
+`GC.SuppressFinalize`), so they answer `5` where memory holds `0`; recorded as `gap` on
+hexdbg with the side effect spelled out, and the policy left to the Phase 3 design.
+Write-up in `difftest/README.md` "hexdbg as an arm: nc-evaluate". The harness got
+`--from-dump DIR` (re-diff a run's own dump, one `--accept` per class, no relaunch), which
+is how fifteen classes were recorded in a minute. All nine earlier hexdbg scenarios
+re-run green; three `nc-variables` entries re-opened on the new property wording and were
+re-recorded under their note, the stale three pruned by hand.
 
 ## The answer to "what's next"
 
@@ -209,11 +228,11 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      fails them too), Span<T> indexing, and everything that needs func-eval.
    * ~~**`set`** (milestone 3)~~ **done**: see the summary above. Strings stay refused
      with the `NewString` reason; those entries re-open with func-eval.
-   * **The rest of the ported suite as arms**, one scenario at a time: `nc-evaluate`
-     (466 expressions; expect one big Phase 3 class and the `0xADDR` class, both with
-     notes already written in `scenarios/ported/adjudications/nc-generic.json` to reuse
-     verbatim), `nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`,
-     `nc-extensionmethods`, then the four stepping tests (`entry_steps`, 342 steps — the
+   * **The rest of the ported suite as arms**, one scenario at a time: ~~`nc-evaluate`~~
+     **done 2026-09-02** (the Phase 3 and `0xADDR` notes from `nc-generic` reused
+     verbatim; the type-initializer finding is new, see the top of this file), next
+     `nc-evalarraysindexers`, `nc-asynclambdaevaluate`, `nc-sizeof`,
+     `nc-extensionmethods` (dump once, triage with `--from-dump`, confirm live), then the four stepping tests (`entry_steps`, 342 steps — the
      first real test of the stepper beyond `stepping.json`), then the fourteen `--all`
      ports (exception stops: `Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops;
      first-chance filters do not exist yet; `nc-threads`, `nc-funcbreak`).
@@ -457,7 +476,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus `nc-generic` and `nc-variables` green with it, 1,364 divergences adjudicated. Design in `hexdbg/DESIGN.md`. Next: the rest of the ported suite as arms, attach — "Do these next" item 0. |
+| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus `nc-generic`, `nc-variables` and (2026-09-02) `nc-evaluate` green with it, 2,763 divergences adjudicated. Design in `hexdbg/DESIGN.md`. Next: `nc-evalarraysindexers` and the rest of the ported suite as arms, attach — "Do these next" item 0. |
 | Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
 
 ## What difftest has already measured

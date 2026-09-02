@@ -203,6 +203,17 @@ impl Metadata {
         Ok(out)
     }
 
+    /// Whether the type declares a method with exactly this name (a property's accessor
+    /// is `get_Name`). Used to say "that is a property, Phase 3" rather than "no such name".
+    pub fn has_method(&self, td: u32, name: &str) -> bool {
+        let wide = icordebug::wide::to_wide(name);
+        self.enumerate(|henum, buf, n, fetched| unsafe {
+            (self.import.vtbl().EnumMethodsWithName)(self.import.as_raw(), henum, td, wide.as_ptr(), buf, n, fetched)
+        })
+        .map(|m| !m.is_empty())
+        .unwrap_or(false)
+    }
+
     pub fn find_type_def(&self, name: &str, enclosing: u32) -> Option<u32> {
         let wide = icordebug::wide::to_wide(name);
         let mut td = 0u32;

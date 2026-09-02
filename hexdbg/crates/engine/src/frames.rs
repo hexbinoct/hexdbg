@@ -206,5 +206,50 @@ pub fn locals(frame: &FrameInfo, modules: &Modules) -> Result<Vec<(String, ComPt
             }
         }
     }
-    Ok(out)
+    Ok(lift_closures(out, modules))
+}
+
+/// A lambda's captured variables live in a compiler-made environment object, which the
+/// method that declares them holds in a local named `CS$<>8__localsN` and the lambda's
+/// body sees as `this`. Neither is a name the user wrote: the environment's fields are
+/// shown in its place, by their own names. In the declaring method they take the local's
+/// position (Roslyn declares it where the scope opens); in the lambda they go after the
+/// lambda's own parameters and locals, as captured outer state. A `this` of the `<>c`
+/// singleton (a lambda that captured nothing) is hidden outright.
+fn lift_closures(locals: Vec<(String, ComPtr<ICorDebugValue>)>, modules: &Modules) -> Vec<(String, ComPtr<ICorDebugValue>)> {
+    use crate::values::Closure;
+    let mut out = Vec::new();
+    let mut captured = Vec::new();
+    for (name, value) in locals {
+        let kind = crate::values::closure_kind(&value, modules);
+        match kind {
+            Some(Closure::DisplayClass) if name == "this" => captured.extend(environment_fields(&value, modules)),
+            Some(Closure::DisplayClass) if name.starts_with("CS$<>8__locals") => out.extend(environment_fields(&value, modules)),
+            Some(Closure::LambdaCache) if name == "this" => {}
+            _ => out.push((name, value)),
+        }
+    }
+    out.extend(captured);
+    // A captured `this` is the user's `this`, and belongs first.
+    if let Some(pos) = out.iter().position(|(n, _)| n == "this") {
+        if pos > 0 {
+            let this = out.remove(pos);
+            out.insert(0, this);
+        }
+    }
+    out
+}
+
+fn environment_fields(env: &ComPtr<ICorDebugValue>, modules: &Modules) -> Vec<(String, ComPtr<ICorDebugValue>)> {
+    let mut out = Vec::new();
+    for (name, value) in crate::values::instance_fields(env, modules).unwrap_or_default() {
+        if name == "<>4__this" {
+            out.push(("this".to_string(), value));
+        } else if name.starts_with("CS$<>8__locals") {
+            out.extend(environment_fields(&value, modules)); // an outer scope's environment
+        } else if !name.starts_with("<>") {
+            out.push((name, value));
+        }
+    }
+    out
 }

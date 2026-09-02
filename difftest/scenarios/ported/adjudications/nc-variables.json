@@ -216,6 +216,14 @@
       "right": "'float'",
       "verdict": "expected"
     },
+    "064920ac85648aa4": {
+      "left": "<absent>",
+      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestSetExprStruct.static_prop_i_noset.message",
+      "right": "\"'VSCodeTestVariables.TestSetExprStruct.static_prop_i_noset' is not evaluated: it is a property or method, and those are Phase 3\"",
+      "verdict": "gap"
+    },
     "0705158e83638084": {
       "left": "<absent>",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -2728,6 +2736,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "51fb0ad19ebd57c7": {
+      "left": "\"'TestSetExprStruct.static_prop_i_noset' cannot be assigned to\"",
+      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.TestSetExprStruct.static_prop_i_noset = 3003.message",
+      "right": "\"'VSCodeTestVariables.TestSetExprStruct.static_prop_i_noset' is not evaluated: it is a property or method, and those are Phase 3\"",
+      "verdict": "gap"
+    },
     "51fdadc4ae7d70b1": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -3176,14 +3192,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "5f0ff965a99b6694": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetExprStruct.static_prop_i_noset.message",
-      "right": "\"The name 'TestSetExprStruct' does not exist in the current context\"",
-      "verdict": "gap"
-    },
     "5fd96c2412ad0332": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -3446,14 +3454,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varNullableDouble = testInt",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "67de19d35e0642da": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetVarStruct.static_prop_i_noset.message",
-      "right": "\"The name 'TestSetVarStruct' does not exist in the current context\"",
       "verdict": "gap"
     },
     "6816d0a02df540c3": {
@@ -6352,14 +6352,6 @@
       "right": "\"cannot convert '310.1f' to 'string'\"",
       "verdict": "gap"
     },
-    "c2e9b83ae50c6167": {
-      "left": "\"'TestSetExprStruct.static_prop_i_noset' cannot be assigned to\"",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.TestSetExprStruct.static_prop_i_noset = 3003.message",
-      "right": "\"The name 'TestSetExprStruct' does not exist in the current context\"",
-      "verdict": "gap"
-    },
     "c306b1d1b05fa35a": {
       "left": "'9.8999996'",
       "note": "VSCodeTestVariables.TestImplicitCast1 declares user-defined implicit conversion operators; netcoredbg func-evals the operator to convert the literal (or variable), hexdbg has no func-eval until Phase 3 and refuses. Gap on hexdbg.",
@@ -7222,6 +7214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varULong = testDecimal.message",
       "right": "\"cannot convert 'decimal' to 'ulong'\"",
+      "verdict": "gap"
+    },
+    "e135a5bf8c3c4e1e": {
+      "left": "<absent>",
+      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestSetVarStruct.static_prop_i_noset.message",
+      "right": "\"'VSCodeTestVariables.TestSetVarStruct.static_prop_i_noset' is not evaluated: it is a property or method, and those are Phase 3\"",
       "verdict": "gap"
     },
     "e1c0e3c7b76b6d49": {

@@ -23,9 +23,20 @@ python -m difftest.run scenarios/basics.json \
     --accept-only "*.evaluate.*" --verdict gap --accept "why these differ"
 python -m difftest.run scenarios/*.json \
     --accept-only "*.namedVariables" --as-rule --verdict gap --accept "one cause, many hits"
+
+# a long triage: dump once, then accept class by class without relaunching anything
+python -m difftest.run scenarios/ported/nc-evaluate.json --dump ../caps
+python -m difftest.run scenarios/ported/nc-evaluate.json --from-dump ../caps \
+    --accept-only "*.evaluate.*.message" --accept-left "*0xADDR*" --verdict gap --accept "..."
+python -m difftest.run scenarios/ported/nc-evaluate.json      # the live run is the check
 ```
 
 Exit code 0 = no untriaged divergences, 1 = triage needed, 2 = an arm was unavailable.
+
+`--from-dump` re-diffs a run's own normalised output, so an accept records exactly what
+that run would have; entries are value-keyed, so one recorded from a dump the engine has
+since moved past simply never matches. Fifteen classes for `nc-evaluate` took a minute
+this way instead of a quarter of an hour of four-arm launches.
 
 `tools/get_netcoredbg.py` and `tools/get_sharpdbg.py` (repo root) restore the two oracles
 if they are missing.
@@ -239,7 +250,7 @@ it took the suite from 0 divergences to 441 — see Findings.
 `cargo build --release`; the adapter finds `hexdbg/target/{release,debug}/hexdbg`).
 Nothing else here changed. Add `{"adapter": "hexdbg", "framework": "net10.0"}` to a
 scenario's `arms` to score it; the seven hand-written scenarios and `nc-generic` /
-`nc-variables` carry it. What the third arm found in its first day is in `NEXT.md`, and
+`nc-variables` / `nc-evaluate` carry it. What the third arm found in its first day is in `NEXT.md`, and
 each judgement is in the scenario's adjudications file under the
 `netcoredbg/net10.0 vs hexdbg/net10.0` pair. One thing the self-check found *in hexdbg*
 is worth recording here because it is the same class as netcoredbg's stale tree: a node
@@ -755,6 +766,64 @@ the sharpdbg pairing 3 to 11 each except `nc-enum` (87, all `namedVariables` and
   `Thread.StartCallback()` and `[Native to Managed Transition]`; `expected`, keyed on the
   count. Async `Main` is named by its state machine on netcoredbg and by the user's method
   on sharpdbg, pinned as an entry so the frame-name rule cannot bless it silently.
+
+### hexdbg as an arm: `nc-evaluate`
+
+Added 2026-09-02, the first ported evaluation test with the engine as the fourth arm: 471
+expressions at 14 stops. First run, 1,471 untriaged. Five were ours and were fixed the
+same day, in the engine, before any triage: a namespace-qualified or nested type name
+(`VSCodeTestEvaluate.test_static_class1_t.static_field_i1`,
+`test_nested.test_nested_1.test_nested_2.nested_static_i`) did not resolve, and neither did
+a type by simple name from a frame in a *nested* class, because the frame's namespace was
+taken from the wrong end of `Outer.Inner`; a base class's static named through the
+derived type (`test_static_child.static_i_f_parent`) was "not a definition"; a lambda's
+captured variable showed as the compiler's `CS$<>8__locals0` local with `mainVar` inside
+it, and inside the lambda as `this` of a `<>c__DisplayClass` (the environment's fields are
+now lifted under their own names, the way both oracles do it); a memberless object carried
+`namedVariables: 0`; and a static property named through its type was "does not exist"
+where it should say "property, Phase 3". Then 1,399, in fifteen classes, every one
+adjudicated. Findings:
+
+- **Reading a static forces the type initializer on both oracles, and that is a
+  func-eval with side effects.** Every static type in this corpus is `beforefieldinit`
+  and the program never touches the statics, so when a debugger asks, the `.cctor` has
+  not run: the storage holds zeroes, and hexdbg, which reads memory, answers `0` where
+  the source says `5`, `253`, `301` (22 expressions). netcoredbg and sharpdbg both answer
+  what the source says, and both get there the same way (`evalhelpers.cpp`,
+  `ManagedDebugger_StaticFields.cs`): allocate an instance of the type without running a
+  constructor (`ICorDebugEval2::NewParameterizedObjectNoConstructor`, which makes the
+  runtime run the initializer), then func-eval `GC.SuppressFinalize` on it so the
+  finalizer never runs. The corpus plants a finalizer that throws *because* its authors
+  know that. Recorded as `gap` on hexdbg: a reader expects `5`. But the choice is a Phase 3
+  design decision, not a bug to copy: running an initializer on inspection executes user
+  code the user did not ask to run, and nothing in ICorDebug says whether a zero is a
+  value or an uninitialized slot. A type the runtime has not loaded at all
+  (`test_nested_3`) fails `GetStaticFieldValue` with `CORDBG_E_CLASS_NOT_LOADED`; hexdbg
+  now says so in words, and every `ComError` names its HRESULT when it can, so the
+  engine cannot produce its own `error: 0xADDR`.
+- **The debuggee's state changes by being looked at.** Expanding a delegate, netcoredbg
+  lists four func-evaluated properties next to `System.Delegate`'s six fields (`Method`,
+  `Target`, `HasSingleTarget`, and `HasSingleTarget` again as `(System.Delegate)`). In its
+  tree `_methodBase` then holds a `RuntimeMethodInfo`; in hexdbg's it is `null`, because
+  evaluating `Delegate.Method` populates that cache field. Same for the `Static members`
+  node, where netcoredbg lists static properties by running their getters. `gap` on
+  hexdbg for the properties (Phase 3), the side effect recorded in the note.
+- **Diagnostic quality, in both directions.** 109 expressions both arms refuse where
+  netcoredbg names the fault (`CS0019: Operator '<<' cannot be applied to operands of
+  type 'decimal' and 'decimal'`, `CS0023`, `CS1519`, a bad conversion) and hexdbg's Phase 1
+  refusal is honest but blanket; `gap` on hexdbg, and the bar the Phase 3 evaluator has to
+  clear. 12 the other way, `error: 0xADDR`. 16 where both refuse a name and only the
+  wording differs (netcoredbg prefixes `error: `; hexdbg says which segment failed and
+  why, in the compiler's words: CS0117 no such member, CS0120 instance member through a
+  type, CS0119 a bare type name), `expected`.
+- **`TestTimeOut()` never returns.** netcoredbg func-evals it, aborts, and reports
+  `Evaluation timed out.`; hexdbg refuses the call. Recorded as a Phase 3 requirement: a
+  func-eval that does not return needs that abort-and-report path.
+- 1,064 are the Phase 3 class already recorded from `nc-generic` (calls, operators,
+  literals, `?.`, `??`, properties, `ToString()`), under the same note verbatim; the
+  breakpoint, frame-name and paging-hint judgements from the other scenarios carried over
+  unchanged. `System.IntPtr` is rendered `nint` by hexdbg and `IntPtr` by netcoredbg, the
+  way both render `Int32` as `int`; `expected`.
 
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 

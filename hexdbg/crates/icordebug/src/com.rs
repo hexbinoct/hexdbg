@@ -67,9 +67,34 @@ pub struct ComError {
     pub what: &'static str,
 }
 
+/// The symbolic name of an HRESULT this crate knows, so a message never has to be a bare
+/// number (`difftest/README.md` records `error: 0xADDR` as the worst thing a debugger can
+/// hand an agent).
+pub fn hresult_name(hr: Hresult) -> Option<&'static str> {
+    Some(match hr {
+        E_FAIL => "E_FAIL",
+        E_NOINTERFACE => "E_NOINTERFACE",
+        E_POINTER => "E_POINTER",
+        E_NOTIMPL => "E_NOTIMPL",
+        E_INVALIDARG => "E_INVALIDARG",
+        CORDBG_E_PROCESS_TERMINATED => "CORDBG_E_PROCESS_TERMINATED",
+        CORDBG_E_PROCESS_NOT_SYNCHRONIZED => "CORDBG_E_PROCESS_NOT_SYNCHRONIZED",
+        CORDBG_E_CLASS_NOT_LOADED => "CORDBG_E_CLASS_NOT_LOADED",
+        CORDBG_E_IL_VAR_NOT_AVAILABLE => "CORDBG_E_IL_VAR_NOT_AVAILABLE",
+        CORDBG_E_BAD_REFERENCE_VALUE => "CORDBG_E_BAD_REFERENCE_VALUE",
+        CORDBG_E_FIELD_NOT_AVAILABLE => "CORDBG_E_FIELD_NOT_AVAILABLE",
+        CORDBG_E_STATIC_VAR_NOT_AVAILABLE => "CORDBG_E_STATIC_VAR_NOT_AVAILABLE",
+        CORDBG_E_OBJECT_NEUTERED => "CORDBG_E_OBJECT_NEUTERED",
+        _ => return None,
+    })
+}
+
 impl fmt::Display for ComError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} failed: 0x{:08X}", self.what, self.hr as u32)
+        match hresult_name(self.hr) {
+            Some(name) => write!(f, "{} failed: {name} (0x{:08X})", self.what, self.hr as u32),
+            None => write!(f, "{} failed: 0x{:08X}", self.what, self.hr as u32),
+        }
     }
 }
 

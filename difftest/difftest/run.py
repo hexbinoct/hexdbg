@@ -231,6 +231,11 @@ def run_one(args, scenario_arg: str) -> int:
     print(f"breaks    : {', '.join(str(b['line']) + ' (' + b.get('marker', 'line') + ')' for b in scenario['breakpoints'])}")
     print()
 
+    if args.from_dump:
+        normalised = load_dump(Path(args.from_dump), scenario["name"], arms)
+        print(f"  re-diffing {len(normalised)} capture(s) from {args.from_dump}; nothing was launched")
+        return diff_and_triage(args, scenario_path, scenario, normalised)
+
     for arm in arms:
         adapter = adapters.get(arm["adapter"])
         reason = adapter.available()
@@ -277,6 +282,29 @@ def run_one(args, scenario_arg: str) -> int:
             if len(text) > 8000:
                 print(f"... truncated at 8000 of {len(text)} bytes; use --dump for all of it")
 
+    return diff_and_triage(args, scenario_path, scenario, normalised)
+
+
+def load_dump(dump_dir: Path, scenario_name: str, arms: list) -> list:
+    """The normalised captures a previous `--dump` wrote, in the scenario's arm order.
+
+    Triage is per-class work and each class is one `--accept`; relaunching every arm for
+    every class is minutes per note. A dump is the run's own normalised output, so
+    re-diffing it records exactly what that run would have. Entries are keyed on values,
+    so one recorded from a stale dump simply never matches; the next live run is the check.
+    """
+    dump_dir = dump_dir / scenario_name
+    out = []
+    for arm in arms:
+        name = f"{arm['adapter']}/{arm['framework']}"
+        path = dump_dir / (name.replace("/", "_") + ".json")
+        if not path.is_file():
+            raise RuntimeError(f"no capture for {name} in {dump_dir}; run with --dump first")
+        out.append((name, json.loads(path.read_text(encoding="utf-8"))))
+    return out
+
+
+def diff_and_triage(args, scenario_path: Path, scenario: dict, normalised: list) -> int:
     # One arm is still diffable when there is a baseline to diff it against: the platform
     # axis compares an arm with itself, so it needs one arm, not two.
     if len(normalised) < 2 and not args.baseline:
@@ -336,6 +364,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="print each normalised capture (truncated; prefer --dump)")
     parser.add_argument("--dump", metavar="DIR",
                         help="write each full normalised capture to DIR as json")
+    parser.add_argument("--from-dump", metavar="DIR",
+                        help="re-diff a previous --dump of this scenario instead of launching "
+                             "anything; for triaging one class per --accept without paying "
+                             "for a capture each time. The next live run is the check.")
     parser.add_argument("--accept", metavar="NOTE",
                         help="record untriaged divergences with this note (see --accept-only)")
     parser.add_argument("--accept-only", metavar="GLOB", action="append",

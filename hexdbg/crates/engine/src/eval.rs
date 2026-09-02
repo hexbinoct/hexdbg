@@ -81,18 +81,30 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
         None => match resolve_bare_identifier(&name, &locals, frame, modules) {
             Ok(v) => v,
             Err(not_found) => {
-                // `Type.member`: a static of a type named in the frame's module.
+                // `Ns.Type.Nested.member`: the leading dotted chain names a type (by simple
+                // name, relative to the frame's namespace, nested in the frame's class or
+                // one enclosing it, or fully qualified) and the segment after it a static.
+                let mut chain = vec![name.clone()];
                 let mut ahead = it.clone();
-                match (ahead.next(), ahead.next()) {
-                    (Some(Tok::Dot), Some(Tok::Ident(member))) => match type_static(&name, &member, frame, modules)? {
-                        Some(v) => {
+                let mut consumed = 0usize;
+                while let (Some(Tok::Dot), Some(Tok::Ident(next))) = (ahead.next(), ahead.next()) {
+                    chain.push(next);
+                    consumed += 2;
+                }
+                if chain.len() < 2 {
+                    return Err(not_found);
+                }
+                match type_static(&chain, frame, modules)? {
+                    Some((v, used)) => {
+                        // `used` chain segments were the type and its member; the rest
+                        // are ordinary member accesses, left in the token stream.
+                        for _ in 0..(used - 1) * 2 {
                             it.next();
-                            it.next();
-                            v
                         }
-                        None => return Err(not_found),
-                    },
-                    _ => return Err(not_found),
+                        let _ = consumed;
+                        v
+                    }
+                    None => return Err(not_found),
                 }
             }
         },
@@ -139,30 +151,97 @@ fn synthesize_int(n: i32, _frame: &FrameInfo, _modules: &Modules, _from: &ComPtr
     Err(Error::Synthetic { value: n.to_string(), type_name: "int".into() })
 }
 
-/// `Type.member` where `Type` is a non-generic type of the frame's module: the simple name,
-/// the name in the current class's namespace, or a type nested in the current class.
-/// Generic types need their arguments to make an `ICorDebugType`; Phase 3.
-fn type_static(type_name: &str, member: &str, frame: &FrameInfo, modules: &Modules) -> Result<Option<ComPtr<ICorDebugValue>>> {
-    let (Some(module_idx), Some(function)) = (frame.module, &frame.function) else { return Ok(None) };
+/// A leading dotted chain that names a non-generic type of the frame's module, then a
+/// static member of it. C# lookup order for the first segment: a type nested in the
+/// frame's class or one enclosing it, a type in the frame's namespace or one of its
+/// parents, then the chain read as `Namespace.Type` (any number of namespace segments).
+/// Every segment after the type that names a nested type is taken as one; the first that
+/// does not is the member. Returns the member's value and how many chain segments were
+/// used (type segments plus the member). Generic types need their arguments to make an
+/// `ICorDebugType`; Phase 3.
+fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(ComPtr<ICorDebugValue>, usize)>> {
+    let Some(module_idx) = frame.module else { return Ok(None) };
     let module = modules.get(module_idx).unwrap();
-    let props = module.metadata.method_props(frame.method_token)?;
-    let current_class = module.metadata.type_def_full_name(props.class).unwrap_or_default();
-    let namespace = current_class.rsplit_once('.').map(|(ns, _)| ns.to_string()).unwrap_or_default();
-    let mut candidates = vec![(type_name.to_string(), 0u32)];
-    if !namespace.is_empty() {
-        candidates.push((format!("{namespace}.{type_name}"), 0));
+    let meta = &module.metadata;
+    let props = meta.method_props(frame.method_token)?;
+
+    // The frame's class, then each type enclosing it, outermost last.
+    let mut enclosing = vec![props.class];
+    while let Some(outer) = meta.enclosing_type(*enclosing.last().unwrap()) {
+        enclosing.push(outer);
     }
-    candidates.push((type_name.to_string(), props.class));
-    let _ = function;
-    for (name, enclosing) in candidates {
-        if let Some(td) = module.metadata.find_type_def(&name, enclosing) {
-            let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
-            return values::static_of_class(&class, member, modules, Some(&frame.frame)).map(|v| {
-                v.or_else(|| None)
-            });
+    let outermost = meta.type_def_props(*enclosing.last().unwrap()).map(|p| p.name).unwrap_or_default();
+    let mut namespaces: Vec<String> = Vec::new();
+    let mut ns = outermost.rsplit_once('.').map(|(ns, _)| ns.to_string()).unwrap_or_default();
+    while !ns.is_empty() {
+        namespaces.push(ns.clone());
+        ns = ns.rsplit_once('.').map(|(p, _)| p.to_string()).unwrap_or_default();
+    }
+    namespaces.push(String::new());
+
+    // (type token, index of the first segment after the type's name)
+    let mut found: Option<(u32, usize)> = None;
+    for scope in &enclosing {
+        if let Some(td) = meta.find_type_def(&chain[0], *scope) {
+            found = Some((td, 1));
+            break;
         }
     }
-    Ok(None)
+    if found.is_none() {
+        'outer: for ns in &namespaces {
+            // `Type`, `Sub.Type`, `Sub.Sub.Type`, ... relative to this namespace; the last
+            // segment is always left for the member.
+            for end in 1..chain.len() {
+                let name = chain[..end].join(".");
+                let qualified = if ns.is_empty() { name } else { format!("{ns}.{name}") };
+                if let Some(td) = meta.find_type_def(&qualified, 0) {
+                    found = Some((td, end));
+                    break 'outer;
+                }
+            }
+        }
+    }
+    let Some((mut td, mut next)) = found else {
+        // The whole chain may name a type and nothing else (`Ns.Type`): say so rather than
+        // blaming its first segment.
+        for ns in &namespaces {
+            let name = chain.join(".");
+            let qualified = if ns.is_empty() { name } else { format!("{ns}.{name}") };
+            if meta.find_type_def(&qualified, 0).is_some() {
+                return Err(Error::Message(format!("'{qualified}' is a type, which is not valid in the given context")));
+            }
+        }
+        return Ok(None);
+    };
+    while next + 1 < chain.len() {
+        match meta.find_type_def(&chain[next], td) {
+            Some(nested) => {
+                td = nested;
+                next += 1;
+            }
+            None => break,
+        }
+    }
+    let member = &chain[next];
+    let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
+    if let Some(v) = values::static_of_class(&class, member, modules, Some(&frame.frame))? {
+        return Ok(Some((v, next + 1)));
+    }
+    let type_name = meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
+    if values::class_has_accessor(&class, member, modules) {
+        return Err(Error::Unsupported(format!(
+            "'{type_name}.{member}' is not evaluated: it is a property or method, and those are Phase 3"
+        )));
+    }
+    let is_instance_field = meta.enum_fields(td)?.into_iter().any(|fd| {
+        meta.field_props(fd).map(|f| f.attrs & fdStatic == 0 && values::display_field_name(&f.name) == *member).unwrap_or(false)
+    });
+    if is_instance_field {
+        return Err(Error::Message(format!(
+            "An object reference is required for the non-static field, method, or property '{type_name}.{member}'"
+        )));
+    }
+    Err(Error::Message(format!("'{type_name}' does not contain a definition for '{member}'")))
 }
 
 /// An identifier that is not a local: a member of `this` (an instance field, or a static
@@ -178,6 +257,11 @@ fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>
         if let Ok(class) = com_get!(function, GetClass => ICorDebugClass) {
             if let Some(v) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
                 return Ok(v);
+            }
+            if values::class_has_accessor(&class, name, modules) {
+                return Err(Error::Unsupported(format!(
+                    "'{name}' is not evaluated: it is a property or method, and those are Phase 3"
+                )));
             }
         }
     }

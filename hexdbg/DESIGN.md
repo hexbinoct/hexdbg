@@ -237,9 +237,9 @@ with `hexdbg/net10.0` as a third arm. For that the binary must handle:
 | `configurationDone` | lets the process run |
 | `threads` | managed threads by OS id |
 | `stackTrace` | managed frames, `Ns.Type.Method(paramtypes)` naming, line/column from `ppdb`; internal (native transition) frames omitted in milestone 1 and noted |
-| `scopes` | one `Locals` scope: `this`, arguments, then locals in scope at the IP |
+| `scopes` | one `Locals` scope: `this`, arguments, then locals in scope at the IP. A state machine's hoisted locals come from its fields; a lambda's captured variables are lifted out of the `<>c__DisplayClass` environment (the `CS$<>8__localsN` local in the declaring method, `this` in the lambda body) under their own names, a captured `<>4__this` becoming `this`, and the `<>c` singleton hidden |
 | `variables` | fields of objects, elements of arrays, boxed values unboxed; no properties, no statics, no `DebuggerDisplay` (Phase 2) |
-| `evaluate` | identifiers, field access, array `.Length` and indexing. **Not** properties, calls or operators — Phase 3 owns the evaluator; a property answers `success: false` with a message that says so |
+| `evaluate` | identifiers, field access, array `.Length` and indexing, statics through a type name (simple, namespace-qualified, nested, or a base's static through the derived type, in C#'s lookup order from the frame's class outward). **Not** properties, calls or operators — Phase 3 owns the evaluator; a property answers `success: false` with a message that says so. A static is read as memory holds it: if its type's initializer has not run the answer is `0`, where both oracles force the initializer with a func-eval (README "hexdbg as an arm: nc-evaluate"); Phase 3 decides that policy |
 | `continue` / `next` / `stepIn` / `stepOut` / `pause` | milestone 2 (`stepping.json`) |
 | `setVariable` / `setExpression` | milestone 3; until then `success: false`, capability unadvertised, and the adapter does **not** exit (sharpdbg#48 is the anti-pattern) |
 | `disconnect` / `terminate` | terminate the debuggee, exit cleanly |
