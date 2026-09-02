@@ -320,6 +320,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3a371d86cb68d005": {
+      "left": "5 members; arg_i, mainVar, local_i, lambda1, lambda3",
+      "note": "sharpdbg 0.1.17 lifts a lambda's captured variables out of the compiler's display class (upstream commit 7175609) and lists a captured parameter twice: arg_i from its own slot and again from the environment's copy, and for a lambda inside a lambda the outer environment's names again. netcoredbg lists each once. Gap on sharpdbg. The same defect hexdbg had on 2026-09-02 morning and fixed by having a lifted field replace a same-named entry in place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables",
+      "right": "6 members; arg_i, arg_i, mainVar, local_i, lambda1, lambda3",
+      "verdict": "gap"
+    },
     "3a75e2136db0d967": {
       "left": "9 items",
       "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the nine frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
@@ -406,6 +414,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].evaluate.scope_i.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "4f8c47d7af4ac6c8": {
+      "left": "9 members; this, argVar, localVar, mainVar2, mainVar, arg_i, lambda2, lambda3, lambda4",
+      "note": "sharpdbg 0.1.17 lifts a lambda's captured variables out of the compiler's display class (upstream commit 7175609) and lists a captured parameter twice: arg_i from its own slot and again from the environment's copy, and for a lambda inside a lambda the outer environment's names again. netcoredbg lists each once. Gap on sharpdbg. The same defect hexdbg had on 2026-09-02 morning and fixed by having a lifted field replace a same-named entry in place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables",
+      "right": "12 members; this, argVar, mainVar, arg_i, argVar, localVar, mainVar2, mainVar, arg_i, lambda2 (+2 more)",
       "verdict": "gap"
     },
     "51895854eb197512": {
@@ -534,6 +550,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.scope_i.result",
       "right": "\"error: The name 'scope_i' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "61fe3122f948c589": {
+      "left": "7 members; argVar, localVar, mainVar2, mainVar, arg_i, lambda2, lambda3",
+      "note": "sharpdbg 0.1.17 lifts a lambda's captured variables out of the compiler's display class (upstream commit 7175609) and lists a captured parameter twice: arg_i from its own slot and again from the environment's copy, and for a lambda inside a lambda the outer environment's names again. netcoredbg lists each once. Gap on sharpdbg. The same defect hexdbg had on 2026-09-02 morning and fixed by having a lifted field replace a same-named entry in place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables",
+      "right": "10 members; argVar, mainVar, arg_i, argVar, localVar, mainVar2, mainVar, arg_i, lambda2, lambda3",
       "verdict": "gap"
     },
     "63c04b46868bd4e6": {
@@ -791,6 +815,14 @@
       "path": ".breakpoints[2].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "8e46d3621daeffcb": {
+      "left": "7 members; this, arg_i, mainVar, local_i, lambda1, lambda2, lambda3",
+      "note": "sharpdbg 0.1.17 lifts a lambda's captured variables out of the compiler's display class (upstream commit 7175609) and lists a captured parameter twice: arg_i from its own slot and again from the environment's copy, and for a lambda inside a lambda the outer environment's names again. netcoredbg lists each once. Gap on sharpdbg. The same defect hexdbg had on 2026-09-02 morning and fixed by having a lifted field replace a same-named entry in place.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables",
+      "right": "8 members; this, arg_i, arg_i, mainVar, local_i, lambda1, lambda2, lambda3",
+      "verdict": "gap"
     },
     "928162a741b935d5": {
       "left": "\"error: The name 'this' does not exist in the current context\"",

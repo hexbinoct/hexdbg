@@ -350,10 +350,15 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    `difftest/captures-win/` (refreshed 2026-09-01 after every change above) — the
    platform axis has never actually been exercised on real captures from two machines.
 
-4. **Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).** If either
-   is fixed, bump the pin: the stepping scenarios will then run their step scripts on that
-   arm for the first time, and the 480 value-keyed set entries re-open for a proper
-   triage of what sharpdbg answers.
+4. ~~**Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).**~~
+   **Both fixed upstream in 0.1.17; pin bumped to `293d77f` on 2026-09-02 and the whole
+   suite re-triaged** (516 obsolete judgements pruned, nine scenarios re-noted, all 32
+   green, every arm `ok`). Findings in `difftest/README.md` "sharpdbg 0.1.17". Two new
+   sharpdbg defects worth reporting upstream, not yet filed: it honours none of the
+   debugger attributes (`DebuggerStepThrough`/`NonUserCode`/`Hidden`) and has no step
+   filtering, so a `stepIn` enters them; and its new display-class lifting lists a
+   captured parameter twice. `tools/get_sharpdbg.py` now reads and prints as UTF-8 (the
+   0.1.17 commit subject has an emoji).
 
 ## CI runs on our own machines now — read this before re-enabling Actions
 
@@ -524,7 +529,7 @@ Two things the port left open:
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
 | Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and the two non-async ported stepping tests (283 steps, every one on netcoredbg's marker) green with it, sixteen scenarios, 4,400 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. Next: async-aware stepping, then the two async stepping ports, the fourteen `--all` ports, attach — "Do these next" item 0. |
-| Open | Nothing blocking. Two sharpdbg reports upstream, #47 (`stopAtEntry`) and #48 (`setVariable` exits the process); waiting on fixes to bump the pin. |
+| Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); two new sharpdbg findings to report (debugger attributes ignored; captured parameter listed twice). |
 
 ## What difftest has already measured
 

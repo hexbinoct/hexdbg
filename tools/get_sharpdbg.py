@@ -25,7 +25,9 @@ VERSION_FILE = os.path.join(ROOT, "refs", "sharpdbg-version.txt")
 
 def run(argv, cwd=None):
     print("$", " ".join(argv))
-    result = subprocess.run(argv, cwd=cwd, text=True, capture_output=True)
+    # utf-8, not the console code page: an upstream commit subject with an emoji in it
+    # ("⬆️ Bump version", 0.1.17) made the cp1252 reader thread die and `stdout` None.
+    result = subprocess.run(argv, cwd=cwd, capture_output=True, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
@@ -34,6 +36,11 @@ def run(argv, cwd=None):
 
 
 def main():
+    # The same subject then has to be printed; a Windows console defaults to a code page
+    # that cannot.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", action="store_true",
                         help="pull the latest upstream commit before building")

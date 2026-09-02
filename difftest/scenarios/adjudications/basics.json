@@ -8,6 +8,30 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "04a47a0e43639cce": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.numbers[0] = -1.message",
+      "right": "\"Request 'setExpression' is not supported.\"",
+      "verdict": "gap"
+    },
+    "07180a6552effdc4": {
+      "left": "'2.5'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:ratio = 2.5.readback.value",
+      "right": "'1.5'",
+      "verdict": "gap"
+    },
+    "0bde8fd4faf049ff": {
+      "left": "'2.5'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:ratio = 2.5.value",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "0e1d20babb9d8178": {
       "left": "'2'",
       "note": "hexdbg Phase 1 evaluator: identifiers, field access, array Length and indexing only. Count is a property, whose getter needs func-eval (Phase 3), so hexdbg refuses with a message naming the type and saying properties are not evaluated, rather than answering wrongly. netcoredbg evaluates the getter. Gap on hexdbg; re-opens when the evaluator lands.",
@@ -24,6 +48,14 @@
       "right": "'int'",
       "verdict": "expected"
     },
+    "0f267504aa2d7c4e": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:flag = true.message",
+      "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
     "1137de6e72ae94d3": {
       "left": "'int'",
       "note": "hexdbg Phase 1 evaluator: identifiers, field access, array Length and indexing only. Count is a property, whose getter needs func-eval (Phase 3), so hexdbg refuses with a message naming the type and saying properties are not evaluated, rather than answering wrongly. netcoredbg evaluates the getter. Gap on hexdbg; re-opens when the evaluator lands.",
@@ -38,6 +70,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:text = \"changed\".success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "12d9c7a27c4bc56d": {
+      "left": "'\"changed\"'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:text = \"changed\".value",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "13b0ae3d425072e7": {
@@ -80,20 +120,28 @@
       "right": "4",
       "verdict": "gap"
     },
-    "20cb1829b657d5ab": {
-      "left": "<absent>",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+    "2119900fb4c24036": {
+      "left": "'\"renamed\"'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].adapter_exited",
-      "right": "'adapter exited before responding to setVariable'",
+      "path": ".stops[0].set.Locals/chain:Name = \"renamed\".value",
+      "right": "<absent>",
       "verdict": "gap"
     },
-    "279283fc81840f01": {
+    "28ae77133e97fddd": {
       "left": "<absent>",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = 42.adapter_exited",
-      "right": "True",
+      "path": ".stops[0].set.Locals/chain:Name = \"renamed\".message",
+      "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "2a5cca07a1982273": {
+      "left": "True",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.chain.Next.Name = \"deep\".success",
+      "right": "False",
       "verdict": "gap"
     },
     "2db7ff57541daeee": {
@@ -104,27 +152,11 @@
       "right": "1 members; _underlyingComparer",
       "verdict": "gap"
     },
-    "2decebfb0ed2793f": {
-      "left": "{\"message\": \"\", \"readback\": {\"success\": true, \"type\": \"int\", \"value\": \"42\"}, \"success\": false}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = \"not an int\"",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "2fa05a6a2498152a": {
       "left": "'\"renamed\"'",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals/chain:Name = \"renamed\".value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "3022bc93c0d92983": {
-      "left": "{\"readback\": {\"success\": true, \"type\": \"int\", \"value\": \"99\"}, \"success\": true, \"value\": \"99\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals/numbers:[2] = 99",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -152,20 +184,12 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "3faa6fc6e63709ea": {
-      "left": "<absent>",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+    "41201a1ab0349102": {
+      "left": "'99'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = 42.message",
-      "right": "'adapter exited before responding to setVariable'",
-      "verdict": "gap"
-    },
-    "476c63f4a8ec331f": {
-      "left": "{\"success\": true, \"type\": \"int\", \"value\": \"42\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:total = 42.readback",
-      "right": "<absent>",
+      "path": ".stops[0].set.Locals/numbers:[2] = 99.readback.value",
+      "right": "'4'",
       "verdict": "gap"
     },
     "480876c8b1aacee9": {
@@ -192,6 +216,14 @@
       "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
       "verdict": "gap"
     },
+    "4a0c7eaffbf476f5": {
+      "left": "True",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:flag = true.success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "4d528f0d9463ab5c": {
       "left": "1",
       "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
@@ -200,12 +232,36 @@
       "right": "0",
       "verdict": "gap"
     },
+    "4d9060e87f77ab90": {
+      "left": "'-1'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.numbers[0] = -1.value",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4e89c6a61745e6d9": {
+      "left": "'\"deep\"'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.chain.Next.Name = \"deep\".value",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "4f1038372f2ebc5a": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "5208160346ff789c": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.chain.Next.Name = \"deep\".message",
+      "right": "\"Request 'setExpression' is not supported.\"",
       "verdict": "gap"
     },
     "553c8d7da4a4a5be": {
@@ -224,28 +280,12 @@
       "right": "'int'",
       "verdict": "gap"
     },
-    "59f231622147e13a": {
-      "left": "{\"readback\": {\"success\": true, \"type\": \"int\", \"value\": \"-1\"}, \"success\": true, \"value\": \"-1\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.numbers[0] = -1",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "5ac7e302b7918590": {
       "left": "'\"deep\"'",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.chain.Next.Name = \"deep\".readback.value",
       "right": "'\"tail\"'",
-      "verdict": "gap"
-    },
-    "5bea65c8f71cd838": {
-      "left": "{\"message\": \"\", \"readback\": {\"success\": true, \"type\": \"string\", \"value\": \"null\"}, \"success\": false}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:missing = 1",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "5cef8a79cdb7e637": {
@@ -256,12 +296,12 @@
       "right": "\"'System.Collections.Generic.List<string>' does not contain a field named 'Count' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
-    "5f4fda1eb6255cc5": {
-      "left": "{\"readback\": {\"success\": true, \"type\": \"string\", \"value\": \"\\\"renamed\\\"\"}, \"success\": true, \"value\": \"\\\"renamed\\\"\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+    "5ebd55b78b4f5f5b": {
+      "left": "'-1'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals/chain:Name = \"renamed\"",
-      "right": "<absent>",
+      "path": ".stops[0].set.numbers[0] = -1.readback.value",
+      "right": "'3'",
       "verdict": "gap"
     },
     "5fe996c6812e9e28": {
@@ -270,6 +310,62 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:names].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "606bc6a61883cde4": {
+      "left": "True",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:ratio = 2.5.success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "614c9dcfbd1f26eb": {
+      "left": "'\"renamed\"'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals/chain:Name = \"renamed\".readback.value",
+      "right": "'\"head\"'",
+      "verdict": "gap"
+    },
+    "62fcc73c19b96d55": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:total = 42.message",
+      "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "66630780be11163d": {
+      "left": "True",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals/chain:Name = \"renamed\".success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "667ae128c3174cb3": {
+      "left": "'\"deep\"'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.chain.Next.Name = \"deep\".readback.value",
+      "right": "'\"tail\"'",
+      "verdict": "gap"
+    },
+    "6e9d22ba1e370350": {
+      "left": "'\"changed\"'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:text = \"changed\".readback.value",
+      "right": "'\"hello\"'",
+      "verdict": "gap"
+    },
+    "701fbb3f62568275": {
+      "left": "'42'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:total = 42.readback.value",
+      "right": "'0'",
       "verdict": "gap"
     },
     "7044daaa7eb12d11": {
@@ -314,18 +410,18 @@
     },
     "7600996b2d726daf": {
       "left": "'42'",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:total = 42.value",
       "right": "<absent>",
       "verdict": "gap"
     },
-    "76c63eee2d32af2a": {
-      "left": "{\"readback\": {\"success\": true, \"type\": \"bool\", \"value\": \"true\"}, \"success\": true, \"value\": \"true\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+    "7b7d5a36053521aa": {
+      "left": "True",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:flag = true",
-      "right": "<absent>",
+      "path": ".stops[0].set.numbers[0] = -1.success",
+      "right": "False",
       "verdict": "gap"
     },
     "7ee582ae3e93a8c8": {
@@ -344,6 +440,22 @@
       "right": "False",
       "verdict": "gap"
     },
+    "8bbd448ebbce40f8": {
+      "left": "'99'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals/numbers:[2] = 99.value",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "924bf97ca32e2928": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:ratio = 2.5.message",
+      "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
     "95646371f1f79312": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -360,6 +472,22 @@
       "right": "False",
       "verdict": "gap"
     },
+    "99f9b69dea8f8a55": {
+      "left": "'42'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:total = \"not an int\".readback.value",
+      "right": "'0'",
+      "verdict": "gap"
+    },
+    "9b7aad3613aedb71": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:text = \"changed\".message",
+      "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -370,18 +498,10 @@
     },
     "9f238deb4644f507": {
       "left": "True",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:total = 42.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "a14e53439a324a2c": {
-      "left": "{\"readback\": {\"success\": true, \"type\": \"double\", \"value\": \"2.5\"}, \"success\": true, \"value\": \"2.5\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:ratio = 2.5",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "a900f25af1e07e2b": {
@@ -392,12 +512,36 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "aa48d87696b2e4e1": {
+      "left": "True",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:text = \"changed\".success",
+      "right": "False",
+      "verdict": "gap"
+    },
     "addf6d3cc6012c4a": {
       "left": "'2'",
       "note": "hexdbg Phase 1 evaluator: identifiers, field access, array Length and indexing only. Count is a property, whose getter needs func-eval (Phase 3), so hexdbg refuses with a message naming the type and saying properties are not evaluated, rather than answering wrongly. netcoredbg evaluates the getter. Gap on hexdbg; re-opens when the evaluator lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.names.Count.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b0756da98318fa5f": {
+      "left": "<absent>",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals/numbers:[2] = 99.message",
+      "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "b2056d2d3821371e": {
+      "left": "True",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals/numbers:[2] = 99.success",
+      "right": "False",
       "verdict": "gap"
     },
     "b233e90a9a54fbcc": {
@@ -416,20 +560,12 @@
       "right": "3 members; _items, _size, _version",
       "verdict": "gap"
     },
-    "b450f42255ab049b": {
-      "left": "0 items",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
+    "b33bd291c37d1ad9": {
+      "left": "''",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".errors",
-      "right": "1 items",
-      "verdict": "gap"
-    },
-    "b6164a034b013bea": {
-      "left": "{\"readback\": {\"success\": true, \"type\": \"string\", \"value\": \"\\\"changed\\\"\"}, \"success\": true, \"value\": \"\\\"changed\\\"\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.Locals:text = \"changed\"",
-      "right": "<absent>",
+      "path": ".stops[0].set.Locals:missing = 1.message",
+      "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
     "b8b7a72a95673555": {
@@ -446,6 +582,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lookup.Count.message",
       "right": "\"'System.Collections.Generic.Dictionary<string, int>' does not contain a field named 'Count' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
+    },
+    "bf9c8dd249836bf6": {
+      "left": "''",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:total = \"not an int\".message",
+      "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "c1dee42eeeb28ae1": {
+      "left": "'true'",
+      "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].set.Locals:flag = true.value",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "c82be642eabd7658": {
@@ -527,14 +679,6 @@
       "path": ".stops[0].scopes[0:Locals].variables[1:names].children[0:_items].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
-    },
-    "ee6c109639722261": {
-      "left": "{\"readback\": {\"success\": true, \"type\": \"string\", \"value\": \"\\\"deep\\\"\"}, \"success\": true, \"value\": \"\\\"deep\\\"\"}",
-      "note": "sharpdbg exits on the first setVariable or setExpression it receives: 'SharpDbg DAP protocol dispatcher error: System.NotImplementedException: No handler implemented for request type SetVariableRequest' on stderr, exit code 1, no response and no terminated event. Its initialize response says SupportsSetVariable=false, so not implementing the request is legitimate; taking the process down on it is not, and it costs this arm every stop after this one. The step that killed it carries adapter_exited, every later step in the script is absent on this arm, and the capture's stop count and error count differ by one. Recorded as gap, value-keyed: when sharpdbg answers the request instead of dying these re-open and the set surface is triaged afresh on this arm. Reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/48; netcoredbg .NET 10 vs .NET 9 produced zero divergences on the same set scripts.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].set.chain.Next.Name = \"deep\"",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "eeaf2767d2eec6d6": {
       "left": "False",

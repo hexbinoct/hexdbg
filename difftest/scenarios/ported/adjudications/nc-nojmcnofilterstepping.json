@@ -1,19 +1,171 @@
 {
   "entries": {
-    "1b59f87c34ad2faa": {
-      "left": "<absent>",
-      "note": "The same sharpdbg stopAtEntry gap, in the shape the capture gives it now that it listens for the program ending: VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and declares no breakpoints, so with stopAtEntry ignored sharpdbg runs the program to exit without a single stopped event, and the capture records exited_before_stop instead of waiting out a 60s timeout for a stop that cannot come. netcoredbg stops at entry (reason entry) and so never carries the field. Recorded as gap under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back; reported upstream 2026-09-01 as https://github.com/MattParkerDev/sharpdbg/issues/47. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh.",
+    "08f1e72e87e6bcd2": {
+      "left": "'test_attr_func2_1'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".exited_before_stop",
-      "right": "True",
+      "path": ".stops[0].steps[2].marker",
+      "right": "<absent>",
       "verdict": "gap"
     },
-    "a3c06c320a2a2d7a": {
-      "left": "1 items",
-      "note": "The same sharpdbg stopAtEntry gap, in the shape it takes when the ported test declares no breakpoints at all. VSCodeTestNoJMCNoFilterStepping drives 152 steps from the entry point and sets none, so with stopAtEntry ignored sharpdbg has nothing to stop on: it runs the program to completion, never emits a `stopped` event; the capture hears the program end instead and records `exited_before_stop` (judged separately). Hence a divergence in `.stops` (1 against 0) rather than at `.stops[0]`, where the same cause shows up in the other three. Recorded as `gap` under the same finding: sharpdbg parses stopAtEntry into LaunchInfo.StopAtEntry (src/SharpDbg.Application/DebugAdapter.cs:359) and never reads it back. Value-keyed, so if sharpdbg ever implements stopAtEntry this stops applying and the scenario is triaged afresh.",
+    "0aa48e3f818f6729": {
+      "left": "[{\"column\": 13, \"line\": 147, \"name\": \"VSCodeTestNoJMCNoFilterStepping.Program.Main()\", \"source\": \"Program.cs\"}]",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops",
-      "right": "0 items",
+      "path": ".stops[0].steps[4].frames",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{VSCodeTestVariables.TestImplicitCast1}', '{int[5]}', '{string[0]}'. sharpdbg renders a summary: the class's ToString() ('12', '112', '312' for the implicit-cast test types, which override it), the array's shape without braces. Same judgement as the hand-written suite and the other ported scenarios; this corpus adds nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "311782ba39a6ee84": {
+      "left": "152 items",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps",
+      "right": "5 items",
+      "verdict": "gap"
+    },
+    "37313d2c4c091ccb": {
+      "left": "'test_attr_func2_1'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[4].marker",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3c2f4f08ab3ac7cb": {
+      "left": "145",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.Main()].line",
+      "right": "211",
+      "verdict": "gap"
+    },
+    "4651535b79e30b21": {
+      "left": "'test_attr_func2_1_in'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].marker",
+      "right": "'test_attr_func1_1'",
+      "verdict": "gap"
+    },
+    "4a459fa29a6d4f31": {
+      "left": "'step'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[4].reason",
+      "right": "'<exited>'",
+      "verdict": "gap"
+    },
+    "582f7bc88fff72a6": {
+      "left": "'VSCodeTestNoJMCNoFilterStepping.Program.Main()'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.Main()].name",
+      "right": "'VSCodeTestNoJMCNoFilterStepping.dll!VSCodeTestNoJMCNoFilterStepping.Program.Main(string[] args)'",
+      "verdict": "gap"
+    },
+    "5e67197af4a28579": {
+      "left": "13",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.Main()].column",
+      "right": "9",
+      "verdict": "gap"
+    },
+    "62ccc2a0364544bd": {
+      "left": "'VSCodeTestNoJMCNoFilterStepping.Program.Main()'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.Main()].name",
+      "right": "'VSCodeTestNoJMCNoFilterStepping.dll!VSCodeTestNoJMCNoFilterStepping.Program.test_attr_func1_1()'",
+      "verdict": "gap"
+    },
+    "7997caa411404a17": {
+      "left": "2 items",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].frames",
+      "right": "1 items",
+      "verdict": "gap"
+    },
+    "832d70e4f56cb5df": {
+      "left": "1 items",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].frames",
+      "right": "2 items",
+      "verdict": "gap"
+    },
+    "9bb3328ba09d5000": {
+      "left": "1 items",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames",
+      "right": "2 items",
+      "verdict": "gap"
+    },
+    "a8171cf07effa1f5": {
+      "left": "'test_attr_func1_2'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].marker",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ae76877c5bb28137": {
+      "left": "147",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.Main()].line",
+      "right": "212",
+      "verdict": "gap"
+    },
+    "b5c0b7da6999e26e": {
+      "left": "'VSCodeTestNoJMCNoFilterStepping.Program.Main()'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.Main()].name",
+      "right": "'VSCodeTestNoJMCNoFilterStepping.dll!VSCodeTestNoJMCNoFilterStepping.Program.test_attr_func1_1()'",
+      "verdict": "gap"
+    },
+    "c64070c003e0d520": {
+      "left": "221",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.test_attr_func2_1()].line",
+      "right": "144",
+      "verdict": "gap"
+    },
+    "e9c2e07c18cb5b98": {
+      "left": "13",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.Main()].column",
+      "right": "9",
+      "verdict": "gap"
+    },
+    "f316dc1ca6ae9237": {
+      "left": "'VSCodeTestNoJMCNoFilterStepping.Program.test_attr_func2_1()'",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.test_attr_func2_1()].name",
+      "right": "'VSCodeTestNoJMCNoFilterStepping.dll!VSCodeTestNoJMCNoFilterStepping.Program.Main(string[] args)'",
+      "verdict": "gap"
+    },
+    "fa7c2990d7a4f7e2": {
+      "left": "9",
+      "note": "sharpdbg 0.1.17 walks this 152-step chain (stopAtEntry fixed). Just-my-code and step filtering are off, so netcoredbg enters [DebuggerNonUserCode] methods but still steps through [DebuggerStepThrough] and [DebuggerHidden] ones; sharpdbg enters those too, from step 1, and is one method deep from then on: at step 3 it is back in Main where netcoredbg is inside test_attr_func2_1, so its step 4 stepOut leaves Main and the program exits after 5 steps. Gap on sharpdbg for the two attributes; the rest is the consequence.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].frames[0:VSCodeTestNoJMCNoFilterStepping.Program.test_attr_func2_1()].column",
+      "right": "13",
       "verdict": "gap"
     }
   },
@@ -27,6 +179,18 @@
     {
       "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.frames[*].name",
       "verdict": "expected"
     }

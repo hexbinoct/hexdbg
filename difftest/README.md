@@ -921,6 +921,42 @@ item, the second is Phase 3.
 `tools/pdbdump` (C#, `System.Reflection.Metadata`) prints a method's sequence points and
 async stepping information; it is what settled the `}` and finally questions above.
 
+### sharpdbg 0.1.17: both reports fixed, the pin bumped
+
+Upstream closed sharpdbg#47 (`stopAtEntry` ignored) and sharpdbg#48 (`setVariable` ends
+the process) on 2026-09-01, "resolved, available in 0.1.17". The pin moved from `c182eb2`
+to `293d77f` (2026-09-02) the next day and the whole suite re-ran: 516 value-keyed
+judgements re-opened by themselves, exactly the ones written against the two bugs, and
+were pruned; nine scenarios needed new notes; every arm now reports `ok` on all 32.
+
+- **The four ported step chains run on sharpdbg for the first time.** It lands where
+  netcoredbg does for the first ten steps of `nc-stepping` and the first 36 of
+  `nc-asyncstepping`, async continuations included. Then a `stepIn` on a
+  `[DebuggerStepThrough]` method enters it: **sharpdbg honours none of the three debugger
+  attributes and has no step filtering**, so from there each chain compares a different
+  point on each arm's walk (the same positional cascade the harness accepts everywhere).
+  With just-my-code off it also steps into `System.Private.CoreLib` (`Object..ctor`,
+  `AsyncTaskMethodBuilder`), attributing source lines to it, where netcoredbg steps only
+  in code with a PDB. `gap`, one note per chain.
+- **A netcoredbg async step lost.** In `nc-asyncstepping`, a `stepOver` from the `}));`
+  closing `await Task.Run((Action)(async () => ...))` has one next statement,
+  `await Task.Delay(5000)`. sharpdbg lands there; netcoredbg runs past it to the next
+  breakpoint and reports `breakpoint`. Only visible now that a second arm walks the chain.
+  `gap` on netcoredbg.
+- **`Debugger.Break()` on a line that carries a breakpoint.** netcoredbg suppresses the
+  break on the line it just stopped at (its own test asserts this); sharpdbg stops again,
+  reason `pause`, because the call executed. Both defensible, `expected`; `nc-break`'s
+  chain is one stop apart from there on.
+- **The set requests are refused, not fatal.** `"Request 'setVariable' is not supported."`
+  with `success: false`, the initialize still saying `supportsSetVariable: false`. The
+  process now survives every scenario, so `nc-variables` reaches all four stops and every
+  later read of a variable netcoredbg changed differs; one note covers the refusal and
+  its consequences. `gap`: sharpdbg still cannot set a value.
+- **sharpdbg lifts a lambda's captured variables now (upstream 7175609) and lists a
+  captured parameter twice**, from its own slot and from the environment's copy, plus an
+  outer environment's names again for a nested lambda. The same defect hexdbg had and
+  fixed the same morning. `gap`, worth reporting upstream.
+
 ### netcoredbg 3.2.0-1092, .NET 10 vs .NET 9
 
 - **`numbers.Length` fails to evaluate** — *"The name 'numbers.Length' does not exist in

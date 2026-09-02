@@ -1,5 +1,29 @@
 {
   "entries": {
+    "091db8b61501f364": {
+      "left": "2 items",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames",
+      "right": "1 items",
+      "verdict": "expected"
+    },
+    "1210cfee9fbdbf6c": {
+      "left": "36",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "33",
+      "verdict": "expected"
+    },
+    "139293825c509222": {
+      "left": "'break_test4_nextline'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].marker",
+      "right": "'break_test4'",
+      "verdict": "expected"
+    },
     "1ca416a332325f88": {
       "left": "'{string[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. Same judgement as the hand-written suite and the other ported scenarios; these breakpoint-only ports add nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -8,45 +32,197 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
-    "21b35e59c071ae97": {
-      "left": "<absent>",
-      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+    "2ba53afdc4eef222": {
+      "left": "'breakpoint'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].marker",
-      "right": "'break_test1'",
-      "verdict": "gap"
-    },
-    "328fe9dcb65d5841": {
-      "left": "26",
-      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].frames[0:VSCodeTestBreak.Program.Main()].line",
-      "right": "30",
-      "verdict": "gap"
-    },
-    "6156cddf63258ed0": {
-      "left": "'entry'",
-      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].reason",
+      "path": ".stops[0].steps[4].reason",
       "right": "'pause'",
-      "verdict": "gap"
+      "verdict": "expected"
     },
-    "8fe437713f372c30": {
-      "left": "[{\"frames\": [{\"column\": 13, \"line\": 30, \"name\": \"VSCodeTestBreak.Program.Main()\", \"source\": \"Program.cs\"}], \"marker\": \"break_test1\", \"reason\": \"pause\", \"request\": \"continue\"}, {\"frames\": [{\"column\": 1",
-      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+    "2c204d1aa1efe0f7": {
+      "left": "'break_test5_func'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].steps",
-      "right": "<absent>",
-      "verdict": "gap"
+      "path": ".stops[0].steps[9].marker",
+      "right": "'break_test4'",
+      "verdict": "expected"
     },
-    "ae1f7c30c59ee82e": {
-      "left": "9",
-      "note": "sharpdbg DOES NOT HONOUR stopAtEntry, so it never runs the step script at all. VSCodeTestBreak launches with stopAtEntry=true and drives one chain of continues and step-overs across its Debugger.Break() calls from the entry point. netcoredbg stops with reason `entry` and records the chain; sharpdbg runs on to the first Debugger.Break() and stops there with reason 'pause', so everything at this stop follows from that one cause: a different reason, marker, line and column, and no `steps` key at all on the sharpdbg side. Both arms report a Debugger.Break() as reason 'pause', which is the one thing here they agree on. Confirmed in source (src/SharpDbg.Application/DebugAdapter.cs:359 parses it, nothing reads it back) and reported upstream as https://github.com/MattParkerDev/sharpdbg/issues/47. Recorded as gap, value-keyed, so a fix re-opens it.",
+    "3ba6eb837ecd8efc": {
+      "left": "53",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "path": ".stops[0].steps[9].frames[0:VSCodeTestBreak.Program.test_func()].line",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "4853d1d5a47cd66e": {
+      "left": "'break_test4'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[5].marker",
+      "right": "'break_test3_nextline'",
+      "verdict": "expected"
+    },
+    "4c5bd2da530094ff": {
+      "left": "42",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[6].frames[0:VSCodeTestBreak.Program.Main()].column",
       "right": "13",
-      "verdict": "gap"
+      "verdict": "expected"
+    },
+    "4ef36eaeaf849625": {
+      "left": "13",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[0:VSCodeTestBreak.Program.test_func()].column",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "5816b7ac36d28b24": {
+      "left": "'break_test5'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].marker",
+      "right": "'break_test4'",
+      "verdict": "expected"
+    },
+    "5ed27eba304f30fb": {
+      "left": "24",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[5].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "13",
+      "verdict": "expected"
+    },
+    "8118f0422879e54e": {
+      "left": "'<exited>'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[10].reason",
+      "right": "'breakpoint'",
+      "verdict": "expected"
+    },
+    "862b5c02083ec9af": {
+      "left": "'breakpoint'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].reason",
+      "right": "'pause'",
+      "verdict": "expected"
+    },
+    "9f2512f0a970e52e": {
+      "left": "46",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "a411835f32cd7d78": {
+      "left": "'breakpoint'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].reason",
+      "right": "'pause'",
+      "verdict": "expected"
+    },
+    "c1b3ae8f06196a91": {
+      "left": "42",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[5].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "37",
+      "verdict": "expected"
+    },
+    "c3aae1777445abd4": {
+      "left": "<absent>",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[10].frames",
+      "right": "[{\"column\": 13, \"line\": 46, \"name\": \"VSCodeTestBreak.dll!VSCodeTestBreak.Program.Main(string[] args)\", \"source\": \"Program.cs\"}]",
+      "verdict": "expected"
+    },
+    "c47acec64053d7d0": {
+      "left": "13",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "24",
+      "verdict": "expected"
+    },
+    "c706f7c308d28a6a": {
+      "left": "'break_test4'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[4].marker",
+      "right": "'break_test3'",
+      "verdict": "expected"
+    },
+    "cd49f0955070367b": {
+      "left": "<absent>",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[10].marker",
+      "right": "'break_test5'",
+      "verdict": "expected"
+    },
+    "d197343ad7698db6": {
+      "left": "13",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "24",
+      "verdict": "expected"
+    },
+    "d7bbec20b19aa9ac": {
+      "left": "'break_test3'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].marker",
+      "right": "'break_test2'",
+      "verdict": "expected"
+    },
+    "ed92ecd52b0f00ad": {
+      "left": "'pause'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[9].reason",
+      "right": "'step'",
+      "verdict": "expected"
+    },
+    "ef770735ba422176": {
+      "left": "42",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[4].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "36",
+      "verdict": "expected"
+    },
+    "f3646fca92d1388b": {
+      "left": "37",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "36",
+      "verdict": "expected"
+    },
+    "f80a9cf5076e15db": {
+      "left": "43",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "f80cdad5504543d5": {
+      "left": "'break_test3_nextline'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[3].marker",
+      "right": "'break_test3'",
+      "verdict": "expected"
     }
   },
   "rules": [
