@@ -391,6 +391,17 @@ def harvest_step_script(text: str) -> list[str]:
     `// BREAK:` marker on the line it reached, so the assertion content survives without
     the assertion.
     """
+    script: list[str] = []
+    for _, _, body in chain_blocks(text):
+        for call in STEP_CALL.finditer(body):
+            script.append(STEP_NAME[call.group(1)])
+    return script
+
+
+def chain_blocks(text: str) -> list[tuple[str, str, str]]:
+    """The checkpoint blocks in *chain* order -- `from` -> `to` from the block nothing
+    points to -- which is the order the test runs them and not the order they sit in the
+    file. Empty when the test has no checkpoints."""
     blocks = checkpoint_blocks(text)
     if not blocks:
         return []
@@ -404,13 +415,12 @@ def harvest_step_script(text: str) -> list[str]:
     starts = [source for source, _, _ in blocks if source not in targets]
     current = starts[0] if starts else blocks[0][0]
 
-    script: list[str] = []
+    ordered: list[tuple[str, str, str]] = []
     seen: set[str] = set()
     while current in by_name and current not in seen:
         seen.add(current)
         target, body = by_name[current]
-        for call in STEP_CALL.finditer(body):
-            script.append(STEP_NAME[call.group(1)])
+        ordered.append((current, target, body))
         current = target
 
     # A walk that silently stops early ports a fraction of the test and still looks like a
@@ -423,7 +433,120 @@ def harvest_step_script(text: str) -> list[str]:
             f"checkpoint chain does not reach {len(unreachable)} block(s) from {starts[0]!r}: "
             f"{', '.join(unreachable[:8])}{' ...' if len(unreachable) > 8 else ''}"
         )
-    return script
+    return ordered
+
+
+# The Context calls an exception-filter test is made of. The `WithOptions` names come
+# before their prefixes so the alternation cannot stop short.
+EXCEPTION_CALL = re.compile(
+    r"Context\.(WasBreakpointHit|WasExceptionBreakpointHitInExternalCode|WasExceptionBreakpointHit"
+    r"|ResetExceptionBreakpoints|AddExceptionBreakpointFilterAllWithOptions"
+    r"|AddExceptionBreakpointFilterUserUnhandledWithOptions|AddExceptionBreakpointFilterAll"
+    r"|AddExceptionBreakpointFilterUserUnhandled|SetExceptionBreakpoints|PrepareEnd)\s*\(")
+
+
+def harvest_exception_filters(text: str) -> tuple[dict | None, dict[str, list[dict]]]:
+    """Every `setExceptionBreakpoints` the test issues, as the scenario's filter knobs.
+
+    Returns `(initial, by_marker)`: the filter set sent before `configurationDone`, if
+    any, and for each breakpoint marker the changes to apply at its n-th hit. The test's
+    `Context` keeps the filters as state -- `Reset`, `Add...`, then `SetExceptionBreakpoints`
+    sends whatever is on -- so the walk keeps the same state and records the request the
+    C# would build at each `Set`: `filters` for the bare ids, `filterOptions` for the ones
+    with a condition, in the order the helper adds them.
+
+    Where a change is *anchored* is the one judgement here. difftest applies a filter
+    change at a breakpoint stop, before the resume; the test issues most of its changes
+    there too, and those anchor to that breakpoint's hit -- the n-th time the chain has
+    stopped at it, counted across the whole chain, because these tests loop over the same
+    lines with a different filter set each time round. A change issued at an *exception*
+    stop instead (the block asserted an exception hit last) has no breakpoint to hang on,
+    so it is anchored to the next breakpoint hit in the chain. That is faithful only if
+    nothing between the exception stop and that breakpoint throws in a way the old and
+    new filter sets would treat differently; for the two upstream exception tests that
+    was checked by hand, and the README says where. The port is not the place to assert
+    it silently, so every moved anchor is printed.
+    """
+    events: list[tuple] = []
+    state = {"all": False, "uu": False, "all_opts": None, "uu_opts": None}
+    for _, _, body in chain_blocks(text):
+        for match in EXCEPTION_CALL.finditer(body):
+            kind = match.group(1)
+            open_paren = match.end() - 1
+            close = find_matching(body, open_paren, "(", ")")
+            args = split_args(body[open_paren + 1:close - 1])
+            if kind == "WasBreakpointHit":
+                events.append(("bp", unquote(args[1]) if len(args) > 1 else None))
+            elif kind.startswith("WasExceptionBreakpointHit"):
+                events.append(("exc",))
+            elif kind == "ResetExceptionBreakpoints":
+                state = {"all": False, "uu": False, "all_opts": None, "uu_opts": None}
+            elif kind == "AddExceptionBreakpointFilterAll":
+                state["all"] = True
+            elif kind == "AddExceptionBreakpointFilterUserUnhandled":
+                state["uu"] = True
+            elif kind == "AddExceptionBreakpointFilterAllWithOptions":
+                state["all_opts"] = unquote(args[0]) if args else ""
+            elif kind == "AddExceptionBreakpointFilterUserUnhandledWithOptions":
+                state["uu_opts"] = unquote(args[0]) if args else ""
+            elif kind == "PrepareEnd":
+                events.append(("configured",))
+            elif kind == "SetExceptionBreakpoints":
+                request: dict = {"filters": [name for name, on in
+                                             (("all", state["all"]), ("user-unhandled", state["uu"]))
+                                             if on]}
+                options = [{"filterId": fid, "condition": cond} for fid, cond in
+                           (("all", state["all_opts"]), ("user-unhandled", state["uu_opts"]))
+                           if cond is not None]
+                if options:
+                    request["filterOptions"] = options
+                events.append(("set", request))
+
+    if not any(event[0] == "set" for event in events):
+        return None, {}
+
+    # Hit ordinals, counted across the chain.
+    ordinal: list[int | None] = []
+    counts: dict[str, int] = {}
+    for event in events:
+        if event[0] == "bp" and event[1]:
+            counts[event[1]] = counts.get(event[1], 0) + 1
+            ordinal.append(counts[event[1]])
+        else:
+            ordinal.append(None)
+
+    initial = None
+    by_marker: dict[str, list[dict]] = {}
+    configured = next((i for i, e in enumerate(events) if e[0] == "configured"), len(events))
+    for i, event in enumerate(events):
+        if event[0] != "set":
+            continue
+        if i < configured:
+            initial = event[1]
+            continue
+        # The breakpoint stop this change is issued at: the nearest stop assertion before
+        # it in the chain, when that is a breakpoint hit ...
+        anchor = None
+        for j in range(i - 1, -1, -1):
+            if events[j][0] == "bp":
+                anchor = j
+                break
+            if events[j][0] == "exc":
+                break
+        moved = anchor is None
+        if moved:
+            # ... otherwise the next breakpoint hit, and say so.
+            anchor = next((j for j in range(i + 1, len(events)) if events[j][0] == "bp"), None)
+        if anchor is None:
+            print(f"       NOTE a setExceptionBreakpoints with no breakpoint stop to anchor "
+                  f"to was dropped: {json.dumps(event[1])}")
+            continue
+        marker, hit = events[anchor][1], ordinal[anchor]
+        by_marker.setdefault(marker, []).append({"hit": hit, **event[1]})
+        if moved:
+            print(f"       moved: a filter change issued at an exception stop is applied at "
+                  f"{marker} hit {hit}: {json.dumps(event[1])}")
+    return initial, by_marker
 
 
 def harvest_launch_flags(text: str) -> dict:
@@ -582,6 +705,56 @@ def port(test_name: str, force: bool) -> dict | None:
         {"adapter": "netcoredbg", "framework": "net9.0"},
         {"adapter": "sharpdbg", "framework": "net10.0"},
     ]
+    # A re-port keeps the arms the scenario has grown since it was first ported (the
+    # engine is added to a scenario by hand, one at a time, and a `--force` to pick up a
+    # new harvested surface must not silently drop it).
+    if scenario_path.is_file():
+        try:
+            existing = json.loads(scenario_path.read_text(encoding="utf-8")).get("arms")
+            if existing:
+                arms = existing
+        except (OSError, ValueError):
+            pass
+
+    initial_filters, filters_by_marker = harvest_exception_filters(text)
+    if initial_filters is not None or filters_by_marker:
+        # An exception-filter test: every breakpoint the test sets is driven, the run
+        # goes to exit, and the stops in between -- breakpoint and exception alike --
+        # are the capture. What the test asserts about each exception stop (`breakMode`,
+        # the type, the inner exceptions) is netcoredbg's own answer and is not carried;
+        # `exceptionInfo` is recorded at every such stop and diffed instead.
+        declared = [name for name in _dedupe(ADD_BREAKPOINT.findall(text))
+                    if name in set(markers)]
+        breakpoints = []
+        for name in declared:
+            entry: dict = {"marker": name, "evaluate": []}
+            if filters_by_marker.get(name):
+                entry["exception_breakpoints"] = filters_by_marker[name]
+            breakpoints.append(entry)
+        unanchored = sorted(set(filters_by_marker) - set(declared))
+        if unanchored:
+            raise SystemExit(f"filter changes anchored to markers the test never sets a "
+                             f"breakpoint on: {', '.join(unanchored)}")
+        scenario = {
+            "name": scenario_name,
+            "ported_from": f"netcoredbg test-suite/{test_name} (MIT, Samsung Electronics)",
+            "project": f"../../corpus/ported/{test_name}",
+            "source": "Program.cs",
+            "breakpoints": breakpoints,
+            "stops": "until_exit",
+            **({"exception_breakpoints": initial_filters} if initial_filters is not None else {}),
+            "variables_depth": 2,
+            **({"just_my_code": False} if not harvest_launch_flags(text)["just_my_code"] else {}),
+            "arms": arms,
+        }
+        scenario_path.parent.mkdir(parents=True, exist_ok=True)
+        scenario_path.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
+        changes = sum(len(v) for v in filters_by_marker.values())
+        print(f"  {test_name}: {changes} exception-filter change(s) over {len(declared)} "
+              f"breakpoint(s), {len(markers)} marker(s), run to exit"
+              f"{', filters set before launch' if initial_filters is not None else ''} "
+              f"-> {scenario_path.relative_to(HERE)}")
+        return scenario
 
     step_script = harvest_step_script(text)
     if step_script and any(step != "continue" for step in step_script):

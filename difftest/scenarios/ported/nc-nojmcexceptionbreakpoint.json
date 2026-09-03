@@ -5,11 +5,199 @@
   "source": "Program.cs",
   "breakpoints": [
     {
-      "marker": "bp3",
+      "marker": "bp_test_1",
+      "evaluate": [],
+      "exception_breakpoints": [
+        {
+          "hit": 2,
+          "filters": [],
+          "filterOptions": [
+            {
+              "filterId": "all",
+              "condition": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "marker": "bp_test_2",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_3",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_4",
+      "evaluate": [],
+      "exception_breakpoints": [
+        {
+          "hit": 1,
+          "filters": [],
+          "filterOptions": [
+            {
+              "filterId": "all",
+              "condition": "System.NullReferenceException"
+            }
+          ]
+        },
+        {
+          "hit": 2,
+          "filters": [],
+          "filterOptions": [
+            {
+              "filterId": "all",
+              "condition": "!System.Exception"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "marker": "bp_test_5",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_6",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_7",
+      "evaluate": [],
+      "exception_breakpoints": [
+        {
+          "hit": 1,
+          "filters": [
+            "user-unhandled"
+          ]
+        }
+      ]
+    },
+    {
+      "marker": "bp_test_8",
+      "evaluate": [],
+      "exception_breakpoints": [
+        {
+          "hit": 1,
+          "filters": [],
+          "filterOptions": [
+            {
+              "filterId": "user-unhandled",
+              "condition": ""
+            }
+          ]
+        },
+        {
+          "hit": 2,
+          "filters": [],
+          "filterOptions": [
+            {
+              "filterId": "user-unhandled",
+              "condition": "System.NullReferenceException"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "marker": "bp_test_9",
+      "evaluate": [],
+      "exception_breakpoints": [
+        {
+          "hit": 1,
+          "filters": [],
+          "filterOptions": [
+            {
+              "filterId": "user-unhandled",
+              "condition": "!System.Exception"
+            }
+          ]
+        },
+        {
+          "hit": 2,
+          "filters": [
+            "user-unhandled"
+          ],
+          "filterOptions": [
+            {
+              "filterId": "all",
+              "condition": "System.NullReferenceException"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "marker": "bp_test_10",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_11",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_12",
+      "evaluate": [],
+      "exception_breakpoints": [
+        {
+          "hit": 1,
+          "filters": [
+            "all",
+            "user-unhandled"
+          ]
+        },
+        {
+          "hit": 2,
+          "filters": [],
+          "filterOptions": [
+            {
+              "filterId": "all",
+              "condition": "!System.NullReferenceException System.ArgumentNullException System.ArgumentOutOfRangeException"
+            },
+            {
+              "filterId": "user-unhandled",
+              "condition": "System.ArgumentNullException System.Exception System.ArgumentOutOfRangeException"
+            }
+          ]
+        },
+        {
+          "hit": 3,
+          "filters": [
+            "all"
+          ]
+        }
+      ]
+    },
+    {
+      "marker": "bp_test_13",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_14",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_15",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_16",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_test_17",
       "evaluate": []
     }
   ],
+  "stops": "until_exit",
+  "exception_breakpoints": {
+    "filters": [
+      "all"
+    ]
+  },
   "variables_depth": 2,
+  "just_my_code": false,
   "arms": [
     {
       "adapter": "netcoredbg",
@@ -27,6 +215,5 @@
       "adapter": "hexdbg",
       "framework": "net10.0"
     }
-  ],
-  "just_my_code": false
+  ]
 }

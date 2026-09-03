@@ -1295,6 +1295,118 @@ The full-suite dump with four arms took about 32 minutes on this machine, not th
 recorded for three; `captures-win.zip` (0.2 MB) is packed for the crossdiff against
 `captures-osx-arm64.zip`, which is on the Mac.
 
+### Exception breakpoint filters: the first captured surface of the `--all` ports (2026-09-03, Windows)
+
+The third surface that is not a read, and the first of the ones the eight breakpoint-only
+ports are about. A scenario can now say which exception filters are in force and when
+they change, and the harness captures every stop the program produces under them:
+
+```json
+"stops": "until_exit",
+"exception_breakpoints": {"filters": ["all"]},
+"breakpoints": [
+  {"marker": "bp_test_4", "evaluate": [], "exception_breakpoints": [
+    {"hit": 1, "filters": [], "filterOptions": [{"filterId": "all", "condition": "System.NullReferenceException"}]},
+    {"hit": 2, "filters": [], "filterOptions": [{"filterId": "all", "condition": "!System.Exception"}]}
+  ]}
+]
+```
+
+The scenario-wide set goes out where a client sends it, after the breakpoints and before
+`configurationDone`; a breakpoint's list is applied at that breakpoint's stop, after the
+stop is recorded and before the resume it governs, and an entry with `hit` applies to that
+visit only, because netcoredbg's exception tests loop over the same lines with a different
+filter set each time round. `filters` and `filterOptions` are passed through as spelled.
+`stops: "until_exit"` runs the program to its end and captures every stop on the way, with
+a cap of 200 that is an error, not a truncation: how many stops there are *is the answer*
+here, so a budget fixed in advance would hang on the short arm or cut the long one. Every
+stop whose reason is `exception` records the event's `text` and the `exceptionInfo`
+response (`exceptionId`, `description`, `breakMode`, and `details` cut to `fullTypeName`,
+`typeName`, `message`, `evaluateName` and the `innerException` chain; `stackTrace` is a
+rendered text the frames already cover). A stop on a line with no `// BREAK:` marker now
+carries `line N` as its identity, so the differ can align `stops` when an exception is
+thrown in a method the corpus left unnamed; before that, one missing stop turned into a
+divergence at every stop after it. Twelve controls in `tests/test_diffing.py` cover the
+capture, the hit anchoring (a change sent at the wrong hit is the silent failure: the code
+between two stops runs under the wrong filter and the arms still agree), the ordering
+against `configurationDone` and the resume, and the refusal path.
+
+`port_netcoredbg.py` harvests the filter changes by walking the checkpoint chain with the
+`Context`'s own state (`Reset`, `Add...`, `SetExceptionBreakpoints` sends what is on) and
+anchors each change to a breakpoint hit, counted across the chain. Most changes are issued
+at a breakpoint stop and anchor there. Six in `VSCodeTestExceptionBreakpoint` and four in
+its NoJMC twin are issued at an *exception* stop, which the harness has no knob for, so
+they are anchored to the next breakpoint hit and the porter prints each move. That is
+faithful only if nothing between the exception stop and that breakpoint throws in a way
+the old and new filter sets treat differently; for these two tests it was checked by hand
+against the debuggee and it holds (the code between is either nothing, or throws only
+`System.Exception` under a filter set that excludes it on both sides). A re-port with
+`--force` now keeps the arms a scenario has grown, so the hexdbg arm survives it. Both
+scenarios came out with every breakpoint the test sets driven: 12 filter changes over 18
+breakpoints and 11 over 17 plus a pre-launch set.
+
+**hexdbg implements the filters** (`session.rs`, `on_exception`): `all` stops at the first
+chance, once, even when the runtime reports a first chance and then a user-first chance
+for the same throw; `user-unhandled` stops at `CATCH_HANDLER_FOUND` when the handler's
+method is not user code by the runtime's own just-my-code status (what `apply_jmc` set
+from the symbols and the debugger attributes), the exception was in user code (thrown
+there, or `USER_FIRST_CHANCE` seen), and just-my-code is on; an unhandled exception always
+stops. The condition grammar is netcoredbg's and vsdbg's, exact full type names, space or
+comma separated, `!` negating the list, unit-tested. `exceptionInfo` answers from the
+object without a func-eval: `_message` and the `_innerException` chain, `CLR/<type>`,
+vsdbg's wording for the description (netcoredbg's too), the `text` of the stop being the
+short form. The v1 `Exception` callback no longer stops: with the v2 callback registered
+the same exception arrives again with its phase, and netcoredbg calls the v1 one obsolete.
+`setExceptionBreakpoints` answers one verified entry per filter and the capabilities
+advertise the two filters with conditions. **hexdbg's chain is netcoredbg's at every one
+of the 63 and 53 stops** -- reason, marker, `breakMode`, `exceptionId`, `text`, and the
+details, inner chains included -- on the first run with the filters in.
+
+What the two scenarios found, 1,417 divergences judged in eighteen classes (the runtime axis
+is one: `_ipForWatsonBuckets`, a code address rendered as a decimal integer, a rule):
+
+- **sharpdbg never stops for `user-unhandled` here.** Its rule is netcoredbg's, but it
+  honours none of the debugger attributes (recorded at the 0.1.17 bump), so the
+  `[DebuggerNonUserCode]` wrappers whose catch blocks make nine stops user-unhandled are
+  user code to it and the exception is simply handled: 54 stops against 63. The upstream
+  test would fail at its first `WasExceptionBreakpointHit(..., "userUnhandled", ...)`.
+  `gap`, one members divergence thanks to the marker alignment.
+- **sharpdbg reports no inner exceptions**: `details.innerException` is an empty array at
+  the two stops whose exception wraps another, and its description has no inner line;
+  netcoredbg and hexdbg list the chain with each type and message. The upstream test
+  asserts exactly this. `gap`.
+- **sharpdbg's exception stop carries no `text`** (the stop banner has only the reason),
+  and at the unhandled stop its description keeps the first-chance wording while its
+  `breakMode` says `unhandled`. Both `gap`.
+- **The message is a policy.** sharpdbg reports `Exception.Message`, the property, so a
+  `new Exception()` shows the getter's synthesised default; netcoredbg reads the `_message`
+  field, null there, and omits it; hexdbg reads the field too (no func-eval in Phase 1).
+  Both defensible, `expected` per stop. The Phase 3 question is the same one as the
+  type-initializer finding in `nc-evaluate`: whether the debugger runs code to answer.
+- **netcoredbg's "Innermost exception" names the direct inner one**: at the
+  `ArgumentOutOfRangeException` wrapping a `NullReferenceException` wrapping an
+  `Exception`, it says `System.NullReferenceException` (its code reads one level down);
+  hexdbg walks the chain. `gap` on netcoredbg.
+- **netcoredbg lists an unwound frame again**, the `graphs.json` finding at a nested
+  catch: stopped at `bp_test_14` inside the catch of `bp_test_13` it lists `Main` twice,
+  the catch frame and the try frame below it; sharpdbg and hexdbg list the one live
+  frame. `gap` on netcoredbg.
+- **netcoredbg disambiguates a shadowed property** (`Message (System.ArgumentException)`
+  and `Message (System.Exception)` under `$exception`); sharpdbg lists two members both
+  named `Message`. `gap` on sharpdbg.
+- The optional `breakpoints` array of the `setExceptionBreakpoints` response: netcoredbg
+  omits it (vsdbg too, its source says), sharpdbg answers `[]`, hexdbg one verified entry
+  per filter; and `innerException: []` against absent. All `expected`.
+- **hexdbg has no `$exception`** in Locals at an exception stop (Phase 2, the recorded
+  gap from `graphs.json`), and the usual pending-breakpoint answer.
+
+Two things this leaves open. The anchoring of a filter change to "the next breakpoint
+hit" is a porter judgement that has to be re-checked by hand for any new test with a
+change issued at an exception stop; a `hit` on an exception marker would remove the
+judgement, and is worth adding when a test needs it. And `until_exit` runs the program
+past the unhandled stop, so what each arm does *after* the process dies of it (exit code,
+a `terminated` before or after `exited`) is not recorded; upstream terminates there.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to

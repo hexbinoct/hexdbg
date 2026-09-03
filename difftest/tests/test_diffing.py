@@ -66,9 +66,24 @@ class _FakeClient:
         # With `ends`, running out of scripted stops means the program ended -- the
         # adapter says `terminated` -- rather than the adapter falling silent.
         self._ends = ends
+        # Every request in order, so a control can ask *when* something was sent, not
+        # only what came back.
+        self.requests = []
+        # The scripted stop being served: a list of frames, or a dict with `reason`,
+        # `frames` and optionally `exceptionInfo` for a stop that is not a breakpoint.
+        self._current = {}
 
     def request(self, command, arguments=None, timeout=30, required=True):
         arguments = arguments or {}
+        self.requests.append((command, arguments))
+        if command == "setExceptionBreakpoints":
+            return {"success": True, "body": {"breakpoints": [
+                {"verified": True} for _ in arguments.get("filters", [])]}}
+        if command == "exceptionInfo":
+            info = self._current.get("exceptionInfo")
+            if info is None:
+                return {"success": False, "message": "no exception on this thread"}
+            return {"success": True, "body": info}
         if self._dead:
             raise dapclient.DapExited(f"adapter exited before {command} could be sent")
         if self._dies_on and (command, arguments.get("value")) == tuple(self._dies_on):
@@ -120,8 +135,13 @@ class _FakeClient:
                 if self._ends and "terminated" in names:
                     return {"event": "terminated", "body": {}}
                 raise dapclient.DapTimeout("the script ran out of stops")
-            self._pending = self._stacks.pop(0)
-            return {"event": "stopped", "body": {"threadId": 1, "reason": "breakpoint"}}
+            entry = self._stacks.pop(0)
+            self._current = entry if isinstance(entry, dict) else {"frames": entry}
+            self._pending = self._current.get("frames", [])
+            body = {"threadId": 1, "reason": self._current.get("reason", "breakpoint")}
+            if "text" in self._current:
+                body["text"] = self._current["text"]
+            return {"event": "stopped", "body": body}
         return {"event": names[0], "body": {}}
 
     def body(self, response):
@@ -151,18 +171,26 @@ def frame_at(line):
 MARKERS = {"BREAK1": 10, "INSIDE": 20, "AFTER": 30}
 
 
+LAST_CLIENT = None
+
+
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
-                       sets=None, dies_on=None):
+                       sets=None, dies_on=None, filters_at=None, initial_filters=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
     `stops` overrides how many stops the scenario expects, to owe it more than it gets;
-    `sets` is a set script for the first breakpoint."""
+    `sets` is a set script for the first breakpoint; `filters_at` is that breakpoint's
+    `exception_breakpoints` list and `initial_filters` the scenario-wide set. The fake
+    client is left in LAST_CLIENT so a control can read the requests it received."""
+    global LAST_CLIENT
     breakpoint = {"line": 10, "marker": "BREAK1"}
     if steps:
         breakpoint["steps"] = steps
     if sets:
         breakpoint["set"] = sets
+    if filters_at:
+        breakpoint["exception_breakpoints"] = filters_at
     breakpoints = [breakpoint]
     for line, marker in (also_break_at or {}).items():
         breakpoints.append({"line": line, "marker": marker})
@@ -170,9 +198,16 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
         stops = len(breakpoints) if steps else sum(1 for stack in stacks if stack)
     scenario = {"name": "fake", "source": "Program.cs", "markers": MARKERS,
                 "breakpoints": breakpoints, "stops": stops}
+    if initial_filters is not None:
+        scenario["exception_breakpoints"] = initial_filters
     real = capture.DapClient
-    capture.DapClient = lambda argv, cwd=None, log=None: _FakeClient(stacks, ends=ends,
-                                                                     dies_on=dies_on)
+
+    def make(argv, cwd=None, log=None):
+        global LAST_CLIENT
+        LAST_CLIENT = _FakeClient(stacks, ends=ends, dies_on=dies_on)
+        return LAST_CLIENT
+
+    capture.DapClient = make
     try:
         return capture.run_scenario(_FakeAdapter(), scenario, "prog.dll", ".")
     finally:
@@ -725,6 +760,66 @@ def main() -> int:
     stop = client.wait_event(("stopped", "terminated"), timeout=1)
     ok &= check("an event that is not the one waited for stays available",
                 stop["seq"] == 3 and client.wait_event("output", timeout=0.2)["seq"] == 2)
+
+    # --- exception filters. A stop with reason `exception` carries the adapter's account
+    #     of it; a run to exit captures every stop there is; a filter change declared for
+    #     the n-th hit of a breakpoint is sent at that hit and no other, after the stop is
+    #     recorded and before the resume. The dangerous silent failure is a change sent at
+    #     the wrong hit: the code between two stops then runs under the wrong filter and
+    #     the arms still agree with each other about the stops they produce.
+    thrown = {"reason": "exception", "frames": [frame_at(20)], "text": "System.Exception",
+              "exceptionInfo": {"exceptionId": "CLR/System.Exception", "breakMode": "always",
+                                "description": "Exception thrown: 'System.Exception' in P.dll",
+                                "details": {"fullTypeName": "System.Exception", "message": "boom",
+                                            "stackTrace": "   at P.Main() in /x/Program.cs:line 20",
+                                            "innerException": [{"fullTypeName": "System.IO.IOException",
+                                                                "stackTrace": "irrelevant"}]}}}
+    run = _run_fake_scenario([[frame_at(10)], thrown, [frame_at(10)], [frame_at(10)]],
+                             ends=True, stops="until_exit",
+                             filters_at=[{"hit": 2, "filters": ["all"]},
+                                         {"hit": 3, "filters": [], "filterOptions": [
+                                             {"filterId": "all", "condition": "!System.Exception"}]}],
+                             initial_filters={"filters": ["user-unhandled"]})
+    stops = run.data["stops"]
+    ok &= check("a run to exit captures every stop and ends without being owed one",
+                len(stops) == 4 and run.data["errors"] == [] and "exited_before_stop" not in run.data)
+    info = stops[1].get("exceptionInfo") or {}
+    ok &= check("an exception stop records the adapter's exceptionInfo",
+                stops[1]["reason"] == "exception" and stops[1]["marker"] == "INSIDE"
+                and info.get("breakMode") == "always"
+                and info.get("details", {}).get("fullTypeName") == "System.Exception")
+    ok &= check("with the inner exceptions kept and the rendered stack traces dropped",
+                info.get("details", {}).get("innerException") == [{"fullTypeName": "System.IO.IOException"}]
+                and "stackTrace" not in info.get("details", {}))
+    ok &= check("and a breakpoint stop records none",
+                "exceptionInfo" not in stops[0] and "text" not in stops[0])
+    sent = [(i, a) for i, (c, a) in enumerate(LAST_CLIENT.requests) if c == "setExceptionBreakpoints"]
+    order = [c for c, _ in LAST_CLIENT.requests]
+    ok &= check("the scenario-wide filters are sent once, before configurationDone",
+                len(sent) == 3 and sent[0][1] == {"filters": ["user-unhandled"]}
+                and sent[0][0] < order.index("configurationDone")
+                and run.data.get("exception_breakpoints", {}).get("success") is True)
+    ok &= check("a filter change declared for a hit is sent at that hit, after its record",
+                sent[1][1] == {"filters": ["all"]}
+                and "exception_breakpoints" in stops[2] and "exception_breakpoints" not in stops[0]
+                and stops[2]["exception_breakpoints"][0]["request"] == {"filters": ["all"]})
+    ok &= check("an exception stop on the way does not count as a hit",
+                "exception_breakpoints" not in stops[1]
+                and stops[3]["exception_breakpoints"][0]["request"]["filterOptions"][0]["condition"]
+                == "!System.Exception")
+    continues = [i for i, c in enumerate(order) if c == "continue"]
+    ok &= check("and it goes out before the resume it governs",
+                continues[2] > sent[1][0] > continues[1])
+    a = {"stops": [dict(stops[1])]}
+    b = {"stops": [dict(stops[1], exceptionInfo=dict(info, breakMode="userUnhandled"))]}
+    found = diffing.diff(normalize.normalize(a), normalize.normalize(b))
+    ok &= check("a differing breakMode is one divergence at the exceptionInfo path",
+                [f["path"] for f in found] == [".stops[0].exceptionInfo.breakMode"])
+    refused = _run_fake_scenario([{"reason": "exception", "frames": [frame_at(20)]}], ends=True,
+                                 stops="until_exit")
+    ok &= check("an adapter that cannot answer exceptionInfo records the refusal, not a crash",
+                refused.data["stops"][0]["exceptionInfo"].get("success") is False
+                and refused.data["errors"] == [])
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

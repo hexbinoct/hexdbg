@@ -4,6 +4,28 @@ Last session: 2026-09-03, office (Windows). Read this first, then `WHY-RUST.md`,
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-03 (Windows, office, later): exception breakpoint filters are a captured
+surface, both upstream exception tests are real diffs, and hexdbg implements the
+filters; its chain is netcoredbg's at every stop.** The harness knob: `stops:
+"until_exit"` (capture every stop until the program ends), a scenario-wide
+`exception_breakpoints` sent before `configurationDone`, and per-breakpoint changes
+applied at the n-th hit; every `exception` stop records `text` and `exceptionInfo`; a stop
+on an unnamed line carries `line N` as its identity so the differ can align stops. Twelve
+new controls. The porter harvests the filter changes from the checkpoint chain and anchors
+each to a breakpoint hit (changes issued at an exception stop go to the next breakpoint
+hit -- checked by hand to be equivalent for these two tests, see the README). `nc-
+exceptionbreakpoint` is 63 stops and `nc-nojmcexceptionbreakpoint` 53, on netcoredbg and
+hexdbg alike; sharpdbg has 54 on the first. hexdbg: `all` / `user-unhandled` with
+netcoredbg's condition grammar (unit-tested), user code by the runtime's JMC status,
+`exceptionInfo` from `_message` and `_innerException` without a func-eval, the v1
+`Exception` callback no longer stops. 1,417 divergences judged in eighteen classes; the
+findings (sharpdbg never stops for user-unhandled here, reports no inner exceptions, sends
+no stop text; netcoredbg's "innermost" is the direct inner, and it lists an unwound frame
+again) are in `difftest/README.md` "Exception breakpoint filters". Full suite re-run live
+afterwards: 32 of 32 green, `captures-win` re-dumped and re-packed (0.3 MB). **Two
+sharpdbg findings are worth an upstream report** (user-unhandled never firing when the
+handler is in `[DebuggerNonUserCode]` code, and no inner exceptions); neither is filed.
+
 **Done 2026-09-03 (Windows, office): all 32 scenarios run the hexdbg arm, and
 `captures-win` is a complete four-arm archive.** The Mac's engine changes built and
 tested green here first (`cargo test` 19). The full suite was re-dumped to
@@ -384,12 +406,12 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    plus a record shape the way `set` was (`difftest/README.md` "Setting a value" is the
    template, `capture.py` `_run_sets` the code to mirror, `tests/test_diffing.py`'s fake
    client the place a control goes):
-   * **Exception breakpoint filters** — `setExceptionBreakpoints` with `filters` /
-     `filterOptions` from the scenario, then the stops it produces: reason `exception`,
-     `exceptionInfo` (`exceptionId`, `description`, `breakMode`, `details`). 77 uses
-     upstream; `VSCodeTestExceptionBreakpoint` (22 markers) and its NoJMC twin (25) are
-     driven one stop each today and would become real diffs. The porter harvests
-     `Context.SetExceptionBreakpoints(...)` calls per checkpoint the way it harvests sets.
+   * ~~**Exception breakpoint filters**~~ **done 2026-09-03 (Windows)**: the knob, the
+     capture, twelve controls, the porter's harvest, both tests re-ported as run-to-exit
+     chains (63 and 53 stops), hexdbg implementing the filters and `exceptionInfo`, all
+     four arms green. README "Exception breakpoint filters". Left open there: a `hit` on
+     an exception marker (so a change issued at an exception stop needs no hand check),
+     and what each arm does after the unhandled stop.
    * **Function breakpoints** — `setFunctionBreakpoints` by name; `VSCodeTestFuncBreak`
      (5 markers). Record what bound (`verified`, `line`) and where the stop landed.
    * **`threads`** — the thread list at a stop (`VSCodeTestThreads`); names, count. Note
@@ -571,10 +593,11 @@ summary at the top has the results. **Next Windows session:**
 2. If the Mac's `captures-osx-arm64.zip` was carried here, unzip it beside
    `difftest/captures-win` and run the crossdiff ("Do these next" item 3). Otherwise carry
    `difftest/captures-win.zip` (packed 2026-09-03, 0.2 MB) to the Mac.
-3. Then "Do these next" item 1 — the first captured surface the eight breakpoint-only
-   ports are about (exception filters is the largest: 77 uses upstream, and hexdbg's
-   `setExceptionBreakpoints` is accepted-and-ignored today, `exceptionBreakpointFilters`
-   empty) — or attach, whichever the Mac session did not start.
+3. Then "Do these next" item 1, the two surfaces still uncaptured — function breakpoints
+   (`nc-funcbreak`, 5 markers) and the thread list (`nc-threads`) — or attach, whichever
+   the Mac session did not start. Exception filters were done on 2026-09-03 and are the
+   template: knob → capture → control → port with `--force` (arms are kept) → run →
+   triage per class → README → commit.
 
 A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
 what provokes the recorded `stepping` race.

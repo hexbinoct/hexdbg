@@ -9,8 +9,26 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{DebugEvent, Engine, Error, LaunchConfig, Reply, Request, StepKind, StopReason};
+use engine::{DebugEvent, Engine, Error, ExceptionDetails, ExceptionFilter, LaunchConfig, Reply, Request, StepKind, StopReason};
 use serde_json::{json, Value};
+
+/// DAP's `ExceptionDetails`: the message only when there is one, and the inner exception
+/// as the one-element array the schema makes it. No `stackTrace`: the frames are the
+/// structured answer and a rendered trace is a func-eval away (Phase 3).
+fn exception_details_json(details: &ExceptionDetails) -> Value {
+    let mut body = json!({
+        "fullTypeName": details.full_type_name,
+        "typeName": details.type_name,
+        "evaluateName": "$exception",
+    });
+    if let Some(message) = &details.message {
+        body["message"] = json!(message);
+    }
+    if let Some(inner) = &details.inner {
+        body["innerException"] = json!([exception_details_json(inner)]);
+    }
+    body
+}
 
 struct Writer {
     out: Mutex<Box<dyn Write + Send>>,
@@ -170,10 +188,30 @@ impl Adapter {
                         "supportsSetExpression": true,
                         "supportsTerminateRequest": true,
                         "supportTerminateDebuggee": true,
-                        "supportsExceptionInfoRequest": false,
+                        "supportsExceptionInfoRequest": true,
+                        "supportsExceptionFilterOptions": true,
                         "supportsDelayedStackTraceLoading": true,
                         "supportsVariablePaging": true,
-                        "exceptionBreakpointFilters": [],
+                        // The two filters every .NET adapter offers, with vsdbg's ids and
+                        // defaults: a client that enables nothing gets user-unhandled.
+                        "exceptionBreakpointFilters": [
+                            {
+                                "filter": "all",
+                                "label": "All Exceptions",
+                                "description": "Break when any exception is thrown, handled or not.",
+                                "default": false,
+                                "supportsCondition": true,
+                                "conditionDescription": "Full exception type names separated by spaces or commas; a leading ! breaks on every type except those listed.",
+                            },
+                            {
+                                "filter": "user-unhandled",
+                                "label": "User-Unhandled Exceptions",
+                                "description": "Break when an exception thrown in user code is about to be handled outside it.",
+                                "default": true,
+                                "supportsCondition": true,
+                                "conditionDescription": "Full exception type names separated by spaces or commas; a leading ! breaks on every type except those listed.",
+                            },
+                        ],
                     })),
                 );
                 self.writer.event("initialized", json!({}));
@@ -221,10 +259,35 @@ impl Adapter {
                 false
             }
             "setExceptionBreakpoints" => {
-                // Accepted and ignored: exception filters are a Phase 1 item still to do.
-                // Saying so here rather than failing keeps clients that always send it
-                // (every one of them) working.
-                self.writer.respond(request, Some(json!({ "breakpoints": [] })));
+                // `filters` and `filterOptions` are additive; the response lists one
+                // breakpoint per entry, in that order, as the specification asks.
+                let mut filters: Vec<ExceptionFilter> = args["filters"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(|v| v.as_str()).map(|id| ExceptionFilter { id: id.to_string(), condition: None }).collect())
+                    .unwrap_or_default();
+                if let Some(options) = args["filterOptions"].as_array() {
+                    filters.extend(options.iter().map(|o| ExceptionFilter {
+                        id: o["filterId"].as_str().unwrap_or("").to_string(),
+                        condition: o["condition"].as_str().map(str::to_string),
+                    }));
+                }
+                let count = filters.len();
+                self.reply(request, self.engine.request(Request::SetExceptionBreakpoints(filters)), move |_| {
+                    Some(json!({ "breakpoints": (0..count).map(|_| json!({ "verified": true })).collect::<Vec<_>>() }))
+                });
+                false
+            }
+            "exceptionInfo" => {
+                let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
+                self.reply(request, self.engine.request(Request::ExceptionInfo { thread_id }), |r| match r {
+                    Reply::ExceptionInfo(info) => Some(json!({
+                        "exceptionId": info.exception_id,
+                        "description": info.description,
+                        "breakMode": info.break_mode,
+                        "details": exception_details_json(&info.details),
+                    })),
+                    _ => None,
+                });
                 false
             }
             "configurationDone" => {
@@ -347,7 +410,7 @@ impl Adapter {
                 self.writer.respond(request, None);
                 command == "disconnect"
             }
-            "source" | "modules" | "loadedSources" | "exceptionInfo" | "completions" | "restart" | "gotoTargets" => {
+            "source" | "modules" | "loadedSources" | "completions" | "restart" | "gotoTargets" => {
                 self.writer.fail(request, &format!("{command} is not implemented yet"));
                 false
             }

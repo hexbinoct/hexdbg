@@ -22,6 +22,22 @@ DEFAULT_DEPTH = 3
 # noisy; stop waiting rather than spin.
 MAX_STOPS_WITHOUT_STACK = 5
 
+# A scenario whose `stops` is this string is run until the program ends and every stop on
+# the way is captured, rather than for a declared number of stops. That is the shape of a
+# test about exception filters: how many stops there are *is the answer* -- an arm that
+# breaks on a first-chance exception it should have let pass produces one more, an arm
+# that misses a user-unhandled one produces one fewer -- so a budget fixed in advance
+# would either hang on the short arm or truncate the long one. The cap below is the guard
+# against an adapter that stops on every instruction; it is an error when reached, never a
+# quiet truncation.
+UNTIL_EXIT = "until_exit"
+MAX_STOPS = 200
+
+# The fields of an `exceptionInfo` response's `details` that are kept, at every level of
+# `innerException`. `stackTrace` is not: it is a rendered text with line numbers and
+# addresses that the frames record already covers structurally.
+EXCEPTION_DETAIL_KEYS = ("fullTypeName", "typeName", "message", "evaluateName")
+
 # The events that say the program is over. Every wait for a `stopped` also listens for
 # these, because once one has arrived no stop can follow it: an arm that runs to completion
 # instead of stopping is a finding to record, not a timeout to sit through. Which of the two
@@ -115,6 +131,95 @@ def _expressions_for(scenario: dict, line: int | None) -> list[str]:
             out += breakpoint.get("evaluate", []) or []
             break
     return out
+
+
+def _filter_changes_for(scenario: dict, line: int | None, hit: int) -> list[dict]:
+    """The exception-filter changes to apply at this stop, if it is the `hit`-th
+    breakpoint stop on `line`.
+
+    A breakpoint may carry `exception_breakpoints`, a list of filter sets, each applied
+    after the stop is captured and before the run continues, so the code from here to the
+    next stop runs under it. An entry with `hit` applies at that hit only -- netcoredbg's
+    exception tests loop over the same lines with a different filter set each time round,
+    and the hit ordinal is what tells the rounds apart; one without applies every time.
+    """
+    out = []
+    for breakpoint in scenario.get("breakpoints", []):
+        if line is None or breakpoint.get("line") != line:
+            continue
+        for change in breakpoint.get("exception_breakpoints", []) or []:
+            if change.get("hit") in (None, hit):
+                out.append(change)
+        break
+    return out
+
+
+def _exception_details(details: Any) -> Any:
+    """An `exceptionInfo` `details` object cut down to the fields worth diffing."""
+    if not isinstance(details, dict):
+        return details
+    out = {key: details.get(key) for key in EXCEPTION_DETAIL_KEYS if key in details}
+    inner = details.get("innerException")
+    if isinstance(inner, list):
+        out["innerException"] = [_exception_details(item) for item in inner]
+    return out
+
+
+def _exception_info(client: DapClient, thread_id: int) -> dict:
+    """What the adapter says about the exception it stopped on.
+
+    Recorded at every stop whose reason is `exception`, because the stop alone says
+    almost nothing: the same `stopped` event covers a first-chance break the user asked
+    for, an exception nothing in user code handles, and one the process is about to die
+    of, and `breakMode` is where the adapter says which. An adapter that does not
+    implement the request records the refusal, which is an answer too.
+    """
+    try:
+        response = client.request("exceptionInfo", {"threadId": thread_id}, required=False)
+    except DapExited:
+        raise
+    except DapError as exc:
+        return {"success": False, "message": str(exc)}
+    body = client.body(response)
+    out: dict[str, Any] = {"success": response.get("success")}
+    if not response.get("success", True):
+        out["message"] = response.get("message")
+    for key in ("exceptionId", "description", "breakMode"):
+        if key in body:
+            out[key] = body.get(key)
+    if "details" in body:
+        out["details"] = _exception_details(body.get("details"))
+    return out
+
+
+def _set_exception_breakpoints(client: DapClient, change: dict) -> dict:
+    """Send one `setExceptionBreakpoints` and record the request next to the answer.
+
+    The request is part of the record because the answer is only meaningful against it:
+    `filters` names the adapter's own filter ids (`all`, `user-unhandled` on every .NET
+    adapter), `filterOptions` adds a per-filter condition, a list of exception type names
+    with `!` to negate. Both are passed through exactly as the scenario spells them.
+    """
+    arguments: dict[str, Any] = {"filters": list(change.get("filters", []) or [])}
+    if change.get("filterOptions") is not None:
+        arguments["filterOptions"] = change["filterOptions"]
+    record: dict[str, Any] = {"request": arguments}
+    try:
+        response = client.request("setExceptionBreakpoints", arguments, required=False)
+    except DapExited:
+        raise
+    except DapError as exc:
+        record.update({"success": False, "message": str(exc)})
+        return record
+    record["success"] = response.get("success")
+    if not response.get("success", True):
+        record["message"] = response.get("message")
+    breakpoints = client.body(response).get("breakpoints")
+    if breakpoints is not None:
+        record["breakpoints"] = [
+            {"verified": bp.get("verified"), "message": bp.get("message")} for bp in breakpoints
+        ]
+    return record
 
 
 def _sets_for(scenario: dict, line: int | None) -> list[dict]:
@@ -360,6 +465,15 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
             for bp in client.body(verified).get("breakpoints", [])
         ]
 
+        # Exception filters in force from the start, sent where a client sends them:
+        # after the breakpoints, before configurationDone. Only when the scenario says
+        # so; a scenario without the knob sends nothing, so every capture taken before it
+        # existed is unchanged, and what an adapter does with *no* filters set is itself
+        # recorded rather than assumed.
+        if scenario.get("exception_breakpoints") is not None:
+            capture.data["exception_breakpoints"] = _set_exception_breakpoints(
+                client, scenario["exception_breakpoints"])
+
         client.request("configurationDone")
         client.await_response(launch, "launch", timeout=60)
 
@@ -371,7 +485,15 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         # would be a budget it can never spend.
         default_stops = 1 if scenario.get("entry_steps") else len(scenario["breakpoints"])
         expected_stops = scenario.get("stops", default_stops)
+        until_exit = expected_stops == UNTIL_EXIT
+        if until_exit:
+            expected_stops = MAX_STOPS
         declared_lines = {bp["line"] for bp in scenario["breakpoints"]}
+        # How many times each declared line has been stopped at by its breakpoint, so a
+        # filter change declared for the n-th hit lands on the n-th hit. Only stops the
+        # adapter itself attributes to a breakpoint count: an exception stop on a line
+        # that also carries a breakpoint is the same line but not another hit.
+        hits: dict[int, int] = {}
         # Breakpoints a step script walked onto. A step can land on a line the run was
         # still expecting to *reach*: netcoredbg stepping straight past a property getter
         # lands two statements further on, and execution is then already stopped there, so
@@ -385,8 +507,10 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                 # The program is over and the capture is still owed a stop. That is the
                 # answer for this arm -- sharpdbg ignoring stopAtEntry on a scenario with
                 # no breakpoints runs straight to exit -- so record it where it can be
-                # judged and move on. Waiting would only wait out the timeout.
-                capture.data["exited_before_stop"] = True
+                # judged and move on. Waiting would only wait out the timeout. A run to
+                # exit is owed nothing: ending is how it finishes.
+                if not until_exit:
+                    capture.data["exited_before_stop"] = True
                 break
             stopped = client.wait_event(("stopped", *PROGRAM_ENDED), timeout=60)
             if stopped.get("event") != "stopped":
@@ -419,8 +543,15 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
             captured += 1
             if record.get("adapter_exited"):
                 raise DapExited(record["adapter_exited"])
+            if until_exit and captured >= MAX_STOPS:
+                raise RuntimeError(
+                    f"{MAX_STOPS} stops and the program has not ended; giving up rather "
+                    "than capturing without bound"
+                )
 
             here = _landing_line(record)
+            if record.get("reason") == "breakpoint" and here in declared_lines:
+                hits[here] = hits.get(here, 0) + 1
             steps = _steps_for(scenario, here, record.get("reason"))
             if steps:
                 record["steps"] = _run_steps(client, scenario, thread_id, steps, capture)
@@ -432,6 +563,14 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
 
             if capture.ended:
                 continue  # the step script ran the program out; nothing to continue
+
+            # Filter changes go last, after everything at this stop is recorded and just
+            # before the resume they govern; the record keeps the request and the answer
+            # so a later stop's presence or absence can be read against what was asked.
+            if record.get("reason") == "breakpoint":
+                for change in _filter_changes_for(scenario, here, hits.get(here, 0)):
+                    record.setdefault("exception_breakpoints", []).append(
+                        _set_exception_breakpoints(client, change))
             client.request("continue", {"threadId": thread_id}, required=False)
 
         if not capture.ended:
@@ -486,6 +625,24 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
         return record
 
     record["marker"] = _marker_at(scenario, frames[0].get("line"))
+    if record["marker"] is None and deep and frames[0].get("line"):
+        # A stop's identity is the line it stopped on, named when the line has a name.
+        # The differ aligns `stops` on it, so a stop on an unnamed line -- an exception
+        # thrown in a method the corpus put no marker in -- must still carry one, or the
+        # whole list falls back to positional pairing and one missing stop becomes a
+        # divergence at every stop after it. Step landings are not aligned this way and
+        # keep the bare line.
+        record["marker"] = f"line {frames[0]['line']}"
+    if record["reason"] == "exception":
+        # The event's own one-line account and the adapter's full one. `text` is what a
+        # client shows in the stop banner; `exceptionInfo` is what it shows in the
+        # exception pane, and the two are answered by different code in every adapter.
+        record["text"] = body.get("text")
+        try:
+            record["exceptionInfo"] = _exception_info(client, thread_id)
+        except DapExited as exc:
+            record["adapter_exited"] = str(exc)
+            return record
     if not deep:
         return record
 

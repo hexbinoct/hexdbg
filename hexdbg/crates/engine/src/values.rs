@@ -663,6 +663,22 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules:
 }
 
 /// The element count of an array value, for `.Length`.
+/// The text of a string value; `None` for a null reference. The raw characters, not the
+/// quoted and escaped rendering `describe` gives a variables pane.
+pub fn string_text(v: &ComPtr<ICorDebugValue>) -> Result<Option<String>> {
+    let peeled = peel(v)?;
+    if peeled.is_null {
+        return Ok(None);
+    }
+    let s = peeled.value.cast::<ICorDebugStringValue>()?;
+    Ok(Some(string_value(&s)?))
+}
+
+/// Whether a reference value is null (a non-reference value is not).
+pub fn is_null_reference(v: &ComPtr<ICorDebugValue>) -> bool {
+    peel(v).map(|p| p.is_null).unwrap_or(false)
+}
+
 pub fn array_length(v: &ComPtr<ICorDebugValue>) -> Result<Option<u32>> {
     let peeled = peel(v)?;
     if peeled.is_null {

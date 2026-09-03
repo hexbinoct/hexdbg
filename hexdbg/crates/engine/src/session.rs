@@ -91,6 +91,9 @@ pub enum Request {
     Step { kind: StepKind, thread_id: u32 },
     Pause,
     Disconnect { terminate: bool },
+    /// Replace the exception filters; an empty list clears them.
+    SetExceptionBreakpoints(Vec<ExceptionFilter>),
+    ExceptionInfo { thread_id: u32 },
 }
 
 #[derive(Debug, Clone)]
@@ -118,6 +121,115 @@ pub struct ThreadSummary {
     pub name: String,
 }
 
+/// One entry of a `setExceptionBreakpoints`: a filter id (`all` or `user-unhandled`, the
+/// two every .NET adapter offers) and an optional condition, a list of exception type
+/// names separated by spaces or commas, the whole list negated by a leading `!`. The
+/// grammar is netcoredbg's and vsdbg's; a condition matches on the exact full type name,
+/// not on inheritance.
+#[derive(Debug, Clone)]
+pub struct ExceptionFilter {
+    pub id: String,
+    pub condition: Option<String>,
+}
+
+/// What `exceptionInfo` says about the exception a thread is stopped on.
+#[derive(Debug, Clone)]
+pub struct ExceptionInfo {
+    /// `CLR/<full type name>`.
+    pub exception_id: String,
+    /// The one-line account a client shows: the stop's `text` plus the message, and a
+    /// note when there are inner exceptions.
+    pub description: String,
+    /// `always` (a first-chance stop the `all` filter asked for), `userUnhandled` (thrown
+    /// in user code, about to be caught outside it) or `unhandled`.
+    pub break_mode: &'static str,
+    pub details: ExceptionDetails,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExceptionDetails {
+    pub full_type_name: String,
+    pub type_name: String,
+    /// `_message`, the field; the `Message` property is not evaluated (Phase 3), so a type
+    /// that overrides the property shows the field it stored, and a default message the
+    /// getter would synthesise is absent rather than invented.
+    pub message: Option<String>,
+    pub inner: Option<Box<ExceptionDetails>>,
+}
+
+/// One condition of an exception filter. Empty matches every type.
+#[derive(Debug, Clone, Default)]
+struct Condition {
+    negate: bool,
+    names: Vec<String>,
+}
+
+impl Condition {
+    fn parse(text: Option<&str>) -> Self {
+        let text = text.unwrap_or("").trim();
+        let (negate, list) = match text.strip_prefix('!') {
+            Some(rest) => (true, rest),
+            None => (false, text),
+        };
+        let names: Vec<String> = list.split(|c: char| c == ',' || c.is_whitespace()).filter(|s| !s.is_empty()).map(str::to_string).collect();
+        // `!` alone is no condition at all, as netcoredbg reads it.
+        if names.is_empty() {
+            return Self::default();
+        }
+        Self { negate, names }
+    }
+
+    fn matches(&self, full_type_name: &str) -> bool {
+        self.names.is_empty() || (self.names.iter().any(|n| n == full_type_name) != self.negate)
+    }
+}
+
+/// The exception filters in force. `filters` and `filterOptions` are additive in DAP, so
+/// a filter id may carry several conditions and any one of them matching is enough.
+#[derive(Debug, Clone, Default)]
+struct ExceptionFilters {
+    throw: Vec<Condition>,
+    user_unhandled: Vec<Condition>,
+}
+
+impl ExceptionFilters {
+    fn set(&mut self, filters: &[ExceptionFilter]) -> Result<()> {
+        let mut next = Self::default();
+        for f in filters {
+            let condition = Condition::parse(f.condition.as_deref());
+            match f.id.as_str() {
+                "all" => next.throw.push(condition),
+                "user-unhandled" => next.user_unhandled.push(condition),
+                other => return Err(Error::Message(format!("unknown exception filter '{other}'; this adapter offers 'all' and 'user-unhandled'"))),
+            }
+        }
+        *self = next;
+        Ok(())
+    }
+
+    fn throw_matches(&self, full_type_name: &str) -> bool {
+        self.throw.iter().any(|c| c.matches(full_type_name))
+    }
+
+    fn user_unhandled_matches(&self, full_type_name: &str) -> bool {
+        self.user_unhandled.iter().any(|c| c.matches(full_type_name))
+    }
+}
+
+/// An exception in flight on one thread, from its first-chance callback to the handler
+/// (or the unhandled callback): what the later phases need to know about the earlier.
+struct ExceptionInFlight {
+    /// The exception has been seen in user code: thrown there, or passed through it
+    /// (the runtime's `USER_FIRST_CHANCE`). What makes a catch outside user code
+    /// "user-unhandled" rather than a runtime-internal exception nobody will see.
+    reached_user: bool,
+    /// The `all` filter already stopped for this exception at first chance, so the
+    /// user-first-chance phase must not stop for it again.
+    reported_throw: bool,
+    /// The module the exception was thrown in, for the description.
+    module: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub enum Reply {
     Done,
@@ -127,6 +239,7 @@ pub enum Reply {
     Scopes(Vec<Scope>),
     Variables(Vec<Variable>),
     Evaluate(Variable),
+    ExceptionInfo(ExceptionInfo),
 }
 
 enum Msg {
@@ -194,6 +307,10 @@ struct Process {
     /// The breakpoint half of a step through an async method, alive until the step is
     /// reported or something else stops the process.
     async_step: Option<AsyncStep>,
+    /// Exceptions between their first-chance callback and their handler, by thread id.
+    exceptions: HashMap<u32, ExceptionInFlight>,
+    /// The last exception stop reported on each thread, what `exceptionInfo` answers.
+    exception_info: HashMap<u32, ExceptionInfo>,
 }
 
 /// A step in an async method's `MoveNext`, where the runtime's stepper alone is not
@@ -422,6 +539,9 @@ struct Controller {
     breakpoints: Breakpoints,
     program_symbols: Option<(String, PortablePdb)>,
     launch_cfg: Option<LaunchConfig>,
+    /// Set before launch and replaced whole by each `setExceptionBreakpoints`; none by
+    /// default, so without a client's say-so only an unhandled exception stops.
+    exception_filters: ExceptionFilters,
 }
 
 impl Controller {
@@ -437,6 +557,7 @@ impl Controller {
             breakpoints: Breakpoints::default(),
             program_symbols: None,
             launch_cfg: None,
+            exception_filters: ExceptionFilters::default(),
         }
     }
 
@@ -652,11 +773,16 @@ impl Controller {
             EventKind::Break { thread, .. } => {
                 return Ok(Some((thread.clone(), StopReason::Pause)));
             }
-            EventKind::Exception { thread, unhandled: true, .. } => {
-                return Ok(Some((thread.clone(), StopReason::Exception { description: exception_description(thread, &process.modules) })));
+            EventKind::Exception { .. } => {
+                // The v1 callback. With ICorDebugManagedCallback2 registered the same
+                // exception arrives again as `Exception2` with its phase, which is the
+                // one acted on; stopping here too would report one exception twice.
+                // netcoredbg calls this one obsolete and continues it.
             }
-            EventKind::Exception2 { thread, event_type, .. } if *event_type == DEBUG_EXCEPTION_UNHANDLED => {
-                return Ok(Some((thread.clone(), StopReason::Exception { description: exception_description(thread, &process.modules) })));
+            EventKind::Exception2 { thread, frame, event_type, .. } => {
+                if let Some(reason) = self.on_exception(process, thread, frame.as_ref(), *event_type)? {
+                    return Ok(Some((thread.clone(), reason)));
+                }
             }
             EventKind::LogMessage { message, .. } => {
                 self.emit(DebugEvent::Output(OutputChunk { stderr: false, text: format!("{message}\n") }));
@@ -894,7 +1020,100 @@ impl Controller {
                 self.disconnect(terminate);
                 Ok(Reply::Done)
             }
+            Request::SetExceptionBreakpoints(filters) => {
+                self.exception_filters.set(&filters)?;
+                Ok(Reply::Done)
+            }
+            Request::ExceptionInfo { thread_id } => {
+                let s = self.stopped_mut()?;
+                match s.process.exception_info.get(&thread_id) {
+                    Some(info) if matches!(s.reason, StopReason::Exception { .. }) || s.thread_id != thread_id => Ok(Reply::ExceptionInfo(info.clone())),
+                    Some(_) | None => Err(Error::State(format!("thread {thread_id} is not stopped on an exception"))),
+                }
+            }
         }
+    }
+
+    /// One phase of an exception's dispatch, and whether it is a stop. The decision is
+    /// netcoredbg's and sharpdbg's, which agree: `all` stops at the first chance (once,
+    /// even when the runtime reports a first chance and then a user-first chance for the
+    /// same throw); `user-unhandled` stops when a handler is found outside user code for
+    /// an exception that was in user code, and only with just-my-code on, since with it
+    /// off nothing is "outside user code"; an unhandled exception always stops, whatever
+    /// the filters, because the process is about to die of it. User code is the runtime's
+    /// own just-my-code status for the frame's method, which `apply_jmc` set from the
+    /// symbols and the debugger attributes.
+    fn on_exception(&mut self, process: &mut Process, thread: &ComPtr<ICorDebugThread>, frame: Option<&ComPtr<ICorDebugFrame>>, event_type: CorDebugExceptionCallbackType) -> Result<Option<StopReason>> {
+        let mut tid = 0u32;
+        com_call!(thread, GetID, &mut tid)?;
+        let exception = com_get!(thread, GetCurrentException => ICorDebugValue).ok();
+        let full_type_name = exception.as_ref().and_then(|e| values::describe(e, &process.modules, None).ok()).map(|d| d.type_name).unwrap_or_else(|| "<unknown exception>".into());
+        let frame_module = || frame.and_then(|f| module_of_frame(f, &process.modules));
+
+        let mode: Option<&'static str> = match event_type {
+            DEBUG_EXCEPTION_FIRST_CHANCE => {
+                let stop = self.exception_filters.throw_matches(&full_type_name);
+                process.exceptions.insert(tid, ExceptionInFlight { reached_user: frame.map(is_user_code_frame).unwrap_or(false), reported_throw: stop, module: frame_module() });
+                stop.then_some("always")
+            }
+            DEBUG_EXCEPTION_USER_FIRST_CHANCE => {
+                let matches = self.exception_filters.throw_matches(&full_type_name);
+                let module = frame_module();
+                let state = process.exceptions.entry(tid).or_insert(ExceptionInFlight { reached_user: false, reported_throw: false, module: None });
+                state.reached_user = true;
+                if state.module.is_none() {
+                    state.module = module;
+                }
+                let stop = matches && !state.reported_throw;
+                state.reported_throw |= stop;
+                stop.then_some("always")
+            }
+            DEBUG_EXCEPTION_CATCH_HANDLER_FOUND => {
+                let state = process.exceptions.remove(&tid);
+                let handler_in_user_code = frame.map(is_user_code_frame).unwrap_or(false);
+                let reached_user = state.as_ref().map(|s| s.reached_user).unwrap_or(false);
+                let stop = process.cfg.just_my_code && !handler_in_user_code && reached_user && self.exception_filters.user_unhandled_matches(&full_type_name);
+                if stop {
+                    // Keep the throw site's module for the description.
+                    if let Some(s) = state {
+                        process.exceptions.insert(tid, s);
+                    }
+                }
+                stop.then_some("userUnhandled")
+            }
+            DEBUG_EXCEPTION_UNHANDLED => Some("unhandled"),
+            _ => None,
+        };
+        let Some(mode) = mode else { return Ok(None) };
+
+        let module = process.exceptions.get(&tid).and_then(|s| s.module.clone()).or_else(frame_module).unwrap_or_else(|| "<unknown module>".into());
+        if mode != "always" {
+            process.exceptions.remove(&tid);
+        }
+        let details = match &exception {
+            Some(e) => exception_details(e, &process.modules, 0),
+            None => ExceptionDetails { full_type_name: full_type_name.clone(), type_name: short_type_name(&full_type_name), message: None, inner: None },
+        };
+        // vsdbg's wording, which netcoredbg also uses: the text a client puts in the stop
+        // banner, and the description the exception pane shows with the message added.
+        let text = match mode {
+            "always" => format!("Exception thrown: '{full_type_name}' in {module}"),
+            "userUnhandled" => format!("An exception of type '{full_type_name}' occurred in {module} but was not handled in user code"),
+            _ => format!("An unhandled exception of type '{full_type_name}' occurred in {module}"),
+        };
+        let mut description = text.clone();
+        if let Some(message) = details.message.as_deref().filter(|m| !m.is_empty()) {
+            description.push_str(&format!(": '{message}'"));
+        }
+        if let Some(inner) = &details.inner {
+            let mut innermost = inner.as_ref();
+            while let Some(next) = &innermost.inner {
+                innermost = next;
+            }
+            description.push_str(&format!("\n Inner exceptions found, see $exception in variables window for more details.\n Innermost exception: {}", innermost.full_type_name));
+        }
+        process.exception_info.insert(tid, ExceptionInfo { exception_id: format!("CLR/{full_type_name}"), description, break_mode: mode, details });
+        Ok(Some(StopReason::Exception { description: text }))
     }
 
     fn stopped_mut(&mut self) -> Result<&mut Stopped> {
@@ -961,6 +1180,8 @@ impl Controller {
             held: None,
             steppers: Vec::new(),
             terminating: false,
+            exceptions: HashMap::new(),
+            exception_info: HashMap::new(),
             pending_stop: None,
             step_plan: None,
             async_step: None,
@@ -1442,12 +1663,37 @@ fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
     Some((start, end))
 }
 
-fn exception_description(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> String {
-    let Ok(exc) = com_get!(thread, GetCurrentException => ICorDebugValue) else { return "exception".into() };
-    match values::describe(&exc, modules, None) {
-        Ok(d) => d.type_name,
-        Err(_) => "exception".into(),
-    }
+fn short_type_name(full: &str) -> String {
+    full.rsplit('.').next().unwrap_or(full).to_string()
+}
+
+/// The exception's type, `_message` and `_innerException` chain, read from the object
+/// without evaluating anything. Bounded, because an inner-exception chain can be a
+/// cycle in a corrupt heap and a debugger must not follow one forever.
+fn exception_details(exception: &ComPtr<ICorDebugValue>, modules: &Modules, depth: u32) -> ExceptionDetails {
+    let full_type_name = values::describe(exception, modules, None).map(|d| d.type_name).unwrap_or_else(|_| "<unknown exception>".into());
+    let message = values::member(exception, "_message", modules, None).ok().and_then(|m| values::string_text(&m).ok().flatten());
+    let inner = if depth < 16 {
+        values::member(exception, "_innerException", modules, None).ok().filter(|v| !values::is_null_reference(v)).map(|v| Box::new(exception_details(&v, modules, depth + 1)))
+    } else {
+        None
+    };
+    ExceptionDetails { type_name: short_type_name(&full_type_name), full_type_name, message, inner }
+}
+
+/// The runtime's just-my-code status for the frame's method: what `apply_jmc` set from
+/// the module's symbols and the debugger attributes. A frame with no function (native,
+/// or none at all) is not user code.
+fn is_user_code_frame(frame: &ComPtr<ICorDebugFrame>) -> bool {
+    let Ok(function) = com_get!(frame, GetFunction => ICorDebugFunction) else { return false };
+    let Ok(f2) = function.cast::<ICorDebugFunction2>() else { return false };
+    let mut jmc = 0i32;
+    com_call!(f2, GetJMCStatus, &mut jmc).is_ok() && jmc != 0
+}
+
+fn module_of_frame(frame: &ComPtr<ICorDebugFrame>, modules: &Modules) -> Option<String> {
+    let function = com_get!(frame, GetFunction => ICorDebugFunction).ok()?;
+    modules.for_function(&function).ok().map(|(_, module, _)| module.name.clone())
 }
 
 #[cfg(windows)]
@@ -1505,5 +1751,47 @@ mod tests {
         let err = icordebug::callback::with_callback_scope(guard_not_in_callback).unwrap_err();
         assert!(err.to_string().contains("inside a managed callback"), "{err}");
         assert!(guard_not_in_callback().is_ok());
+    }
+
+    // The condition grammar is netcoredbg's and vsdbg's: names separated by spaces or
+    // commas, exact full-name matches, the whole list negated by a leading `!`, and an
+    // empty list (or a bare `!`) meaning every type.
+    #[test]
+    fn exception_conditions_follow_the_filter_grammar() {
+        let every = Condition::parse(None);
+        assert!(every.matches("System.Exception"));
+        assert!(Condition::parse(Some("")).matches("System.Exception"));
+        assert!(Condition::parse(Some("!")).matches("System.Exception"));
+
+        let only = Condition::parse(Some("System.NullReferenceException"));
+        assert!(only.matches("System.NullReferenceException"));
+        assert!(!only.matches("System.Exception"));
+        assert!(!only.matches("System.ArgumentNullException"), "no inheritance: an exact name only");
+
+        let except = Condition::parse(Some("!System.NullReferenceException System.ArgumentNullException, System.ArgumentOutOfRangeException"));
+        assert!(!except.matches("System.NullReferenceException"));
+        assert!(!except.matches("System.ArgumentNullException"));
+        assert!(!except.matches("System.ArgumentOutOfRangeException"));
+        assert!(except.matches("System.Exception"));
+    }
+
+    #[test]
+    fn filters_are_additive_and_reject_unknown_ids() {
+        let mut filters = ExceptionFilters::default();
+        assert!(!filters.throw_matches("System.Exception"), "no filter set means no first-chance stop");
+        filters
+            .set(&[
+                ExceptionFilter { id: "user-unhandled".into(), condition: None },
+                ExceptionFilter { id: "all".into(), condition: Some("System.NullReferenceException".into()) },
+            ])
+            .unwrap();
+        assert!(filters.throw_matches("System.NullReferenceException"));
+        assert!(!filters.throw_matches("System.Exception"));
+        assert!(filters.user_unhandled_matches("System.Exception"));
+        filters.set(&[ExceptionFilter { id: "all".into(), condition: None }, ExceptionFilter { id: "all".into(), condition: Some("!System.Exception".into()) }]).unwrap();
+        assert!(filters.throw_matches("System.Exception"), "any one of a filter's conditions is enough");
+        assert!(!filters.user_unhandled_matches("System.Exception"), "a set replaces, it does not accumulate");
+        let err = filters.set(&[ExceptionFilter { id: "mda".into(), condition: None }]).unwrap_err();
+        assert!(err.to_string().contains("unknown exception filter"), "{err}");
     }
 }

@@ -18,5 +18,5 @@ mod values;
 pub use breakpoints::BreakpointStatus;
 pub use error::{msg, Error, Result};
 pub use launch::{LaunchConfig, OutputChunk};
-pub use session::{DebugEvent, Engine, Reply, Request, Scope, StackFrame, StepKind, StopReason, ThreadSummary};
+pub use session::{DebugEvent, Engine, ExceptionDetails, ExceptionFilter, ExceptionInfo, Reply, Request, Scope, StackFrame, StepKind, StopReason, ThreadSummary};
 pub use values::Variable;
