@@ -27,12 +27,19 @@ impl Writer {
         }
     }
 
-    fn send(&self, mut msg: Value) {
+    fn send(&self, msg: Value) {
+        let mut out = self.out.lock().unwrap();
+        self.write_locked(&mut **out, msg);
+    }
+
+    /// One message onto the wire, with the lock already held. The seq is taken here, under
+    /// the lock, so seq order is wire order: taken outside it, a response could carry a
+    /// lower seq than the event that overtook it.
+    fn write_locked(&self, out: &mut dyn Write, mut msg: Value) {
         let seq = self.seq.fetch_add(1, Ordering::Relaxed);
         msg["seq"] = json!(seq);
         self.log("->", &msg);
         let body = msg.to_string();
-        let mut out = self.out.lock().unwrap();
         let _ = write!(out, "Content-Length: {}\r\n\r\n{}", body.len(), body);
         let _ = out.flush();
     }
@@ -41,7 +48,7 @@ impl Writer {
         self.send(json!({ "type": "event", "event": name, "body": body }));
     }
 
-    fn respond(&self, request: &Value, body: Option<Value>) {
+    fn response(request: &Value, body: Option<Value>) -> Value {
         let mut msg = json!({
             "type": "response",
             "request_seq": request["seq"],
@@ -51,17 +58,25 @@ impl Writer {
         if let Some(b) = body {
             msg["body"] = b;
         }
-        self.send(msg);
+        msg
     }
 
-    fn fail(&self, request: &Value, message: &str) {
-        self.send(json!({
+    fn failure(request: &Value, message: &str) -> Value {
+        json!({
             "type": "response",
             "request_seq": request["seq"],
             "command": request["command"],
             "success": false,
             "message": message,
-        }));
+        })
+    }
+
+    fn respond(&self, request: &Value, body: Option<Value>) {
+        self.send(Self::response(request, body));
+    }
+
+    fn fail(&self, request: &Value, message: &str) {
+        self.send(Self::failure(request, message));
     }
 }
 
@@ -289,7 +304,7 @@ impl Adapter {
                 false
             }
             "continue" => {
-                self.reply(request, self.engine.request(Request::Continue), |_| Some(json!({ "allThreadsContinued": true })));
+                self.reply_before_events(request, || self.engine.request(Request::Continue), |_| Some(json!({ "allThreadsContinued": true })));
                 false
             }
             "next" | "stepIn" | "stepOut" => {
@@ -299,11 +314,11 @@ impl Adapter {
                     _ => StepKind::Out,
                 };
                 let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
-                self.reply(request, self.engine.request(Request::Step { kind, thread_id }), |_| None);
+                self.reply_before_events(request, || self.engine.request(Request::Step { kind, thread_id }), |_| None);
                 false
             }
             "pause" => {
-                self.reply(request, self.engine.request(Request::Pause), |_| None);
+                self.reply_before_events(request, || self.engine.request(Request::Pause), |_| None);
                 false
             }
             "setVariable" => {
@@ -344,10 +359,27 @@ impl Adapter {
     }
 
     fn reply(&self, request: &Value, result: engine::Result<Reply>, body: impl FnOnce(&Reply) -> Option<Value>) {
+        self.writer.send(Self::reply_message(request, result, body));
+    }
+
+    /// A resume-class request: the response goes out BEFORE any event the resume produces.
+    /// DAP says so for next/stepIn/stepOut ("the debug adapter first sends the response and
+    /// then a stopped event") and clients count on it. The engine answers as soon as the
+    /// process is running, and a step that lands at once had its `stopped` written by the
+    /// event thread ahead of this thread's response, under load, on linux-arm64 -- so the
+    /// wire is held across the engine call. Safe because the engine never waits on the
+    /// event thread: its event channel is unbounded.
+    fn reply_before_events(&self, request: &Value, work: impl FnOnce() -> engine::Result<Reply>, body: impl FnOnce(&Reply) -> Option<Value>) {
+        let mut out = self.writer.out.lock().unwrap();
+        let msg = Self::reply_message(request, work(), body);
+        self.writer.write_locked(&mut **out, msg);
+    }
+
+    fn reply_message(request: &Value, result: engine::Result<Reply>, body: impl FnOnce(&Reply) -> Option<Value>) -> Value {
         match result {
-            Ok(reply) => self.writer.respond(request, body(&reply)),
-            Err(Error::Synthetic { value, .. }) => self.writer.fail(request, &value),
-            Err(e) => self.writer.fail(request, &e.to_string()),
+            Ok(reply) => Writer::response(request, body(&reply)),
+            Err(Error::Synthetic { value, .. }) => Writer::failure(request, &value),
+            Err(e) => Writer::failure(request, &e.to_string()),
         }
     }
 

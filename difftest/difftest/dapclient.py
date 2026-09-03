@@ -13,6 +13,7 @@ import json
 import queue
 import subprocess
 import threading
+import time
 from typing import Any
 
 
@@ -162,6 +163,14 @@ class DapClient:
         is returned, in arrival order. That is how a wait for `stopped` also hears the
         program end: a `stopped` after `terminated` cannot arrive, so waiting for it alone
         is waiting out a timeout for nothing.
+
+        Every event is delivered exactly once. `_seen` is the set of events not yet handed
+        out; the queue is only the wake-up. An event taken from `_seen` here is still in
+        the queue, and when it comes out of the queue later it is skipped because it is
+        no longer in `_seen` -- before that check existed, an adapter that wrote `stopped`
+        before its `next` response had that one event returned for two consecutive waits,
+        and the second stackTrace was asked of a running program. Identity, not equality:
+        two events can be equal dicts.
         """
         names = (name,) if isinstance(name, str) else tuple(name)
         with self._seen_lock:
@@ -169,20 +178,25 @@ class DapClient:
                 if event.get("event") in names:
                     self._seen.pop(i)
                     return event
-        deadline = timeout
+        deadline = time.monotonic() + timeout
         while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise DapTimeout(f"event {name!r} did not arrive within {timeout}s")
             try:
-                event = self._events.get(timeout=deadline)
+                event = self._events.get(timeout=remaining)
             except queue.Empty:
                 raise DapTimeout(f"event {name!r} did not arrive within {timeout}s") from None
             if event is None:
                 raise DapExited(f"adapter exited before event {name!r}")
             with self._seen_lock:
-                if event in self._seen:
-                    self._seen.remove(event)
-            if event.get("event") in names:
-                return event
-            # Not ours; keep waiting on the remaining budget.
+                pending = next((i for i, e in enumerate(self._seen) if e is event), None)
+                if pending is None:
+                    continue  # already handed out from `_seen` by an earlier wait
+                if event.get("event") not in names:
+                    continue  # not ours; stays in `_seen` for whoever waits for it
+                self._seen.pop(pending)
+            return event
 
     def body(self, response: dict) -> dict[str, Any]:
         return response.get("body") or {}

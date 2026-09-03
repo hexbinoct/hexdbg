@@ -704,6 +704,28 @@ def main() -> int:
     ok &= check("no shared scenario is an error, not a silent green", code == 2)
     _shutil.rmtree(box, ignore_errors=True)
 
+    # --- the DAP client hands an event out once. An adapter may write `stopped` before its
+    # `next` response (hexdbg did, under load); the event is then already in `_seen` when
+    # the step's wait comes, and the same dict is still in the queue. Before this control
+    # the next wait took it from the queue a second time and asked a running program for
+    # its stack -- the "stackTrace failed: the program is running" divergences on linux-arm64.
+    client = dapclient.DapClient.__new__(dapclient.DapClient)
+    client._seen, client._seen_lock, client._events = [], dapclient.threading.Lock(), dapclient.queue.Queue()
+    client._log, client._pending, client._closed = [], {}, False
+    client._dispatch({"type": "event", "event": "stopped", "seq": 1, "body": {"reason": "step"}})
+    first = client.wait_event("stopped", timeout=1)
+    try:
+        client.wait_event("stopped", timeout=0.2)
+        twice = True
+    except dapclient.DapTimeout:
+        twice = False
+    ok &= check("a stopped event consumed early is not returned again", first["seq"] == 1 and not twice)
+    client._dispatch({"type": "event", "event": "output", "seq": 2, "body": {}})
+    client._dispatch({"type": "event", "event": "stopped", "seq": 3, "body": {}})
+    stop = client.wait_event(("stopped", "terminated"), timeout=1)
+    ok &= check("an event that is not the one waited for stays available",
+                stop["seq"] == 3 and client.wait_event("output", timeout=0.2)["seq"] == 2)
+
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1
 
