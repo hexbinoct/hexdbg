@@ -231,6 +231,10 @@ HOOK = """#!/bin/sh
 # not something to pay for on every commit.
 #
 # Skip once with: git push --no-verify
+#
+# python3 first: a stock macOS has no `python`, and a hook that fails to find its
+# interpreter blocks the push with one line that is easy to miss (it did, 2026-09-02).
+if command -v python3 >/dev/null 2>&1; then exec python3 tools/ci_local.py --controls; fi
 exec python tools/ci_local.py --controls
 """
 
