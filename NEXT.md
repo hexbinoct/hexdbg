@@ -526,7 +526,10 @@ Still open on this machine, in order:
      event delivered twice". Confirmed by a second logged full-suite container run from the fixed commit under host load: 31 of 32 green, zero such answers, and the DAP log shows one `stopped` per resume in every hexdbg session. The scratch archive of that run was not kept; `captures-linux-arm64` is still the 2026-09-02 one.
    * **sharpdbg's stack-less stops on Linux**: take a sharpdbg DAP log in the container
      for `nc-stepping` and report upstream (MattParkerDev/sharpdbg) with it.
-3. The pre-push hook is installed here (`--install-hook`, 2026-09-02).
+3. The pre-push hook is installed here (`--install-hook`, 2026-09-02). **It blocked the
+   2026-09-02 push unnoticed** (`exec python`, and a stock Mac has only `python3`), so that
+   session's two commits reached `origin` only on 2026-09-03; the hook now prefers python3.
+   After a push, check `git log origin/main..main` is empty.
 4. Then "Do these next" item 0, as on Windows.
 
 Facts that cost time on this run, not to rediscover: `refs/` and `tools/netcoredbg/` are
