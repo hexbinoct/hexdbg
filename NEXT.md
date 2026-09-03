@@ -540,11 +540,27 @@ who is waiting for whom when a stop never arrives.
 
 ## Resuming on Windows
 
+**Next Windows session (after 2026-09-03), in this order:**
+
+1. `git pull` — seven commits from the Mac (2026-09-02 and 2026-09-03) land at once; the
+   2026-09-02 ones were held back by the pre-push hook until the 3rd.
+2. **Rebuild and test the engine before the suite** — `values.rs` (Flags order) and
+   `dap.rs` (response before the resume's events) changed on the Mac:
+   `cd hexdbg && cargo build --release && cargo test`.
+3. **Finish the `captures-win` refresh** ("Do these next" item 3): the hexdbg-arm dump
+   stopped at 7 of 32 on 2026-09-01. `python -m difftest.run scenarios/*.json
+   scenarios/ported/*.json --dump captures-win` (~15 min), then `python tools/ci_local.py
+   --pack captures-win` and carry the zip to the Mac for the crossdiff against
+   `captures-osx-arm64.zip`. Note the six newly-armed scenarios run hexdbg for the first
+   time on win-x64 in this dump; triage per class, as usual.
+4. Then "Do these next" item 0: the eight `--all` ports still without the arm.
+
 ```
 git pull
 python tools/get_netcoredbg.py                 # picks win64 by host, pinned to 3.2.0-1092
 python tools/get_sharpdbg.py                   # needs a .NET 10 SDK
 git clone --depth 1 https://github.com/Samsung/netcoredbg.git refs/netcoredbg   # porter only
+cd hexdbg && cargo build --release && cargo test && cd ..
 cd difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
 ```
 
