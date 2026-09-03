@@ -22,9 +22,13 @@ netcoredbg's condition grammar (unit-tested), user code by the runtime's JMC sta
 findings (sharpdbg never stops for user-unhandled here, reports no inner exceptions, sends
 no stop text; netcoredbg's "innermost" is the direct inner, and it lists an unwound frame
 again) are in `difftest/README.md` "Exception breakpoint filters". Full suite re-run live
-afterwards: 32 of 32 green, `captures-win` re-dumped and re-packed (0.3 MB). **Two
-sharpdbg findings are worth an upstream report** (user-unhandled never firing when the
-handler is in `[DebuggerNonUserCode]` code, and no inner exceptions); neither is filed.
+afterwards: 32 of 32 green, `captures-win` re-dumped and re-packed (0.3 MB). **Both sharpdbg
+findings are filed upstream** (2026-09-03): user-unhandled never firing when the handler
+is in `[DebuggerNonUserCode]` code is
+[sharpdbg#49](https://github.com/MattParkerDev/sharpdbg/issues/49), no inner exceptions is
+[sharpdbg#50](https://github.com/MattParkerDev/sharpdbg/issues/50), each with a reduced
+repro measured against both oracles. When either is fixed, bump `refs/sharpdbg-version.txt`
+and re-triage `nc-exceptionbreakpoint` / `nc-nojmcexceptionbreakpoint`.
 
 **Done 2026-09-03 (Windows, office): all 32 scenarios run the hexdbg arm, and
 `captures-win` is a complete four-arm archive.** The Mac's engine changes built and
@@ -664,7 +668,7 @@ Two things the port left open:
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
 | Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. Next: the fourteen `--all` ports, attach — "Do these next" item 0. |
-| Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); two new sharpdbg findings to report (debugger attributes ignored; captured parameter listed twice). |
+| Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice. |
 
 ## What difftest has already measured
 

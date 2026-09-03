@@ -1370,11 +1370,13 @@ is one: `_ipForWatsonBuckets`, a code address rendered as a decimal integer, a r
   `[DebuggerNonUserCode]` wrappers whose catch blocks make nine stops user-unhandled are
   user code to it and the exception is simply handled: 54 stops against 63. The upstream
   test would fail at its first `WasExceptionBreakpointHit(..., "userUnhandled", ...)`.
-  `gap`, one members divergence thanks to the marker alignment.
+  `gap`, one members divergence thanks to the marker alignment. Filed as
+  [sharpdbg#49](https://github.com/MattParkerDev/sharpdbg/issues/49) with a reduced repro.
 - **sharpdbg reports no inner exceptions**: `details.innerException` is an empty array at
   the two stops whose exception wraps another, and its description has no inner line;
   netcoredbg and hexdbg list the chain with each type and message. The upstream test
-  asserts exactly this. `gap`.
+  asserts exactly this. `gap`. Filed as
+  [sharpdbg#50](https://github.com/MattParkerDev/sharpdbg/issues/50) with a reduced repro.
 - **sharpdbg's exception stop carries no `text`** (the stop banner has only the reason),
   and at the unhandled stop its description keeps the first-chance wording while its
   `breakMode` says `unhandled`. Both `gap`.
