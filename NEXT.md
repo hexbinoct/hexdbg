@@ -1,8 +1,25 @@
 # Resume here
 
-Last session: 2026-09-02, night (Mac). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-03, morning (Mac). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
+
+**Done 2026-09-03 (Mac): six more ported scenarios carry the hexdbg arm, and the
+linux-arm64 "program is running" failure is explained and fixed on both sides.**
+`nc-enum`, `nc-env`, `nc-evalnotenglish`, `nc-breakpoint`, `nc-breakpointwithoutstop`,
+`nc-disconnect` are hexdbg arms, green here; 24 of 32 scenarios now run all four arms.
+One hexdbg bug from it: a `[Flags]` value was composed in declaration order, now
+`Enum.ToString`'s order (`flags_text`, unit-tested). One judgement: hexdbg presents an
+enum as a leaf where both oracles expand it to `value__`; `expected`, 84 fingerprinted
+entries. **The container flake was the harness, not the engine's stop reporting**: under
+load hexdbg wrote a step's `stopped` before the `next` response, and `dapclient.wait_event`
+handed that one event out twice (seen-list and queue both held it), so `stackTrace` was
+asked of a running program and every later stop was one behind — four scenarios in the
+logged full-suite container run, the same shape as the `nc-variables` observation.
+Fixed in the client (exactly-once, with a control the old code fails) and in hexdbg
+(response before the resume's events, as DAP specifies; seqs taken under the wire lock).
+Write-up: `difftest/README.md` "Six more ported scenarios as hexdbg arms, and a stopped
+event delivered twice". Confirmed: the full suite in the linux-arm64 container from the fixed commit, with the host suite running alongside for load, was 31 of 32 green with zero "program is running" answers and every hexdbg session's stop count equal to its resume count; the one red is the known `stepping` race (the stack below an async continuation, which landed on the other branch this run on all three pairings, `stepping.json`'s flaky rules describe it). The host suite run alongside it, the post-fix regression check on osx-arm64, was 32 of 32 green.
 
 **Done 2026-09-02, night (Mac): hexdbg built, tested and green on macOS/arm64 — all 32
 scenarios with the hexdbg arm, `cargo test` 18, the suite dumped to
@@ -323,9 +340,16 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      `SetResult` reaches the caller's inline continuation. The one case that does not
      cover, a continuation the runtime schedules rather than inlines, is recorded there
      as a limitation for a scenario to catch. All four stepping tests (342 steps) now
-     run the stepper. **Next: the fourteen `--all` ports** as arms (exception stops:
-     `Exception2` with `DEBUG_EXCEPTION_UNHANDLED` already stops; first-chance filters do
-     not exist yet; `nc-threads`, `nc-funcbreak`).
+     run the stepper. **Next: the eight `--all` ports still without the arm** — the six
+     one-stop ones (~~`nc-enum`, `nc-env`, `nc-evalnotenglish`, `nc-breakpoint`,
+     `nc-breakpointwithoutstop`, `nc-disconnect`~~ **done 2026-09-03**) cost an
+     afternoon including the Flags bug; the rest each need a surface: `nc-nojmcbreakpoint`
+     (`justMyCode:false` on a not-user-code breakpoint — may just work), `nc-threads`,
+     `nc-funcbreak`, `nc-break` (`stopAtEntry` + `Debugger.Break()` as `pause`),
+     exception stops (`nc-unhandledexception`: `Exception2` with
+     `DEBUG_EXCEPTION_UNHANDLED` already stops; `nc-exceptionbreakpoint`,
+     `nc-nojmcexceptionbreakpoint`: first-chance filters do not exist yet), and
+     `nc-attach` (below).
    * **Attach** (`DebugActiveProcess` on a pid — the spike's path; `nc-attach` wants it).
    * **Harness**: a report of adjudication entries that no longer match anything, so a
      fixed gap can be pruned instead of lingering under a stale note (the four
@@ -496,16 +520,10 @@ Still open on this machine, in order:
    runs the suite with all three arms, dumping `difftest/captures-linux-arm64`; 32 of 32
    green from the dump on 2026-09-02 night, findings in `difftest/README.md` under
    "hexdbg on macOS/arm64: the first run". **Open from it, in order:**
-   * **hexdbg `nc-variables` on linux-arm64, seen once**: after `continue` from stop 1
-     (437 sets), the harness got `stopped` for stops 2 and 3 and `stackTrace` answered
-     "the program is running" for both; the program then ran out. Only in the full-suite
-     container run; three isolated container re-runs with `HEXDBG_LOG`/`HEXDBG_TRACE`
-     were green with exactly four `stopped` events. The shape fits a stray extra
-     `stopped` (the harness would be one stop behind, and the two errors and the missing
-     fourth stop follow), but that is a hypothesis. To catch it: run the whole suite in
-     the container with `HEXDBG_LOG` pointed at `/out` and diff the event count against
-     the stop count for `nc-variables`. The failed capture is kept in the session
-     scratchpad only; the archive holds the clean re-run's.
+   * ~~**hexdbg `nc-variables` on linux-arm64, seen once**~~ **explained and fixed
+     2026-09-03**: a harness bug (`wait_event` delivered one `stopped` twice when the
+     adapter wrote it before the step response) plus hexdbg's ordering; README "A stopped
+     event delivered twice". Confirmed by a second logged full-suite container run from the fixed commit under host load: 31 of 32 green, zero such answers, and the DAP log shows one `stopped` per resume in every hexdbg session. The scratch archive of that run was not kept; `captures-linux-arm64` is still the 2026-09-02 one.
    * **sharpdbg's stack-less stops on Linux**: take a sharpdbg DAP log in the container
      for `nc-stepping` and report upstream (MattParkerDev/sharpdbg) with it.
 3. The pre-push hook is installed here (`--install-hook`, 2026-09-02).

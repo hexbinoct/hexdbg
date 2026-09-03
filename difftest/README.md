@@ -1187,13 +1187,68 @@ green from the dump.** What the two runs found:
   shifts every later landing against the script, so 261 markers, reasons and frames in
   `nc-stepping` are one consequence, recorded as one `gap` class on sharpdbg, linux-arm64
   only. Worth an upstream report with a DAP log taken in the container; not filed yet.
-- **One unexplained failure, seen once.** In the full-suite container run hexdbg's
-  `nc-variables` arm answered `stackTrace` with "the program is running" at stops 2 and
-  3 after reporting each as `stopped`. Three isolated re-runs in the same container (one
-  hexdbg-only, two with all four arms, DAP log and trace on) were green with exactly four
-  `stopped` events each, so it is load-dependent and not yet caught with a log. The
-  archive holds the clean re-run's `nc-variables` capture (the failed one is kept aside);
-  the observation is an open item in `NEXT.md`, not a judgement.
+- **One failure, seen once, explained the next session.** In the full-suite container run
+  hexdbg's `nc-variables` arm answered `stackTrace` with "the program is running" at
+  stops 2 and 3 after reporting each as `stopped`, and three isolated re-runs were green.
+  It was not hexdbg's stop reporting: see "A stopped event delivered twice" below.
+
+### Six more ported scenarios as hexdbg arms, and a stopped event delivered twice (2026-09-03, Mac)
+
+`nc-enum`, `nc-env`, `nc-evalnotenglish`, `nc-breakpoint`, `nc-breakpointwithoutstop` and
+`nc-disconnect` now carry the hexdbg arm, all green on osx-arm64. Five of them cost nothing
+but the two judgements every hexdbg pairing carries (the pending-breakpoint answer, the
+frame-name rendering). `nc-enum` found one bug and asked one question:
+
+- **A `[Flags]` value was composed in declaration order.** `enum3` declares
+  `append = 4, write = 2, read = 1` in that order, deliberately (the upstream comment:
+  "check that debugger care about enum sequence in case of flags attribute"), and hexdbg
+  rendered `read | write | append` as `append | write | read`. Both oracles render it the
+  way `Enum.ToString` does: members taken by value, largest first, so a combined member
+  (`ReadWrite = 3`) wins over the bits it covers, listed ascending. `flags_text` in
+  `values.rs` does that now, with a unit test for both properties.
+- **An enum is a leaf on hexdbg and a tree on both oracles.** netcoredbg and sharpdbg
+  expand an enum-typed local to its `value__` backing field (the number) and netcoredbg
+  adds a `Static members` node listing the constants; hexdbg gives the member name and no
+  children. Recorded `expected`, per local (84 fingerprinted entries), as a presentation
+  choice: the value text agrees on all 42 locals including the Flags compositions, and
+  the number is the evaluator's job (a cast, Phase 3), not the tree's. The entries re-open
+  the day hexdbg decides otherwise.
+
+**A stopped event delivered twice.** The container run was repeated with `HEXDBG_LOG` and
+`HEXDBG_TRACE` on, the whole suite, with the host running its own suite alongside for
+load. Four scenarios failed, all in the hexdbg arm and all with one signature —
+`stackTrace failed: 'the program is running; this request needs it stopped'` at the stop
+after a step, then every later stop one behind: `stepping`, `asynciter`,
+`nc-asyncstepping`, `nc-nojmcasyncstepping`. The `nc-variables` failure above has the same
+shape. The DAP log settled it in one reading: **there was no stray event.** For the step
+before each failure hexdbg's event thread had written the `stopped` a few microseconds
+*before* the request thread wrote the `next` response (the response carries the lower
+seq, taken before the write). The harness's `wait_event` found that event in its
+seen-list and handed it out; but the same dict was still in its wake-up queue, and the
+next wait, finding nothing in the seen-list, took it from the queue and handed it out
+again — so `stackTrace` was asked of a running program, and every later `stopped` was
+matched to the wrong step. Two fixes, both with a control:
+
+- `dapclient.wait_event` delivers each event exactly once: the seen-list is what is
+  pending, the queue only the wake-up, and an event that comes out of the queue after it
+  was taken from the seen-list is skipped. An event that is not the one being waited for
+  now stays available instead of being dropped. `test_diffing.py` has both as controls,
+  and the old code fails the first.
+- hexdbg holds the wire across a resume-class request (`continue`, `next`, `stepIn`,
+  `stepOut`, `pause`) so the response goes out before the `continued` and `stopped` the
+  resume produces — which DAP specifies for the step requests ("the debug adapter first
+  sends the response and then a stopped event") — and takes seqs under the same lock so
+  seq order is wire order. Safe because the engine never waits on the event thread (its
+  event channel is unbounded).
+
+Two things follow. Neither oracle ever tripped this because both answer the step request
+before they stop, so the harness bug was invisible for the whole hand-written and ported
+suite until an adapter with a different, still legal, ordering ran under enough load to
+lose the race. And the `nc-evaluate` `flaky` rule that quarantines "sharpdbg
+intermittently emits an extra `stopped` event with an empty stack" (seen once in eight
+runs) is possibly this same bug wearing sharpdbg's answer to a running-program
+`stackTrace`; it is left as recorded, since it was judged on a capture with no DAP log,
+and the exactly-once client is the check — if it never recurs, prune it.
 
 ## Known limits
 
