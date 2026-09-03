@@ -563,6 +563,9 @@ Still open on this machine, in order:
 
 1. **Crossdiff** — item 3 under "Do these next". Needs the Windows archive carried here
    (or this one carried there); `difftest/captures-osx-arm64.zip` is packed and waiting.
+   `difftest/captures-win.zip` (286 KB, gitignored, re-packed 2026-09-03 12:40 from the
+   complete four-arm dump) is on the office box only; git does not carry it and `noted`
+   is text and one-way. **If it is not in `difftest/` here, skip to item 2** and say so.
 2. **The `linux-arm64` row is real now**: `python tools/ci_local.py --docker` builds the
    image (Rust, dbgshim for the container's arch, the two oracles from a bare clone) and
    runs the suite with all three arms, dumping `difftest/captures-linux-arm64`; 32 of 32
