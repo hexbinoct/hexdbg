@@ -22,6 +22,10 @@
     {
       "adapter": "sharpdbg",
       "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
     }
   ],
   "just_my_code": false

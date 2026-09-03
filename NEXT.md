@@ -1,8 +1,26 @@
 # Resume here
 
-Last session: 2026-09-03, morning (Mac). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-03, office (Windows). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
+
+**Done 2026-09-03 (Windows, office): all 32 scenarios run the hexdbg arm, and
+`captures-win` is a complete four-arm archive.** The Mac's engine changes built and
+tested green here first (`cargo test` 19). The full suite was re-dumped to
+`captures-win` (32 of 32, about 32 minutes with four arms; every previously armed scenario
+green on win-x64 with the Mac's `dap.rs` and `values.rs` changes), and the last eight
+`--all` ports (`nc-nojmcbreakpoint`, `nc-threads`, `nc-funcbreak`, `nc-break`,
+`nc-unhandledexception`, `nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint`,
+`nc-attach`) were armed in the same run, triaged per class from the dump and confirmed
+green live. No engine change: 50 entries and 8 rules in four classes, three of them the
+usual (pending-breakpoint answer, frame naming, pool-thread bottom frames) and one new
+policy recorded as `expected`: hexdbg, like sharpdbg, stops again on a `Debugger.Break()`
+that sits on the line it just broke at, where netcoredbg suppresses it; `nc-break`'s chain
+is landing-for-landing sharpdbg's. Write-up: `difftest/README.md` "The last eight ported
+scenarios as hexdbg arms". **`difftest/captures-win.zip` (0.2 MB, gitignored) is packed
+on the office box for the crossdiff** — carry it to the Mac, or the Mac's zip here.
+`nc-nojmcbreakpoint` answered the open question in item 0: a user breakpoint in
+`[DebuggerStepThrough]` code is honoured with `justMyCode: false`.
 
 **Done 2026-09-03 (Mac): six more ported scenarios carry the hexdbg arm, and the
 linux-arm64 "program is running" failure is explained and fixed on both sides.**
@@ -340,17 +358,19 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      `SetResult` reaches the caller's inline continuation. The one case that does not
      cover, a continuation the runtime schedules rather than inlines, is recorded there
      as a limitation for a scenario to catch. All four stepping tests (342 steps) now
-     run the stepper. **Next: the eight `--all` ports still without the arm** — the six
+     run the stepper. ~~**Next: the eight `--all` ports still without the arm**~~ — the six
      one-stop ones (~~`nc-enum`, `nc-env`, `nc-evalnotenglish`, `nc-breakpoint`,
-     `nc-breakpointwithoutstop`, `nc-disconnect`~~ **done 2026-09-03**) cost an
-     afternoon including the Flags bug; the rest each need a surface: `nc-nojmcbreakpoint`
-     (`justMyCode:false` on a not-user-code breakpoint — may just work), `nc-threads`,
-     `nc-funcbreak`, `nc-break` (`stopAtEntry` + `Debugger.Break()` as `pause`),
-     exception stops (`nc-unhandledexception`: `Exception2` with
-     `DEBUG_EXCEPTION_UNHANDLED` already stops; `nc-exceptionbreakpoint`,
-     `nc-nojmcexceptionbreakpoint`: first-chance filters do not exist yet), and
-     `nc-attach` (below).
-   * **Attach** (`DebugActiveProcess` on a pid — the spike's path; `nc-attach` wants it).
+     `nc-breakpointwithoutstop`, `nc-disconnect`~~ **done 2026-09-03, Mac**) cost an
+     afternoon including the Flags bug; ~~the rest~~ (~~`nc-nojmcbreakpoint`, `nc-threads`,
+     `nc-funcbreak`, `nc-break`, `nc-unhandledexception`, `nc-exceptionbreakpoint`,
+     `nc-nojmcexceptionbreakpoint`, `nc-attach`~~ **done 2026-09-03, Windows**, no engine
+     change, README "The last eight ported scenarios as hexdbg arms"). **All 32 scenarios
+     now run all four arms.** What the eight are *about* upstream is still not captured —
+     first-chance exception filters, function breakpoints, the thread list, attach — so
+     the next engine surfaces come from item 1 (each knob makes one of these a real diff)
+     and from attach below.
+   * **Attach** (`DebugActiveProcess` on a pid — the spike's path; `nc-attach` wants it,
+     though the harness launches it today).
    * **Harness**: a report of adjudication entries that no longer match anything, so a
      fixed gap can be pruned instead of lingering under a stale note (the four
      hoisted-locals entries and the 34 "set not implemented" ones were pruned by hand).
@@ -413,16 +433,18 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    * **Measure on a clean machine** — `python tools/bench_ready.py` must print CLEAN
      before any number that decides anything (NEXT "Before any deciding measurement").
 
-3. **Run `crossdiff` on the two real archives.** The Mac half exists now:
+3. **Run `crossdiff` on the two real archives. Both halves exist now.** The Mac half is
    `difftest/captures-osx-arm64.zip`, taken 2026-09-02 night with the hexdbg arm, all 32
-   green. The Windows half is `difftest/captures-win/` on the office box, a refresh with
-   the hexdbg arm that stopped at scenario 7 of 32 when the office closed:
-   `python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win`
-   on the next Windows session finishes it (~15 minutes), then carry one zip to the other
-   machine (`ci_local.py --pack`) and `python tools/ci_local.py --crossdiff captures-win
+   green. **The Windows half is `difftest/captures-win.zip` on the office box, packed
+   2026-09-03** from a complete 32-of-32 four-arm dump (the eight scenarios armed that day
+   have hexdbg captures only on this side; `crossdiff` compares an arm against itself, so
+   they contribute their three oracle arms). Carry one zip to the other machine, unpack
+   beside the other, and `python tools/ci_local.py --crossdiff captures-win
    captures-osx-arm64`. The platform axis has never been exercised on real captures from
    two machines; one difference it will find is already known (netcoredbg's pool-thread
-   frame count, README "hexdbg on macOS/arm64"), which makes a good first control.
+   frame count, README "hexdbg on macOS/arm64"), which makes a good first control. Both
+   zips are gitignored and `noted` carries text, not files, so the trip is a USB stick or
+   a cloud folder.
 
 4. ~~**Watch sharpdbg#47 (stopAtEntry) and #48 (setVariable exits the process).**~~
    **Both fixed upstream in 0.1.17; pin bumped to `293d77f` on 2026-09-02 and the whole
@@ -540,20 +562,22 @@ who is waiting for whom when a stop never arrives.
 
 ## Resuming on Windows
 
-**Next Windows session (after 2026-09-03), in this order:**
+**The 2026-09-03 office session did the four steps that used to be listed here** (pull,
+rebuild and test, the complete `captures-win` refresh, the eight remaining arms); the
+summary at the top has the results. **Next Windows session:**
 
-1. `git pull` — seven commits from the Mac (2026-09-02 and 2026-09-03) land at once; the
-   2026-09-02 ones were held back by the pre-push hook until the 3rd.
-2. **Rebuild and test the engine before the suite** — `values.rs` (Flags order) and
-   `dap.rs` (response before the resume's events) changed on the Mac:
-   `cd hexdbg && cargo build --release && cargo test`.
-3. **Finish the `captures-win` refresh** ("Do these next" item 3): the hexdbg-arm dump
-   stopped at 7 of 32 on 2026-09-01. `python -m difftest.run scenarios/*.json
-   scenarios/ported/*.json --dump captures-win` (~15 min), then `python tools/ci_local.py
-   --pack captures-win` and carry the zip to the Mac for the crossdiff against
-   `captures-osx-arm64.zip`. Note the six newly-armed scenarios run hexdbg for the first
-   time on win-x64 in this dump; triage per class, as usual.
-4. Then "Do these next" item 0: the eight `--all` ports still without the arm.
+1. `git pull`; rebuild and test the engine if anything under `hexdbg/` changed on the Mac
+   (`cd hexdbg && cargo build --release && cargo test`, 19 tests).
+2. If the Mac's `captures-osx-arm64.zip` was carried here, unzip it beside
+   `difftest/captures-win` and run the crossdiff ("Do these next" item 3). Otherwise carry
+   `difftest/captures-win.zip` (packed 2026-09-03, 0.2 MB) to the Mac.
+3. Then "Do these next" item 1 — the first captured surface the eight breakpoint-only
+   ports are about (exception filters is the largest: 77 uses upstream, and hexdbg's
+   `setExceptionBreakpoints` is accepted-and-ignored today, `exceptionBreakpointFilters`
+   empty) — or attach, whichever the Mac session did not start.
+
+A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
+what provokes the recorded `stepping` race.
 
 ```
 git pull

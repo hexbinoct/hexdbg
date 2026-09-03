@@ -1,11 +1,27 @@
 {
   "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "091db8b61501f364": {
       "left": "2 items",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[9].frames",
       "right": "1 items",
+      "verdict": "expected"
+    },
+    "10aadc914835d4e3": {
+      "left": "<absent>",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[10].marker",
+      "right": "'break_test5'",
       "verdict": "expected"
     },
     "1210cfee9fbdbf6c": {
@@ -24,6 +40,14 @@
       "right": "'break_test4'",
       "verdict": "expected"
     },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "1ca416a332325f88": {
       "left": "'{string[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. Same judgement as the hand-written suite and the other ported scenarios; these breakpoint-only ports add nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -31,6 +55,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
       "verdict": "gap"
+    },
+    "2658a9894375a00b": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].verified",
+      "right": "True",
+      "verdict": "expected"
     },
     "2ba53afdc4eef222": {
       "left": "'breakpoint'",
@@ -64,12 +96,28 @@
       "right": "'break_test3_nextline'",
       "verdict": "expected"
     },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "4c5bd2da530094ff": {
       "left": "42",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[6].frames[0:VSCodeTestBreak.Program.Main()].column",
       "right": "13",
+      "verdict": "expected"
+    },
+    "4d9c3559799d7b17": {
+      "left": "'breakpoint'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[4].reason",
+      "right": "'pause'",
       "verdict": "expected"
     },
     "4ef36eaeaf849625": {
@@ -80,6 +128,14 @@
       "right": "42",
       "verdict": "expected"
     },
+    "5467f5aaa2ca2e08": {
+      "left": "'pause'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[9].reason",
+      "right": "'step'",
+      "verdict": "expected"
+    },
     "5816b7ac36d28b24": {
       "left": "'break_test5'",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
@@ -88,12 +144,60 @@
       "right": "'break_test4'",
       "verdict": "expected"
     },
+    "5c1a3d83f651f2a1": {
+      "left": "46",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "5d0a6c87d7426173": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "5ed27eba304f30fb": {
       "left": "24",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[5].frames[0:VSCodeTestBreak.Program.Main()].column",
       "right": "13",
+      "verdict": "expected"
+    },
+    "71bbce8c08122e2e": {
+      "left": "'break_test4'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[4].marker",
+      "right": "'break_test3'",
+      "verdict": "expected"
+    },
+    "72ee517c9805f54d": {
+      "left": "'break_test5'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[8].marker",
+      "right": "'break_test4'",
+      "verdict": "expected"
+    },
+    "75e1e76f1e0bfc88": {
+      "left": "13",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "24",
+      "verdict": "expected"
+    },
+    "762e6f02e173a173": {
+      "left": "'break_test4'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[5].marker",
+      "right": "'break_test3_nextline'",
       "verdict": "expected"
     },
     "8118f0422879e54e": {
@@ -112,6 +216,54 @@
       "right": "'pause'",
       "verdict": "expected"
     },
+    "864a6008d3e74e3f": {
+      "left": "'breakpoint'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].reason",
+      "right": "'pause'",
+      "verdict": "expected"
+    },
+    "8a0fb4683bd6c7ca": {
+      "left": "43",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[7].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "8ac4870251dd148d": {
+      "left": "'<exited>'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[10].reason",
+      "right": "'breakpoint'",
+      "verdict": "expected"
+    },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "8efedf1cdef8540d": {
+      "left": "42",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[6].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "13",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "9f2512f0a970e52e": {
       "left": "46",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
@@ -128,12 +280,52 @@
       "right": "'pause'",
       "verdict": "expected"
     },
+    "a61dec3d6fe5b38a": {
+      "left": "'breakpoint'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[8].reason",
+      "right": "'pause'",
+      "verdict": "expected"
+    },
+    "b2884eb43f0748f1": {
+      "left": "53",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[0:VSCodeTestBreak.Program.test_func()].line",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "b78b56f2f884a8a2": {
+      "left": "'break_test3_nextline'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[3].marker",
+      "right": "'break_test3'",
+      "verdict": "expected"
+    },
+    "b8436c5f6f6c0de2": {
+      "left": "42",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[5].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "37",
+      "verdict": "expected"
+    },
     "c1b3ae8f06196a91": {
       "left": "42",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[5].frames[0:VSCodeTestBreak.Program.Main()].line",
       "right": "37",
+      "verdict": "expected"
+    },
+    "c26196df8f700df5": {
+      "left": "'break_test4_nextline'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[7].marker",
+      "right": "'break_test4'",
       "verdict": "expected"
     },
     "c3aae1777445abd4": {
@@ -160,12 +352,36 @@
       "right": "'break_test3'",
       "verdict": "expected"
     },
+    "c812672a150fcc3d": {
+      "left": "'break_test5_func'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[9].marker",
+      "right": "'break_test4'",
+      "verdict": "expected"
+    },
     "cd49f0955070367b": {
       "left": "<absent>",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[10].marker",
       "right": "'break_test5'",
+      "verdict": "expected"
+    },
+    "cebc221c9c384cc8": {
+      "left": "42",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[4].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "36",
+      "verdict": "expected"
+    },
+    "d0a70830cf0de5ab": {
+      "left": "37",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[3].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "36",
       "verdict": "expected"
     },
     "d197343ad7698db6": {
@@ -176,12 +392,44 @@
       "right": "24",
       "verdict": "expected"
     },
+    "d6335c243a117d9f": {
+      "left": "13",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[9].frames[0:VSCodeTestBreak.Program.test_func()].column",
+      "right": "42",
+      "verdict": "expected"
+    },
+    "d70e97a4864e9a62": {
+      "left": "36",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].frames[0:VSCodeTestBreak.Program.Main()].line",
+      "right": "33",
+      "verdict": "expected"
+    },
     "d7bbec20b19aa9ac": {
       "left": "'break_test3'",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[2].marker",
       "right": "'break_test2'",
+      "verdict": "expected"
+    },
+    "e5abe252ed92fba7": {
+      "left": "'break_test3'",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].marker",
+      "right": "'break_test2'",
+      "verdict": "expected"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "ed92ecd52b0f00ad": {
@@ -200,12 +448,28 @@
       "right": "36",
       "verdict": "expected"
     },
+    "f08fa3ad51b89e01": {
+      "left": "24",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[5].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "13",
+      "verdict": "expected"
+    },
     "f3646fca92d1388b": {
       "left": "37",
       "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). sharpdbg 0.1.17, walking the chain for the first time (stopAtEntry fixed), stops again on the same line with reason pause: the call executed, so it reports it. DAP says nothing; both are defensible and sharpdbg's is the literal one. From there its chain is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[3].frames[0:VSCodeTestBreak.Program.Main()].line",
       "right": "36",
+      "verdict": "expected"
+    },
+    "f7209b4668de351c": {
+      "left": "<absent>",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[10].frames",
+      "right": "[{\"column\": 13, \"line\": 46, \"name\": \"VSCodeTestBreak.Program.Main(string[] args)\", \"source\": \"Program.cs\"}]",
       "verdict": "expected"
     },
     "f80a9cf5076e15db": {
@@ -222,6 +486,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[3].marker",
       "right": "'break_test3'",
+      "verdict": "expected"
+    },
+    "f96d6a878de163da": {
+      "left": "2 items",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[9].frames",
+      "right": "1 items",
+      "verdict": "expected"
+    },
+    "ffc5fdb990d95f42": {
+      "left": "13",
+      "note": "Debugger.Break() on a line that also carries a breakpoint. Stopped at break_test2 by the breakpoint, a continue on netcoredbg goes on to break_test3: it suppresses the Debugger.Break() on the line it just stopped at, the behaviour its own test asserts ('ignore Debugger.Break() on continue in case it already stopped at breakpoint at this code line'). hexdbg, like sharpdbg 0.1.17, stops again on the same line with reason pause: the call executed, the runtime delivered its Break callback, and the engine reports every stop the debuggee asks for rather than guessing which one the user meant (a client that wants the suppression can implement it; one that wants the stop cannot recover it). hexdbg's chain is landing-for-landing sharpdbg's, columns included. From the second continue on it is one stop behind netcoredbg's and every later landing is the consequence, ending at the break_test5 breakpoint where netcoredbg has already left the program.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[8].frames[0:VSCodeTestBreak.Program.Main()].column",
+      "right": "24",
       "verdict": "expected"
     }
   },
@@ -242,6 +522,12 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
       "verdict": "expected"
     }
   ]

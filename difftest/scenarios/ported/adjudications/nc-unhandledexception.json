@@ -1,11 +1,35 @@
 {
   "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "53f0079b07e66641": {
       "left": "7 items",
       "note": "The bottom of the stack. sharpdbg lists two more frames below WorkerThreadStart, System.Threading.Thread.StartCallback() and the [Native to Managed Transition] pseudo-frame; netcoredbg ends the list at WorkerThreadStart. The six real frames above are the same, in the same order. A presentation choice about where the managed stack ends; recorded as expected, value-keyed on the count. PLATFORM: on linux-arm64 netcoredbg (.NET 10) lists StartCallback too, so the pairing is 7 against 8 there against 6 against 8 on win-x64 and osx-arm64; sharpdbg's own count is 8 everywhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].frames",
       "right": "8 items",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "b31f6569a6cace76": {
+      "left": "6 items",
+      "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.Thread.StartCallback() as the bottom frame below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart (on win-x64 it lists Dispatch(), so the difference here is StartCallback alone). Two arms against one, and the six frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].frames",
+      "right": "7 items",
       "verdict": "expected"
     },
     "d2c3d90fd6919275": {
@@ -58,6 +82,12 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
       "verdict": "expected"
     }
   ]

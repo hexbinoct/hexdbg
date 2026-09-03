@@ -1250,6 +1250,51 @@ runs) is possibly this same bug wearing sharpdbg's answer to a running-program
 `stackTrace`; it is left as recorded, since it was judged on a capture with no DAP log,
 and the exactly-once client is the check — if it never recurs, prune it.
 
+### The last eight ported scenarios as hexdbg arms: all 32 carry it (2026-09-03, Windows)
+
+`nc-nojmcbreakpoint`, `nc-threads`, `nc-funcbreak`, `nc-break`, `nc-unhandledexception`,
+`nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint` and `nc-attach` now run
+hexdbg/net10.0, green live on win-x64, so every scenario in the suite runs all four arms.
+They were dumped in the same full-suite run that refreshed `captures-win` (the runner
+loads a scenario when it reaches it, so arming them mid-run put their first win-x64
+captures in the archive), triaged per class with `--from-dump`, and confirmed live. No
+engine change was needed. What the harness captures on these eight today is the generic
+surface — one breakpoint stop, its stack, scopes and variables; `nc-break`'s entry-step
+chain — because the surfaces the tests are about upstream (exception filters, function
+breakpoints, the thread list, attach) are not captured yet; that is "Do these next" item 1
+in `NEXT.md`, and each of these scenarios becomes a real diff of its own surface the day
+its knob exists. Fifty fingerprinted entries and eight rules, in four classes, three of
+them the ones every hexdbg pairing carries:
+
+- **The pending-breakpoint answer and the frame-name rendering**, on all eight, the notes
+  reused verbatim from `nc-enum`. The just-my-code case worth naming: `nc-nojmcbreakpoint`
+  puts its breakpoint in a `[DebuggerStepThrough]` method and launches with
+  `justMyCode: false`; hexdbg stopped there like both oracles, so a user breakpoint in
+  not-user code is honoured with the setting off (netcoredbg under the default runs to
+  exit, the finding recorded when the test was ported).
+- **`Debugger.Break()` on a line that also carries a breakpoint** (`nc-break`). Stopped
+  at `break_test2` by the breakpoint, a `continue` on netcoredbg goes on to `break_test3`:
+  it suppresses the break on the line it just stopped at, the behaviour its own test
+  asserts. hexdbg stops again on the same line with reason `pause`, as sharpdbg 0.1.17
+  does: the call executed and the runtime delivered its `Break` callback, and the engine
+  reports every stop the debuggee asks for rather than guessing which one the user meant
+  (a client that wants the suppression can implement it; one that wants the stop cannot
+  recover it). hexdbg's eleven-step chain is landing-for-landing sharpdbg's, columns
+  included — `stopAtEntry`, the `pause` reason, a step over the `Debugger.Break()` inside
+  `int i = 0; Debugger.Break(); i++;` landing on the next statement of the same line. From
+  the second `continue` on it is one stop behind netcoredbg's, and the 27 positional
+  entries are that one difference's consequences, the same count the sharpdbg pairing
+  recorded. `expected`.
+- **The bottom of a pool thread's stack** (`nc-unhandledexception`, whose breakpoint stop
+  is on a pool thread after `await Task.Yield()`): hexdbg lists `Thread.StartCallback()`
+  below `WorkerThreadStart`, as sharpdbg does; netcoredbg ends the list there. On win-x64
+  netcoredbg lists `Dispatch()`, so the count differs by one here rather than two. The
+  existing class, value-keyed on the count.
+
+The full-suite dump with four arms took about 32 minutes on this machine, not the 15
+recorded for three; `captures-win.zip` (0.2 MB) is packed for the crossdiff against
+`captures-osx-arm64.zip`, which is on the Mac.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
