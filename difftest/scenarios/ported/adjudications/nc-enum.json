@@ -1,5 +1,61 @@
 {
   "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "0466e7285767def0": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[29:enum5_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "063cac5183958b87": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"7\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[27:enum4_test5].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "0686820b291e090b": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:enum3_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "14109f4e5013d400": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:enum1_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "18e250baa3ac7aa4": {
+      "left": "[{\"name\": \"value__\", \"type\": \"ulong\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[42:enum10_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "192d556ec99fae8c": {
+      "left": "[{\"name\": \"value__\", \"type\": \"uint\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[40:enum9_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "1ca416a332325f88": {
       "left": "'{string[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. Same judgement as the hand-written suite and the other ported scenarios; these breakpoint-only ports add nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -7,6 +63,638 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
       "verdict": "gap"
+    },
+    "1cf7ffd721d72c54": {
+      "left": "[{\"name\": \"value__\", \"type\": \"uint\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[39:enum9_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "1d2c2336bb2b6744": {
+      "left": "[{\"name\": \"value__\", \"type\": \"ulong\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[41:enum10_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "1d3d28c49b654639": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[17:enum3_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "2678c0bcf5ba6044": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[35:enum7_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "2839269e061da78d": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[32:enum6_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "2a6a17bc66f52f7e": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[31:enum5_test3].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "2f8004aaae3ffeb7": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[37:enum8_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "329776f3ff85b9c1": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[30:enum5_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "329b3eb0a25d41c8": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[38:enum8_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "381b07fe8dcdc503": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:enum1_test0].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "3e19838d3978475d": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[36:enum7_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "3e9113c2542d29b8": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"101\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[28:enum4_test6].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "42dc15996b2d4796": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[24:enum4_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "4e16fdfff3a6704a": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[34:enum6_test3].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "52d1637e1930e4c1": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[28:enum4_test6].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "566e5d6d6fc088f1": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[39:enum9_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "5bb9d97a9145adbc": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:enum2_test5].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "5c7bafebb8b766bc": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"7\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[20:enum3_test5].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "661a8b4e5909acb7": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:enum1_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "66f7d3e47625e215": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[25:enum4_test3].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "6848da28af99f137": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:enum1_test3].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "6c60f5aed176f40f": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:enum2_test6].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "6e711558917ed51e": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[23:enum4_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "73d2f838daf64630": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"101\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[21:enum3_test6].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "75d5d96d0fc61eab": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[42:enum10_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "79a94ee492fe10b1": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:enum2_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "7ac14ed2bf7c53d5": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[33:enum6_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "7b558764ae160f09": {
+      "left": "[{\"name\": \"value__\", \"type\": \"ushort\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[38:enum8_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "7dd3a7aad41807e4": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:enum1_test0].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "7f4735a197efe26c": {
+      "left": "[{\"name\": \"value__\", \"type\": \"byte\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[35:enum7_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "81f2f31635428883": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:enum1_test6].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "83e825ea3532ecaa": {
+      "left": "[{\"name\": \"value__\", \"type\": \"ushort\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[37:enum8_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "84375d28b046cfa4": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:enum1_test4].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "84c3863fb24efda4": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[24:enum4_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "8bf7fedb73200b62": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[22:enum4_test0].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "8c8a1db9acb663da": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[31:enum5_test3].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "8d5bef4251ff48d0": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:enum2_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "926725a36d505a45": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:enum2_test5].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "99470978cf586490": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:enum3_test0].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "9a35fd1f3663ea74": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[32:enum6_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "9cbdcccb7531afae": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:enum2_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "a1ee3d5df986181a": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[19:enum3_test4].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "a3a463d21226834c": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:enum2_test0].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "a4b9e7d12264360b": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"101\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:enum1_test6].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "a6a4fc12e9fdee89": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[30:enum5_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "aa4b5df246c44e83": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[17:enum3_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "adb64b57b272be7b": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[40:enum9_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "ae89f7582bfc7d91": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[33:enum6_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "af17114a0e9f022f": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"4\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[18:enum3_test3].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "afa5df79e412f822": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[21:enum3_test6].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b2f6b14f05e589ca": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:enum1_test2].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b445ef2d2e60990d": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[22:enum4_test0].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b4fd619f1e4e1060": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[29:enum5_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "bd31b949439310d2": {
+      "left": "[{\"name\": \"value__\", \"type\": \"byte\", \"value\": \"2\"}, {\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[36:enum7_test2].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c2ceb4d35dc6f7c7": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:enum2_test0].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c35b8035ca3b76db": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[34:enum6_test3].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c3a390efe7a0dc24": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:enum2_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c3de393159ddd993": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:enum2_test4].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c5249f2f49725f3c": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[18:enum3_test3].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c6e49be73259fc91": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"101\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:enum2_test6].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "cb04f9ade5ea2ae7": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:enum1_test5].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "d40174961bde1c1b": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"1\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:enum3_test1].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "d46f02dcee98e962": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:enum2_test3].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "da0c103a3228f018": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:enum1_test3].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "da1a46d200abf73b": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[20:enum3_test5].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "dbc948d10cde9183": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[27:enum4_test5].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "df8ada131814e8c0": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[19:enum3_test4].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "e147e864f65da52e": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:enum2_test4].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "e283ddd6713494d6": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:enum1_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "eaec1fd891dab30a": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"3\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:enum2_test3].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "ec0b6f760734c416": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[26:enum4_test4].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "ee19957081b13507": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"4\"}, {\"name\": \"Static members\", \"namedVariables\": 4, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[25:enum4_test3].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f29ac6eb63bc1911": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:enum1_test5].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f494abfddc5aaca5": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[26:enum4_test4].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "fa369a1ca33fc1d0": {
+      "left": "[{\"name\": \"value__\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"Static members\", \"namedVariables\": 3, \"type\": \"\", \"value\": \"\"}]",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:enum1_test4].children",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "fb8ce0d207ce9695": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:enum3_test0].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "fcb70302840bae91": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[41:enum10_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "fd519136677ef2f8": {
+      "left": "2",
+      "note": "An enum local. netcoredbg and sharpdbg expand an enum to its value__ backing field (the number), and netcoredbg adds a Static members node listing the constants; hexdbg presents an enum as a scalar leaf named by its member or members, with no children and no namedVariables. A presentation choice: the value text agrees on every one of the 42 locals, including the Flags compositions. The numeric value is the evaluator's job (a cast, Phase 3), not the tree's. Fingerprinted per local so it re-opens if hexdbg starts expanding enums.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[23:enum4_test1].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
     }
   },
   "rules": [
@@ -26,6 +714,12 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
       "verdict": "expected"
     }
   ]

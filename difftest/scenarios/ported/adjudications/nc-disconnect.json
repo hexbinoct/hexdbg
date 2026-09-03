@@ -1,5 +1,13 @@
 {
   "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "1ca416a332325f88": {
       "left": "'{string[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. Same judgement as the hand-written suite and the other ported scenarios; these breakpoint-only ports add nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -7,6 +15,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
       "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
     }
   },
   "rules": [
@@ -26,6 +42,12 @@
       "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
       "verdict": "expected"
     }
   ]

@@ -492,19 +492,34 @@ fn enum_text(v: &ComPtr<ICorDebugValue>, module: &Module, token: u32) -> Result<
     }
     let flags = module.metadata.custom_attribute(token, "System.FlagsAttribute").is_some();
     if flags && masked != 0 {
-        let mut rest = masked;
-        let mut parts = Vec::new();
-        for (v, name) in names.iter().filter(|(v, _)| *v != 0) {
-            if rest & v == *v {
-                parts.push(name.clone());
-                rest &= !v;
-            }
-        }
-        if rest == 0 && !parts.is_empty() {
-            return Ok(Some(parts.join(" | ")));
+        if let Some(text) = flags_text(masked, &names) {
+            return Ok(Some(text));
         }
     }
     Ok(Some(signed(&raw).to_string()))
+}
+
+/// A `[Flags]` value as its members, the way `Enum.ToString` composes it: members are
+/// taken by value, largest first, so a combined member (`ReadWrite = 3`) wins over the
+/// bits it covers, and the text lists them ascending, so `read | write | append` no
+/// matter what order the source declares them in (`nc-enum` declares them descending).
+/// `None` if some bit has no member; the caller falls back to the number.
+fn flags_text(value: u64, names: &[(u64, String)]) -> Option<String> {
+    let mut members: Vec<&(u64, String)> = names.iter().filter(|(v, _)| *v != 0).collect();
+    members.sort_by_key(|(v, _)| *v);
+    let mut rest = value;
+    let mut parts = Vec::new();
+    for (v, name) in members.iter().rev() {
+        if rest & v == *v {
+            parts.push(name.as_str());
+            rest &= !v;
+        }
+    }
+    if rest != 0 || parts.is_empty() {
+        return None;
+    }
+    parts.reverse();
+    Some(parts.join(" | "))
 }
 
 fn mask(bytes: usize) -> u64 {
@@ -1365,5 +1380,24 @@ fn integral_value(raw: &[u8], et: u32) -> i128 {
     match et {
         ELEMENT_TYPE_I1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_I4 | ELEMENT_TYPE_I8 | ELEMENT_TYPE_I => le_i64(raw) as i128,
         _ => le_u64(raw) as i128,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn flags_text_orders_by_value_and_prefers_combined_members() {
+        let n = |v: u64, s: &str| (v, s.to_string());
+        // nc-enum's enum3: declared append, write, read; rendered ascending.
+        let e3 = [n(4, "append"), n(2, "write"), n(1, "read")];
+        assert_eq!(super::flags_text(7, &e3).as_deref(), Some("read | write | append"));
+        assert_eq!(super::flags_text(5, &e3).as_deref(), Some("read | append"));
+        assert_eq!(super::flags_text(8, &e3), None);
+        assert_eq!(super::flags_text(9, &e3), None);
+        // A combined member covers its bits, as Enum.ToString has it.
+        let rw = [n(1, "Read"), n(2, "Write"), n(3, "ReadWrite"), n(4, "Exec")];
+        assert_eq!(super::flags_text(3, &rw).as_deref(), Some("ReadWrite"));
+        assert_eq!(super::flags_text(7, &rw).as_deref(), Some("ReadWrite | Exec"));
+        assert_eq!(super::flags_text(5, &rw).as_deref(), Some("Read | Exec"));
     }
 }
