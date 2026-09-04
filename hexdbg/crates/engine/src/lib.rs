@@ -5,6 +5,7 @@
 //! (`DESIGN.md` §1, §2).
 
 mod breakpoints;
+mod condition;
 mod error;
 mod eval;
 mod frames;
@@ -15,7 +16,7 @@ mod session;
 mod types;
 mod values;
 
-pub use breakpoints::BreakpointStatus;
+pub use breakpoints::{BreakpointStatus, FunctionBreakpoint};
 pub use error::{msg, Error, Result};
 pub use launch::{LaunchConfig, OutputChunk};
 pub use session::{DebugEvent, Engine, ExceptionDetails, ExceptionFilter, ExceptionInfo, Reply, Request, Scope, StackFrame, StepKind, StopReason, ThreadSummary};

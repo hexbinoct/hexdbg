@@ -1409,6 +1409,91 @@ judgement, and is worth adding when a test needs it. And `until_exit` runs the p
 past the unhandled stop, so what each arm does *after* the process dies of it (exit code,
 a `terminated` before or after `exited`) is not recorded; upstream terminates there.
 
+### Function breakpoints: the second captured surface (2026-09-04, Windows)
+
+`setFunctionBreakpoints` by name, the surface `VSCodeTestFuncBreak` is about and
+`VSCodeTestBreakpointWithoutStop` also uses. A scenario carries the whole script of
+them, in the order a client would send them:
+
+```json
+"breakpoints": [],
+"stops": "until_exit",
+"function_breakpoints": [
+  {"breakpoints": [{"name": "funcbrackpoint1"}, {"name": "funcbrackpoint6(int)", "condition": "i==5"}]},
+  {"breakpoints": [{"name": "funcbrackpoint1"}, {"name": "funcbrackpoint6(int)", "condition": "i>10"}]},
+  {"at": "br3", "hit": 1, "breakpoints": [{"name": "funcbrackpoint1"}, {"name": "VSCodeTestFuncBreak.Program.funcbrackpoint5(string)"}]}
+]
+```
+
+An entry without `at` goes out before `configurationDone`, after the line breakpoints,
+each one recorded with its request and its answer -- the upstream test sends two, the
+second changing one condition, and what an adapter says to the re-set is part of the
+record. An entry with `at` goes out at that marker's n-th breakpoint stop, after the stop
+is recorded and before the resume. The anchor is a *marker*, not a declared breakpoint,
+because the stop a function breakpoint produces is on a line the scenario set nothing on;
+the hit count now covers every breakpoint stop rather than the declared lines only, which
+the controls pin (a set that never went out because its anchor was undeclared is the
+silent failure: the arms agree about a run under the wrong breakpoints). Each answer keeps
+`verified`, `line` and `message`; each request passes `name` through as spelled, since how
+an adapter reads `Method`, `Type.Method`, `Ns.Type.Method`, `Method(int)` is under test,
+and `condition` only when given. Seven controls in `tests/test_diffing.py`.
+`port_netcoredbg.py` harvests the chain from the `Context`'s own list (`AddFuncBreakpoint`
+appends, `RemoveFuncBreakpoint` drops the first entry with that name, `SetFuncBreakpoints`
+sends the list) and anchors each send the way exception-filter changes are anchored; the
+two harvests share `_anchor_sets`, and both exception ports came out byte-identical after
+the refactor. A test with either knob is now ported as the same run-to-exit shape.
+`nc-funcbreak` came out with no line breakpoints at all: six names over three sets, the
+five stops all from function breakpoints. `nc-breakpointwithoutstop` gained its
+`testfunc` set, anchored at `bp` (upstream sets it while the program is *running*, during
+a `Thread.Sleep`, which is what that test is about and which the harness has no knob for;
+the porter prints the move, and setting a breakpoint into a running process stays
+uncaptured).
+
+**hexdbg implements the request** (`breakpoints.rs`, `condition.rs`). A name is read the
+way netcoredbg reads it: `[Module!]Ns.Type.Method[(params)]`, the dotted segments matched
+as the *trailing* segments of the method's `Ns.Type.Method` (so `Method` finds it in every
+type and `Type.Method` in every namespace), generic arity suffixes ignored, and a
+parameter list, when given, matched against the signature's types as C# spells them
+(`System.Int32` folds to `int`). Names need metadata, so nothing binds before a module
+loads; every module with symbols is searched as it loads, one request can bind to several
+methods under one id, and the breakpoint goes on the method's first visible sequence
+point, the line the stop then reports. A re-set keeps the id and the bindings of a name
+still present and takes its new condition, as netcoredbg does; a name no longer present is
+unbound. The response gives the bound line once bound, and while pending says so. The
+condition is the one operator grammar Phase 1 evaluates, because a condition is a gate on
+a stop and not an expression a client displays: comparisons, `!`, `&&`, `||` and
+parentheses over literals and whatever the Phase 1 evaluator resolves, compared by value
+(an `int` against an integer numerically, a `char` by code point, a `string` by contents,
+`null` by nullness; two references are Phase 3 and are refused). It is evaluated in the
+callback on the stopping thread's top frame. A condition that cannot be evaluated *stops*
+and says why on the breakpoint, netcoredbg's and vsdbg's answer, rather than passing a
+breakpoint the user set. A line breakpoint and a function breakpoint on the same offset are
+reported together in `hitBreakpointIds`. Unit tests cover the name grammar and the
+condition grammar. **hexdbg's chain is both oracles' on the first run**: five stops on
+`nc-funcbreak`, `br1 br2 br3 br5 br7`, the removed `funcbrackpoint4` not stopping, the
+condition re-set to `i>10` not stopping at `funcbrackpoint6(5)`, `z<10` stopping at
+`funcbrackpoint7(5)`; two on `nc-breakpointwithoutstop`.
+
+What the two scenarios found, 60 divergences in four classes, one new:
+
+- **netcoredbg answers `line: 0` on every function breakpoint**, pending or bound: its
+  `Breakpoint` JSON always carries a line and a function breakpoint has none to give, so
+  `0` is a placeholder, not a line a client can show under `linesStartAt1`. sharpdbg omits
+  the field; hexdbg omits it while pending and reports the bound line. `gap` on netcoredbg,
+  value-keyed so a wrong bound line on our side re-opens it.
+- A function breakpoint set before launch cannot bind, and every arm says `verified:
+  false`: netcoredbg with nothing else, sharpdbg with "not been processed", hexdbg with
+  "pending until a module with symbols loads". The existing pending-message rule covered
+  the sharpdbg pairing; `expected` for hexdbg.
+- The two known classes at new paths: sharpdbg's missing `Locals` scope on a frame with
+  no locals, and its array rendering without braces (`args` at the `bp` stop that
+  `nc-breakpointwithoutstop` now makes). Both `gap` on sharpdbg, as before.
+
+Not done here, and worth saying: conditions are honoured on function breakpoints only.
+`setBreakpoints` still sends no `condition` from the harness and hexdbg still advertises
+`supportsConditionalBreakpoints: false`; the gate is one call away from a line breakpoint
+once a scenario asks for it. `hitCondition` is accepted and ignored.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
@@ -1429,8 +1514,10 @@ a `terminated` before or after `exited`) is not recorded; upstream terminates th
   still harvests only expressions, so netcoredbg's 345 stepping calls and 335 `WasStep`
   assertions remain corpus programs with their assertions dropped. Teaching the porter to
   harvest a step script from a `Label.Checkpoint` chain is the next coverage win.
-- **Exception breakpoint filters (77 uses upstream) are still not captured**, so those
-  ported tests contribute nothing yet. `setVariable` and `setExpression` are.
+- **Exception breakpoint filters and function breakpoints are captured now** (the two
+  sections above); `setVariable` and `setExpression` were already. Of the surfaces the
+  `--all` ports are about, the thread list, attach, and setting a breakpoint into a
+  *running* process (`VSCodeTestBreakpointWithoutStop`'s point) are still not.
 - **A set's read-back walks the variables tree, not `evaluate`**, so it sees what a
   client's Variables pane would see. That is deliberate, and it means a stale tree (the
   struct-field case above) is reported as the value not changing. The static-member case
@@ -1439,8 +1526,9 @@ a `terminated` before or after `exited`) is not recorded; upstream terminates th
   empty refusal messages, for instance, were still read off a capture by hand; nothing
   flags a `success: false` with no `message`, and nothing checks a stop's `evaluate`
   against its variables tree.
-- Conditional breakpoints, logpoints, `stepInTargets`, multi-thread and multi-process are
-  not covered at all.
+- Conditions are covered on function breakpoints only (`i>10`, `z<10` in `nc-funcbreak`);
+  conditional line breakpoints, logpoints, `stepInTargets`, multi-thread and multi-process
+  are not covered at all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is
   observed at the boundary rather than exhaustively.
 - The end-to-end path (capture → normalise → diff → triage → exit code) is proven on real

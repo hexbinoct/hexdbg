@@ -90,7 +90,7 @@ pub fn strip_arity(name: &str) -> &str {
 }
 
 /// A well-known full name, spelled the C# way where C# has a spelling.
-fn canonical(full: &str) -> Option<&'static str> {
+pub fn canonical_keyword(full: &str) -> Option<&'static str> {
     Some(match full {
         "System.Boolean" => "bool",
         "System.Char" => "char",
@@ -145,7 +145,7 @@ pub fn type_name(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<String
             let class = com_get!(ty, GetClass => ICorDebugClass)?;
             let (module, token) = modules.for_class(&class)?;
             let full = module.metadata.type_def_full_name(token)?;
-            if let Some(c) = canonical(&full) {
+            if let Some(c) = canonical_keyword(&full) {
                 return Ok(c.to_string());
             }
             let args = type_parameters(ty)?;
@@ -251,7 +251,7 @@ impl<'a> SigReader<'a> {
 
     fn token_name(&self, token: u32) -> String {
         let name = self.token_full_name(token);
-        canonical(&name).map(str::to_string).unwrap_or_else(|| apply_generic_args(&name, &[]))
+        canonical_keyword(&name).map(str::to_string).unwrap_or_else(|| apply_generic_args(&name, &[]))
     }
 
     pub fn type_name(&mut self) -> String {

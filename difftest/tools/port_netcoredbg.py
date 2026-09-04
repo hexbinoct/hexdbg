@@ -505,7 +505,29 @@ def harvest_exception_filters(text: str) -> tuple[dict | None, dict[str, list[di
     if not any(event[0] == "set" for event in events):
         return None, {}
 
-    # Hit ordinals, counted across the chain.
+    initial = None
+    by_marker: dict[str, list[dict]] = {}
+    for anchor, request in _anchor_sets(events, "setExceptionBreakpoints"):
+        if anchor is None:
+            initial = request
+        else:
+            marker, hit = anchor
+            by_marker.setdefault(marker, []).append({"hit": hit, **request})
+    return initial, by_marker
+
+
+def _anchor_sets(events: list[tuple], what: str) -> list[tuple[tuple[str, int] | None, dict]]:
+    """Where in the run each `set` in a chain of events belongs.
+
+    `events` is the chain as tuples: `("bp", marker)` for a breakpoint stop asserted,
+    `("exc",)` for an exception stop, `("configured",)` for `PrepareEnd`, `("set",
+    request)` for a request. Returns each request in chain order with its anchor: `None`
+    for one issued before `configurationDone`, else `(marker, hit)` -- the breakpoint stop
+    it was issued at, as the n-th hit of that marker counted across the whole chain. A
+    request issued at an exception stop, or with no stop before it, is anchored to the
+    next breakpoint hit and the move is printed, since it is a judgement the README has
+    to record (see `harvest_exception_filters`).
+    """
     ordinal: list[int | None] = []
     counts: dict[str, int] = {}
     for event in events:
@@ -515,14 +537,13 @@ def harvest_exception_filters(text: str) -> tuple[dict | None, dict[str, list[di
         else:
             ordinal.append(None)
 
-    initial = None
-    by_marker: dict[str, list[dict]] = {}
+    out: list[tuple[tuple[str, int] | None, dict]] = []
     configured = next((i for i, e in enumerate(events) if e[0] == "configured"), len(events))
     for i, event in enumerate(events):
         if event[0] != "set":
             continue
         if i < configured:
-            initial = event[1]
+            out.append((None, event[1]))
             continue
         # The breakpoint stop this change is issued at: the nearest stop assertion before
         # it in the chain, when that is a breakpoint hit ...
@@ -538,15 +559,73 @@ def harvest_exception_filters(text: str) -> tuple[dict | None, dict[str, list[di
             # ... otherwise the next breakpoint hit, and say so.
             anchor = next((j for j in range(i + 1, len(events)) if events[j][0] == "bp"), None)
         if anchor is None:
-            print(f"       NOTE a setExceptionBreakpoints with no breakpoint stop to anchor "
+            print(f"       NOTE a {what} with no breakpoint stop to anchor "
                   f"to was dropped: {json.dumps(event[1])}")
             continue
         marker, hit = events[anchor][1], ordinal[anchor]
-        by_marker.setdefault(marker, []).append({"hit": hit, **event[1]})
+        out.append(((marker, hit), event[1]))
         if moved:
-            print(f"       moved: a filter change issued at an exception stop is applied at "
+            print(f"       moved: a {what} issued at no breakpoint stop is applied at "
                   f"{marker} hit {hit}: {json.dumps(event[1])}")
-    return initial, by_marker
+    return out
+
+
+# The Context calls a function-breakpoint test is made of.
+FUNCBREAK_CALL = re.compile(
+    r"Context\.(WasBreakpointHit|WasExceptionBreakpointHitInExternalCode|WasExceptionBreakpointHit"
+    r"|AddFuncBreakpoint|RemoveFuncBreakpoint|SetFuncBreakpoints|PrepareEnd)\s*\(")
+
+
+def harvest_function_breakpoints(text: str) -> list[dict]:
+    """Every `setFunctionBreakpoints` the test issues, as the scenario's script.
+
+    The test's `Context` keeps a list: `AddFuncBreakpoint(name, condition)` appends,
+    `RemoveFuncBreakpoint(name)` drops the first entry with that name (`List.Remove` of a
+    `Find`), and `SetFuncBreakpoints` sends the whole list. The walk keeps the same list
+    and records each send as one entry -- `{"breakpoints": [{"name", "condition"?}]}`
+    with `at` and `hit` when it is issued at a breakpoint stop (anchored the way exception
+    filter changes are), without them when it is issued before `configurationDone`.
+    Empty when the test sets none.
+    """
+    events: list[tuple] = []
+    state: list[dict] = []
+    for _, _, body in chain_blocks(text):
+        for match in FUNCBREAK_CALL.finditer(body):
+            kind = match.group(1)
+            open_paren = match.end() - 1
+            close = find_matching(body, open_paren, "(", ")")
+            args = split_args(body[open_paren + 1:close - 1])
+            if kind == "WasBreakpointHit":
+                events.append(("bp", unquote(args[1]) if len(args) > 1 else None))
+            elif kind.startswith("WasExceptionBreakpointHit"):
+                events.append(("exc",))
+            elif kind == "PrepareEnd":
+                events.append(("configured",))
+            elif kind == "AddFuncBreakpoint":
+                entry = {"name": unquote(args[0]) if args else ""}
+                if len(args) > 1 and unquote(args[1]) is not None:
+                    entry["condition"] = unquote(args[1])
+                state.append(entry)
+            elif kind == "RemoveFuncBreakpoint":
+                name = unquote(args[0]) if args else None
+                for i, entry in enumerate(state):
+                    if entry["name"] == name:
+                        del state[i]
+                        break
+            elif kind == "SetFuncBreakpoints":
+                events.append(("set", {"breakpoints": [dict(e) for e in state]}))
+
+    if not any(event[0] == "set" for event in events):
+        return []
+
+    script = []
+    for anchor, request in _anchor_sets(events, "setFunctionBreakpoints"):
+        if anchor is None:
+            script.append(request)
+        else:
+            marker, hit = anchor
+            script.append({"at": marker, "hit": hit, **request})
+    return script
 
 
 def harvest_launch_flags(text: str) -> dict:
@@ -717,12 +796,15 @@ def port(test_name: str, force: bool) -> dict | None:
             pass
 
     initial_filters, filters_by_marker = harvest_exception_filters(text)
-    if initial_filters is not None or filters_by_marker:
-        # An exception-filter test: every breakpoint the test sets is driven, the run
-        # goes to exit, and the stops in between -- breakpoint and exception alike --
-        # are the capture. What the test asserts about each exception stop (`breakMode`,
-        # the type, the inner exceptions) is netcoredbg's own answer and is not carried;
-        # `exceptionInfo` is recorded at every such stop and diffed instead.
+    function_script = harvest_function_breakpoints(text)
+    if initial_filters is not None or filters_by_marker or function_script:
+        # An exception-filter or function-breakpoint test: every line breakpoint the
+        # test sets is driven, the run goes to exit, and the stops in between --
+        # breakpoint, function breakpoint and exception alike -- are the capture. How
+        # many stops there are is the answer, so no budget is declared. What the test
+        # asserts about each exception stop (`breakMode`, the type, the inner
+        # exceptions) is netcoredbg's own answer and is not carried; `exceptionInfo` is
+        # recorded at every such stop and diffed instead.
         declared = [name for name in _dedupe(ADD_BREAKPOINT.findall(text))
                     if name in set(markers)]
         breakpoints = []
@@ -735,6 +817,13 @@ def port(test_name: str, force: bool) -> dict | None:
         if unanchored:
             raise SystemExit(f"filter changes anchored to markers the test never sets a "
                              f"breakpoint on: {', '.join(unanchored)}")
+        # A function-breakpoint set is anchored to a marker's stop, which need not be a
+        # declared line breakpoint (the stop may come from a function breakpoint), but
+        # it must be a marker the program has, or the set never goes out.
+        unknown = sorted({s["at"] for s in function_script if "at" in s} - set(markers))
+        if unknown:
+            raise SystemExit(f"function breakpoint sets anchored to markers the program "
+                             f"does not have: {', '.join(unknown)}")
         scenario = {
             "name": scenario_name,
             "ported_from": f"netcoredbg test-suite/{test_name} (MIT, Samsung Electronics)",
@@ -743,6 +832,7 @@ def port(test_name: str, force: bool) -> dict | None:
             "breakpoints": breakpoints,
             "stops": "until_exit",
             **({"exception_breakpoints": initial_filters} if initial_filters is not None else {}),
+            **({"function_breakpoints": function_script} if function_script else {}),
             "variables_depth": 2,
             **({"just_my_code": False} if not harvest_launch_flags(text)["just_my_code"] else {}),
             "arms": arms,
@@ -750,10 +840,15 @@ def port(test_name: str, force: bool) -> dict | None:
         scenario_path.parent.mkdir(parents=True, exist_ok=True)
         scenario_path.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
         changes = sum(len(v) for v in filters_by_marker.values())
-        print(f"  {test_name}: {changes} exception-filter change(s) over {len(declared)} "
-              f"breakpoint(s), {len(markers)} marker(s), run to exit"
-              f"{', filters set before launch' if initial_filters is not None else ''} "
-              f"-> {scenario_path.relative_to(HERE)}")
+        parts = []
+        if initial_filters is not None or filters_by_marker:
+            parts.append(f"{changes} exception-filter change(s)"
+                         f"{', filters set before launch' if initial_filters is not None else ''}")
+        if function_script:
+            before = sum(1 for s in function_script if "at" not in s)
+            parts.append(f"{len(function_script)} function-breakpoint set(s), {before} before launch")
+        print(f"  {test_name}: {'; '.join(parts)}; {len(declared)} line breakpoint(s), "
+              f"{len(markers)} marker(s), run to exit -> {scenario_path.relative_to(HERE)}")
         return scenario
 
     step_script = harvest_step_script(text)

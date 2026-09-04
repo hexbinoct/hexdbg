@@ -8,6 +8,22 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "1ca416a332325f88": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{VSCodeTestVariables.TestImplicitCast1}', '{int[5]}', '{string[0]}'. sharpdbg renders a summary: the class's ToString() ('12', '112', '312' for the implicit-cast test types, which override it), the array's shape without braces. Same judgement as the hand-written suite and the other ported scenarios; this corpus adds nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "85d3325667f33293": {
+      "left": "1 members; only here: Locals",
+      "note": "sharpdbg returns NO scopes for a frame that has no locals, where netcoredbg returns a Locals scope with zero variables (confirmed in the captures: netcoredbg's Locals here is empty). DAP leaves both open, but a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes' when the list is empty, and a Variables pane that renders scopes as headings shows nothing at all. Recorded as gap on the sharpdbg side, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes",
+      "right": "0 members; ",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -15,6 +31,22 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "ad33ddb1aa82b422": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].function_breakpoints[0].breakpoints[0].line",
+      "right": "25",
+      "verdict": "gap"
+    },
+    "d8f2a0e48e0510fa": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].function_breakpoints[0].breakpoints[0].line",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "e9f080b71e42b001": {
       "left": "1 members; only here: Locals",

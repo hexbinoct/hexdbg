@@ -3,10 +3,82 @@
   "ported_from": "netcoredbg test-suite/VSCodeTestFuncBreak (MIT, Samsung Electronics)",
   "project": "../../corpus/ported/VSCodeTestFuncBreak",
   "source": "Program.cs",
-  "breakpoints": [
+  "breakpoints": [],
+  "stops": "until_exit",
+  "function_breakpoints": [
     {
-      "marker": "br1",
-      "evaluate": []
+      "breakpoints": [
+        {
+          "name": "funcbrackpoint1"
+        },
+        {
+          "name": "funcbrackpoint2(int)"
+        },
+        {
+          "name": "Program.funcbrackpoint3()"
+        },
+        {
+          "name": "funcbrackpoint4"
+        },
+        {
+          "name": "funcbrackpoint6(int)",
+          "condition": "i==5"
+        },
+        {
+          "name": "VSCodeTestFuncBreak.Program.funcbrackpoint7",
+          "condition": "z<10"
+        }
+      ]
+    },
+    {
+      "breakpoints": [
+        {
+          "name": "funcbrackpoint1"
+        },
+        {
+          "name": "funcbrackpoint2(int)"
+        },
+        {
+          "name": "Program.funcbrackpoint3()"
+        },
+        {
+          "name": "funcbrackpoint4"
+        },
+        {
+          "name": "VSCodeTestFuncBreak.Program.funcbrackpoint7",
+          "condition": "z<10"
+        },
+        {
+          "name": "funcbrackpoint6(int)",
+          "condition": "i>10"
+        }
+      ]
+    },
+    {
+      "at": "br3",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "name": "funcbrackpoint1"
+        },
+        {
+          "name": "funcbrackpoint2(int)"
+        },
+        {
+          "name": "Program.funcbrackpoint3()"
+        },
+        {
+          "name": "VSCodeTestFuncBreak.Program.funcbrackpoint7",
+          "condition": "z<10"
+        },
+        {
+          "name": "funcbrackpoint6(int)",
+          "condition": "i>10"
+        },
+        {
+          "name": "VSCodeTestFuncBreak.Program.funcbrackpoint5(string)"
+        }
+      ]
     }
   ],
   "variables_depth": 2,

@@ -8,6 +8,238 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "161c7de1aa52160c": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[5].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "16e306ed1003071b": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[3].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "189834993f00de67": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[5].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "19286f473c95c905": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[1].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1b0d7d515f56d51e": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[2].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1db81736ec3211d4": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[3].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "1e7d127fead61704": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[3].line",
+      "right": "72",
+      "verdict": "gap"
+    },
+    "204e75ae8c6e288e": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[3].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "24c4b63f43bf50ee": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[5].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "25eaa214f596f8e7": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[4].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "25fe93f739bfc92b": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[5].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "284112f9a93e1b44": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[4].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3ff92d04b3b9a6bb": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[4].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3ffe58a5cc20cf3c": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[1].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4924437f8567e7f1": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[2].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "51038b215f5eb742": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[1].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "527c61402d8a4b4b": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[2].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "554a93b67c293c80": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[1].line",
+      "right": "44",
+      "verdict": "gap"
+    },
+    "5b075e2795cd81d1": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[2].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "65107e6b02da8791": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[5].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6edb45f2b8c2176f": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[0].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "713f59b6f6ac9894": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[1].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "75bb417e300e5485": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[2].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "7a9a8380b0627bfc": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[2].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "84927166d83b2f5a": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[2].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "853ae7d3a93bf5f0": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[4].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "8650eadcbac78f2c": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[4].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "887002cc2b88b4f5": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[5].line",
+      "right": "61",
+      "verdict": "gap"
+    },
+    "8975863f51e3337a": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[0].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -16,12 +248,172 @@
       "right": "True",
       "verdict": "expected"
     },
+    "a0ff817ab255bd6d": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[5].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a419a3d546e5f820": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[1].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a8137b37855b1275": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[1].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b218a0427b9c3eff": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[3].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b38e5b95c697afb7": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[2].line",
+      "right": "50",
+      "verdict": "gap"
+    },
+    "b86bfdde52bde21c": {
+      "left": "1 members; only here: Locals",
+      "note": "sharpdbg returns NO scopes for a frame that has no locals, where netcoredbg returns a Locals scope with zero variables (confirmed in the captures: netcoredbg's Locals here is empty). DAP leaves both open, but a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes' when the list is empty, and a Variables pane that renders scopes as headings shows nothing at all. Recorded as gap on the sharpdbg side, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes",
+      "right": "0 members; ",
+      "verdict": "gap"
+    },
+    "baf1bcbf8cecfde5": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[4].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c2b48cbb62626145": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[4].line",
+      "right": "67",
+      "verdict": "gap"
+    },
+    "ccbbc92cae42a667": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[1].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "db9e4872310f4ec5": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[0].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
+    "e1da538a6020086c": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[5].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e5db28062b8bcce5": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].function_breakpoints[0].breakpoints[0].line",
+      "right": "38",
+      "verdict": "gap"
+    },
+    "e76c680160d90565": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[3].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e830820b010b417f": {
+      "left": "<absent>",
+      "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[0].message",
+      "right": "'The function breakpoint is pending until a module with symbols loads.'",
+      "verdict": "expected"
+    },
     "e9f080b71e42b001": {
       "left": "1 members; only here: Locals",
       "note": "sharpdbg returns NO scopes for a frame that has no locals, where netcoredbg returns a Locals scope with zero variables (confirmed in the captures: netcoredbg's Locals here is empty). DAP leaves both open, but a client cannot tell 'this frame has no locals' from 'this adapter does not do scopes' when the list is empty, and a Variables pane that renders scopes as headings shows nothing at all. Recorded as gap on the sharpdbg side, value-keyed.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes",
       "right": "0 members; ",
+      "verdict": "gap"
+    },
+    "f0288c578b358bb9": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[0].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f1c373aa62591aff": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[3].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f590cf061b9583d4": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[3].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f89ecc6be60f4c0c": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[4].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f94a3120e65375d2": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".function_breakpoints[0].breakpoints[0].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f95cb4d76bff1d56": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".function_breakpoints[1].breakpoints[0].line",
+      "right": "<absent>",
       "verdict": "gap"
     }
   },

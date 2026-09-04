@@ -5,8 +5,20 @@
   "source": "Program.cs",
   "breakpoints": [
     {
-      "marker": "bp_func",
+      "marker": "bp",
       "evaluate": []
+    }
+  ],
+  "stops": "until_exit",
+  "function_breakpoints": [
+    {
+      "at": "bp",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "name": "testfunc"
+        }
+      ]
     }
   ],
   "variables_depth": 2,

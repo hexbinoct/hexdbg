@@ -1,8 +1,36 @@
 # Resume here
 
-Last session: 2026-09-03, office (Windows). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-04, office (Windows). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
+
+**Done 2026-09-04 (Windows, office): function breakpoints are a captured surface, both
+upstream tests that use them are real diffs, and hexdbg implements the request with
+conditions; its chain is both oracles' on the first run.** The harness knob:
+`function_breakpoints`, the whole script of `setFunctionBreakpoints` sends in order, each
+without `at` sent before `configurationDone` and each with `at`/`hit` sent at that
+marker's n-th breakpoint stop, before the resume; the anchor is a marker rather than a
+declared breakpoint because a function breakpoint's stop is on a line the scenario set
+nothing on, and the hit count now covers every breakpoint stop. Each send records the
+request and the answer (`verified`, `line`, `message`). Seven controls. The porter
+harvests the `Context`'s list (`Add`/`Remove`/`SetFuncBreakpoints`) and anchors sends
+through the same `_anchor_sets` the exception harvest now uses (both exception ports
+byte-identical after the refactor). `nc-funcbreak` is six names over three sets and five
+function-breakpoint stops, no line breakpoints; `nc-breakpointwithoutstop` gained its
+`testfunc` set (upstream sets it into the *running* process, which stays uncaptured and
+is said so). hexdbg (`breakpoints.rs`, new `condition.rs`): netcoredbg's name grammar
+(trailing segments of `Ns.Type.Method`, parameters against the signature's C# spelling),
+bound per module with symbols as it loads on the first visible sequence point, ids and
+bindings kept across a re-set, and a condition grammar (comparisons, `!`, `&&`, `||`,
+parentheses over literals and the Phase 1 evaluator, compared by value) evaluated in the
+callback; a condition that cannot be evaluated stops and says so on the breakpoint. Five
+stops on `nc-funcbreak` and two on `nc-breakpointwithoutstop`, landing for landing with
+netcoredbg and sharpdbg. 60 divergences in four classes, one new: **netcoredbg answers
+`line: 0` on every function breakpoint**, a placeholder recorded as `gap`. Write-up:
+`difftest/README.md` "Function breakpoints". `cargo test` is 27. `captures-win` refreshed
+for the two scenarios plus `nc-exceptionbreakpoint` and `basics` as the regression check.
+Conditions are on function breakpoints only; `supportsConditionalBreakpoints` stays
+false until a scenario sends a `condition` on a line breakpoint.
 
 **Done 2026-09-03 (Windows, office, later): exception breakpoint filters are a captured
 surface, both upstream exception tests are real diffs, and hexdbg implements the
@@ -416,8 +444,11 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      four arms green. README "Exception breakpoint filters". Left open there: a `hit` on
      an exception marker (so a change issued at an exception stop needs no hand check),
      and what each arm does after the unhandled stop.
-   * **Function breakpoints** — `setFunctionBreakpoints` by name; `VSCodeTestFuncBreak`
-     (5 markers). Record what bound (`verified`, `line`) and where the stop landed.
+   * ~~**Function breakpoints**~~ **done 2026-09-04 (Windows)**: the knob, the capture,
+     seven controls, the porter's harvest sharing the exception anchoring, both tests
+     re-ported, hexdbg implementing names and conditions, all four arms green. README
+     "Function breakpoints". Left open there: a `condition` on a *line* breakpoint (the
+     gate exists; no scenario sends one), and setting a breakpoint into a running process.
    * **`threads`** — the thread list at a stop (`VSCodeTestThreads`); names, count. Note
      sharpdbg#40 (closed) was about thread names.
    Each one: knob → capture → control → port (`--force` on the affected tests, check the
@@ -592,19 +623,20 @@ who is waiting for whom when a stop never arrives.
 ## Resuming on Windows
 
 **The 2026-09-03 office session did the four steps that used to be listed here** (pull,
-rebuild and test, the complete `captures-win` refresh, the eight remaining arms); the
-summary at the top has the results. **Next Windows session:**
+rebuild and test, the complete `captures-win` refresh, the eight remaining arms), and the
+2026-09-04 session did function breakpoints; the summary at the top has the results.
+**Next Windows session:**
 
 1. `git pull`; rebuild and test the engine if anything under `hexdbg/` changed on the Mac
-   (`cd hexdbg && cargo build --release && cargo test`, 19 tests).
+   (`cd hexdbg && cargo build --release && cargo test`, 27 tests).
 2. If the Mac's `captures-osx-arm64.zip` was carried here, unzip it beside
    `difftest/captures-win` and run the crossdiff ("Do these next" item 3). Otherwise carry
-   `difftest/captures-win.zip` (packed 2026-09-03, 0.2 MB) to the Mac.
-3. Then "Do these next" item 1, the two surfaces still uncaptured — function breakpoints
-   (`nc-funcbreak`, 5 markers) and the thread list (`nc-threads`) — or attach, whichever
-   the Mac session did not start. Exception filters were done on 2026-09-03 and are the
-   template: knob → capture → control → port with `--force` (arms are kept) → run →
-   triage per class → README → commit.
+   `difftest/captures-win.zip` to the Mac (re-pack it first: `captures-win` has four
+   scenarios refreshed on 2026-09-04 that the 2026-09-03 zip predates).
+3. Then "Do these next" item 1, the one surface still uncaptured — the thread list
+   (`nc-threads`) — or attach. Exception filters (2026-09-03) and function breakpoints
+   (2026-09-04) are the template: knob → capture → control → port with `--force` (arms
+   are kept) → run → triage per class → README → commit.
 
 A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
 what provokes the recorded `stepping` race.
@@ -669,7 +701,7 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
-| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping and setVariable captured. §6.6 (release automation) is the only untouched item. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping, setVariable, exception filters and function breakpoints captured. §6.6 (release automation) is the only untouched item. |
 | Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. Next: the fourteen `--all` ports, attach — "Do these next" item 0. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice. |
 

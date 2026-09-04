@@ -222,6 +222,64 @@ def _set_exception_breakpoints(client: DapClient, change: dict) -> dict:
     return record
 
 
+def _function_sets_for(scenario: dict, marker: str | None, hit: int | None) -> list[dict]:
+    """The `setFunctionBreakpoints` requests to send at this point in the run.
+
+    A scenario's `function_breakpoints` is the whole script of them, in order. An entry
+    without `at` is sent before `configurationDone` (asked for with `marker=None`); one
+    with `at` is sent at that marker's stop, after the stop is recorded and before the
+    resume, and `hit` narrows it to the n-th stop there. The anchor is a marker rather
+    than a declared breakpoint because the stop a function breakpoint produces is not on
+    any line the scenario set a breakpoint on: the marker is the only name it has.
+    """
+    out = []
+    for entry in scenario.get("function_breakpoints", []) or []:
+        if entry.get("at") != marker:
+            continue
+        if marker is not None and entry.get("hit") not in (None, hit):
+            continue
+        out.append(entry)
+    return out
+
+
+def _set_function_breakpoints(client: DapClient, entry: dict) -> dict:
+    """Send one `setFunctionBreakpoints` and record the request next to the answer.
+
+    The request is the whole set, as DAP defines it: each call replaces every function
+    breakpoint the adapter has, so a name missing from a later set is a removal and a name
+    repeated with a new condition is a change. `name` is passed through as spelled --
+    `Method`, `Type.Method`, `Ns.Type.Method`, `Method(int)` -- because how an adapter
+    reads that spelling is part of what is under test; `condition` goes only when set.
+    The answer keeps what a client would show: `verified`, the `line` it bound to when
+    the adapter says, and a `message` when it does not.
+    """
+    breakpoints = []
+    for bp in entry.get("breakpoints", []) or []:
+        item: dict[str, Any] = {"name": bp.get("name")}
+        if bp.get("condition") is not None:
+            item["condition"] = bp["condition"]
+        breakpoints.append(item)
+    arguments = {"breakpoints": breakpoints}
+    record: dict[str, Any] = {"request": arguments}
+    try:
+        response = client.request("setFunctionBreakpoints", arguments, required=False)
+    except DapExited:
+        raise
+    except DapError as exc:
+        record.update({"success": False, "message": str(exc)})
+        return record
+    record["success"] = response.get("success")
+    if not response.get("success", True):
+        record["message"] = response.get("message")
+    answered = client.body(response).get("breakpoints")
+    if answered is not None:
+        record["breakpoints"] = [
+            {"verified": bp.get("verified"), "line": bp.get("line"), "message": bp.get("message")}
+            for bp in answered
+        ]
+    return record
+
+
 def _sets_for(scenario: dict, line: int | None) -> list[dict]:
     """The set script to run at this stop, if the breakpoint carries one."""
     for breakpoint in scenario.get("breakpoints", []):
@@ -474,6 +532,14 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
             capture.data["exception_breakpoints"] = _set_exception_breakpoints(
                 client, scenario["exception_breakpoints"])
 
+        # Function breakpoints declared for before the launch, each set sent and recorded
+        # in turn: netcoredbg's own test sends two, the second changing a condition, and
+        # what an adapter answers to the re-set is part of the record.
+        initial_sets = _function_sets_for(scenario, None, None)
+        if initial_sets:
+            capture.data["function_breakpoints"] = [
+                _set_function_breakpoints(client, entry) for entry in initial_sets]
+
         client.request("configurationDone")
         client.await_response(launch, "launch", timeout=60)
 
@@ -489,10 +555,12 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         if until_exit:
             expected_stops = MAX_STOPS
         declared_lines = {bp["line"] for bp in scenario["breakpoints"]}
-        # How many times each declared line has been stopped at by its breakpoint, so a
-        # filter change declared for the n-th hit lands on the n-th hit. Only stops the
-        # adapter itself attributes to a breakpoint count: an exception stop on a line
-        # that also carries a breakpoint is the same line but not another hit.
+        # How many times each line has been stopped at by a breakpoint, so a change
+        # declared for the n-th hit lands on the n-th hit. Only stops the adapter itself
+        # attributes to a breakpoint count: an exception stop on a line that also carries
+        # a breakpoint is the same line but not another hit. Every line counts, not only
+        # the declared ones, because a function breakpoint stops on a line the scenario
+        # never set a line breakpoint on and a change can be anchored there.
         hits: dict[int, int] = {}
         # Breakpoints a step script walked onto. A step can land on a line the run was
         # still expecting to *reach*: netcoredbg stepping straight past a property getter
@@ -550,7 +618,7 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                 )
 
             here = _landing_line(record)
-            if record.get("reason") == "breakpoint" and here in declared_lines:
+            if record.get("reason") == "breakpoint" and here is not None:
                 hits[here] = hits.get(here, 0) + 1
             steps = _steps_for(scenario, here, record.get("reason"))
             if steps:
@@ -571,6 +639,9 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                 for change in _filter_changes_for(scenario, here, hits.get(here, 0)):
                     record.setdefault("exception_breakpoints", []).append(
                         _set_exception_breakpoints(client, change))
+                for entry in _function_sets_for(scenario, record.get("marker"), hits.get(here, 0)):
+                    record.setdefault("function_breakpoints", []).append(
+                        _set_function_breakpoints(client, entry))
             client.request("continue", {"threadId": thread_id}, required=False)
 
         if not capture.ended:

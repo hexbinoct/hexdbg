@@ -18,7 +18,8 @@ use icordebug::shim::DbgShim;
 use icordebug::*;
 use ppdb::PortablePdb;
 
-use crate::breakpoints::{same_breakpoint, BreakpointStatus, Breakpoints};
+use crate::breakpoints::{same_breakpoint, BreakpointStatus, Breakpoints, FunctionBreakpoint};
+use crate::condition;
 use crate::eval;
 use crate::frames::{self, FrameInfo};
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
@@ -79,6 +80,8 @@ pub enum StepKind {
 pub enum Request {
     Launch(LaunchConfig),
     SetBreakpoints { path: String, lines: Vec<u32> },
+    /// Replace the function breakpoints; an empty list clears them.
+    SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
     ConfigurationDone,
     Threads,
     StackTrace { thread_id: u32, start: usize, levels: usize },
@@ -744,10 +747,35 @@ impl Controller {
                         return Ok(Some((thread.clone(), StopReason::Entry)));
                     }
                 }
-                if let Some(b) = self.breakpoints.hit(breakpoint, &process.modules) {
-                    return Ok(Some((thread.clone(), StopReason::Breakpoint(vec![b.id]))));
+                let ids = self.breakpoints.hit_ids(breakpoint, &process.modules);
+                let mut stop_ids = Vec::with_capacity(ids.len());
+                for id in ids {
+                    let Some(cond) = self.breakpoints.condition_of(id).map(str::to_string) else {
+                        stop_ids.push(id);
+                        continue;
+                    };
+                    match condition_holds(&cond, thread, &process.modules) {
+                        Ok(true) => stop_ids.push(id),
+                        Ok(false) => {}
+                        Err(e) => {
+                            // netcoredbg's answer, and vsdbg's: a condition that cannot
+                            // be evaluated stops, and the breakpoint says why, rather
+                            // than the run silently passing a breakpoint the user set.
+                            self.emit(DebugEvent::Breakpoint(BreakpointStatus {
+                                id,
+                                verified: true,
+                                line: self.breakpoints.line_of(id),
+                                message: Some(format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'.")),
+                            }));
+                            stop_ids.push(id);
+                        }
+                    }
                 }
-                // A breakpoint we no longer own (replaced by a later setBreakpoints).
+                if !stop_ids.is_empty() {
+                    return Ok(Some((thread.clone(), StopReason::Breakpoint(stop_ids))));
+                }
+                // A breakpoint we no longer own (replaced by a later setBreakpoints), or
+                // one whose condition did not hold.
             }
             EventKind::StepComplete { thread, reason, .. } => {
                 if let Some(plan) = process.step_plan.take() {
@@ -844,6 +872,15 @@ impl Controller {
                 };
                 let statuses = self.breakpoints.set_source(&path, &lines, modules, self.program_symbols.as_ref());
                 Ok(Reply::Breakpoints(statuses))
+            }
+            Request::SetFunctionBreakpoints(requests) => {
+                let empty = Modules::default();
+                let modules = match &self.state {
+                    State::Running(p) => &p.modules,
+                    State::Stopped(s) => &s.process.modules,
+                    _ => &empty,
+                };
+                Ok(Reply::Breakpoints(self.breakpoints.set_functions(&requests, modules)))
             }
             Request::ConfigurationDone => {
                 self.config_done = true;
@@ -1661,6 +1698,15 @@ fn statement_range(frame: &FrameInfo, modules: &Modules) -> Option<(u32, u32)> {
         Some(size)
     })?;
     Some((start, end))
+}
+
+/// A breakpoint condition, evaluated in the stopping thread's top frame from inside the
+/// callback. Nothing here resumes the process; the frame and every value read through it
+/// are dropped before the caller decides whether to.
+fn condition_holds(cond: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Result<bool> {
+    let frames = frames::walk(thread, modules)?;
+    let top = frames.first().ok_or_else(|| Error::State("no managed frame to evaluate the condition in".into()))?;
+    condition::holds(cond, top, modules)
 }
 
 fn short_type_name(full: &str) -> String {

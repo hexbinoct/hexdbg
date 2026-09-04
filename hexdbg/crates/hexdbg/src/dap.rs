@@ -9,8 +9,27 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{DebugEvent, Engine, Error, ExceptionDetails, ExceptionFilter, LaunchConfig, Reply, Request, StepKind, StopReason};
+use engine::{BreakpointStatus, DebugEvent, Engine, Error, ExceptionDetails, ExceptionFilter, FunctionBreakpoint, LaunchConfig, Reply, Request, StepKind, StopReason};
 use serde_json::{json, Value};
+
+/// DAP's `Breakpoint`: `line` and `message` only when there is one to give.
+fn breakpoint_json(s: &BreakpointStatus) -> Value {
+    let mut b = json!({ "id": s.id, "verified": s.verified });
+    if let Some(l) = s.line {
+        b["line"] = json!(l);
+    }
+    if let Some(m) = &s.message {
+        b["message"] = json!(m);
+    }
+    b
+}
+
+fn breakpoints_body(reply: &Reply) -> Option<Value> {
+    match reply {
+        Reply::Breakpoints(statuses) => Some(json!({ "breakpoints": statuses.iter().map(breakpoint_json).collect::<Vec<_>>() })),
+        _ => None,
+    }
+}
 
 /// DAP's `ExceptionDetails`: the message only when there is one, and the inner exception
 /// as the one-element array the schema makes it. No `stackTrace`: the frames are the
@@ -180,7 +199,7 @@ impl Adapter {
                     request,
                     Some(json!({
                         "supportsConfigurationDoneRequest": true,
-                        "supportsFunctionBreakpoints": false,
+                        "supportsFunctionBreakpoints": true,
                         "supportsConditionalBreakpoints": false,
                         "supportsHitConditionalBreakpoints": false,
                         "supportsEvaluateForHovers": true,
@@ -241,21 +260,26 @@ impl Adapter {
                     Some(bps) => bps.iter().filter_map(|b| b["line"].as_u64().map(|l| l as u32)).collect(),
                     None => args["lines"].as_array().map(|a| a.iter().filter_map(|v| v.as_u64().map(|l| l as u32)).collect()).unwrap_or_default(),
                 };
-                self.reply(request, self.engine.request(Request::SetBreakpoints { path, lines }), |r| match r {
-                    Reply::Breakpoints(statuses) => Some(json!({
-                        "breakpoints": statuses.iter().map(|s| {
-                            let mut b = json!({ "id": s.id, "verified": s.verified });
-                            if let Some(l) = s.line { b["line"] = json!(l); }
-                            if let Some(m) = &s.message { b["message"] = json!(m); }
-                            b
-                        }).collect::<Vec<_>>()
-                    })),
-                    _ => None,
-                });
+                self.reply(request, self.engine.request(Request::SetBreakpoints { path, lines }), breakpoints_body);
                 false
             }
             "setFunctionBreakpoints" => {
-                self.writer.respond(request, Some(json!({ "breakpoints": [] })));
+                // `name` as the client spelled it and `condition` when given; the engine
+                // reads both. `hitCondition` is not honoured and is ignored rather than
+                // refused, so a client that always sends the field still gets its
+                // breakpoints.
+                let requests: Vec<FunctionBreakpoint> = args["breakpoints"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .map(|b| FunctionBreakpoint {
+                                name: b["name"].as_str().unwrap_or("").to_string(),
+                                condition: b["condition"].as_str().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                self.reply(request, self.engine.request(Request::SetFunctionBreakpoints(requests)), breakpoints_body);
                 false
             }
             "setExceptionBreakpoints" => {
@@ -473,14 +497,7 @@ impl Adapter {
             DebugEvent::ThreadStarted(id) => self.writer.event("thread", json!({ "reason": "started", "threadId": id })),
             DebugEvent::ThreadExited(id) => self.writer.event("thread", json!({ "reason": "exited", "threadId": id })),
             DebugEvent::Breakpoint(s) => {
-                let mut b = json!({ "id": s.id, "verified": s.verified });
-                if let Some(l) = s.line {
-                    b["line"] = json!(l);
-                }
-                if let Some(m) = &s.message {
-                    b["message"] = json!(m);
-                }
-                self.writer.event("breakpoint", json!({ "reason": "changed", "breakpoint": b }));
+                self.writer.event("breakpoint", json!({ "reason": "changed", "breakpoint": breakpoint_json(&s) }));
             }
             DebugEvent::Module { name, path, symbols } => self.writer.event(
                 "module",

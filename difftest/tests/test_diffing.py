@@ -79,6 +79,13 @@ class _FakeClient:
         if command == "setExceptionBreakpoints":
             return {"success": True, "body": {"breakpoints": [
                 {"verified": True} for _ in arguments.get("filters", [])]}}
+        if command == "setFunctionBreakpoints":
+            # One answer per name, in order; a name the fake "cannot find" is refused
+            # with a message, the way both oracles answer an unknown function.
+            return {"success": True, "body": {"breakpoints": [
+                {"verified": False, "message": f"no function {bp['name']!r}"}
+                if bp["name"].startswith("missing") else {"verified": True, "line": 20}
+                for bp in arguments.get("breakpoints", [])]}}
         if command == "exceptionInfo":
             info = self._current.get("exceptionInfo")
             if info is None:
@@ -175,14 +182,16 @@ LAST_CLIENT = None
 
 
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
-                       sets=None, dies_on=None, filters_at=None, initial_filters=None):
+                       sets=None, dies_on=None, filters_at=None, initial_filters=None,
+                       function_sets=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
     `stops` overrides how many stops the scenario expects, to owe it more than it gets;
     `sets` is a set script for the first breakpoint; `filters_at` is that breakpoint's
-    `exception_breakpoints` list and `initial_filters` the scenario-wide set. The fake
-    client is left in LAST_CLIENT so a control can read the requests it received."""
+    `exception_breakpoints` list and `initial_filters` the scenario-wide set;
+    `function_sets` is the scenario's `function_breakpoints` script. The fake client is
+    left in LAST_CLIENT so a control can read the requests it received."""
     global LAST_CLIENT
     breakpoint = {"line": 10, "marker": "BREAK1"}
     if steps:
@@ -200,6 +209,8 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
                 "breakpoints": breakpoints, "stops": stops}
     if initial_filters is not None:
         scenario["exception_breakpoints"] = initial_filters
+    if function_sets is not None:
+        scenario["function_breakpoints"] = function_sets
     real = capture.DapClient
 
     def make(argv, cwd=None, log=None):
@@ -820,6 +831,51 @@ def main() -> int:
     ok &= check("an adapter that cannot answer exceptionInfo records the refusal, not a crash",
                 refused.data["stops"][0]["exceptionInfo"].get("success") is False
                 and refused.data["errors"] == [])
+
+    # --- function breakpoints. The script is a list of whole sets: the ones without `at`
+    #     go out before configurationDone, in order, and each is recorded with its answer;
+    #     one with `at` goes out at that marker's n-th breakpoint stop, after the record
+    #     and before the resume. The marker need not be a declared breakpoint: the stop a
+    #     function breakpoint produces is on a line the scenario set nothing on, and the
+    #     silent failure would be a set that never went out because the harness only
+    #     counted hits on declared lines -- the arms would then agree about a run under
+    #     the wrong breakpoints.
+    script = [
+        {"breakpoints": [{"name": "F1"}, {"name": "F6(int)", "condition": "i==5"}]},
+        {"breakpoints": [{"name": "F1"}, {"name": "F6(int)", "condition": "i>10"}]},
+        {"at": "INSIDE", "hit": 1, "breakpoints": [{"name": "F1"}, {"name": "missing.F4"}]},
+    ]
+    run = _run_fake_scenario([[frame_at(10)], [frame_at(20)], [frame_at(20)], [frame_at(30)]],
+                             ends=True, stops="until_exit", function_sets=script)
+    stops = run.data["stops"]
+    sent = [(i, a) for i, (c, a) in enumerate(LAST_CLIENT.requests) if c == "setFunctionBreakpoints"]
+    order = [c for c, _ in LAST_CLIENT.requests]
+    ok &= check("every pre-launch set is sent, in order, after the line breakpoints and "
+                "before configurationDone",
+                len(sent) == 3 and [a["breakpoints"][1]["condition"] for _, a in sent[:2]] == ["i==5", "i>10"]
+                and order.index("setBreakpoints") < sent[0][0] < sent[1][0] < order.index("configurationDone"))
+    initial = run.data.get("function_breakpoints") or []
+    ok &= check("and each is recorded with its request and its answer",
+                len(initial) == 2 and initial[1]["request"]["breakpoints"][1] == {"name": "F6(int)", "condition": "i>10"}
+                and initial[1]["breakpoints"] == [{"verified": True, "line": 20, "message": None}] * 2)
+    ok &= check("a condition is sent only when the scenario gives one",
+                "condition" not in sent[0][1]["breakpoints"][0])
+    ok &= check("a set anchored at a marker's hit goes out at that stop, on an undeclared line",
+                "function_breakpoints" in stops[1] and "function_breakpoints" not in stops[2]
+                and "function_breakpoints" not in stops[0]
+                and stops[1]["function_breakpoints"][0]["request"]["breakpoints"][1]["name"] == "missing.F4")
+    continues = [i for i, c in enumerate(order) if c == "continue"]
+    ok &= check("after its record and before the resume it governs",
+                continues[0] < sent[2][0] < continues[1])
+    ok &= check("an unverified name records the adapter's message, not a failure of the run",
+                stops[1]["function_breakpoints"][0]["breakpoints"][1] == {"verified": False, "line": None, "message": "no function 'missing.F4'"}
+                and run.data["errors"] == [])
+    a = {"function_breakpoints": [dict(initial[0])]}
+    b = {"function_breakpoints": [dict(initial[0], breakpoints=[
+        dict(initial[0]["breakpoints"][0]), dict(initial[0]["breakpoints"][1], verified=False)])]}
+    found = diffing.diff(normalize.normalize(a), normalize.normalize(b))
+    ok &= check("an arm that fails to bind a name is one divergence at that entry's path",
+                [f["path"] for f in found] == [".function_breakpoints[0].breakpoints[1].verified"])
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

@@ -1,17 +1,135 @@
-//! Source-line breakpoints: what the client asked for, and what is bound where.
+//! Breakpoints: what the client asked for, and what is bound where.
 //!
-//! A request names a document and lines. Each line is resolved through the PDB of every
-//! loaded module that owns the document (`ppdb::resolve_line`), and through the launched
-//! program's PDB before its module has loaded, so the answer to `setBreakpoints` is
-//! `verified` with the line it will actually stop on rather than "pending" — a client
-//! that sets a breakpoint on a blank line learns where it went. Binding happens when the
-//! module is loaded; a line no loaded module owns stays pending until one does.
+//! A source-line request names a document and lines. Each line is resolved through the
+//! PDB of every loaded module that owns the document (`ppdb::resolve_line`), and through
+//! the launched program's PDB before its module has loaded, so the answer to
+//! `setBreakpoints` is `verified` with the line it will actually stop on rather than
+//! "pending" — a client that sets a breakpoint on a blank line learns where it went.
+//! Binding happens when the module is loaded; a line no loaded module owns stays pending
+//! until one does.
+//!
+//! A function request names a method, `[Module!]Ns.Type.Method[(params)]`, and is read
+//! the way netcoredbg reads it: the dotted segments must be the *trailing* segments of the
+//! method's `Ns.Type.Method`, so `Method` matches it in every type, `Type.Method` in every
+//! namespace, and a parameter list, when given, must match the signature's types spelled
+//! the C# way. Names need metadata, so nothing binds before a module loads; each module
+//! with symbols is searched as it loads, and the breakpoint goes on the method's first
+//! visible sequence point, the line a stop there reports. One request can bind to several
+//! methods (overloads, or a name found in several types), all under one id.
 
 use icordebug::*;
 use ppdb::PortablePdb;
 
 use crate::module::{Module, Modules};
-use crate::Result;
+use crate::types::{canonical_keyword, method_param_types, strip_arity};
+use crate::{Error, Result};
+
+/// A function breakpoint as the client named it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FunctionBreakpoint {
+    pub name: String,
+    pub condition: Option<String>,
+}
+
+/// A function breakpoint's name, parsed: `[Module!]Ns.Type.Method[(params)]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FunctionName {
+    /// The module file name (or full path) before a `!`, when given.
+    pub module: Option<String>,
+    /// The dotted segments, the method's name last.
+    pub segments: Vec<String>,
+    /// The parameter types as the name spelled them, whitespace removed and well-known
+    /// full names folded to their C# keyword (`System.Int32` is `int`). `None` when the
+    /// name gave no list at all; `Some(vec![])` for `Method()`.
+    pub params: Option<Vec<String>>,
+}
+
+impl FunctionName {
+    pub fn parse(name: &str) -> Result<Self> {
+        let text = name.trim();
+        if text.is_empty() {
+            return Err(Error::Message("a function breakpoint needs a name".into()));
+        }
+        let (module, rest) = match text.split_once('!') {
+            Some((m, r)) => (Some(m.trim().to_string()).filter(|m| !m.is_empty()), r.trim()),
+            None => (None, text),
+        };
+        let (path, params) = match rest.find('(') {
+            Some(open) => {
+                let Some(close) = rest.rfind(')') else {
+                    return Err(Error::Message(format!("'{name}': the parameter list is not closed")));
+                };
+                if close < open || close + 1 != rest.len() {
+                    return Err(Error::Message(format!("'{name}': the parameter list is not at the end of the name")));
+                }
+                let inner = &rest[open + 1..close];
+                let list: Vec<String> = split_top_level(inner, ',')
+                    .into_iter()
+                    .map(|p| p.chars().filter(|c| !c.is_whitespace()).collect::<String>())
+                    .filter(|p| !p.is_empty())
+                    .map(|p| canonical_keyword(&p).map(str::to_string).unwrap_or(p))
+                    .collect();
+                (&rest[..open], Some(list))
+            }
+            None => (rest, None),
+        };
+        let segments: Vec<String> = split_top_level(path, '.').into_iter().map(|s| s.trim().to_string()).collect();
+        if segments.is_empty() || segments.iter().any(|s| s.is_empty()) {
+            return Err(Error::Message(format!("'{name}' is not a method name")));
+        }
+        Ok(Self { module, segments, params })
+    }
+
+    /// netcoredbg's rule: the request's segments are the trailing segments of the
+    /// method's full name, `Ns.Outer.Inner.Method` split on `.`, with generic arity
+    /// suffixes ignored. Parameters, when the name listed them, match the signature's
+    /// types as C# spells them, whitespace aside.
+    pub fn matches(&self, full_type_name: &str, method: &str, param_types: &[String]) -> bool {
+        let mut full: Vec<&str> = full_type_name.split('.').map(strip_arity).collect();
+        full.push(method);
+        if self.segments.len() > full.len() {
+            return false;
+        }
+        let tail = &full[full.len() - self.segments.len()..];
+        if !tail.iter().zip(&self.segments).all(|(a, b)| *a == b) {
+            return false;
+        }
+        match &self.params {
+            None => true,
+            Some(want) => {
+                want.len() == param_types.len()
+                    && want.iter().zip(param_types).all(|(w, have)| {
+                        let have: String = have.chars().filter(|c| !c.is_whitespace()).collect();
+                        *w == have || canonical_keyword(&have).map(|k| k == w).unwrap_or(false)
+                    })
+            }
+        }
+    }
+}
+
+/// Split on `sep` outside `<...>`, `[...]` and `(...)`, so `Dictionary<string, int>` stays one
+/// parameter and `Ns.List<A.B>.Method` splits into three segments.
+fn split_top_level(text: &str, sep: char) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut current = String::new();
+    for c in text.chars() {
+        match c {
+            '<' | '[' | '(' => depth += 1,
+            '>' | ']' | ')' => depth -= 1,
+            _ => {}
+        }
+        if c == sep && depth == 0 {
+            out.push(std::mem::take(&mut current));
+        } else {
+            current.push(c);
+        }
+    }
+    if !current.is_empty() || !out.is_empty() {
+        out.push(current);
+    }
+    out
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BreakpointStatus {
@@ -43,14 +161,183 @@ pub struct Bound {
     pub raw: ComPtr<ICorDebugFunctionBreakpoint>,
 }
 
+/// A function breakpoint the client has set, with its id kept across re-sets.
+#[derive(Debug, Clone)]
+struct FunctionRequested {
+    id: u32,
+    name: String,
+    parsed: Option<FunctionName>,
+    /// Why the name could not be parsed, when it could not.
+    error: Option<String>,
+    condition: Option<String>,
+}
+
+pub struct FunctionBound {
+    pub id: u32,
+    pub module: usize,
+    pub method_token: u32,
+    pub il_offset: u32,
+    pub line: u32,
+    pub raw: ComPtr<ICorDebugFunctionBreakpoint>,
+}
+
+/// Ids are shared between the two kinds so `hitBreakpointIds` names one space.
 #[derive(Default)]
 pub struct Breakpoints {
     next_id: u32,
     sources: Vec<SourceSet>,
     bound: Vec<Bound>,
+    functions: Vec<FunctionRequested>,
+    function_bound: Vec<FunctionBound>,
 }
 
 impl Breakpoints {
+    /// Replace the function breakpoints. Returns one status per request, in order. A
+    /// name already set keeps its id and its bindings and takes the new condition, as
+    /// netcoredbg does; one no longer named is unbound.
+    pub fn set_functions(&mut self, requests: &[FunctionBreakpoint], modules: &Modules) -> Vec<BreakpointStatus> {
+        let mut kept: Vec<FunctionRequested> = Vec::with_capacity(requests.len());
+        let mut fresh: Vec<usize> = Vec::new();
+        for r in requests {
+            let existing = self.functions.iter().position(|f| f.name == r.name && !kept.iter().any(|k| k.id == f.id));
+            match existing {
+                Some(pos) => {
+                    let mut f = self.functions[pos].clone();
+                    f.condition = r.condition.clone();
+                    kept.push(f);
+                }
+                None => {
+                    self.next_id += 1;
+                    let (parsed, error) = match FunctionName::parse(&r.name) {
+                        Ok(p) => (Some(p), None),
+                        Err(e) => (None, Some(e.to_string())),
+                    };
+                    fresh.push(kept.len());
+                    kept.push(FunctionRequested { id: self.next_id, name: r.name.clone(), parsed, error, condition: r.condition.clone() });
+                }
+            }
+        }
+        // Unbind what is no longer named.
+        let keep_ids: Vec<u32> = kept.iter().map(|k| k.id).collect();
+        self.function_bound.retain(|b| {
+            if keep_ids.contains(&b.id) {
+                true
+            } else {
+                let _ = com_call!(b.raw, base.Activate, 0);
+                false
+            }
+        });
+        self.functions = kept;
+        // Bind the new ones against every loaded module with symbols.
+        for &i in &fresh {
+            let request = self.functions[i].clone();
+            for (module_idx, module) in modules.iter() {
+                self.bind_function(module_idx, module, &request);
+            }
+        }
+        let any_symbols = modules.iter().any(|(_, m)| m.pdb.is_some());
+        self.functions.iter().map(|f| self.function_status(f, any_symbols)).collect()
+    }
+
+    fn function_status(&self, f: &FunctionRequested, any_symbols: bool) -> BreakpointStatus {
+        let first = self.function_bound.iter().find(|b| b.id == f.id);
+        match first {
+            Some(b) => BreakpointStatus { id: f.id, verified: true, line: Some(b.line), message: None },
+            None => BreakpointStatus {
+                id: f.id,
+                verified: false,
+                line: None,
+                message: Some(match &f.error {
+                    Some(e) => e.clone(),
+                    None if any_symbols => format!("No function matching '{}' was found in a module with symbols.", f.name),
+                    None => "The function breakpoint is pending until a module with symbols loads.".to_string(),
+                }),
+            },
+        }
+    }
+
+    /// Bind one function request in one module: every method whose name matches gets a
+    /// breakpoint on its first visible sequence point. Returns whether anything bound.
+    fn bind_function(&mut self, module_idx: usize, module: &Module, request: &FunctionRequested) -> bool {
+        let Some(parsed) = &request.parsed else { return false };
+        let Some(pdb) = &module.pdb else { return false };
+        if let Some(wanted) = &parsed.module {
+            let same = ppdb::same_document(wanted, &module.path) || wanted.eq_ignore_ascii_case(&module.name);
+            if !same {
+                return false;
+            }
+        }
+        let meta = &module.metadata;
+        let mut bound_any = false;
+        for td in meta.enum_type_defs().unwrap_or_default() {
+            let Ok(type_name) = meta.type_def_full_name(td) else { continue };
+            // Cheap pre-check on the method name alone before decoding any signature.
+            let method_name = parsed.segments.last().unwrap();
+            for md in meta.enum_methods(td).unwrap_or_default() {
+                let Ok(props) = meta.method_props(md) else { continue };
+                if props.name != *method_name {
+                    continue;
+                }
+                let type_generics = meta.generic_param_names(td).unwrap_or_default();
+                let method_generics = meta.generic_param_names(md).unwrap_or_default();
+                let params = method_param_types(meta, &props.signature, &type_generics, &method_generics);
+                if !parsed.matches(&type_name, &props.name, &params) {
+                    continue;
+                }
+                if self.function_bound.iter().any(|b| b.id == request.id && b.module == module_idx && b.method_token == md) {
+                    bound_any = true;
+                    continue;
+                }
+                let Some(point) = pdb.sequence_points(md).iter().find(|p| !p.hidden) else { continue };
+                match self.create_function(module, module_idx, request.id, md, point.il_offset, point.start_line) {
+                    Ok(()) => bound_any = true,
+                    Err(e) => eprintln!("hexdbg: function breakpoint {} on {type_name}.{} did not bind: {e}", request.id, props.name),
+                }
+            }
+        }
+        bound_any
+    }
+
+    fn create_function(&mut self, module: &Module, module_idx: usize, id: u32, method_token: u32, il_offset: u32, line: u32) -> Result<()> {
+        let function = module.function(method_token)?;
+        let code = com_get!(function, GetILCode => ICorDebugCode)?;
+        let raw = com_get!(code, CreateBreakpoint => ICorDebugFunctionBreakpoint, il_offset)?;
+        com_call!(raw, base.Activate, 1)?;
+        self.function_bound.push(FunctionBound { id, module: module_idx, method_token, il_offset, line, raw });
+        Ok(())
+    }
+
+    /// The condition of a breakpoint id, when it is a function breakpoint with one.
+    pub fn condition_of(&self, id: u32) -> Option<&str> {
+        self.functions.iter().find(|f| f.id == id).and_then(|f| f.condition.as_deref())
+    }
+
+    /// Every breakpoint id, line or function, bound at the function and offset a
+    /// `Breakpoint` callback carries. Matched on the token and IL offset rather than COM
+    /// identity, which is what the callback carries reliably; a line breakpoint on a
+    /// method's first line and a function breakpoint on the method share an offset and
+    /// are both reported.
+    pub fn hit_ids(&self, bp: &ComPtr<ICorDebugBreakpoint>, modules: &Modules) -> Vec<u32> {
+        let Ok(fbp) = bp.cast::<ICorDebugFunctionBreakpoint>() else { return Vec::new() };
+        let Ok(function) = com_get!(fbp, GetFunction => ICorDebugFunction) else { return Vec::new() };
+        let mut offset = 0u32;
+        if com_call!(fbp, GetOffset, &mut offset).is_err() {
+            return Vec::new();
+        }
+        let Ok((module_idx, _, token)) = modules.for_function(&function) else { return Vec::new() };
+        let mut ids: Vec<u32> = self.bound.iter().filter(|b| b.module == module_idx && b.method_token == token && b.il_offset == offset).map(|b| b.id).collect();
+        for b in &self.function_bound {
+            if b.module == module_idx && b.method_token == token && b.il_offset == offset && !ids.contains(&b.id) {
+                ids.push(b.id);
+            }
+        }
+        ids
+    }
+
+    /// The line a bound breakpoint id stops on, for a `breakpoint` event about it.
+    pub fn line_of(&self, id: u32) -> Option<u32> {
+        self.bound.iter().find(|b| b.id == id).map(|b| b.line).or_else(|| self.function_bound.iter().find(|b| b.id == id).map(|b| b.line))
+    }
     /// Replace the breakpoints of one source file. Returns one status per requested line,
     /// in request order.
     pub fn set_source(
@@ -131,8 +418,8 @@ impl Breakpoints {
         statuses
     }
 
-    /// A module just loaded: bind every pending line it owns. Returns the statuses that
-    /// changed, for `breakpoint` events.
+    /// A module just loaded: bind every pending line it owns and every function name it
+    /// has. Returns the statuses that changed, for `breakpoint` events.
     pub fn bind_module(&mut self, module_idx: usize, module: &Module) -> Vec<BreakpointStatus> {
         let Some(pdb) = &module.pdb else { return Vec::new() };
         let mut changed = Vec::new();
@@ -146,6 +433,13 @@ impl Breakpoints {
                 if let Some(line) = self.bind_line(module_idx, module, doc, r) {
                     changed.push(BreakpointStatus { id: r.id, verified: true, line: Some(line), message: None });
                 }
+            }
+        }
+        let functions = self.functions.clone();
+        for request in &functions {
+            let was_verified = self.function_bound.iter().any(|b| b.id == request.id);
+            if self.bind_function(module_idx, module, request) && !was_verified {
+                changed.push(self.function_status(request, true));
             }
         }
         changed
@@ -173,20 +467,51 @@ impl Breakpoints {
         Ok(())
     }
 
-    /// Which bound breakpoint a `Breakpoint` callback is about. Matched on the function
-    /// token and IL offset rather than COM identity, which is what the callback carries
-    /// reliably.
-    pub fn hit(&self, bp: &ComPtr<ICorDebugBreakpoint>, modules: &Modules) -> Option<&Bound> {
-        let fbp = bp.cast::<ICorDebugFunctionBreakpoint>().ok()?;
-        let function = com_get!(fbp, GetFunction => ICorDebugFunction).ok()?;
-        let mut offset = 0u32;
-        com_call!(fbp, GetOffset, &mut offset).ok()?;
-        let (module_idx, _, token) = modules.for_function(&function).ok()?;
-        self.bound.iter().find(|b| b.module == module_idx && b.method_token == token && b.il_offset == offset)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FunctionName;
+
+    fn name(s: &str) -> FunctionName {
+        FunctionName::parse(s).unwrap()
     }
 
-    pub fn bound(&self) -> &[Bound] {
-        &self.bound
+    #[test]
+    fn a_name_matches_by_trailing_segments() {
+        // netcoredbg's rule, and the spellings its own test uses.
+        let int = vec!["int".to_string()];
+        assert!(name("funcbrackpoint1").matches("VSCodeTestFuncBreak.Program", "funcbrackpoint1", &[]));
+        assert!(name("Program.funcbrackpoint3()").matches("VSCodeTestFuncBreak.Program", "funcbrackpoint3", &[]));
+        assert!(name("VSCodeTestFuncBreak.Program.funcbrackpoint7").matches("VSCodeTestFuncBreak.Program", "funcbrackpoint7", &int));
+        assert!(!name("Other.funcbrackpoint1").matches("VSCodeTestFuncBreak.Program", "funcbrackpoint1", &[]));
+        assert!(!name("Ns.VSCodeTestFuncBreak.Program.funcbrackpoint1").matches("VSCodeTestFuncBreak.Program", "funcbrackpoint1", &[]));
+        // A nested type's segments and a generic arity suffix.
+        assert!(name("Inner.M").matches("Ns.Outer`1.Inner", "M", &[]));
+    }
+
+    #[test]
+    fn parameters_match_the_signature_when_given() {
+        let int = vec!["int".to_string()];
+        let string = vec!["string".to_string()];
+        assert!(name("funcbrackpoint2(int)").matches("P", "funcbrackpoint2", &int));
+        assert!(name("funcbrackpoint2( System.Int32 )").matches("P", "funcbrackpoint2", &int));
+        assert!(!name("funcbrackpoint2(int)").matches("P", "funcbrackpoint2", &string));
+        assert!(!name("funcbrackpoint2(int)").matches("P", "funcbrackpoint2", &[]));
+        assert!(name("funcbrackpoint3()").matches("P", "funcbrackpoint3", &[]));
+        assert!(!name("funcbrackpoint3()").matches("P", "funcbrackpoint3", &int));
+        assert!(name("M(Dictionary<string, int>, int)").matches("P", "M", &["Dictionary<string, int>".to_string(), "int".to_string()]));
+        assert!(name("M(int[])").matches("P", "M", &["int[]".to_string()]));
+    }
+
+    #[test]
+    fn a_module_prefix_and_bad_names_are_read() {
+        let n = name("Basics.dll!Program.Main");
+        assert_eq!(n.module.as_deref(), Some("Basics.dll"));
+        assert_eq!(n.segments, vec!["Program", "Main"]);
+        assert!(FunctionName::parse("").is_err());
+        assert!(FunctionName::parse("M(int").is_err());
+        assert!(FunctionName::parse("A..B").is_err());
     }
 }
 
