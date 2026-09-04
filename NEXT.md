@@ -4,6 +4,22 @@ Last session: 2026-09-04, office (Windows). Read this first, then `WHY-RUST.md`,
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-04 (Windows, office, latest): the stale-entry report.** The adjudication
+store remembers what it was asked (`seen`, `matched_entries`, `matched_rules`) and
+answers `stale()`: entries and rules nothing matched under a pairing that was compared,
+`flaky` listed apart and never counted, an uncompared pairing reported as unjudged rather
+than stale. `run.py --stale` prints it after triage, one line per class as triage recorded
+them, marking `(path gone)` where no capture in the run has the entry's location at all.
+`python -m difftest.stale DUMP [DUMP...] [--prune]` is the offline form over any number of
+capture archives, because one platform's run is not enough to prune from: the first
+report on `captures-win` alone listed 648, and most carry a `PLATFORM linux-arm64` note or
+were recorded on the Mac, current there and stale here. Pruned today, from the Windows
+archive alone and only where the cause was the scenario's own shape: nine entries in
+`nc-funcbreak`, `nc-breakpointwithoutstop`, `nc-attach`, left by the day's re-ports; a live
+four-arm run of the three was green with nothing stale. README "Stale adjudications".
+Seven new controls. **The full prune waits for both zips on one box:** `python -m
+difftest.stale captures-win captures-osx-arm64 --prune`, after reading its report.
+
 **Done 2026-09-04 (Windows, office, late): attach.** `"attach": true` on a scenario: the
 harness starts the built program with `dotnet`, sends `attach` with its pid where the
 launch would go, records the answer, and kills the process at the end if the adapter left
@@ -22,7 +38,7 @@ the real one, a `setBreakpoints` arriving during the attach handshake made
 fired (now: nothing loaded, nothing to stop for). 15 of 15 across three attach delays
 afterwards. The attach ICorDebug is asked for as version 4.0 now, as the oracles do.
 README "Attach". **Every surface the `--all` ports are about is now captured and implemented.**
-`cargo test` 27; controls 131; 33 scenarios, all four arms, all green.
+`cargo test` 27; controls 140; 33 scenarios, all four arms, all green.
 
 **Done 2026-09-04 (Windows, office, night): breakpoints set into the running process.**
 `while_running` on the scenario (after the launch, wait `after_ms`, send the document's
@@ -492,9 +508,10 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    * ~~**Attach**~~ **done 2026-09-04 (Windows)**: the `attach` knob, three controls,
      `nc-attach` re-ported, hexdbg attaching by pid and detaching on disconnect. README
      "Attach". Attach by process name is not built (no scenario asks).
-   * **Harness**: a report of adjudication entries that no longer match anything, so a
-     fixed gap can be pruned instead of lingering under a stale note (the four
-     hoisted-locals entries and the 34 "set not implemented" ones were pruned by hand).
+   * ~~**Harness**: a report of adjudication entries that no longer match anything~~
+     **done 2026-09-04**: `run.py --stale` for one run, `python -m difftest.stale` over
+     every platform's archive, `--prune` there (README "Stale adjudications"). The full
+     prune needs the Mac archive beside the Windows one; see item 3.
      `--accept-left` / `--accept-right` (value globs, matched against the runner's
      rendering of a value: a repr, so `''` is the empty string and `*0xADDR*` the bare
      HRESULT) exist now for one path shape carrying two causes.
@@ -711,15 +728,18 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    `difftest/captures-win` and run the crossdiff ("Do these next" item 3). Otherwise carry
    `difftest/captures-win.zip` to the Mac (re-pack it first: `captures-win` has four
    scenarios refreshed on 2026-09-04 that the 2026-09-03 zip predates).
-3. Then, with every `--all` surface captured, the next work is one of: the harness
-   report of adjudication entries that no longer match anything (item 0's harness
-   bullet; the day's re-ports left stale entries behind in `nc-breakpoint`,
-   `nc-nojmcbreakpoint`, `nc-breakpointwithoutstop`, `nc-funcbreak`); the porter's
-   one-stop fallback (a breakpoint-only chain asserting a single hit still drives one
-   marker) and `VSCodeTestSrcBreakpointResolve` (two source files); or Phase 2 (value
-   presentation: `$exception`, collection views, `DebuggerDisplay`), which is where the
-   largest recorded `gap` classes on hexdbg now sit. File the two drafted sharpdbg reports
-   (thread list; silently passed conditions) if they have not been.
+3. Then, with every `--all` surface captured and the stale report built, the next work
+   is one of: the porter's one-stop fallback (a breakpoint-only chain asserting a single
+   hit still drives one marker) and `VSCodeTestSrcBreakpointResolve` (two source files);
+   or Phase 2 (value presentation: `$exception`, collection views, `DebuggerDisplay`),
+   which is where the largest recorded `gap` classes on hexdbg now sit. File the two
+   drafted sharpdbg reports (thread list; silently passed conditions) if they have not
+   been. Once the crossdiff of step 2 is done, run `python -m difftest.stale captures-win
+   captures-osx-arm64` on the same pair and read it before `--prune`: the Windows-only
+   view lists 639 entries after today's nine, and the ones whose notes say `PLATFORM
+   linux-arm64` will still be unmatched by either archive, because no Linux archive is
+   kept (`--docker` dumps inside the container). Those are current, not stale; prune
+   around them, or keep a Linux archive first.
 
 A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
 what provokes the recorded `stepping` race.
@@ -785,7 +805,7 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 32 scenarios, all adjudicated, all green; stack/scopes/variables/evaluate, stepping, setVariable, exception filters and function breakpoints captured. §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. Next: "Resuming on Windows" step 3. |
+| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). Next: "Resuming on Windows" step 3. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice. |
 
 ## What difftest has already measured

@@ -110,6 +110,8 @@ difftest/capture.py     drive one adapter through one scenario, record everythin
 difftest/normalize.py   strip what two correct debuggers may legitimately disagree about
 difftest/diffing.py     structural diff, fingerprints, adjudication store
 difftest/run.py         CLI
+difftest/crossdiff.py   the platform axis, offline, over two capture archives
+difftest/stale.py       adjudications nothing matches any more, over every platform's archive
 corpus/                 test programs, one project per shape-family
 corpus/ported/          generated from netcoredbg's suite (MIT, Samsung) -- see NOTICE.md
 scenarios/              what to run and what to ask
@@ -371,6 +373,43 @@ surfaced rather than silently treated as a blessing.
 most of ROADMAP §4B and §4C from assertions into measurements, and each one is a `gap`
 entry naming the expression or the type that exposed it. The files are, in effect, a
 feature backlog derived from evidence rather than from opinion.
+
+### Stale adjudications
+
+An entry is keyed on both values, which is what makes it safe: fix the gap, and the
+entry stops matching instead of blessing whatever replaced it. The cost is that a fixed
+gap, a re-ported scenario or an oracle bump leaves its old entries behind, matching
+nothing, failing nothing, sitting under a note that no longer describes anything. A
+green run cannot show them. Until 2026-09-04 they were found by reading the files (the
+four hoisted-locals entries, the 34 "set not implemented" ones, 516 after the sharpdbg
+0.1.17 bump), which does not scale past a few thousand entries.
+
+So the store now remembers what it was asked. `run.py --stale` prints, after triage,
+every entry and rule in the scenario's file that nothing in *this run* matched, one line
+per class the way triage recorded them, and marks the ones whose path no capture in the
+run has at all (`(path gone)`: a `.breakpoints[0]` in a scenario whose initial set a
+re-port removed). Only pairings the run compared count; an entry under an arm that was
+unavailable is unjudged, not stale, and is reported as such. `flaky` entries are listed
+apart and never counted, since they are recorded *because* they match only sometimes.
+
+That is one run's view, and one run is not enough to prune from. An entry recorded from
+the Linux container (`PLATFORM linux-arm64` in its note) or from the Mac is stale on
+Windows and current there; the first report on `captures-win` listed 648, and the notes
+of most of them say which platform they belong to. The prune therefore lives in
+`python -m difftest.stale DUMP [DUMP...]`, which re-diffs every scenario in every archive
+it is given, exactly as `--from-dump` would, and reports what no archive matched; with
+`--prune` it removes those entries and rewrites the files. Hand it every platform's
+archive before trusting `--prune`; with one it says so. Rules are reported, never pruned:
+a rule that matches nothing is either dead or a typo, and only its author knows which.
+
+The first prune, 2026-09-04, from the Windows archive alone and only where the report
+said `path gone` or the cause was a scenario's own shape: nine entries in `nc-funcbreak`,
+`nc-breakpointwithoutstop` and `nc-attach`, left by the re-ports of the same day (the
+initial `setBreakpoints` those scenarios no longer send; a function-breakpoint set that
+moved under `while_running`; hexdbg's attach answer). A live run of the three afterwards
+was the check. The `*.namedVariables` rule is unmatched in eleven one-stop ported
+scenarios, where no variable has children to page; it is left, since a scenario gaining
+an expansion would need it, and its presence blinds nothing that could occur there.
 
 ## Findings
 

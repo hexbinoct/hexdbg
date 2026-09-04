@@ -219,6 +219,7 @@ def diff_against_baseline(normalised: list, baseline_dir: Path, store, scenario_
         compared += 1
         baseline = json.loads(path.read_text(encoding="utf-8"))
         pair = f"{name} on {there} vs {PLATFORM}"
+        store.seen(pair)
         print(f"\n===== {pair} =====")
         result = diffing.triage(diffing.diff(baseline, data), pair, store)
         exit_code |= report_pair(result, pair, store, args, there, PLATFORM)
@@ -337,6 +338,7 @@ def diff_and_triage(args, scenario_path: Path, scenario: dict, normalised: list)
     base_name, base_data = normalised[0]
     for name, data in normalised[1:]:
         pair = f"{base_name} vs {name}"
+        store.seen(pair)
         print(f"\n===== {pair} =====")
         result = diffing.triage(diffing.diff(base_data, data), pair, store)
         exit_code |= report_pair(result, pair, store, args, base_name, name)
@@ -345,6 +347,7 @@ def diff_and_triage(args, scenario_path: Path, scenario: dict, normalised: list)
     # therefore cannot see. Silent when there is nothing to say.
     for name, data in normalised:
         found = diffing.self_check(data)
+        store.seen(f"{name} (self)")
         if not found:
             continue
         pair = f"{name} (self)"
@@ -362,6 +365,15 @@ def diff_and_triage(args, scenario_path: Path, scenario: dict, normalised: list)
         if args.baseline:
             platform_store.save()
             print(f"platform adjudications written to {platform_store.path}")
+
+    if args.stale:
+        # This run's view only. An entry recorded on the other platform is stale here
+        # and current there, so nothing is pruned from a run; `difftest.stale` prunes,
+        # from every platform's captures at once.
+        diffing.report_stale(store, f"stale in {adjudications_path.name}",
+                             [data for _, data in normalised])
+        if args.baseline:
+            diffing.report_stale(platform_store, f"stale in platform/{platform_store.path.name}")
 
     print("\nRESULT:", "green (no untriaged divergences)" if exit_code == 0
           else "untriaged divergences present — triage them, do not assume they are bugs")
@@ -410,6 +422,11 @@ def main(argv: list[str] | None = None) -> int:
                              "suite on both platforms cannot answer: two debuggers that "
                              "both changed behaviour on a platform still agree with each "
                              "other. Judged in adjudications/platform/.")
+    parser.add_argument("--stale", action="store_true",
+                        help="after triage, list the recorded entries and rules that nothing in "
+                             "this run matched, under pairings this run compared. A fixed gap "
+                             "or a re-ported scenario leaves its old judgements behind, silent "
+                             "in a green run. Report only; `python -m difftest.stale` prunes.")
     parser.add_argument("--adjudications", default=None, help="override adjudications file")
     args = parser.parse_args(argv)
 

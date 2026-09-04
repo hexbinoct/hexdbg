@@ -223,6 +223,12 @@ class Adjudications:
         self.path = path
         self.entries: dict[str, dict] = {}
         self.rules: list[dict] = []
+        # What this store was asked, so that afterwards it can say what it was never
+        # asked about: an entry no divergence matched under a pairing that was compared
+        # is stale -- the disagreement it judged no longer happens.
+        self.pairs_seen: set[str] = set()
+        self.matched_entries: set[str] = set()
+        self.matched_rules: set[int] = set()
         if path.is_file():
             raw = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(raw, dict) and ("entries" in raw or "rules" in raw):
@@ -231,8 +237,20 @@ class Adjudications:
             else:  # older flat {fingerprint: entry} file
                 self.entries = raw
 
+    def seen(self, pair: str) -> None:
+        """Note that a pairing was compared, divergences or not.
+
+        Called by whoever runs the comparison, not by `triage`: a pairing with nothing
+        to triage never reaches the store, and that is exactly the pairing whose entries
+        are all stale.
+        """
+        self.pairs_seen.add(pair)
+
     def verdict(self, key: str) -> dict | None:
-        return self.entries.get(key)
+        entry = self.entries.get(key)
+        if entry is not None:
+            self.matched_entries.add(key)
+        return entry
 
     def rule_for(self, path: str, pair: str = "") -> dict | None:
         """First rule whose path pattern matches — and whose `pair` pattern does too.
@@ -244,13 +262,59 @@ class Adjudications:
         two netcoredbg arms. Entries are already keyed on the pair; rules were not, and
         that asymmetry was a way for a broad rule to hide a real difference.
         """
-        for rule in self.rules:
+        for index, rule in enumerate(self.rules):
             if not path_matches(path, rule["pattern"]):
                 continue
             if "pair" in rule and not path_matches(pair, rule["pair"]):
                 continue
+            self.matched_rules.add(index)
             return rule
         return None
+
+    def stale(self) -> dict:
+        """What nothing matched, among what could have been matched.
+
+        An entry is keyed on both values, so a fixed gap or a re-ported scenario leaves
+        its old entries behind: they match nothing, fail nothing, and sit under a note
+        that no longer describes anything. A rule that matches nothing looks exactly like
+        a rule that is not needed, which is the worst failure for an adjudication file.
+        Neither is visible in a green run, which is why this exists.
+
+        Only pairings this store was asked about count. An entry under a pairing the run
+        never compared -- an arm that was unavailable, a self-check that found nothing to
+        say -- is not stale, it is unjudged, and is reported as such rather than counted.
+        `flaky` entries are recorded *because* they match only sometimes, so they are
+        listed apart and never counted stale. Everything else is a single run's view:
+        an entry that only ever matches on the other platform is stale here and current
+        there, so the report says which pairings it saw and leaves pruning to a person,
+        or to a tool that has seen every platform's captures (`difftest.stale`).
+        """
+        entries, flaky = [], []
+        unjudged_pairs: set[str] = set()
+        for key, entry in self.entries.items():
+            if key in self.matched_entries:
+                continue
+            pair = entry.get("pair", "")
+            if pair not in self.pairs_seen:
+                unjudged_pairs.add(pair)
+                continue
+            (flaky if entry.get("verdict") == "flaky" else entries).append((key, entry))
+        rules = []
+        for index, rule in enumerate(self.rules):
+            if index in self.matched_rules:
+                continue
+            pair = rule.get("pair")
+            if pair is None or any(path_matches(seen, pair) for seen in self.pairs_seen):
+                rules.append((index, rule))
+        return {"entries": entries, "flaky": flaky, "rules": rules,
+                "unjudged_pairs": sorted(unjudged_pairs)}
+
+    def prune(self, keys) -> int:
+        """Drop entries by key; returns how many were there to drop."""
+        before = len(self.entries)
+        for key in keys:
+            self.entries.pop(key, None)
+        return before - len(self.entries)
 
     def record(self, key: str, divergence: dict, pair: str, verdict: str, note: str) -> None:
         self.entries[key] = {
@@ -274,6 +338,69 @@ class Adjudications:
         self.path.write_text(
             json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
+
+
+def paths_of(capture: Any, path: str = "", into: set[str] | None = None) -> set[str]:
+    """Every path the differ could name in a capture, labelled as the differ labels them.
+
+    A divergence path is a location, and an entry whose location no capture has any
+    more -- a `.breakpoints[0]` in a scenario whose initial set was removed by a re-port
+    -- is stale for a reason that does not depend on which platform is looking. That is
+    a stronger statement than "nothing matched it here", so the report makes it
+    separately. Not a parser of paths: a frame's name can hold brackets and dots, so
+    the set is built by walking the capture the way `diff` does.
+    """
+    if into is None:
+        into = set()
+    into.add(path or ".")
+    if isinstance(capture, dict):
+        for key, value in capture.items():
+            paths_of(value, f"{path}.{key}", into)
+    elif isinstance(capture, list):
+        for index, item in enumerate(capture):
+            paths_of(item, f"{path}[{_label(item, index)}]", into)
+    return into
+
+
+MAX_PATHS = 4
+
+
+def report_stale(store: Adjudications, label: str, captures: list | None = None) -> int:
+    """Print one store's stale report, grouped the way triage was done: one note, one
+    class. With the run's captures, says which entries name a path none of them has.
+    Returns the number of stale (prunable) entries."""
+    found = store.stale()
+    entries, flaky, rules = found["entries"], found["flaky"], found["rules"]
+    total = len(store.entries)
+    known: set[str] = set()
+    for capture in captures or []:
+        paths_of(capture, into=known)
+    gone = sum(1 for _key, entry in entries if captures and entry.get("path") not in known)
+    print(f"\n{label}: {len(entries)} stale of {total} entries, "
+          f"{len(rules)} stale of {len(store.rules)} rules"
+          + (f"; {gone} name a path no capture has" if captures else "")
+          + (f"; {len(flaky)} flaky entries unmatched (never stale)" if flaky else ""))
+    if found["unjudged_pairs"]:
+        print("  not compared here, so not judged: " + ", ".join(found["unjudged_pairs"]))
+
+    classes: dict[tuple, list[str]] = {}
+    for _key, entry in entries:
+        classes.setdefault((entry.get("verdict"), entry.get("pair"), entry.get("note", "")),
+                           []).append(entry.get("path", ""))
+    for (verdict, pair, note), paths in sorted(classes.items(), key=lambda c: -len(c[1])):
+        missing = sum(1 for path in paths if path not in known) if captures else 0
+        where = f", {missing} at a path no capture has" if missing else ""
+        print(f"  [{verdict}] {len(paths)} under {pair}{where}: {note}")
+        for path in paths[:MAX_PATHS]:
+            mark = "  (path gone)" if captures and path not in known else ""
+            print(f"      {path}{mark}")
+        if len(paths) > MAX_PATHS:
+            print(f"      (+{len(paths) - MAX_PATHS} more)")
+    for index, rule in rules:
+        scope = rule.get("pair", "every pairing")
+        print(f"  rule {index} [{rule.get('verdict')}] {rule['pattern']} under {scope}: "
+              f"{rule.get('note', '')}")
+    return len(entries)
 
 
 def triage(divergences: list[dict], pair: str, adjudications: Adjudications) -> dict:

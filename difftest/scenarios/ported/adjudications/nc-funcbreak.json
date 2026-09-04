@@ -1,13 +1,5 @@
 {
   "entries": {
-    "03886abbc457ade9": {
-      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].message",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "161c7de1aa52160c": {
       "left": "<absent>",
       "note": "A function breakpoint set before launch cannot bind, since a name needs a module's metadata. netcoredbg answers verified:false and nothing else; hexdbg adds a message saying it is pending until a module with symbols loads. Both agree on verified:false, and DAP leaves the message to the adapter.",
@@ -239,14 +231,6 @@
       "path": ".function_breakpoints[1].breakpoints[0].line",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "9dd4f4f274b0fdcf": {
-      "left": "False",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].verified",
-      "right": "True",
-      "verdict": "expected"
     },
     "a0ff817ab255bd6d": {
       "left": "0",

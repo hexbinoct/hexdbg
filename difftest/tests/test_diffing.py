@@ -661,6 +661,52 @@ def main() -> int:
                     {"pattern": "*.set.*", "pair": "* (self)", "verdict": "gap",
                      "note": "known lag"}]))["judged"]) == 1)
 
+    # --- the stale report: what the store holds that nothing could match any more.
+    #     A green run cannot show it, which is the point of asking the store afterwards.
+    live = {"path": ".a.value", "kind": "value", "left": "1", "right": "2"}
+    store = diffing.Adjudications(Path("does-not-exist.json"))
+    store.record(diffing.fingerprint(live, "p"), live, "p", "gap", "still true")
+    store.record("dead0000dead0000", {"path": ".gone", "left": "x", "right": "y"},
+                 "p", "gap", "was true once")
+    store.record("racy0000racy0000", {"path": ".racy", "left": "x", "right": "y"},
+                 "p", "flaky", "one run in eight")
+    store.record("other000other000", {"path": ".a.value", "left": "1", "right": "2"},
+                 "q", "gap", "another pairing")
+    store.add_rule("*.handle", "p", "expected", "matches nothing now")
+    store.add_rule("*.a.*", "q", "expected", "for a pairing not compared")
+    store.seen("p")
+    diffing.triage([live], "p", store)
+    stale = store.stale()
+    ok &= check("an entry nothing matched under a compared pairing is stale",
+                [key for key, _ in stale["entries"]] == ["dead0000dead0000"])
+    ok &= check("a matched entry is not",
+                diffing.fingerprint(live, "p") in store.matched_entries)
+    ok &= check("a flaky entry is listed apart and never counted stale",
+                [key for key, _ in stale["flaky"]] == ["racy0000racy0000"])
+    ok &= check("an entry under a pairing never compared is unjudged, not stale",
+                stale["unjudged_pairs"] == ["q"])
+    ok &= check("a rule that matched nothing under a compared pairing is stale, "
+                "one scoped to an uncompared pairing is not",
+                [index for index, _ in stale["rules"]] == [0])
+    store.seen("q")
+    diffing.triage([live], "q", store)
+    ok &= check("comparing that pairing makes its unmatched entry stale and its rule matched",
+                sorted(key for key, _ in store.stale()["entries"]) == ["dead0000dead0000", "other000other000"]
+                and [index for index, _ in store.stale()["rules"]] == [0])
+    ok &= check("prune drops exactly what it is given and reports the count",
+                store.prune(["dead0000dead0000", "never-there"]) == 1
+                and "dead0000dead0000" not in store.entries and len(store.entries) == 3)
+
+    # --- paths_of names every location the differ could, labelled the differ's way, so
+    #     a stale entry can be told apart by whether its location still exists at all
+    known = diffing.paths_of(CAPTURE)
+    ok &= check("paths_of lists the root, containers and leaves with the differ's labels",
+                "." in known and ".stops" in known
+                and ".stops[0].scopes[0:Locals].variables[1:numbers].children[0:[0]].value" in known)
+    ok &= check("and not a location the capture does not have",
+                ".breakpoints[0].verified" not in known
+                and ".stops[0].scopes[0:Locals].variables[9:nothing].value" not in known)
+
     # --- and the differ has to catch a landing that moved
     moved = _run_fake_scenario(
         [[frame_at(10)], [frame_at(30), frame_at(10)], [frame_at(30)]],
