@@ -16,6 +16,22 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
+    "6646177a2e0bf0e3": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "On attach there is no program path, so hexdbg has no PDB to answer a breakpoint from before the module is announced: it says verified:false with 'No symbols have been loaded for this document yet.' and no line, where netcoredbg says verified:false 'pending' and echoes the requested line. Both bind when the module arrives and both stop there once. Wording and the echoed line on an unverified answer; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "'No symbols have been loaded for this document yet.'",
+      "verdict": "expected"
+    },
+    "731bb4b55dd7e0fa": {
+      "left": "32",
+      "note": "On attach there is no program path, so hexdbg has no PDB to answer a breakpoint from before the module is announced: it says verified:false with 'No symbols have been loaded for this document yet.' and no line, where netcoredbg says verified:false 'pending' and echoes the requested line. Both bind when the module arrives and both stop there once. Wording and the echoed line on an unverified answer; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",

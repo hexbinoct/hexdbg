@@ -12,7 +12,7 @@
 //!   up and *before* any managed code runs, which is what makes `stopAtEntry` and
 //!   breakpoints-before-`Main` possible. The registration has to precede the resume: on
 //!   Linux and macOS it creates the startup semaphore the runtime looks for.
-//! * **attach** — `CreateVersionStringFromModule` + `CreateDebuggingInterfaceFromVersion`
+//! * **attach** — `CreateVersionStringFromModule` + `CreateDebuggingInterfaceFromVersionEx` (4.0)
 //!   on a running pid, the spike's path.
 
 #![allow(non_snake_case)]
@@ -36,6 +36,16 @@ type CreateVersionStringFromModuleFn = unsafe extern "system" fn(
 
 type CreateDebuggingInterfaceFromVersionFn =
     unsafe extern "system" fn(szDebuggeeVersion: *const u16, ppCordb: *mut *mut c_void) -> Hresult;
+type CreateDebuggingInterfaceFromVersionExFn =
+    unsafe extern "system" fn(iDebuggerVersion: i32, szDebuggeeVersion: *const u16, ppCordb: *mut *mut c_void) -> Hresult;
+
+/// `CorDebugVersion_4_0`: the interface version every current debugger asks for.
+/// `CreateDebuggingInterfaceFromVersion` without the `Ex` is `CorDebugVersion_2_0`, a
+/// legacy mode of the same objects; the launch path never sees it (dbgshim's startup
+/// callback hands over the interface), but an attach that built its ICorDebug through it
+/// never fired a breakpoint set on a method that was already running. netcoredbg and
+/// ClrDebug ask for 4.0.
+pub const COR_DEBUG_VERSION_4_0: i32 = 4;
 
 type CreateProcessForLaunchFn = unsafe extern "system" fn(
     lpCommandLine: *mut u16,
@@ -121,10 +131,10 @@ impl DbgShim {
 
     pub fn create_debugging_interface(&self, version: &[u16]) -> Result<ComPtr<ICorDebug>> {
         unsafe {
-            let f: Symbol<CreateDebuggingInterfaceFromVersionFn> =
-                self.sym(b"CreateDebuggingInterfaceFromVersion\0")?;
+            let f: Symbol<CreateDebuggingInterfaceFromVersionExFn> =
+                self.sym(b"CreateDebuggingInterfaceFromVersionEx\0")?;
             let mut raw = std::ptr::null_mut();
-            check(f(version.as_ptr(), &mut raw), "CreateDebuggingInterfaceFromVersion")?;
+            check(f(COR_DEBUG_VERSION_4_0, version.as_ptr(), &mut raw), "CreateDebuggingInterfaceFromVersionEx")?;
             ComPtr::<ICorDebug>::from_raw(raw)
         }
     }

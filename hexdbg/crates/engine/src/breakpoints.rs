@@ -38,21 +38,31 @@ pub struct FunctionBreakpoint {
     pub condition: Option<String>,
 }
 
-/// netcoredbg's rule for a line breakpoint the debugger will not stop at, applied when it
-/// binds: a method whose just-my-code status the runtime holds as false (the debugger
-/// attributes, applied by `apply_jmc` with the setting on), and with the setting off a
-/// `[DebuggerHidden]` method still, since hidden code is hidden from breakpoints too.
-/// Such a breakpoint is left unbound rather than created and silently never hit.
+/// netcoredbg's rule for a breakpoint the debugger will not stop at, applied when it
+/// binds: with just-my-code on, a method the debugger attributes take out of user code
+/// (`DebuggerStepThrough`, `DebuggerNonUserCode` or `DebuggerHidden` on the method, the
+/// first two on its type), and with the setting off a `[DebuggerHidden]` method still,
+/// since hidden code is hidden from breakpoints too. Such a breakpoint is left unbound
+/// rather than created and silently never hit.
+///
+/// Read from the metadata, which is what `apply_jmc` set the runtime's status from, and
+/// not from `ICorDebugFunction2::GetJMCStatus`: on attach that answered false for an
+/// already-running `Main` once in three runs, and the breakpoint was declined as
+/// attributed code. netcoredbg's own comment on the query says it is unreliable on a
+/// process that is not synchronised and treats a failure as user code.
 fn skipped_by_jmc(module: &Module, method_token: u32, just_my_code: bool) -> bool {
-    if let Ok(function) = module.function(method_token) {
-        if let Ok(f2) = function.cast::<ICorDebugFunction2>() {
-            let mut jmc = 1i32;
-            if com_call!(f2, GetJMCStatus, &mut jmc).is_ok() && jmc == 0 {
-                return true;
-            }
-        }
+    const STEP_THROUGH: &str = "System.Diagnostics.DebuggerStepThroughAttribute";
+    const NON_USER: &str = "System.Diagnostics.DebuggerNonUserCodeAttribute";
+    const HIDDEN: &str = "System.Diagnostics.DebuggerHiddenAttribute";
+    let meta = &module.metadata;
+    let has = |token: u32, names: &[&str]| names.iter().any(|n| meta.custom_attribute(token, n).is_some());
+    if !just_my_code {
+        return has(method_token, &[HIDDEN]);
     }
-    !just_my_code && module.metadata.custom_attribute(method_token, "System.Diagnostics.DebuggerHiddenAttribute").is_some()
+    if has(method_token, &[STEP_THROUGH, NON_USER, HIDDEN]) {
+        return true;
+    }
+    meta.method_props(method_token).map(|p| has(p.class, &[STEP_THROUGH, NON_USER])).unwrap_or(false)
 }
 
 /// A function breakpoint's name, parsed: `[Module!]Ns.Type.Method[(params)]`.
@@ -377,6 +387,14 @@ impl Breakpoints {
             }
         }
         ids
+    }
+
+    /// Every ICorDebug breakpoint this session created, taken out, for a detach that must
+    /// leave nothing of ours in the process.
+    pub fn take_all(&mut self) -> Vec<ComPtr<ICorDebugFunctionBreakpoint>> {
+        let mut out: Vec<ComPtr<ICorDebugFunctionBreakpoint>> = self.bound.drain(..).map(|b| b.raw).collect();
+        out.extend(self.function_bound.drain(..).map(|b| b.raw));
+        out
     }
 
     /// The line a bound breakpoint id stops on, for a `breakpoint` event about it.

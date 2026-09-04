@@ -9,6 +9,7 @@ normalize.py rather than here, so a capture stays a faithful record of the excha
 from __future__ import annotations
 
 import os
+import subprocess
 import time
 from typing import Any
 
@@ -611,17 +612,37 @@ def _run_steps(client: DapClient, scenario: dict, thread_id: int, steps: list[st
     return landings
 
 
+def spawn_debuggee(program: str, cwd: str, args: list[str]) -> subprocess.Popen:
+    """Start the corpus program outside any debugger, for a scenario that attaches. Its
+    output is not ours to relay and is discarded; the pid is what matters. A module-level
+    function so the controls can stand in a fake."""
+    return subprocess.Popen(["dotnet", program, *args], cwd=cwd,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
     """Launch `program` under `adapter`, hit the scenario's breakpoints, record everything."""
     capture = Capture(scenario["name"], adapter.name, scenario.get("target", ""))
     log: list = []
     client = DapClient(adapter.argv(), cwd=cwd, log=log)
+    # A scenario that attaches starts the program itself and hands the adapter its pid;
+    # netcoredbg's attach test does exactly that, with a debuggee that sleeps long enough
+    # for the attach and the breakpoints to land. The process is the harness's to clean
+    # up if the adapter did not.
+    debuggee = None
 
     try:
         client.request("initialize", adapter.initialize_args(), timeout=30)
 
-        # launch is answered only after configurationDone, so it cannot be awaited inline.
-        launch = client.request_async("launch", adapter.launch_args(program, cwd, scenario))
+        # launch (or attach) is answered only after configurationDone, so it cannot be
+        # awaited inline.
+        if scenario.get("attach"):
+            debuggee = spawn_debuggee(program, cwd, list(scenario.get("args", []) or []))
+            launch = client.request_async("attach", adapter.attach_args(debuggee.pid, scenario))
+            request_name = "attach"
+        else:
+            launch = client.request_async("launch", adapter.launch_args(program, cwd, scenario))
+            request_name = "launch"
         client.wait_event("initialized", timeout=30)
 
         source_path = os.path.join(cwd, scenario["source"])
@@ -649,7 +670,14 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                 _remember_messages(scenario, sent.get("breakpoints") or [])
 
         client.request("configurationDone")
-        client.await_response(launch, "launch", timeout=60)
+        started = client.await_response(launch, request_name, timeout=60)
+        if request_name == "attach":
+            # Whether the adapter took the process at all is the first answer of an attach
+            # scenario; a refusal is recorded and the run goes on to record the absence of
+            # stops that follows.
+            capture.data["attach"] = {"success": started.get("success")}
+            if not started.get("success", True):
+                capture.data["attach"]["message"] = started.get("message")
 
         # Breakpoints set into the *running* process: the program is left to run for
         # `after_ms` and then the document's set, and the function set, are sent while
@@ -798,6 +826,11 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         capture.error("run", exc)
     finally:
         client.close()
+        if debuggee is not None and debuggee.poll() is None:
+            try:
+                debuggee.kill()
+            except OSError:
+                pass
 
     capture.data["log_tail"] = [
         entry for kind, entry in log if kind in ("stderr", "reader-error")

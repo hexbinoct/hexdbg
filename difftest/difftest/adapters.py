@@ -67,6 +67,19 @@ class Adapter:
                if "enable_step_filtering" in scenario else {}),
         }
 
+    def attach_args(self, pid: int, scenario: dict) -> dict:
+        """The `attach` request for a process the harness started itself: the pid, and
+        the same policy knobs a launch carries, since they shape what is captured."""
+        return {
+            "name": scenario.get("name", "difftest"),
+            "type": "coreclr",
+            "request": "attach",
+            "processId": pid,
+            "justMyCode": scenario.get("just_my_code", True),
+            **({"enableStepFiltering": scenario["enable_step_filtering"]}
+               if "enable_step_filtering" in scenario else {}),
+        }
+
     def available(self) -> str | None:
         """Return None if usable, else a human-readable reason it is not."""
         return None

@@ -771,6 +771,13 @@ def harvest_while_running(text: str) -> dict | None:
     return None
 
 
+def uses_attach(text: str) -> bool:
+    """Whether the test attaches to a process it started (`AttachRequest`) instead of
+    launching. Ported as the scenario's `attach` knob: the harness starts the debuggee
+    and hands the adapter its pid."""
+    return "AttachRequest()" in text
+
+
 def uses_thread_list(text: str) -> bool:
     """Whether the test reads the `threads` list at a stop (`VSCodeTestThreads` asserts
     that the stopping thread is in it). Ported as the scenario's `threads` knob, which
@@ -1018,6 +1025,7 @@ def port(test_name: str, force: bool) -> dict | None:
             "variables_depth": 2,
             **({"just_my_code": False} if not harvest_launch_flags(text)["just_my_code"] else {}),
             **({"threads": True} if uses_thread_list(text) else {}),
+            **({"attach": True} if uses_attach(text) else {}),
             "arms": arms,
         }
         scenario_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1067,6 +1075,7 @@ def port(test_name: str, force: bool) -> dict | None:
             **{k: v for k, v in harvest_launch_flags(text).items()
                if not (k == "enable_step_filtering" and v)},
             **({"threads": True} if uses_thread_list(text) else {}),
+            **({"attach": True} if uses_attach(text) else {}),
             "arms": arms,
         }
         scenario_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1106,6 +1115,7 @@ def port(test_name: str, force: bool) -> dict | None:
         "breakpoints": breakpoints,
         "variables_depth": 2,
         **({"threads": True} if uses_thread_list(text) else {}),
+        **({"attach": True} if uses_attach(text) else {}),
         "arms": arms,
     }
     # A breakpoint-driven test does not need the entry stop, so stopAtEntry is not

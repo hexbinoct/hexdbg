@@ -72,6 +72,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "77047cdaf3be46fd": {
+      "left": "'worker-named'",
+      "note": "sharpdbg names the thread running Main '<No Name>' and calls a thread with no managed frames 'Main Thread' (its rule is managed thread id 1, which on .NET Core belongs to whichever thread created a Thread object first, not to the main thread); netcoredbg and hexdbg name the first thread of the launched process 'Main Thread', and it is the one that stopped. A client's thread list points the user at the wrong row. gap on sharpdbg; an upstream report is drafted (README 'The thread list'). Which thread gets id 1 varies run to run, so this list is value-unstable on sharpdbg's side and each variant seen is an entry under this note.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'Main Thread'",
+      "verdict": "gap"
+    },
     "7fb13d71453f4c30": {
       "left": "22",
       "note": "Runtime axis: System.Threading.Thread as netcoredbg expands it (fields plus func-evaled properties) has 22 members on .NET 10 and 20 on .NET 9. The same debugger on two runtimes; the variables under it are compared and agree.",

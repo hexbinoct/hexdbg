@@ -138,10 +138,11 @@ class _FakeClient:
         return {"body": {"scopes": []}}
 
     def request_async(self, command, arguments=None):
+        self.requests.append((command, arguments or {}))
         return object()
 
     def await_response(self, q, command, timeout=30):
-        return {"body": {}}
+        return {"success": True, "body": {}}
 
     def wait_event(self, name, timeout=30):
         if self._dead:
@@ -189,6 +190,9 @@ class _FakeAdapter:
     def launch_args(self, program, cwd, scenario):
         return {}
 
+    def attach_args(self, pid, scenario):
+        return {"processId": pid}
+
 
 def frame_at(line):
     return dict(FRAME, line=line)
@@ -203,7 +207,7 @@ LAST_CLIENT = None
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
                        sets=None, dies_on=None, filters_at=None, initial_filters=None,
                        function_sets=None, threads=False, condition=None, changes=None,
-                       while_running=None):
+                       while_running=None, attach=False):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
@@ -239,7 +243,23 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
         scenario["breakpoint_changes"] = changes
     if while_running is not None:
         scenario["while_running"] = while_running
+    if attach:
+        scenario["attach"] = True
     real = capture.DapClient
+    real_spawn = capture.spawn_debuggee
+    spawned = []
+
+    class _FakeProcess:
+        pid = 4242
+
+        def poll(self):
+            return 0
+
+    def spawn(program, cwd, args):
+        spawned.append((program, cwd, args))
+        return _FakeProcess()
+
+    capture.spawn_debuggee = spawn
 
     def make(argv, cwd=None, log=None):
         global LAST_CLIENT
@@ -248,9 +268,12 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
 
     capture.DapClient = make
     try:
-        return capture.run_scenario(_FakeAdapter(), scenario, "prog.dll", ".")
+        result = capture.run_scenario(_FakeAdapter(), scenario, "prog.dll", ".")
+        result.spawned = spawned
+        return result
     finally:
         capture.DapClient = real
+        capture.spawn_debuggee = real_spawn
 
 
 def clone(mutate):
@@ -977,6 +1000,20 @@ def main() -> int:
                 running.get("breakpoints", {}).get("breakpoints") == [{"verified": True, "line": 20, "message": None}]
                 and running.get("function_breakpoints", {}).get("breakpoints") == [{"verified": True, "line": 20, "message": None}]
                 and run.data["stops"][0]["marker"] == "INSIDE" and run.data["errors"] == [])
+
+    # --- attach. The harness starts the program itself and sends `attach` with its pid
+    #     where a launch would go; everything after is the same run, and whether the
+    #     adapter took the process is recorded.
+    run = _run_fake_scenario([[frame_at(10)]], attach=True)
+    order = [c for c, _ in LAST_CLIENT.requests]
+    ok &= check("an attach scenario starts the program and attaches by its pid instead of launching",
+                run.spawned == [("prog.dll", ".", [])] and "launch" not in order
+                and order.index("attach") < order.index("setBreakpoints") < order.index("configurationDone")
+                and LAST_CLIENT.requests[order.index("attach")][1] == {"processId": 4242})
+    ok &= check("and records the attach answer next to an ordinary stop",
+                run.data.get("attach") == {"success": True} and run.data["stops"][0]["marker"] == "BREAK1")
+    ok &= check("a launch scenario starts nothing itself",
+                _run_fake_scenario([[frame_at(10)]]).spawned == [])
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

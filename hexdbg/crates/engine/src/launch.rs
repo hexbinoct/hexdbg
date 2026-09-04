@@ -218,6 +218,23 @@ pub fn launch(shim: &DbgShim, cfg: &LaunchConfig, sink: EventSink, output: Sende
     }
 }
 
+/// Attach to a process someone else started: the spike's path, `DESIGN.md` §5. The
+/// runtime has to be up, so its module is polled for (not loaded yet and cannot look
+/// are different answers, `NEXT.md` hard-won fact 6), then dbgshim names the exact
+/// ICorDebug for that runtime and `DebugActiveProcess` takes the process. No stdio here:
+/// the process's output was never ours to redirect.
+pub fn attach(shim: &DbgShim, pid: u32, sink: EventSink) -> Result<Attached> {
+    let coreclr = icordebug::proc::wait_for_coreclr(pid, Duration::from_secs(20))
+        .ok_or_else(|| Error::Message(format!("no .NET runtime found in process {pid} (is it a managed process that is still running?)")))?;
+    let version = shim.create_version_string_from_module(pid, &coreclr)?;
+    let cordebug = shim.create_debugging_interface(&version)?;
+    com_call!(cordebug, Initialize)?;
+    let callback = Callback::new(sink);
+    com_call!(cordebug, SetManagedHandler, callback.as_interface())?;
+    let process = com_get!(cordebug, DebugActiveProcess => ICorDebugProcess, pid, 0)?;
+    Ok(Attached { cordebug, process, pid, callback })
+}
+
 fn spawn_reader(mut file: std::fs::File, stderr: bool, output: Sender<OutputChunk>) {
     std::thread::Builder::new()
         .name(if stderr { "debuggee-stderr" } else { "debuggee-stdout" }.into())

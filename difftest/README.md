@@ -1565,9 +1565,13 @@ every other scenario byte-identical.
 
 **hexdbg**: a `condition` on a line breakpoint runs through the same gate as a function
 breakpoint's (`condition.rs`), `supportsConditionalBreakpoints` is advertised, and a
-breakpoint is now skipped at bind by netcoredbg's rule (`skipped_by_jmc`): a method whose
-runtime just-my-code status is false, and a `[DebuggerHidden]` method even with the
-setting off. Skipped means unbound, answered `verified: false` with a message that says
+breakpoint is now skipped at bind by netcoredbg's rule (`skipped_by_jmc`): a method the
+debugger attributes take out of user code, and a `[DebuggerHidden]` method even with the
+setting off. The attributes are read from metadata, not from the runtime's per-function
+just-my-code status: on attach that status answered false for an already-running `Main`
+once in three runs and the breakpoint was declined, which is how the attach scenario
+found this before it shipped (netcoredbg's own comment calls the query unreliable on an
+unsynchronised process). Skipped means unbound, answered `verified: false` with a message that says
 which attribute and why, or a `breakpoint` changed event saying so when the module loads
 after the PDB had already answered verified. Before this hexdbg stopped at all five
 attributed breakpoints under just-my-code and in the hidden method without it.
@@ -1638,6 +1642,60 @@ stop of every scenario with a breakpoint. An event whose message only repeats wh
 recorded; the condition failures and hexdbg's just-my-code notice, which say something
 new, are.
 
+### Attach (2026-09-04, Windows)
+
+The last surface the `--all` ports are about. `VSCodeTestAttach` starts its debuggee
+itself, attaches by pid, sets a breakpoint, and the debuggee sleeps three seconds before
+reaching it. A scenario says `"attach": true` and the harness does the same: it starts the
+built program with `dotnet`, its output discarded, sends `attach` with the pid where the
+`launch` would go, and the rest of the run is a launch's; the `attach` answer is recorded
+(`success`, and the message of a refusal), and the process is killed at the end if the
+adapter left it alive. Three controls, with the spawn stood in by a fake. The porter sets
+the knob for a test that sends `AttachRequest`. Attaching by name, and to a process the
+harness did not start, are not knobs: the run has to own the process to be repeatable.
+
+**hexdbg attaches** (`launch.rs`, `attach`; `session.rs`, `attach`): the spike's path, now
+in the engine. The runtime's module is polled for in the target (not loaded yet and cannot
+look are different answers, hard-won fact 6), dbgshim names the ICorDebug for that exact
+runtime, `DebugActiveProcess` takes the process, and from the first callback on the session
+is a launch's: `CreateProcess` held until `configurationDone`, every module already loaded
+announced through `LoadModule` and binding pending breakpoints, then the process runs.
+Two things an attach does not have: a program path, so no PDB is read ahead and a
+breakpoint set before the module is announced is answered pending rather than resolved
+early; and a first thread that is the main thread, so the "Main Thread" name is not
+guessed. A `disconnect` without `terminateDebuggee` on an attached session detaches
+(`Stop`, deactivate every breakpoint of ours, `Detach`) and leaves the process running,
+which is DAP's default for a session that began with `attach`; the DAP layer knows how
+the session began and defaults accordingly. **All four arms stop once at `bp`**; the only
+new record is the pending-breakpoint wording, hexdbg now on the same footing as
+netcoredbg (unverified until the module arrives). `expected`.
+
+Two hexdbg bugs surfaced on the way, both found because the first live re-run missed the
+stop where the first run had it, and a probe that attaches at a chosen delay and prints
+every event with its time made them reproducible (a wrong probe first blamed netcoredbg,
+whose document matching does not fold a forward-slash path; corrected, both oracles stop
+5 of 5 at every delay). First, the just-my-code skip added the same day read the
+runtime's per-function status, which on attach answered false for the already-running
+`Main` once in three, so the breakpoint was declined as attributed code; it now reads the
+attributes from metadata. Second, and the real one: the harness sends `setBreakpoints`
+right after `attach`, before the handshake has delivered `CreateProcess`, and hexdbg's
+synchronise-around-bind issued a `Stop` and `Continue` on a process still mid-attach.
+Every breakpoint bound afterwards was verified and never fired, half the time when
+attaching a second in, never when the method had not been compiled yet. With no module
+loaded there is nothing to bind against, so nothing to stop for; the request is now
+answered pending in that window and `LoadModule` binds it. 8 of 8, then 5 of 5 at each
+of three delays. The attach's ICorDebug is also now asked for as version 4.0
+(`CreateDebuggingInterfaceFromVersionEx`), as netcoredbg and ClrDebug ask; the older
+call pins version 2.0 semantics, and while it was not the cause here, a debugger that
+differs from every other client in that setting is a debugger with a class of bugs
+nobody else will hit.
+
+With this, **every surface the twelve breakpoint-only ports are about is captured and
+implemented**: exception filters, function breakpoints, the thread list, conditions, the
+breakpoint script, breakpoints into a running process, attach. What the ports still do
+not carry is in the porter's own limits: the one-stop fallback for a breakpoint-only chain
+asserting a single hit, and the SrcBreakpointResolve shape (a second source file).
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
@@ -1660,8 +1718,10 @@ new, are.
   harvest a step script from a `Label.Checkpoint` chain is the next coverage win.
 - **Exception breakpoint filters, function breakpoints, the thread list, conditional
   breakpoints and breakpoints set into the running process are captured now** (the five
-  sections above); `setVariable` and `setExpression` were already. Of the surfaces the
-  `--all` ports are about, only attach is still not.
+  sections above) and so is attach (the sixth); `setVariable` and `setExpression` were
+  already. Every surface the `--all` ports are about is captured; what the ports leave
+  behind is the porter's one-stop fallback for a chain that asserts a single hit, and the
+  two-file `VSCodeTestSrcBreakpointResolve`.
 - **A set's read-back walks the variables tree, not `evaluate`**, so it sees what a
   client's Variables pane would see. That is deliberate, and it means a stale tree (the
   struct-field case above) is reported as the value not changing. The static-member case

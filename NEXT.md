@@ -4,6 +4,26 @@ Last session: 2026-09-04, office (Windows). Read this first, then `WHY-RUST.md`,
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-04 (Windows, office, late): attach.** `"attach": true` on a scenario: the
+harness starts the built program with `dotnet`, sends `attach` with its pid where the
+launch would go, records the answer, and kills the process at the end if the adapter left
+it; three controls; the porter sets the knob for `AttachRequest`; `nc-attach` re-ported.
+hexdbg: `launch::attach` (the spike's path: `wait_for_coreclr`, version string, ICorDebug
+for that runtime, `DebugActiveProcess`), `session::attach` building the same `Process` as
+a launch with `by_pid` set (no main-thread guess, no early symbol answers), and a
+`disconnect` without `terminateDebuggee` detaching (Stop, deactivate our breakpoints,
+`Detach`); the DAP default for that flag follows how the session began. All four arms
+stop once at `bp`; one `expected` class (pending wording). Two hexdbg bugs found by the
+first live re-run missing the stop and a timed attach probe (`scratchpad`, re-derive
+from README "Attach"): the day's just-my-code skip read the runtime's per-function
+status, false for an already-running `Main` once in three on attach (now metadata), and,
+the real one, a `setBreakpoints` arriving during the attach handshake made
+`synchronised` Stop/Continue a mid-attach process, after which bound breakpoints never
+fired (now: nothing loaded, nothing to stop for). 15 of 15 across three attach delays
+afterwards. The attach ICorDebug is asked for as version 4.0 now, as the oracles do.
+README "Attach". **Every surface the `--all` ports are about is now captured and implemented.**
+`cargo test` 27; controls 131; 33 scenarios, all four arms, all green.
+
 **Done 2026-09-04 (Windows, office, night): breakpoints set into the running process.**
 `while_running` on the scenario (after the launch, wait `after_ms`, send the document's
 set and the function set with nothing stopped, record both); the porter reads the
@@ -469,8 +489,9 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      first-chance exception filters, function breakpoints, the thread list, attach — so
      the next engine surfaces come from item 1 (each knob makes one of these a real diff)
      and from attach below.
-   * **Attach** (`DebugActiveProcess` on a pid — the spike's path; `nc-attach` wants it,
-     though the harness launches it today).
+   * ~~**Attach**~~ **done 2026-09-04 (Windows)**: the `attach` knob, three controls,
+     `nc-attach` re-ported, hexdbg attaching by pid and detaching on disconnect. README
+     "Attach". Attach by process name is not built (no scenario asks).
    * **Harness**: a report of adjudication entries that no longer match anything, so a
      fixed gap can be pruned instead of lingering under a stale note (the four
      hoisted-locals entries and the 34 "set not implemented" ones were pruned by hand).
@@ -690,13 +711,15 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    `difftest/captures-win` and run the crossdiff ("Do these next" item 3). Otherwise carry
    `difftest/captures-win.zip` to the Mac (re-pack it first: `captures-win` has four
    scenarios refreshed on 2026-09-04 that the 2026-09-03 zip predates).
-3. Then **attach** ("Do these next" item 0's remaining bullet): `DebugActiveProcess` on
-   a pid, the spike's path; `nc-attach` wants it and the harness launches it today. The
-   harness half is a scenario knob that launches the debuggee itself, sends `attach`
-   with the pid, and treats the rest as a launch. The five surfaces done on 2026-09-04
-   are the template: knob → capture → control → port with `--force` (arms are kept) → run
-   → triage per class → README → commit. File the two drafted sharpdbg reports (thread
-   list; silently passed conditions) if they have not been.
+3. Then, with every `--all` surface captured, the next work is one of: the harness
+   report of adjudication entries that no longer match anything (item 0's harness
+   bullet; the day's re-ports left stale entries behind in `nc-breakpoint`,
+   `nc-nojmcbreakpoint`, `nc-breakpointwithoutstop`, `nc-funcbreak`); the porter's
+   one-stop fallback (a breakpoint-only chain asserting a single hit still drives one
+   marker) and `VSCodeTestSrcBreakpointResolve` (two source files); or Phase 2 (value
+   presentation: `$exception`, collection views, `DebuggerDisplay`), which is where the
+   largest recorded `gap` classes on hexdbg now sit. File the two drafted sharpdbg reports
+   (thread list; silently passed conditions) if they have not been.
 
 A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
 what provokes the recorded `stepping` race.

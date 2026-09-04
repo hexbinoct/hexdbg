@@ -151,7 +151,7 @@ pub fn serve(log: Option<&str>) -> i32 {
             return 1;
         }
     };
-    let engine = Arc::new(Adapter { engine, writer: writer.clone(), sources: Mutex::new(HashMap::new()) });
+    let engine = Arc::new(Adapter { engine, writer: writer.clone(), sources: Mutex::new(HashMap::new()), attached_by_pid: std::sync::atomic::AtomicBool::new(false) });
 
     // Engine events → DAP events, until the engine hangs up.
     {
@@ -183,6 +183,8 @@ pub fn serve(log: Option<&str>) -> i32 {
 struct Adapter {
     engine: Engine,
     writer: Arc<Writer>,
+    /// Whether this session began with `attach`, for the disconnect default.
+    attached_by_pid: std::sync::atomic::AtomicBool,
     /// DAP source paths as the client sent them, keyed on the path the engine reports, so
     /// a frame's `source.path` is spelled the way the client knows it.
     sources: Mutex<HashMap<String, String>>,
@@ -251,7 +253,16 @@ impl Adapter {
                 false
             }
             "attach" => {
-                self.writer.fail(request, "attach is not implemented yet; launch is");
+                // `processId` as a number or, as some clients send it, a numeric string.
+                let pid = args["processId"].as_u64().or_else(|| args["processId"].as_str().and_then(|s| s.trim().parse().ok()));
+                let Some(pid) = pid else {
+                    self.writer.fail(request, "attach needs a processId; attaching by name is not implemented");
+                    return false;
+                };
+                let just_my_code = args["justMyCode"].as_bool().unwrap_or(true);
+                let step_filtering = args["enableStepFiltering"].as_bool().unwrap_or(true);
+                self.attached_by_pid.store(true, Ordering::Relaxed);
+                self.reply(request, self.engine.request(Request::Attach { pid: pid as u32, just_my_code, step_filtering }), |_| None);
                 false
             }
             "setBreakpoints" => {
@@ -443,7 +454,10 @@ impl Adapter {
                 false
             }
             "disconnect" | "terminate" => {
-                let terminate = args["terminateDebuggee"].as_bool().unwrap_or(true);
+                // Absent, DAP's default is "terminate what was launched, detach from what
+                // was attached"; the engine knows which this session was, so the default
+                // here follows how it began.
+                let terminate = args["terminateDebuggee"].as_bool().unwrap_or(!self.attached_by_pid.load(Ordering::Relaxed));
                 let _ = self.engine.request(Request::Disconnect { terminate });
                 self.writer.respond(request, None);
                 command == "disconnect"

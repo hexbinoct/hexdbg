@@ -233,6 +233,7 @@ with `hexdbg/net10.0` as a third arm. For that the binary must handle:
 |---|---|
 | `initialize` | capabilities; then the `initialized` event |
 | `launch` | §5; replies once attached; `stopAtEntry` honoured |
+| `attach` | added 2026-09-04 (README "Attach"): `processId`, the spike's path (`wait_for_coreclr`, `CreateVersionStringFromModule`, `CreateDebuggingInterfaceFromVersion`, `DebugActiveProcess`); the same session as a launch from the first callback on; no early symbol answers and no main-thread guess; a `disconnect` without `terminateDebuggee` detaches |
 | `setBreakpoints` | resolve through `ppdb` (from the launched program's PDB even before the module loads); `verified: true` with the resolved line, or pending until the module that owns the document loads, then a `breakpoint` event. Since 2026-09-04: a `condition` per breakpoint through `condition.rs`, evaluated in the callback, a failure stopping with a message on the breakpoint; and netcoredbg's just-my-code skip at bind (a method whose runtime JMC status is false, or `[DebuggerHidden]` with the setting off) answered `verified: false` with the reason. A set that arrives while the process runs is bound under `Stop`/`Continue` on the controller thread (`synchronised`); the runtime counts stops, so a queued callback's own stop survives the pair |
 | `setFunctionBreakpoints` | added 2026-09-04 (README "Function breakpoints"). A name is `[Module!]Ns.Type.Method[(params)]`, matched as netcoredbg matches it: trailing segments of the method's full name, parameters against the signature's C# spelling when given. Bound in every module with symbols as it loads, on the method's first visible sequence point; a re-set keeps a still-present name's id and bindings. A `condition` is the one operator grammar in Phase 1 (`condition.rs`: comparisons, `!`, `&&`, `||`, parentheses over literals and what `evaluate` resolves, compared by value), evaluated in the callback; one that cannot be evaluated stops and says so on the breakpoint |
 | `configurationDone` | lets the process run |
@@ -265,8 +266,9 @@ the four ported stepping tests, `evaluate` (minimal), `set`.
 From `NEXT.md`, restated so it binds: no expression evaluator beyond member access; no
 value presentation beyond type-in-braces; no agent surface; no func-eval (which also means
 no property getters, no `ToString()`); no threads beyond the list, hot reload, interop, or
-attach-by-name. Exception filters (2026-09-03) and function breakpoints (2026-09-04) were
-on this list and are in, each with its scenario green. One feature at a time, each with a
+attach-by-name. Exception filters (2026-09-03), function breakpoints, the thread list,
+conditions and attach by pid (2026-09-04) were on this list and are in, each with its
+scenario green. One feature at a time, each with a
 difftest scenario going green.
 
 ## 9. Tests

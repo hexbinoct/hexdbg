@@ -79,6 +79,8 @@ pub enum StepKind {
 #[derive(Debug, Clone)]
 pub enum Request {
     Launch(LaunchConfig),
+    /// Attach to a running process by pid; the settings a launch would carry.
+    Attach { pid: u32, just_my_code: bool, step_filtering: bool },
     SetBreakpoints { path: String, breakpoints: Vec<LineBreakpoint> },
     /// Replace the function breakpoints; an empty list clears them.
     SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
@@ -304,6 +306,10 @@ struct Process {
     /// name a client shows when the program never named it (netcoredbg's rule, and its
     /// wording).
     main_thread: Option<u32>,
+    /// Attached to a process someone else started: no main-thread guess (the first
+    /// `CreateThread` seen is whichever thread the runtime announced first), and a
+    /// disconnect that does not terminate detaches instead.
+    by_pid: bool,
     /// A stop the runtime reported while it still had callbacks queued for the same
     /// synchronisation point (a step that completes on a breakpoint's line arrives as
     /// two callbacks). Held until the queue drains, then reported once.
@@ -730,7 +736,9 @@ impl Controller {
                 let mut id = 0u32;
                 com_call!(thread, GetID, &mut id)?;
                 process.threads.push((id, thread.clone()));
-                process.main_thread.get_or_insert(id);
+                if !process.by_pid {
+                    process.main_thread.get_or_insert(id);
+                }
                 self.emit(DebugEvent::ThreadStarted(id));
             }
             EventKind::ExitThread { thread, .. } => {
@@ -868,6 +876,7 @@ impl Controller {
     fn handle_request(&mut self, req: Request) -> Result<Reply> {
         match req {
             Request::Launch(cfg) => self.launch(cfg),
+            Request::Attach { pid, just_my_code, step_filtering } => self.attach(pid, just_my_code, step_filtering),
             Request::SetBreakpoints { path, breakpoints } => {
                 let just_my_code = self.launch_cfg.as_ref().map(|c| c.just_my_code).unwrap_or(true);
                 let symbols = self.program_symbols.take();
@@ -1183,6 +1192,15 @@ impl Controller {
         // duration and put back; nothing else runs on this thread meanwhile.
         let state = std::mem::replace(&mut self.state, State::Transition);
         let (result, state) = match state {
+            // With no module loaded there is nothing to bind against, so nothing to stop
+            // for: the request is answered pending and `LoadModule` binds it. That is the
+            // whole of an attach's handshake window (the request arrives before
+            // `CreateProcess` has), and a `Stop`/`Continue` there was seen to leave a
+            // later breakpoint never firing.
+            State::Running(p) if p.modules.iter().next().is_none() => {
+                let r = f(self, &p.modules);
+                (r, State::Running(p))
+            }
             State::Running(p) => {
                 let raw = p.attached.process.clone();
                 let stopped = com_call!(raw, base.Stop, 0);
@@ -1274,6 +1292,52 @@ impl Controller {
             steppers: Vec::new(),
             terminating: false,
             main_thread: None,
+            by_pid: false,
+            exceptions: HashMap::new(),
+            exception_info: HashMap::new(),
+            pending_stop: None,
+            step_plan: None,
+            async_step: None,
+        });
+        Ok(Reply::Done)
+    }
+
+    /// Attach to a running process. The same session as a launch from the first callback
+    /// on: `CreateProcess` arrives held until `configurationDone`, every module already
+    /// loaded is announced through `LoadModule` (and binds pending breakpoints), and the
+    /// process runs. No program path, so no early symbol answers and no entry stop; each
+    /// module's PDB is found beside it as it is announced.
+    fn attach(&mut self, pid: u32, just_my_code: bool, step_filtering: bool) -> Result<Reply> {
+        if !matches!(self.state, State::Idle) {
+            return Err(Error::State("a program is already being debugged".into()));
+        }
+        let tx = self.tx.clone();
+        let sink: icordebug::callback::EventSink = Box::new(move |e| {
+            let _ = tx.send(Msg::Event(e));
+        });
+        let attached = launch::attach(&self.shim, pid, sink)?;
+        let cfg = LaunchConfig {
+            program: std::path::PathBuf::new(),
+            args: Vec::new(),
+            cwd: None,
+            env: Vec::new(),
+            stop_at_entry: false,
+            just_my_code,
+            step_filtering,
+        };
+        self.launch_cfg = Some(cfg.clone());
+        self.state = State::Running(Process {
+            attached,
+            entry_pending: false,
+            cfg,
+            modules: Modules::default(),
+            threads: Vec::new(),
+            entry_breakpoint: None,
+            held: None,
+            steppers: Vec::new(),
+            terminating: false,
+            main_thread: None,
+            by_pid: true,
             exceptions: HashMap::new(),
             exception_info: HashMap::new(),
             pending_stop: None,
@@ -1345,7 +1409,7 @@ impl Controller {
         }
     }
 
-    fn disconnect(&mut self, _terminate: bool) {
+    fn disconnect(&mut self, terminate: bool) {
         let process = match std::mem::replace(&mut self.state, State::Transition) {
             State::Running(p) => Some(p),
             State::Stopped(s) => {
@@ -1358,6 +1422,23 @@ impl Controller {
             self.state = State::Exited;
             return;
         };
+        if process.by_pid && !terminate {
+            // A process we attached to is not ours to take down: stop it long enough to
+            // let go (`Detach` wants it synchronised) and leave it running. Breakpoints
+            // are deactivated so nothing of ours is left in it.
+            let raw = process.attached.process.clone();
+            let _ = com_call!(raw, base.Stop, 0);
+            for b in self.breakpoints.take_all() {
+                let _ = com_call!(b, base.Activate, 0);
+            }
+            if let Err(e) = com_call!(raw, base.Detach) {
+                eprintln!("hexdbg: detach failed: {e}");
+            }
+            drop(process);
+            self.state = State::Exited;
+            self.emit(DebugEvent::Terminated);
+            return;
+        }
         process.terminating = true;
         let raw = process.attached.process.clone();
         let _ = com_call!(raw, base.Stop, 0);
