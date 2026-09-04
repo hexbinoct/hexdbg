@@ -18,7 +18,7 @@ use icordebug::shim::DbgShim;
 use icordebug::*;
 use ppdb::PortablePdb;
 
-use crate::breakpoints::{same_breakpoint, BreakpointStatus, Breakpoints, FunctionBreakpoint};
+use crate::breakpoints::{same_breakpoint, BreakpointStatus, Breakpoints, FunctionBreakpoint, LineBreakpoint};
 use crate::condition;
 use crate::eval;
 use crate::frames::{self, FrameInfo};
@@ -79,7 +79,7 @@ pub enum StepKind {
 #[derive(Debug, Clone)]
 pub enum Request {
     Launch(LaunchConfig),
-    SetBreakpoints { path: String, lines: Vec<u32> },
+    SetBreakpoints { path: String, breakpoints: Vec<LineBreakpoint> },
     /// Replace the function breakpoints; an empty list clears them.
     SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
     ConfigurationDone,
@@ -868,24 +868,16 @@ impl Controller {
     fn handle_request(&mut self, req: Request) -> Result<Reply> {
         match req {
             Request::Launch(cfg) => self.launch(cfg),
-            Request::SetBreakpoints { path, lines } => {
-                let empty = Modules::default();
-                let modules = match &self.state {
-                    State::Running(p) => &p.modules,
-                    State::Stopped(s) => &s.process.modules,
-                    _ => &empty,
-                };
-                let statuses = self.breakpoints.set_source(&path, &lines, modules, self.program_symbols.as_ref());
+            Request::SetBreakpoints { path, breakpoints } => {
+                let just_my_code = self.launch_cfg.as_ref().map(|c| c.just_my_code).unwrap_or(true);
+                let symbols = self.program_symbols.take();
+                let statuses = self.synchronised(|this, modules| this.breakpoints.set_source(&path, &breakpoints, modules, symbols.as_ref(), just_my_code));
+                self.program_symbols = symbols;
                 Ok(Reply::Breakpoints(statuses))
             }
             Request::SetFunctionBreakpoints(requests) => {
-                let empty = Modules::default();
-                let modules = match &self.state {
-                    State::Running(p) => &p.modules,
-                    State::Stopped(s) => &s.process.modules,
-                    _ => &empty,
-                };
-                Ok(Reply::Breakpoints(self.breakpoints.set_functions(&requests, modules)))
+                let statuses = self.synchronised(|this, modules| this.breakpoints.set_functions(&requests, modules));
+                Ok(Reply::Breakpoints(statuses))
             }
             Request::ConfigurationDone => {
                 self.config_done = true;
@@ -1174,6 +1166,47 @@ impl Controller {
         }
         process.exception_info.insert(tid, ExceptionInfo { exception_id: format!("CLR/{full_type_name}"), description, break_mode: mode, details });
         Ok(Some(StopReason::Exception { description: text }))
+    }
+
+    /// Run a breakpoint change against the loaded modules with the process synchronised.
+    /// `ICorDebugCode::CreateBreakpoint` and `Activate` need the process stopped; at a
+    /// stop it already is, and while it runs the controller stops it around the change
+    /// and lets it go again. `Stop` and `Continue` are counted by the runtime, so a
+    /// callback that has already stopped the process (queued for this thread, not yet
+    /// handled) keeps its own stop: this pair nets to nothing on top of it. Both calls
+    /// happen on the controller thread, never in a callback, which is the invariant
+    /// `continue_on` guards. A `Stop` that fails is reported and the change is applied
+    /// anyway, so the answer says what bound rather than nothing.
+    fn synchronised<T>(&mut self, f: impl FnOnce(&mut Self, &Modules) -> T) -> T {
+        let empty = Modules::default();
+        // The modules are borrowed out of the state, so the state is taken for the
+        // duration and put back; nothing else runs on this thread meanwhile.
+        let state = std::mem::replace(&mut self.state, State::Transition);
+        let (result, state) = match state {
+            State::Running(p) => {
+                let raw = p.attached.process.clone();
+                let stopped = com_call!(raw, base.Stop, 0);
+                if let Err(e) = &stopped {
+                    eprintln!("hexdbg: could not stop the process to change breakpoints: {e}");
+                }
+                let r = f(self, &p.modules);
+                if stopped.is_ok() {
+                    if let Ok(controller) = raw.cast::<ICorDebugController>() {
+                        if let Err(e) = self.continue_on(&controller) {
+                            eprintln!("hexdbg: continue after a breakpoint change failed: {e}");
+                        }
+                    }
+                }
+                (r, State::Running(p))
+            }
+            State::Stopped(s) => {
+                let r = f(self, &s.process.modules);
+                (r, State::Stopped(s))
+            }
+            other => (f(self, &empty), other),
+        };
+        self.state = state;
+        result
     }
 
     fn stopped_mut(&mut self) -> Result<&mut Stopped> {

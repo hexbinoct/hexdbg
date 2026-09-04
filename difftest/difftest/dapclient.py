@@ -198,6 +198,16 @@ class DapClient:
                 self._seen.pop(pending)
             return event
 
+    def take_events(self, name: str) -> list[dict]:
+        """Every event named `name` received so far and not yet handed out, in arrival
+        order, removed from the not-yet-delivered set. For events nobody blocks on but
+        a capture wants to see -- a `breakpoint` changed event carrying a message about a
+        condition that failed to evaluate."""
+        with self._seen_lock:
+            taken = [e for e in self._seen if e.get("event") == name]
+            self._seen = [e for e in self._seen if e.get("event") != name]
+        return taken
+
     def body(self, response: dict) -> dict[str, Any]:
         return response.get("body") or {}
 

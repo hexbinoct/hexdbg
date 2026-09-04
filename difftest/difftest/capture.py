@@ -9,6 +9,7 @@ normalize.py rather than here, so a capture stays a faithful record of the excha
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 from .dapclient import DapClient, DapError, DapExited
@@ -189,6 +190,94 @@ def _exception_info(client: DapClient, thread_id: int) -> dict:
             out[key] = body.get(key)
     if "details" in body:
         out["details"] = _exception_details(body.get("details"))
+    return out
+
+
+def _breakpoint_request(breakpoints: list[dict]) -> list[dict]:
+    """The `breakpoints` array of a `setBreakpoints`: a line each, and a `condition`
+    only where the scenario gives one, so a capture taken before conditions existed is
+    unchanged and an adapter's handling of an absent condition is not confused with its
+    handling of an empty one."""
+    out = []
+    for bp in breakpoints:
+        item: dict[str, Any] = {"line": bp["line"]}
+        if bp.get("condition") is not None:
+            item["condition"] = bp["condition"]
+        out.append(item)
+    return out
+
+
+def _breakpoint_answers(client: DapClient, response: dict) -> list[dict]:
+    return [
+        {"verified": bp.get("verified"), "line": bp.get("line"), "message": bp.get("message")}
+        for bp in client.body(response).get("breakpoints", [])
+    ]
+
+
+def _set_breakpoints(client: DapClient, source_path: str, breakpoints: list[dict],
+                     required: bool = True) -> tuple[dict, dict]:
+    """Send one `setBreakpoints` for the document; returns the response and its record."""
+    request = _breakpoint_request(breakpoints)
+    arguments = {
+        "source": {"name": os.path.basename(source_path), "path": source_path},
+        "breakpoints": request,
+        "lines": [bp["line"] for bp in request],
+    }
+    response = client.request("setBreakpoints", arguments, required=required)
+    record: dict[str, Any] = {"request": request, "success": response.get("success")}
+    if not response.get("success", True):
+        record["message"] = response.get("message")
+    record["breakpoints"] = _breakpoint_answers(client, response)
+    return response, record
+
+
+def _remember_messages(scenario: dict, answers: list[dict]) -> None:
+    """Keep every message a `setBreakpoints` answer gave, so `_breakpoint_messages` can
+    tell a repeat of it from news. Kept on the run's own copy of the scenario."""
+    known = scenario.setdefault("_known_messages", set())
+    for bp in answers:
+        if bp.get("message"):
+            known.add(bp["message"])
+
+
+def _breakpoint_changes_for(scenario: dict, marker: str | None, hit: int) -> list[dict]:
+    """The `setBreakpoints` re-sends to issue at this marker's `hit`-th breakpoint stop.
+
+    A scenario's `breakpoint_changes` is the script of them: each entry replaces the
+    document's whole set (that is what the request means), at the stop named by `at`,
+    narrowed by `hit` when given. netcoredbg's own breakpoint test removes one, adds two
+    with conditions and then re-sends with a condition changed, all mid-run, and whether
+    an adapter honours the *new* set from the next resume is the answer.
+    """
+    return [
+        entry for entry in scenario.get("breakpoint_changes", []) or []
+        if entry.get("at") == marker and entry.get("hit") in (None, hit)
+    ]
+
+
+def _breakpoint_messages(client: DapClient, known: set[str]) -> list[dict]:
+    """`breakpoint` events carrying a message, received since the last stop.
+
+    An adapter reports a condition it could not evaluate on the breakpoint itself, as a
+    `changed` event with a `message`, and stops anyway; that message is the whole of what
+    a user sees about it and is the finding. Events without a message (a pending
+    breakpoint binding as a module loads) are resolution noise every adapter emits on its
+    own schedule, and are not recorded; nor is an event whose message only repeats one
+    the adapter already gave in a `setBreakpoints` answer (`known`), which is the same
+    state announced twice -- sharpdbg re-sends every pending breakpoint's "not been
+    processed" as an event before binding it, and recording that would put one
+    divergence at the first stop of every scenario with a breakpoint.
+    """
+    out = []
+    for event in client.take_events("breakpoint"):
+        breakpoint = (event.get("body") or {}).get("breakpoint") or {}
+        if breakpoint.get("message") and breakpoint.get("message") not in known:
+            out.append({
+                "reason": (event.get("body") or {}).get("reason"),
+                "verified": breakpoint.get("verified"),
+                "line": breakpoint.get("line"),
+                "message": breakpoint.get("message"),
+            })
     return out
 
 
@@ -536,23 +625,9 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         client.wait_event("initialized", timeout=30)
 
         source_path = os.path.join(cwd, scenario["source"])
-        lines = [bp["line"] for bp in scenario["breakpoints"]]
-        verified = client.request(
-            "setBreakpoints",
-            {
-                "source": {"name": os.path.basename(source_path), "path": source_path},
-                "breakpoints": [{"line": n} for n in lines],
-                "lines": lines,
-            },
-        )
-        capture.data["breakpoints"] = [
-            {
-                "verified": bp.get("verified"),
-                "line": bp.get("line"),
-                "message": bp.get("message"),
-            }
-            for bp in client.body(verified).get("breakpoints", [])
-        ]
+        _, initial = _set_breakpoints(client, source_path, scenario["breakpoints"])
+        capture.data["breakpoints"] = initial["breakpoints"]
+        _remember_messages(scenario, initial["breakpoints"])
 
         # Exception filters in force from the start, sent where a client sends them:
         # after the breakpoints, before configurationDone. Only when the scenario says
@@ -570,9 +645,37 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
         if initial_sets:
             capture.data["function_breakpoints"] = [
                 _set_function_breakpoints(client, entry) for entry in initial_sets]
+            for sent in capture.data["function_breakpoints"]:
+                _remember_messages(scenario, sent.get("breakpoints") or [])
 
         client.request("configurationDone")
         client.await_response(launch, "launch", timeout=60)
+
+        # Breakpoints set into the *running* process: the program is left to run for
+        # `after_ms` and then the document's set, and the function set, are sent while
+        # nothing is stopped. That is what `VSCodeTestBreakpointWithoutStop` is about, and
+        # a different code path in every adapter (the process has to be synchronised to
+        # bind). The debuggee must be sleeping through it; a stop that arrives first is
+        # recorded as the run's error rather than silently turning this into a stopped
+        # set. `after_ms: 0` sends at once, for the controls.
+        running = scenario.get("while_running")
+        if running:
+            time.sleep((running.get("after_ms") or 0) / 1000.0)
+            record: dict[str, Any] = {"after_ms": running.get("after_ms") or 0}
+            early = client.take_events("stopped")
+            if early:
+                record["stopped_first"] = [e.get("body", {}).get("reason") for e in early]
+                raise RuntimeError(f"the program stopped ({record['stopped_first']}) before the "
+                                   f"while-running set was sent; raise the debuggee's sleep")
+            if running.get("breakpoints") is not None:
+                _, record["breakpoints"] = _set_breakpoints(
+                    client, source_path, running["breakpoints"], required=False)
+                _remember_messages(scenario, record["breakpoints"]["breakpoints"])
+            if running.get("function_breakpoints") is not None:
+                record["function_breakpoints"] = _set_function_breakpoints(
+                    client, {"breakpoints": running["function_breakpoints"]})
+                _remember_messages(scenario, record["function_breakpoints"].get("breakpoints") or [])
+            capture.data["while_running"] = record
 
         # A breakpoint inside a loop or an iterator is hit more than once, so the number of
         # stops to capture is its own knob. Each hit is captured separately, which is what
@@ -671,8 +774,19 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                     record.setdefault("exception_breakpoints", []).append(
                         _set_exception_breakpoints(client, change))
                 for entry in _function_sets_for(scenario, record.get("marker"), hits.get(here, 0)):
-                    record.setdefault("function_breakpoints", []).append(
-                        _set_function_breakpoints(client, entry))
+                    sent = _set_function_breakpoints(client, entry)
+                    _remember_messages(scenario, sent.get("breakpoints") or [])
+                    record.setdefault("function_breakpoints", []).append(sent)
+                for entry in _breakpoint_changes_for(scenario, record.get("marker"), hits.get(here, 0)):
+                    try:
+                        _, changed = _set_breakpoints(client, source_path, entry["breakpoints"], required=False)
+                    except DapExited:
+                        raise
+                    except DapError as exc:
+                        changed = {"request": _breakpoint_request(entry["breakpoints"]),
+                                   "success": False, "message": str(exc)}
+                    _remember_messages(scenario, changed.get("breakpoints") or [])
+                    record.setdefault("breakpoints_set", []).append(changed)
             client.request("continue", {"threadId": thread_id}, required=False)
 
         if not capture.ended:
@@ -747,6 +861,12 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
             return record
     if not deep:
         return record
+
+    # What the adapter said about its breakpoints on the way here, when it said anything
+    # worth a message. Only present when there was one, so a capture without is unchanged.
+    messages = _breakpoint_messages(client, scenario.get("_known_messages") or set())
+    if messages:
+        record["breakpoint_messages"] = messages
 
     # The thread list, only where the scenario asks: it is a surface of its own, and a
     # capture taken before the knob existed is unchanged.

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use engine::{BreakpointStatus, DebugEvent, Engine, Error, ExceptionDetails, ExceptionFilter, FunctionBreakpoint, LaunchConfig, Reply, Request, StepKind, StopReason};
+use engine::{BreakpointStatus, DebugEvent, Engine, Error, ExceptionDetails, ExceptionFilter, FunctionBreakpoint, LaunchConfig, LineBreakpoint, Reply, Request, StepKind, StopReason};
 use serde_json::{json, Value};
 
 /// DAP's `Breakpoint`: `line` and `message` only when there is one to give.
@@ -200,7 +200,7 @@ impl Adapter {
                     Some(json!({
                         "supportsConfigurationDoneRequest": true,
                         "supportsFunctionBreakpoints": true,
-                        "supportsConditionalBreakpoints": false,
+                        "supportsConditionalBreakpoints": true,
                         "supportsHitConditionalBreakpoints": false,
                         "supportsEvaluateForHovers": true,
                         "supportsSetVariable": true,
@@ -256,11 +256,25 @@ impl Adapter {
             }
             "setBreakpoints" => {
                 let path = args["source"]["path"].as_str().unwrap_or("").to_string();
-                let lines: Vec<u32> = match args["breakpoints"].as_array() {
-                    Some(bps) => bps.iter().filter_map(|b| b["line"].as_u64().map(|l| l as u32)).collect(),
-                    None => args["lines"].as_array().map(|a| a.iter().filter_map(|v| v.as_u64().map(|l| l as u32)).collect()).unwrap_or_default(),
+                // `breakpoints` with a `condition` per entry when the client gives one
+                // (`hitCondition` and `logMessage` are ignored, not refused); the older
+                // `lines` array when that is all it sent.
+                let breakpoints: Vec<LineBreakpoint> = match args["breakpoints"].as_array() {
+                    Some(bps) => bps
+                        .iter()
+                        .filter_map(|b| {
+                            b["line"].as_u64().map(|l| LineBreakpoint {
+                                line: l as u32,
+                                condition: b["condition"].as_str().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string),
+                            })
+                        })
+                        .collect(),
+                    None => args["lines"]
+                        .as_array()
+                        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|l| LineBreakpoint { line: l as u32, condition: None })).collect())
+                        .unwrap_or_default(),
                 };
-                self.reply(request, self.engine.request(Request::SetBreakpoints { path, lines }), breakpoints_body);
+                self.reply(request, self.engine.request(Request::SetBreakpoints { path, breakpoints }), breakpoints_body);
                 false
             }
             "setFunctionBreakpoints" => {

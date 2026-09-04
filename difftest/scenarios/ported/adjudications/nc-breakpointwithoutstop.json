@@ -24,6 +24,14 @@
       "right": "0 members; ",
       "verdict": "gap"
     },
+    "8af7cf7559bbf196": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".while_running.function_breakpoints.breakpoints[0].line",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -54,6 +62,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes",
       "right": "0 members; ",
+      "verdict": "gap"
+    },
+    "f3950fad17991e76": {
+      "left": "0",
+      "note": "netcoredbg answers line: 0 on every function breakpoint, pending or bound: its Breakpoint JSON always carries a line and a function breakpoint has none to give, so 0 is a placeholder, not a line a client can show under linesStartAt1. sharpdbg omits the field; hexdbg omits it while the name is pending and reports the bound method's first visible sequence-point line once a module with symbols binds it, which is the line the stop then lands on. Recorded as gap on netcoredbg, value-keyed, so a wrong bound line on the other side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".while_running.function_breakpoints.breakpoints[0].line",
+      "right": "25",
       "verdict": "gap"
     }
   },

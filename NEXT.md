@@ -4,6 +4,36 @@ Last session: 2026-09-04, office (Windows). Read this first, then `WHY-RUST.md`,
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-04 (Windows, office, night): breakpoints set into the running process.**
+`while_running` on the scenario (after the launch, wait `after_ms`, send the document's
+set and the function set with nothing stopped, record both); the porter reads the
+`Thread.Sleep` tell in `VSCodeTestBreakpointWithoutStop` and keeps those sends out of the
+stopped scripts, so `nc-breakpointwithoutstop` now has no initial set and both breakpoints
+go in while the debuggee sleeps. hexdbg: `synchronised` in `session.rs` stops the process
+around a bind while `Running` and continues it, counted stops keeping a queued callback's
+own stop intact. All four arms stop twice. Also: a `breakpoint` event that only repeats a
+message the adapter's own set answer already gave is not recorded (sharpdbg re-announces
+every pending breakpoint that way), which is what kept `breakpoint_messages` from
+touching every scenario. README "Breakpoints set into the running process".
+
+**Done 2026-09-04 (Windows, office, evening): conditional line breakpoints and the
+`setBreakpoints` script are captured, and hexdbg skips breakpoints by netcoredbg's
+just-my-code rule.** A breakpoint entry may carry `condition`; a scenario may carry
+`breakpoint_changes`, each the document's whole set re-sent at a marker's n-th stop and
+recorded as `breakpoints_set`; a `breakpoint` event with a message is recorded at the
+next stop as `breakpoint_messages`. Four controls (130 total). The porter harvests the
+line-breakpoint script through the shared anchoring, and a breakpoint-only chain that
+changes its set, conditions one, or asserts more than one hit is a run to exit: that
+flipped `nc-breakpoint` (six stops, was one) and `nc-nojmcbreakpoint` (four, was one);
+every other port byte-identical. hexdbg: line conditions through `condition.rs`,
+`supportsConditionalBreakpoints` true, `skipped_by_jmc` at bind (JMC status false, or
+`[DebuggerHidden]` with the setting off) answered `verified: false` with the reason; its
+chain is netcoredbg's on both. Findings: **sharpdbg passes a breakpoint silently when its
+condition cannot be evaluated** (two of the three), and stops inside every attributed
+method; **netcoredbg's message for a JMC-skipped breakpoint blames missing symbols**.
+Write-up: README "Conditional line breakpoints, and the breakpoint script". A second
+sharpdbg report is drafted (scratch, with the thread-list one), neither filed.
+
 **Done 2026-09-04 (Windows, office, later): the thread list is a captured surface, and
 hexdbg names threads as netcoredbg does.** `"threads": true` records at every stop the
 count, the sorted names (netcoredbg's order is OS-thread-id order, random per run) and the
@@ -468,19 +498,16 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    * ~~**`threads`**~~ **done 2026-09-04 (Windows)**: knob, capture, four controls, port,
      a hand-written `threads` scenario, hexdbg naming threads as netcoredbg does, all four
      arms green. README "The thread list". Two sharpdbg findings drafted for upstream.
-   * **A `condition` on a line breakpoint** — `VSCodeTestBreakpoint` sets working ones
-     and three meant to fail (a non-boolean, a missing name, an exception during
-     evaluation). Knob: `condition` on a scenario breakpoint entry, sent in
-     `setBreakpoints`; record the stop or its absence and any `breakpoint` event message.
-     hexdbg's gate (`condition.rs`) is one call away; then advertise
-     `supportsConditionalBreakpoints`. The failing-condition wording is the finding.
-   * **A breakpoint set into a running process** — `VSCodeTestBreakpointWithoutStop`'s
-     point, ported today with the set anchored at a stop instead. Harness: a timed knob
-     (send after N ms while the debuggee sleeps). Engine: hexdbg's `setBreakpoints` and
-     `setFunctionBreakpoints` while `Running` call `CreateBreakpoint` on an unsynchronised
-     process, which will fail; it needs a `Stop`, bind, `Continue` on the controller
-     thread, the way netcoredbg does it. Do the harness half first: the run will show
-     which arms already cope.
+   * ~~**A `condition` on a line breakpoint**~~ **done 2026-09-04 (Windows)**, with the
+     whole `setBreakpoints` script (`breakpoint_changes`) and `breakpoint_messages`;
+     `nc-breakpoint` and `nc-nojmcbreakpoint` re-ported whole; hexdbg conditions and the
+     just-my-code skip; all four arms green. README "Conditional line breakpoints".
+   * ~~**A breakpoint set into a running process**~~ **done 2026-09-04 (Windows)**: the
+     `while_running` knob (send after N ms with nothing stopped), two controls, the porter
+     reading the `Thread.Sleep` tell, `nc-breakpointwithoutstop` re-ported with no initial
+     set, and hexdbg's `synchronised` (Stop, bind, Continue on the controller thread). All
+     four arms stop twice. README "Breakpoints set into the running process". **Every
+     surface the `--all` ports are about is captured now except attach.**
    Each one: knob → capture → control → port (`--force` on the affected tests, check the
    scenario diff is additive) → run → triage per class → README section → commit.
 
@@ -663,12 +690,13 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    `difftest/captures-win` and run the crossdiff ("Do these next" item 3). Otherwise carry
    `difftest/captures-win.zip` to the Mac (re-pack it first: `captures-win` has four
    scenarios refreshed on 2026-09-04 that the 2026-09-03 zip predates).
-3. Then "Do these next" item 1's two new bullets — a `condition` on a line breakpoint
-   (small: the gate exists), then a breakpoint set into a running process (engine work)
-   — or attach. Exception filters, function breakpoints and the thread list are the
-   template: knob → capture → control → port with `--force` (arms are kept) → run →
-   triage per class → README → commit. File the drafted sharpdbg thread-list report if
-   it has not been.
+3. Then **attach** ("Do these next" item 0's remaining bullet): `DebugActiveProcess` on
+   a pid, the spike's path; `nc-attach` wants it and the harness launches it today. The
+   harness half is a scenario knob that launches the debuggee itself, sends `attach`
+   with the pid, and treats the rest as a launch. The five surfaces done on 2026-09-04
+   are the template: knob → capture → control → port with `--force` (arms are kept) → run
+   → triage per class → README → commit. File the two drafted sharpdbg reports (thread
+   list; silently passed conditions) if they have not been.
 
 A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
 what provokes the recorded `stepping` race.

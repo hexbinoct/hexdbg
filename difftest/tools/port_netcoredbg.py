@@ -516,7 +516,7 @@ def harvest_exception_filters(text: str) -> tuple[dict | None, dict[str, list[di
     return initial, by_marker
 
 
-def _anchor_sets(events: list[tuple], what: str) -> list[tuple[tuple[str, int] | None, dict]]:
+def _anchor_sets(events: list[tuple], what: str, before_first_stop_is_initial: bool = False) -> list[tuple[tuple[str, int] | None, dict]]:
     """Where in the run each `set` in a chain of events belongs.
 
     `events` is the chain as tuples: `("bp", marker)` for a breakpoint stop asserted,
@@ -539,6 +539,11 @@ def _anchor_sets(events: list[tuple], what: str) -> list[tuple[tuple[str, int] |
 
     out: list[tuple[tuple[str, int] | None, dict]] = []
     configured = next((i for i, e in enumerate(events) if e[0] == "configured"), len(events))
+    # A line-breakpoint set issued before the first breakpoint stop can only be the set
+    # the first stop is produced by (a breakpoint set at the entry stop, or into the
+    # running process before anything has hit), so it belongs before the launch.
+    if before_first_stop_is_initial:
+        configured = max(configured, next((i for i, e in enumerate(events) if e[0] == "bp"), len(events)))
     for i, event in enumerate(events):
         if event[0] != "set":
             continue
@@ -568,6 +573,17 @@ def _anchor_sets(events: list[tuple], what: str) -> list[tuple[tuple[str, int] |
             print(f"       moved: a {what} issued at no breakpoint stop is applied at "
                   f"{marker} hit {hit}: {json.dumps(event[1])}")
     return out
+
+
+def _set_into_running(body: str, at: int) -> bool:
+    """Whether a `Set...Breakpoints` call at offset `at` of a checkpoint block is issued
+    into the running process: a `Thread.Sleep` precedes it in the block and no stop is
+    asserted between the two. Such a send belongs to the `while_running` knob
+    (`harvest_while_running`), not to the stopped scripts."""
+    sleep = SLEEP.search(body, 0, at)
+    if not sleep:
+        return False
+    return not re.search(r"Context\.Was\w*Hit\w*\s*\(", body[sleep.end():at])
 
 
 # The Context calls a function-breakpoint test is made of.
@@ -612,7 +628,7 @@ def harvest_function_breakpoints(text: str) -> list[dict]:
                     if entry["name"] == name:
                         del state[i]
                         break
-            elif kind == "SetFuncBreakpoints":
+            elif kind == "SetFuncBreakpoints" and not _set_into_running(body, match.start()):
                 events.append(("set", {"breakpoints": [dict(e) for e in state]}))
 
     if not any(event[0] == "set" for event in events):
@@ -626,6 +642,133 @@ def harvest_function_breakpoints(text: str) -> list[dict]:
             marker, hit = anchor
             script.append({"at": marker, "hit": hit, **request})
     return script
+
+
+# The Context calls a line-breakpoint script is made of.
+LINEBP_CALL = re.compile(
+    r"Context\.(WasBreakpointHit|WasExceptionBreakpointHitInExternalCode|WasExceptionBreakpointHit"
+    r"|AddBreakpoint|RemoveBreakpoint|SetBreakpoints|PrepareEnd)\s*\(")
+
+
+def harvest_line_breakpoints(text: str) -> tuple[list[dict], list[dict]]:
+    """Every `setBreakpoints` the test issues: `(initial, changes)`.
+
+    The `Context` keeps a list -- `AddBreakpoint(trace, name[, condition])` appends,
+    `RemoveBreakpoint(trace, name)` drops the entry with that line, `SetBreakpoints`
+    sends the list -- and the walk keeps the same list. `initial` is the set in force when
+    the run starts, as `{"marker", "condition"?}` entries: the last send before the first
+    breakpoint stop, since a set sent before anything has hit is the set the first hit
+    comes from (a test that sends more than one is noted; only the last is sent).
+    `changes` are the sends issued at a breakpoint stop, anchored to that marker's hit
+    the way exception-filter changes are, each the whole set. Both empty when the test
+    sets no line breakpoints this way.
+    """
+    events: list[tuple] = []
+    state: list[dict] = []
+    for _, _, body in chain_blocks(text):
+        for match in LINEBP_CALL.finditer(body):
+            kind = match.group(1)
+            open_paren = match.end() - 1
+            close = find_matching(body, open_paren, "(", ")")
+            args = split_args(body[open_paren + 1:close - 1])
+            if kind == "WasBreakpointHit":
+                events.append(("bp", unquote(args[1]) if len(args) > 1 else None))
+            elif kind.startswith("WasExceptionBreakpointHit"):
+                events.append(("exc",))
+            elif kind == "PrepareEnd":
+                events.append(("configured",))
+            elif kind == "AddBreakpoint":
+                if len(args) < 2 or unquote(args[1]) is None:
+                    continue  # the SrcBreakpointResolve shape (a path argument) is not ported
+                entry = {"marker": unquote(args[1])}
+                if len(args) > 2 and unquote(args[2]) is not None:
+                    entry["condition"] = unquote(args[2])
+                state.append(entry)
+            elif kind == "RemoveBreakpoint":
+                name = unquote(args[1]) if len(args) > 1 else None
+                for i, entry in enumerate(state):
+                    if entry["marker"] == name:
+                        del state[i]
+                        break
+            elif kind == "SetBreakpoints" and not _set_into_running(body, match.start()):
+                events.append(("set", {"breakpoints": [dict(e) for e in state]}))
+
+    if not any(event[0] == "set" for event in events):
+        return [], []
+
+    initial: list[list[dict]] = []
+    changes: list[dict] = []
+    for anchor, request in _anchor_sets(events, "setBreakpoints", before_first_stop_is_initial=True):
+        if anchor is None:
+            initial.append(request["breakpoints"])
+        else:
+            marker, hit = anchor
+            changes.append({"at": marker, "hit": hit, **request})
+    if len(initial) > 1:
+        print(f"       NOTE {len(initial)} setBreakpoints before the first stop; the last one "
+              f"is the initial set, the earlier answers are not captured")
+    return (initial[-1] if initial else []), changes
+
+
+SLEEP = re.compile(r"Thread\.Sleep\s*\(\s*(\d+)\s*\)")
+
+
+def harvest_while_running(text: str) -> dict | None:
+    """Breakpoints the test sets into the running process, as the `while_running` knob.
+
+    The shape `VSCodeTestBreakpointWithoutStop` has: a checkpoint block that continues
+    from the entry stop, sleeps, and then sends `SetBreakpoints` / `SetFuncBreakpoints`
+    with nothing stopped, while the debuggee sleeps longer. The sleep is the tell: a
+    `Thread.Sleep(N)` in a block, with the sends after it and no stop asserted in
+    between. Returns `{"after_ms": N, "breakpoints": [...], "function_breakpoints":
+    [...]}` with whichever sets follow the sleep (each the whole list the Context would
+    send), or None when the test has no such block.
+    """
+    for _, _, body in chain_blocks(text):
+        sleep = SLEEP.search(body)
+        if not sleep:
+            continue
+        after = body[sleep.end():]
+        if re.search(r"Context\.Was\w*Hit\w*\s*\(", after):
+            continue
+        out: dict = {"after_ms": int(sleep.group(1))}
+        # Replay the whole chain up to and including this block for the list state.
+        lines: list[dict] = []
+        funcs: list[dict] = []
+        found_line = found_func = False
+        for _, _, block in chain_blocks(text):
+            in_block = block == body
+            for match in re.finditer(r"Context\.(AddBreakpoint|RemoveBreakpoint|SetBreakpoints"
+                                     r"|AddFuncBreakpoint|RemoveFuncBreakpoint|SetFuncBreakpoints)\s*\(", block):
+                kind = match.group(1)
+                close = find_matching(block, match.end() - 1, "(", ")")
+                args = split_args(block[match.end():close - 1])
+                past_sleep = in_block and match.start() > sleep.end()
+                if kind == "AddBreakpoint" and len(args) > 1 and unquote(args[1]) is not None:
+                    entry = {"marker": unquote(args[1])}
+                    if len(args) > 2 and unquote(args[2]) is not None:
+                        entry["condition"] = unquote(args[2])
+                    lines.append(entry)
+                elif kind == "RemoveBreakpoint":
+                    lines = [e for e in lines if e["marker"] != (unquote(args[1]) if len(args) > 1 else None)]
+                elif kind == "AddFuncBreakpoint":
+                    entry = {"name": unquote(args[0]) if args else ""}
+                    if len(args) > 1 and unquote(args[1]) is not None:
+                        entry["condition"] = unquote(args[1])
+                    funcs.append(entry)
+                elif kind == "RemoveFuncBreakpoint":
+                    funcs = [e for e in funcs if e["name"] != (unquote(args[0]) if args else None)]
+                elif kind == "SetBreakpoints" and past_sleep:
+                    out["breakpoints"] = [dict(e) for e in lines]
+                    found_line = True
+                elif kind == "SetFuncBreakpoints" and past_sleep:
+                    out["function_breakpoints"] = [dict(e) for e in funcs]
+                    found_func = True
+            if in_block:
+                break
+        if found_line or found_func:
+            return out
+    return None
 
 
 def uses_thread_list(text: str) -> bool:
@@ -805,22 +948,51 @@ def port(test_name: str, force: bool) -> dict | None:
 
     initial_filters, filters_by_marker = harvest_exception_filters(text)
     function_script = harvest_function_breakpoints(text)
-    if initial_filters is not None or filters_by_marker or function_script:
-        # An exception-filter or function-breakpoint test: every line breakpoint the
-        # test sets is driven, the run goes to exit, and the stops in between --
-        # breakpoint, function breakpoint and exception alike -- are the capture. How
-        # many stops there are is the answer, so no budget is declared. What the test
-        # asserts about each exception stop (`breakMode`, the type, the inner
+    line_initial, line_changes = harvest_line_breakpoints(text)
+    # A breakpoint-only chain: nothing evaluated, set or stepped, so the stops themselves
+    # are the whole test. One that changes its breakpoints mid-run, conditions one, or
+    # asserts hits on more than one marker is driven as a run to exit over the whole
+    # script; one that asserts a single hit keeps the one-stop shape below.
+    step_script = harvest_step_script(text)
+    breakpoint_only = not expressions and not harvest_sets_by_breakpoint(text) \
+        and not any(step != "continue" for step in step_script)
+    asserted = {unquote(m.group(1)) for m in re.finditer(
+        r'Context\.WasBreakpointHit\w*\s*\(\s*@"__FILE__:__LINE__"\s*,\s*("[^"]+")', text)}
+    breakpoint_script = bool(line_changes) or any("condition" in e for e in line_initial) \
+        or (breakpoint_only and len(asserted) > 1 and bool(line_initial))
+    while_running = harvest_while_running(text)
+    if initial_filters is not None or filters_by_marker or function_script or breakpoint_script \
+            or while_running:
+        # An exception-filter, function-breakpoint or breakpoint-script test: every line
+        # breakpoint the test sets is driven, the run goes to exit, and the stops in
+        # between -- breakpoint, function breakpoint and exception alike -- are the
+        # capture. How many stops there are is the answer, so no budget is declared. What
+        # the test asserts about each exception stop (`breakMode`, the type, the inner
         # exceptions) is netcoredbg's own answer and is not carried; `exceptionInfo` is
         # recorded at every such stop and diffed instead.
-        declared = [name for name in _dedupe(ADD_BREAKPOINT.findall(text))
-                    if name in set(markers)]
+        if line_initial or while_running:
+            # The harvested initial set, which is empty when every line breakpoint the
+            # test sets goes into the running process.
+            declared = [e["marker"] for e in line_initial if e["marker"] in set(markers)]
+            conditions = {e["marker"]: e["condition"] for e in line_initial if "condition" in e}
+        else:
+            declared = [name for name in _dedupe(ADD_BREAKPOINT.findall(text))
+                        if name in set(markers)]
+            conditions = {}
         breakpoints = []
         for name in declared:
             entry: dict = {"marker": name, "evaluate": []}
+            if name in conditions:
+                entry["condition"] = conditions[name]
             if filters_by_marker.get(name):
                 entry["exception_breakpoints"] = filters_by_marker[name]
             breakpoints.append(entry)
+        unknown_changes = sorted(({e["marker"] for c in line_changes for e in c["breakpoints"]}
+                                  | {e["marker"] for e in (while_running or {}).get("breakpoints", [])})
+                                 - set(markers))
+        if unknown_changes:
+            raise SystemExit(f"breakpoint changes name markers the program does not have: "
+                             f"{', '.join(unknown_changes)}")
         unanchored = sorted(set(filters_by_marker) - set(declared))
         if unanchored:
             raise SystemExit(f"filter changes anchored to markers the test never sets a "
@@ -841,6 +1013,8 @@ def port(test_name: str, force: bool) -> dict | None:
             "stops": "until_exit",
             **({"exception_breakpoints": initial_filters} if initial_filters is not None else {}),
             **({"function_breakpoints": function_script} if function_script else {}),
+            **({"breakpoint_changes": line_changes} if line_changes else {}),
+            **({"while_running": while_running} if while_running else {}),
             "variables_depth": 2,
             **({"just_my_code": False} if not harvest_launch_flags(text)["just_my_code"] else {}),
             **({"threads": True} if uses_thread_list(text) else {}),
@@ -856,11 +1030,14 @@ def port(test_name: str, force: bool) -> dict | None:
         if function_script:
             before = sum(1 for s in function_script if "at" not in s)
             parts.append(f"{len(function_script)} function-breakpoint set(s), {before} before launch")
-        print(f"  {test_name}: {'; '.join(parts)}; {len(declared)} line breakpoint(s), "
-              f"{len(markers)} marker(s), run to exit -> {scenario_path.relative_to(HERE)}")
+        if line_changes or conditions:
+            parts.append(f"{len(line_changes)} line-breakpoint re-send(s), {len(conditions)} condition(s) at launch")
+        if while_running:
+            parts.append(f"a set into the running process after {while_running['after_ms']} ms")
+        print(f"  {test_name}: {'; '.join(parts) or 'breakpoint-only chain'}; {len(declared)} line "
+              f"breakpoint(s), {len(markers)} marker(s), run to exit -> {scenario_path.relative_to(HERE)}")
         return scenario
 
-    step_script = harvest_step_script(text)
     if step_script and any(step != "continue" for step in step_script):
         # A chain that only ever continues is a breakpoint-driven test walking from one
         # stop to the next, not a step script; VSCodeTestVariables and VSCodeTestGeneric

@@ -7,9 +7,27 @@
     {
       "marker": "BREAK_ATTR1",
       "evaluate": []
+    },
+    {
+      "marker": "BREAK_ATTR2",
+      "evaluate": []
+    },
+    {
+      "marker": "BREAK_ATTR3",
+      "evaluate": []
+    },
+    {
+      "marker": "BREAK_ATTR4",
+      "evaluate": []
+    },
+    {
+      "marker": "BREAK_ATTR5",
+      "evaluate": []
     }
   ],
+  "stops": "until_exit",
   "variables_depth": 2,
+  "just_my_code": false,
   "arms": [
     {
       "adapter": "netcoredbg",
@@ -27,6 +45,5 @@
       "adapter": "hexdbg",
       "framework": "net10.0"
     }
-  ],
-  "just_my_code": false
+  ]
 }

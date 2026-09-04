@@ -8,6 +8,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "1ca416a332325f88": {
       "left": "'{string[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces, '{string[0]}' for Main's args; sharpdbg renders the array's shape without braces, 'string[0]'. Same judgement as the hand-written suite and the other ported scenarios; these breakpoint-only ports add nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -16,6 +24,182 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
+    "2658a9894375a00b": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "2d2a32ad266bd2e6": {
+      "left": "67",
+      "note": "An unverified answer: netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[8].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "3cb2010b7b4978a3": {
+      "left": "False",
+      "note": "sharpdbg binds a breakpoint inside an attributed method under just-my-code and answers verified:true where netcoredbg leaves it unbound (verified:false). The same debugger-attribute class as the extra stops it then produces; gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[8].verified",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "4d727618d2def997": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{VSCodeTestVariables.TestImplicitCast1}', '{int[5]}', '{string[0]}'. sharpdbg renders a summary: the class's ToString() ('12', '112', '312' for the implicit-cast test types, which override it), the array's shape without braces. Same judgement as the hand-written suite and the other ported scenarios; this corpus adds nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "4ecd7e5f10c1b1ee": {
+      "left": "62",
+      "note": "An unverified answer: netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[7].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "502332b1612808a8": {
+      "left": "False",
+      "note": "sharpdbg binds a breakpoint inside an attributed method under just-my-code and answers verified:true where netcoredbg leaves it unbound (verified:false). The same debugger-attribute class as the extra stops it then produces; gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[7].verified",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "5171ef20feeb7be9": {
+      "left": "80",
+      "note": "An unverified answer: netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[10].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "57abb1a3f752b2fe": {
+      "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
+      "note": "netcoredbg's message for a breakpoint it skips under just-my-code (a method carrying DebuggerStepThrough/NonUserCode/Hidden) is 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', for a document whose symbols it had just bound seven other breakpoints through; hexdbg says the breakpoint is in code the debugger does not stop in and names the attributes. Both answer verified:false and neither stops. gap on netcoredbg for the misleading message.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[8].message",
+      "right": "'The breakpoint is in code the debugger does not stop in: a method marked DebuggerHidden, DebuggerStepThrough or DebuggerNonUserCode (just my code).'",
+      "verdict": "gap"
+    },
+    "5d0a6c87d7426173": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "5e77ca2228a83beb": {
+      "left": "False",
+      "note": "sharpdbg binds a breakpoint inside an attributed method under just-my-code and answers verified:true where netcoredbg leaves it unbound (verified:false). The same debugger-attribute class as the extra stops it then produces; gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[11].verified",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6656d09bf67e948f": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "6754cf89f250e10c": {
+      "left": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was 'The breakpoint condition must evaluate to a boolean operation, result type is System.Exception'.\"",
+      "note": "For the condition 'method_with_exc()' netcoredbg func-evals the call, the callee throws, and it reports the result type System.Exception is not a boolean; hexdbg refuses the call outright as Phase 3 (no method calls in the Phase 1 evaluator). Both stop and report the failure on the breakpoint, so the user sees the same outcome; the evaluator gap is hexdbg's usual one. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].breakpoint_messages[0].message",
+      "right": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was ''method_with_exc()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'.\"",
+      "verdict": "gap"
+    },
+    "6cef1ee3e4f0bcc5": {
+      "left": "\"The condition for a breakpoint failed to execute. The condition was 'a != b'. The error returned was 'error: The name 'b' does not exist in the current context'.\"",
+      "note": "Both arms stop at a breakpoint whose condition cannot be evaluated and report it on the breakpoint with netcoredbg's wording; the evaluator's own error inside differs: for 'a != b' netcoredbg names 'b' and hexdbg names 'a' (whichever name the evaluator meets first). expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].breakpoint_messages[0].message",
+      "right": "\"The condition for a breakpoint failed to execute. The condition was 'a != b'. The error returned was 'The name 'a' does not exist in the current context'.\"",
+      "verdict": "expected"
+    },
+    "75722d7777a9e191": {
+      "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
+      "note": "netcoredbg's message for a breakpoint it skips under just-my-code (a method carrying DebuggerStepThrough/NonUserCode/Hidden) is 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', for a document whose symbols it had just bound seven other breakpoints through; hexdbg says the breakpoint is in code the debugger does not stop in and names the attributes. Both answer verified:false and neither stops. gap on netcoredbg for the misleading message.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[7].message",
+      "right": "'The breakpoint is in code the debugger does not stop in: a method marked DebuggerHidden, DebuggerStepThrough or DebuggerNonUserCode (just my code).'",
+      "verdict": "gap"
+    },
+    "7c89767406d38940": {
+      "left": "False",
+      "note": "sharpdbg binds a breakpoint inside an attributed method under just-my-code and answers verified:true where netcoredbg leaves it unbound (verified:false). The same debugger-attribute class as the extra stops it then produces; gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[9].verified",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "8af5c6d7d06d8d1f": {
+      "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
+      "note": "netcoredbg's message for a breakpoint it skips under just-my-code (a method carrying DebuggerStepThrough/NonUserCode/Hidden) is 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', for a document whose symbols it had just bound seven other breakpoints through; hexdbg says the breakpoint is in code the debugger does not stop in and names the attributes. Both answer verified:false and neither stops. gap on netcoredbg for the misleading message.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[10].message",
+      "right": "'The breakpoint is in code the debugger does not stop in: a method marked DebuggerHidden, DebuggerStepThrough or DebuggerNonUserCode (just my code).'",
+      "verdict": "gap"
+    },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9361d61ff9dbc2b8": {
+      "left": "False",
+      "note": "sharpdbg binds a breakpoint inside an attributed method under just-my-code and answers verified:true where netcoredbg leaves it unbound (verified:false). The same debugger-attribute class as the extra stops it then produces; gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[10].verified",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "9370d402d074a4ba": {
+      "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
+      "note": "netcoredbg's message for a breakpoint it skips under just-my-code (a method carrying DebuggerStepThrough/NonUserCode/Hidden) is 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', for a document whose symbols it had just bound seven other breakpoints through; hexdbg says the breakpoint is in code the debugger does not stop in and names the attributes. Both answer verified:false and neither stops. gap on netcoredbg for the misleading message.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[9].message",
+      "right": "'The breakpoint is in code the debugger does not stop in: a method marked DebuggerHidden, DebuggerStepThrough or DebuggerNonUserCode (just my code).'",
+      "verdict": "gap"
+    },
+    "98820ed69bce3091": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[4].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9a4fbcfcd6ec1554": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -23,6 +207,62 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "a04fa9fe8e83cffc": {
+      "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
+      "note": "netcoredbg's message for a breakpoint it skips under just-my-code (a method carrying DebuggerStepThrough/NonUserCode/Hidden) is 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', for a document whose symbols it had just bound seven other breakpoints through; hexdbg says the breakpoint is in code the debugger does not stop in and names the attributes. Both answer verified:false and neither stops. gap on netcoredbg for the misleading message.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[11].message",
+      "right": "'The breakpoint is in code the debugger does not stop in: a method marked DebuggerHidden, DebuggerStepThrough or DebuggerNonUserCode (just my code).'",
+      "verdict": "gap"
+    },
+    "adf1b91e16bf76fb": {
+      "left": "'{string[0]}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{VSCodeTestVariables.TestImplicitCast1}', '{int[5]}', '{string[0]}'. sharpdbg renders a summary: the class's ToString() ('12', '112', '312' for the implicit-cast test types, which override it), the array's shape without braces. Same judgement as the hand-written suite and the other ported scenarios; this corpus adds nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:args].value",
+      "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "b3a844985cf19835": {
+      "left": "88",
+      "note": "An unverified answer: netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[11].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c4299d47a41f3f4a": {
+      "left": "72",
+      "note": "An unverified answer: netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].breakpoints_set[0].breakpoints[9].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "caa2085a62a22aa8": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[5].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f35576010f1b8f61": {
+      "left": "6 members; only here: bp_cond_fail_2, bp_cond_fail_3",
+      "note": "sharpdbg passes a breakpoint silently when its condition cannot be evaluated: it stops at bp_cond_fail_1 (a non-boolean) and runs past bp_cond_fail_2 (a name that does not exist) and bp_cond_fail_3 (an exception during evaluation), with no event and no message; netcoredbg and hexdbg stop at all three and report the failure on the breakpoint. The upstream test fails at its second WasBreakpointHit. It also stops at BREAK_ATTR1-5 under just-my-code: the debugger-attribute class from the 0.1.17 bump, now with breakpoints (netcoredbg and hexdbg skip a breakpoint in a method whose JMC status is false). gap on sharpdbg; the condition half is drafted for upstream (README 'Conditional line breakpoints').",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "9 members; only here: BREAK_ATTR1, BREAK_ATTR2, BREAK_ATTR3, BREAK_ATTR4, BREAK_ATTR5",
+      "verdict": "gap"
     }
   },
   "rules": [

@@ -104,7 +104,10 @@ class _FakeClient:
             self._dead = True
             raise dapclient.DapExited(f"adapter exited before responding to {command}")
         if command == "setBreakpoints":
-            return {"body": {"breakpoints": [{"verified": True, "line": 10}]}}
+            # One answer per requested line, echoing it, so a re-send mid-run is
+            # answered for the set it asked about.
+            return {"success": True, "body": {"breakpoints": [
+                {"verified": True, "line": bp["line"]} for bp in arguments.get("breakpoints", [])]}}
         if command == "stackTrace":
             return {"body": {"stackFrames": self._pending}}
         if command == "scopes":
@@ -158,6 +161,15 @@ class _FakeClient:
             return {"event": "stopped", "body": body}
         return {"event": names[0], "body": {}}
 
+    def take_events(self, name):
+        # A stop scripted with `breakpoint_events` had those arrive before it. Nothing is
+        # ever early: the scripted stops arrive only when waited for.
+        if name != "breakpoint":
+            return []
+        events = self._current.get("breakpoint_events", [])
+        self._current = dict(self._current, breakpoint_events=[])
+        return [{"event": "breakpoint", "body": {"reason": "changed", "breakpoint": bp}} for bp in events]
+
     def body(self, response):
         return response.get("body", {})
 
@@ -190,7 +202,8 @@ LAST_CLIENT = None
 
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
                        sets=None, dies_on=None, filters_at=None, initial_filters=None,
-                       function_sets=None, threads=False):
+                       function_sets=None, threads=False, condition=None, changes=None,
+                       while_running=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
@@ -201,6 +214,8 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
     left in LAST_CLIENT so a control can read the requests it received."""
     global LAST_CLIENT
     breakpoint = {"line": 10, "marker": "BREAK1"}
+    if condition is not None:
+        breakpoint["condition"] = condition
     if steps:
         breakpoint["steps"] = steps
     if sets:
@@ -220,6 +235,10 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
         scenario["function_breakpoints"] = function_sets
     if threads:
         scenario["threads"] = True
+    if changes is not None:
+        scenario["breakpoint_changes"] = changes
+    if while_running is not None:
+        scenario["while_running"] = while_running
     real = capture.DapClient
 
     def make(argv, cwd=None, log=None):
@@ -906,6 +925,58 @@ def main() -> int:
     found = diffing.diff(normalize.normalize(a), normalize.normalize(b))
     ok &= check("a differently named thread is reported at its name and at the stopped thread",
                 sorted(f["path"] for f in found) == [".stops[0].threads.names[0]", ".stops[0].threads.stopped"])
+
+    # --- conditional line breakpoints and mid-run re-sends. A `condition` on a declared
+    #     breakpoint goes out in the initial setBreakpoints and only there; a
+    #     `breakpoint_changes` entry re-sends the document's whole set at its marker's
+    #     hit, after the record and before the resume; a `breakpoint` event with a message
+    #     (a condition the adapter could not evaluate) is recorded at the next stop, and
+    #     resolution events without one are not.
+    failing = {"frames": [frame_at(20)], "breakpoint_events": [
+        {"id": 2, "verified": True, "line": 20, "message": "The condition for a breakpoint failed to execute."},
+        {"id": 3, "verified": True, "line": 30}]}
+    run = _run_fake_scenario([[frame_at(10)], failing], ends=True, stops="until_exit", condition="i == 5",
+                             changes=[{"at": "BREAK1", "hit": 1, "breakpoints": [
+                                 {"line": 20, "marker": "INSIDE", "condition": "i"}, {"line": 30, "marker": "AFTER"}]}])
+    sent = [(i, a) for i, (c, a) in enumerate(LAST_CLIENT.requests) if c == "setBreakpoints"]
+    order = [c for c, _ in LAST_CLIENT.requests]
+    ok &= check("a condition goes out in the initial setBreakpoints, and only where given",
+                len(sent) == 2 and sent[0][1]["breakpoints"] == [{"line": 10, "condition": "i == 5"}]
+                and sent[0][0] < order.index("configurationDone"))
+    stops = run.data["stops"]
+    ok &= check("a re-send replaces the set at its hit, after the record and before the resume",
+                sent[1][1]["breakpoints"] == [{"line": 20, "condition": "i"}, {"line": 30}]
+                and [i for i, c in enumerate(order) if c == "continue"][0] > sent[1][0]
+                and stops[0]["breakpoints_set"][0]["breakpoints"] == [
+                    {"verified": True, "line": 20, "message": None}, {"verified": True, "line": 30, "message": None}]
+                and "breakpoints_set" not in stops[1])
+    ok &= check("a breakpoint event with a message is recorded at the next stop, one without is not",
+                stops[1].get("breakpoint_messages") == [
+                    {"reason": "changed", "verified": True, "line": 20, "message": "The condition for a breakpoint failed to execute."}]
+                and "breakpoint_messages" not in stops[0] and run.data["errors"] == [])
+    a = {"stops": [{"marker": "x", "breakpoint_messages": stops[1]["breakpoint_messages"]}]}
+    b = {"stops": [{"marker": "x"}]}
+    found = diffing.diff(normalize.normalize(a), normalize.normalize(b))
+    ok &= check("an arm that stops silently where another reports a failed condition is one divergence",
+                [f["path"] for f in found] == [".stops[0].breakpoint_messages"])
+
+    # --- breakpoints set into the running process: after configurationDone and the
+    #     launch, with nothing stopped, the document's set and the function set go out
+    #     and are recorded under `while_running`; the stop that follows is an ordinary
+    #     stop.
+    run = _run_fake_scenario([[frame_at(20)]], while_running={
+        "after_ms": 0, "breakpoints": [{"line": 20, "marker": "INSIDE"}],
+        "function_breakpoints": [{"name": "testfunc"}]})
+    order = [c for c, _ in LAST_CLIENT.requests]
+    sets = [i for i, c in enumerate(order) if c in ("setBreakpoints", "setFunctionBreakpoints")]
+    running = run.data.get("while_running") or {}
+    ok &= check("a while-running set goes out after the launch and before any stop is waited for",
+                len(sets) == 3 and sets[1] > order.index("configurationDone")
+                and sets[2] < order.index("stackTrace"))
+    ok &= check("and is recorded with both answers",
+                running.get("breakpoints", {}).get("breakpoints") == [{"verified": True, "line": 20, "message": None}]
+                and running.get("function_breakpoints", {}).get("breakpoints") == [{"verified": True, "line": 20, "message": None}]
+                and run.data["stops"][0]["marker"] == "INSIDE" and run.data["errors"] == [])
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

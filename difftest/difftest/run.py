@@ -67,7 +67,13 @@ def resolve_breakpoints(scenario: dict, project: Path) -> None:
     # which arm went where.
     scenario["markers"] = markers
 
-    for breakpoint in scenario["breakpoints"]:
+    # The initial set and every re-send in `breakpoint_changes` name their lines by
+    # marker; both are resolved here, the same way.
+    declared = list(scenario["breakpoints"])
+    for change in scenario.get("breakpoint_changes", []) or []:
+        declared += change.get("breakpoints", [])
+    declared += (scenario.get("while_running") or {}).get("breakpoints") or []
+    for breakpoint in declared:
         if "line" in breakpoint:
             continue
         name = breakpoint["marker"]
@@ -248,7 +254,7 @@ def run_one(args, scenario_arg: str) -> int:
             print(f"SKIP {arm['adapter']}/{arm['framework']}: {reason}")
             return 2
         dll = build(project, arm["framework"])
-        scoped = dict(scenario, target=arm["framework"])
+        scoped = dict(scenario, target=arm["framework"], _known_messages=set())
         capture = run_scenario(adapter, scoped, str(dll), str(project))
         captures.append((f"{arm['adapter']}/{arm['framework']}", capture.data))
 

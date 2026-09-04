@@ -3,24 +3,21 @@
   "ported_from": "netcoredbg test-suite/VSCodeTestBreakpointWithoutStop (MIT, Samsung Electronics)",
   "project": "../../corpus/ported/VSCodeTestBreakpointWithoutStop",
   "source": "Program.cs",
-  "breakpoints": [
-    {
-      "marker": "bp",
-      "evaluate": []
-    }
-  ],
+  "breakpoints": [],
   "stops": "until_exit",
-  "function_breakpoints": [
-    {
-      "at": "bp",
-      "hit": 1,
-      "breakpoints": [
-        {
-          "name": "testfunc"
-        }
-      ]
-    }
-  ],
+  "while_running": {
+    "after_ms": 5000,
+    "breakpoints": [
+      {
+        "marker": "bp"
+      }
+    ],
+    "function_breakpoints": [
+      {
+        "name": "testfunc"
+      }
+    ]
+  },
   "variables_depth": 2,
   "arms": [
     {

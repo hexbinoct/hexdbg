@@ -7,6 +7,167 @@
     {
       "marker": "bp1",
       "evaluate": []
+    },
+    {
+      "marker": "bp2",
+      "evaluate": []
+    },
+    {
+      "marker": "bp3",
+      "evaluate": []
+    },
+    {
+      "marker": "bp_cond_fail_1",
+      "evaluate": [],
+      "condition": "i"
+    },
+    {
+      "marker": "bp_cond_fail_2",
+      "evaluate": [],
+      "condition": "a != b"
+    },
+    {
+      "marker": "bp_cond_fail_3",
+      "evaluate": [],
+      "condition": "method_with_exc()"
+    }
+  ],
+  "stops": "until_exit",
+  "breakpoint_changes": [
+    {
+      "at": "bp1",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp3"
+        },
+        {
+          "marker": "bp_cond_fail_1",
+          "condition": "i"
+        },
+        {
+          "marker": "bp_cond_fail_2",
+          "condition": "a != b"
+        },
+        {
+          "marker": "bp_cond_fail_3",
+          "condition": "method_with_exc()"
+        }
+      ]
+    },
+    {
+      "at": "bp3",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp3"
+        },
+        {
+          "marker": "bp_cond_fail_1",
+          "condition": "i"
+        },
+        {
+          "marker": "bp_cond_fail_2",
+          "condition": "a != b"
+        },
+        {
+          "marker": "bp_cond_fail_3",
+          "condition": "method_with_exc()"
+        },
+        {
+          "marker": "bp4",
+          "condition": "i==5"
+        },
+        {
+          "marker": "bp5",
+          "condition": "i>10 || z==0"
+        }
+      ]
+    },
+    {
+      "at": "bp3",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp3"
+        },
+        {
+          "marker": "bp_cond_fail_1",
+          "condition": "i"
+        },
+        {
+          "marker": "bp_cond_fail_2",
+          "condition": "a != b"
+        },
+        {
+          "marker": "bp_cond_fail_3",
+          "condition": "method_with_exc()"
+        },
+        {
+          "marker": "bp5",
+          "condition": "i>10 || z==0"
+        },
+        {
+          "marker": "bp4",
+          "condition": "i>10"
+        }
+      ]
+    },
+    {
+      "at": "bp5",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp3"
+        },
+        {
+          "marker": "bp_cond_fail_1",
+          "condition": "i"
+        },
+        {
+          "marker": "bp_cond_fail_2",
+          "condition": "a != b"
+        },
+        {
+          "marker": "bp_cond_fail_3",
+          "condition": "method_with_exc()"
+        },
+        {
+          "marker": "bp5",
+          "condition": "i>10 || z==0"
+        },
+        {
+          "marker": "bp4",
+          "condition": "i>10"
+        },
+        {
+          "marker": "BREAK_ATTR1"
+        },
+        {
+          "marker": "BREAK_ATTR2"
+        },
+        {
+          "marker": "BREAK_ATTR3"
+        },
+        {
+          "marker": "BREAK_ATTR4"
+        },
+        {
+          "marker": "BREAK_ATTR5"
+        }
+      ]
     }
   ],
   "variables_depth": 2,

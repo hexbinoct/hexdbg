@@ -16,7 +16,7 @@ mod session;
 mod types;
 mod values;
 
-pub use breakpoints::{BreakpointStatus, FunctionBreakpoint};
+pub use breakpoints::{BreakpointStatus, FunctionBreakpoint, LineBreakpoint};
 pub use error::{msg, Error, Result};
 pub use launch::{LaunchConfig, OutputChunk};
 pub use session::{DebugEvent, Engine, ExceptionDetails, ExceptionFilter, ExceptionInfo, Reply, Request, Scope, StackFrame, StepKind, StopReason, ThreadSummary};

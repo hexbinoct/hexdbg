@@ -24,11 +24,35 @@ use crate::module::{Module, Modules};
 use crate::types::{canonical_keyword, method_param_types, strip_arity};
 use crate::{Error, Result};
 
+/// A source-line breakpoint as the client asked for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineBreakpoint {
+    pub line: u32,
+    pub condition: Option<String>,
+}
+
 /// A function breakpoint as the client named it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionBreakpoint {
     pub name: String,
     pub condition: Option<String>,
+}
+
+/// netcoredbg's rule for a line breakpoint the debugger will not stop at, applied when it
+/// binds: a method whose just-my-code status the runtime holds as false (the debugger
+/// attributes, applied by `apply_jmc` with the setting on), and with the setting off a
+/// `[DebuggerHidden]` method still, since hidden code is hidden from breakpoints too.
+/// Such a breakpoint is left unbound rather than created and silently never hit.
+fn skipped_by_jmc(module: &Module, method_token: u32, just_my_code: bool) -> bool {
+    if let Ok(function) = module.function(method_token) {
+        if let Ok(f2) = function.cast::<ICorDebugFunction2>() {
+            let mut jmc = 1i32;
+            if com_call!(f2, GetJMCStatus, &mut jmc).is_ok() && jmc == 0 {
+                return true;
+            }
+        }
+    }
+    !just_my_code && module.metadata.custom_attribute(method_token, "System.Diagnostics.DebuggerHiddenAttribute").is_some()
 }
 
 /// A function breakpoint's name, parsed: `[Module!]Ns.Type.Method[(params)]`.
@@ -144,6 +168,7 @@ pub struct BreakpointStatus {
 struct Requested {
     id: u32,
     line: u32,
+    condition: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -181,6 +206,16 @@ pub struct FunctionBound {
     pub raw: ComPtr<ICorDebugFunctionBreakpoint>,
 }
 
+/// What binding one requested line in one module came to.
+enum Binding {
+    Bound(u32),
+    /// Resolved to code the debugger will not stop in (`skipped_by_jmc`).
+    Skipped,
+    None,
+}
+
+const SKIPPED_MESSAGE: &str = "The breakpoint is in code the debugger does not stop in: a method marked DebuggerHidden, DebuggerStepThrough or DebuggerNonUserCode (just my code).";
+
 /// Ids are shared between the two kinds so `hitBreakpointIds` names one space.
 #[derive(Default)]
 pub struct Breakpoints {
@@ -189,6 +224,8 @@ pub struct Breakpoints {
     bound: Vec<Bound>,
     functions: Vec<FunctionRequested>,
     function_bound: Vec<FunctionBound>,
+    /// The session's setting, for the skip rule; set by every `set_source`.
+    just_my_code: bool,
 }
 
 impl Breakpoints {
@@ -289,6 +326,9 @@ impl Breakpoints {
                     continue;
                 }
                 let Some(point) = pdb.sequence_points(md).iter().find(|p| !p.hidden) else { continue };
+                if skipped_by_jmc(module, md, self.just_my_code) {
+                    continue;
+                }
                 match self.create_function(module, module_idx, request.id, md, point.il_offset, point.start_line) {
                     Ok(()) => bound_any = true,
                     Err(e) => eprintln!("hexdbg: function breakpoint {} on {type_name}.{} did not bind: {e}", request.id, props.name),
@@ -307,9 +347,14 @@ impl Breakpoints {
         Ok(())
     }
 
-    /// The condition of a breakpoint id, when it is a function breakpoint with one.
+    /// The condition of a breakpoint id, line or function, when it has one.
     pub fn condition_of(&self, id: u32) -> Option<&str> {
-        self.functions.iter().find(|f| f.id == id).and_then(|f| f.condition.as_deref())
+        self.sources
+            .iter()
+            .flat_map(|s| s.lines.iter())
+            .find(|r| r.id == id)
+            .and_then(|r| r.condition.as_deref())
+            .or_else(|| self.functions.iter().find(|f| f.id == id).and_then(|f| f.condition.as_deref()))
     }
 
     /// Every breakpoint id, line or function, bound at the function and offset a
@@ -343,10 +388,12 @@ impl Breakpoints {
     pub fn set_source(
         &mut self,
         path: &str,
-        lines: &[u32],
+        requests: &[LineBreakpoint],
         modules: &Modules,
         program_symbols: Option<&(String, PortablePdb)>,
+        just_my_code: bool,
     ) -> Vec<BreakpointStatus> {
+        self.just_my_code = just_my_code;
         // Unbind whatever this file had.
         if let Some(pos) = self.sources.iter().position(|s| ppdb::same_document(&s.path, path)) {
             let old = self.sources.remove(pos);
@@ -361,11 +408,11 @@ impl Breakpoints {
             });
         }
 
-        let requested: Vec<Requested> = lines
+        let requested: Vec<Requested> = requests
             .iter()
-            .map(|&line| {
+            .map(|r| {
                 self.next_id += 1;
-                Requested { id: self.next_id, line }
+                Requested { id: self.next_id, line: r.line, condition: r.condition.clone() }
             })
             .collect();
         let set = SourceSet { path: path.to_string(), lines: requested.clone() };
@@ -376,12 +423,17 @@ impl Breakpoints {
             .collect();
 
         // Bind against every loaded module that owns the document.
+        let mut skipped: Vec<u32> = Vec::new();
         for (module_idx, doc) in modules.find_document(path) {
             let module = modules.get(module_idx).unwrap();
             for (r, status) in requested.iter().zip(statuses.iter_mut()) {
-                if let Some(line) = self.bind_line(module_idx, module, doc, r) {
-                    status.verified = true;
-                    status.line = Some(line);
+                match self.bind_line(module_idx, module, doc, r) {
+                    Binding::Bound(line) => {
+                        status.verified = true;
+                        status.line = Some(line);
+                    }
+                    Binding::Skipped => skipped.push(r.id),
+                    Binding::None => {}
                 }
             }
         }
@@ -406,7 +458,9 @@ impl Breakpoints {
 
         for status in &mut statuses {
             if !status.verified {
-                status.message = Some(if modules.find_document(path).is_empty() {
+                status.message = Some(if skipped.contains(&status.id) {
+                    SKIPPED_MESSAGE.to_string()
+                } else if modules.find_document(path).is_empty() {
                     "No symbols have been loaded for this document yet.".to_string()
                 } else {
                     "No executable code is associated with this line.".to_string()
@@ -430,8 +484,12 @@ impl Breakpoints {
                 if self.bound.iter().any(|b| b.id == r.id && b.module == module_idx) {
                     continue;
                 }
-                if let Some(line) = self.bind_line(module_idx, module, doc, r) {
-                    changed.push(BreakpointStatus { id: r.id, verified: true, line: Some(line), message: None });
+                match self.bind_line(module_idx, module, doc, r) {
+                    Binding::Bound(line) => changed.push(BreakpointStatus { id: r.id, verified: true, line: Some(line), message: None }),
+                    // Answered verified from the PDB before the module loaded; now that
+                    // the method's just-my-code status is known the answer changes.
+                    Binding::Skipped => changed.push(BreakpointStatus { id: r.id, verified: false, line: None, message: Some(SKIPPED_MESSAGE.to_string()) }),
+                    Binding::None => {}
                 }
             }
         }
@@ -445,17 +503,23 @@ impl Breakpoints {
         changed
     }
 
-    fn bind_line(&mut self, module_idx: usize, module: &Module, doc: usize, r: &Requested) -> Option<u32> {
-        let pdb = module.pdb.as_ref()?;
+    fn bind_line(&mut self, module_idx: usize, module: &Module, doc: usize, r: &Requested) -> Binding {
+        let Some(pdb) = module.pdb.as_ref() else { return Binding::None };
         let hits = pdb.resolve_line(doc, r.line);
-        let mut bound_line = None;
+        let mut outcome = Binding::None;
         for hit in hits {
+            if skipped_by_jmc(module, hit.method_token, self.just_my_code) {
+                if matches!(outcome, Binding::None) {
+                    outcome = Binding::Skipped;
+                }
+                continue;
+            }
             match self.create(module, module_idx, r.id, hit.method_token, hit.il_offset, hit.line) {
-                Ok(()) => bound_line = Some(hit.line),
+                Ok(()) => outcome = Binding::Bound(hit.line),
                 Err(e) => eprintln!("hexdbg: breakpoint {} at {}:{} did not bind: {e}", r.id, module.name, hit.line),
             }
         }
-        bound_line
+        outcome
     }
 
     fn create(&mut self, module: &Module, module_idx: usize, id: u32, method_token: u32, il_offset: u32, line: u32) -> Result<()> {

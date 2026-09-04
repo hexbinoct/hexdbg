@@ -1540,6 +1540,104 @@ about sharpdbg's list, both `gap`:
   Name>". A row a client cannot show a stack for.
 - The fallback name's spelling, "<No name>" against "<No Name>": `expected`, wording.
 
+### Conditional line breakpoints, and the breakpoint script (2026-09-04, Windows)
+
+`VSCodeTestBreakpoint` is not a test about six breakpoints; it is a test about the
+`setBreakpoints` *script*: six set before launch, three of them with conditions meant to
+fail; one removed at the first stop; two added with conditions at the third and one
+condition changed by a second send in the same stop; five added inside attributed methods
+at the fifth. The port drove `bp1`. Two knobs make it drivable whole. A breakpoint entry
+may carry a `condition`, sent in the initial `setBreakpoints` (and only where given, so
+every older capture is unchanged), and a scenario may carry `breakpoint_changes`, each
+entry the document's whole new set re-sent at a marker's n-th stop, after the record and
+before the resume, recorded with its request and its answers (`breakpoints_set` on the
+stop). A `breakpoint` event that carries a *message* is recorded at the next stop
+(`breakpoint_messages`); an adapter reports a condition it could not evaluate that way
+and it is the whole of what a user sees, while resolution events without a message are
+each adapter's own noise and are not kept. Four controls. The porter harvests the
+`Context`'s list (`AddBreakpoint(trace, name[, condition])`, `RemoveBreakpoint`,
+`SetBreakpoints`) through the same anchoring as the other two scripts; a set sent before
+the first stop is the initial set, since nothing can be hit before it. A breakpoint-only
+chain that changes its set, conditions one, or asserts hits on more than one marker is
+now ported as a run to exit over the whole script: that flipped `VSCodeTestBreakpoint`
+(six stops) and `VSCodeTestNoJMCBreakpoint` (four, where the port drove one), and left
+every other scenario byte-identical.
+
+**hexdbg**: a `condition` on a line breakpoint runs through the same gate as a function
+breakpoint's (`condition.rs`), `supportsConditionalBreakpoints` is advertised, and a
+breakpoint is now skipped at bind by netcoredbg's rule (`skipped_by_jmc`): a method whose
+runtime just-my-code status is false, and a `[DebuggerHidden]` method even with the
+setting off. Skipped means unbound, answered `verified: false` with a message that says
+which attribute and why, or a `breakpoint` changed event saying so when the module loads
+after the PDB had already answered verified. Before this hexdbg stopped at all five
+attributed breakpoints under just-my-code and in the hidden method without it.
+**hexdbg's chain is netcoredbg's on both**: `bp1 bp3 bp5 bp_cond_fail_1 _2 _3`, the removed
+`bp2` and the re-conditioned `bp4` not stopping, `bp5`'s `i>10 || z==0` stopping on `z`,
+each failing condition stopping with a message; and `BREAK_ATTR1 2 4 5` with `3` hidden.
+
+What the two scenarios found:
+
+- **sharpdbg passes a breakpoint silently when its condition cannot be evaluated**: it
+  stopped at `bp_cond_fail_1` (a non-boolean) and ran past `bp_cond_fail_2` (a name that
+  does not exist) and `bp_cond_fail_3` (an exception during evaluation), with no event and
+  no message; netcoredbg and hexdbg stop at all three and say why on the breakpoint. The
+  upstream test would fail at its second `WasBreakpointHit`. `gap`; the upstream report is
+  drafted next to the thread-list one.
+- **sharpdbg stops inside every attributed method**, the five under just-my-code and the
+  hidden one without it: the debugger-attribute class recorded at the 0.1.17 bump, now
+  with breakpoints as well as steps. `gap`.
+- **netcoredbg's message for a breakpoint it skips under just-my-code is wrong**: "The
+  breakpoint will not currently be hit. No symbols have been loaded for this document",
+  for a document whose symbols it had just bound seven other breakpoints through. hexdbg
+  names the attribute. `gap` on netcoredbg; the echoed `line` on an unverified answer
+  against none is `expected`.
+- The failing conditions' wording: netcoredbg names `b` where hexdbg names `a` in
+  `a != b` (`expected`, whichever name the evaluator meets first), and for
+  `method_with_exc()` netcoredbg func-evals the call and reports the exception object's
+  type where hexdbg refuses the call as Phase 3 (`gap` on hexdbg, the usual one; the stop
+  and the message are there either way).
+- Two adapters announce breakpoint state by event where netcoredbg is silent: sharpdbg
+  re-sends every pending breakpoint's "not been processed" message as a `changed` event
+  at the first stop, hexdbg sends one `changed` event for the hidden method's breakpoint
+  when the module loads and the just-my-code status contradicts the PDB's early answer.
+  Both `expected`.
+- hexdbg's early-verified answers for the new breakpoints, sharpdbg's missing `Locals` and
+  array rendering: the usual classes at new paths.
+
+### Breakpoints set into the running process (2026-09-04, Windows)
+
+What `VSCodeTestBreakpointWithoutStop` is about, and what its port had quietly replaced
+with a set at a stop: the test continues from the entry stop, sleeps five seconds while
+the debuggee sleeps fifteen, and then sends a line breakpoint and a function breakpoint
+with nothing stopped. A scenario says so with `while_running`: after the launch the
+harness waits `after_ms`, checks that no `stopped` has arrived (one that has is the run's
+error, not a silent set-at-stop), sends the document's set and the function set, and
+records both answers under `while_running`; the stops that follow are ordinary stops. Two
+controls. The porter reads the tell, a `Thread.Sleep` in a checkpoint block with the sends
+after it and no stop asserted between, keeps those sends out of the stopped scripts, and
+emits the knob with the sleep as `after_ms`; the re-port of `nc-breakpointwithoutstop`
+has no initial set at all, which is the truth of the upstream test.
+
+**hexdbg binds into a running process by stopping it** (`session.rs`, `synchronised`):
+`ICorDebugCode::CreateBreakpoint` and `Activate` need a synchronised process, so a
+`setBreakpoints` or `setFunctionBreakpoints` that arrives while the state is `Running`
+calls `Stop`, binds, and `Continue`s, on the controller thread and never in a callback.
+The runtime counts stops, so a callback that has already stopped the process for an event
+this thread has not handled yet keeps its own stop; the pair nets to nothing on top of
+it. At a stop nothing changes. Before this the bind failed with a not-synchronised error
+and the answer said no code was associated with the line. **All four arms stop twice**,
+at `bp` and `bp_func`, the two breakpoints set while the program slept; the only
+divergence in the new record is netcoredbg's `line: 0` on the function breakpoint, the
+class already recorded.
+
+One consequence for the capture worth knowing: sharpdbg re-announces every pending
+breakpoint's "not been processed" message as a `breakpoint` changed event before binding
+it, line and function alike, and `breakpoint_messages` would have put that at the first
+stop of every scenario with a breakpoint. An event whose message only repeats what a
+`setBreakpoints` or `setFunctionBreakpoints` answer already said is therefore not
+recorded; the condition failures and hexdbg's just-my-code notice, which say something
+new, are.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
@@ -1560,11 +1658,10 @@ about sharpdbg's list, both `gap`:
   still harvests only expressions, so netcoredbg's 345 stepping calls and 335 `WasStep`
   assertions remain corpus programs with their assertions dropped. Teaching the porter to
   harvest a step script from a `Label.Checkpoint` chain is the next coverage win.
-- **Exception breakpoint filters, function breakpoints and the thread list are captured
-  now** (the three sections above); `setVariable` and `setExpression` were already. Of the
-  surfaces the `--all` ports are about, attach, a `condition` on a *line* breakpoint
-  (`VSCodeTestBreakpoint` sets three that are meant to fail) and setting a breakpoint
-  into a *running* process (`VSCodeTestBreakpointWithoutStop`'s point) are still not.
+- **Exception breakpoint filters, function breakpoints, the thread list, conditional
+  breakpoints and breakpoints set into the running process are captured now** (the five
+  sections above); `setVariable` and `setExpression` were already. Of the surfaces the
+  `--all` ports are about, only attach is still not.
 - **A set's read-back walks the variables tree, not `evaluate`**, so it sees what a
   client's Variables pane would see. That is deliberate, and it means a stale tree (the
   struct-field case above) is reported as the value not changing. The static-member case
@@ -1573,9 +1670,9 @@ about sharpdbg's list, both `gap`:
   empty refusal messages, for instance, were still read off a capture by hand; nothing
   flags a `success: false` with no `message`, and nothing checks a stop's `evaluate`
   against its variables tree.
-- Conditions are covered on function breakpoints only (`i>10`, `z<10` in `nc-funcbreak`);
-  conditional line breakpoints, logpoints, `stepInTargets`, multi-thread and multi-process
-  are not covered at all.
+- Conditions are covered on function and line breakpoints (`nc-funcbreak`,
+  `nc-breakpoint`); `hitCondition`, logpoints, `stepInTargets`, multi-thread and
+  multi-process are not covered at all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is
   observed at the boundary rather than exhaustively.
 - The end-to-end path (capture → normalise → diff → triage → exit code) is proven on real
