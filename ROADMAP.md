@@ -328,8 +328,11 @@ boundaries, cyclic graphs, an exception in flight.
 
 Outstanding: **§6.6** release automation alone. **§6.4** is built (§6.10) and **§6.5** is closed by §6.9. Stepping is captured as of 2026-08-31 --
 `scenarios/stepping.json`, a step script per breakpoint, each landing named by its marker
--- though netcoredbg's own stepping tests are not ported to use it yet. Still uncovered:
-`setVariable`, conditional breakpoints, logpoints, multi-thread, multi-process.
+-- and netcoredbg's four stepping tests were ported to use it on 2026-09-02. As of
+2026-09-04 `setVariable`, exception filters, function breakpoints, the thread list,
+conditional breakpoints, the `setBreakpoints` script, breakpoints set into a running
+process and attach are all captured too (`difftest/README.md`, one section each). Still
+uncovered: logpoints, multi-thread, multi-process.
 
 **The first stepping run found a §5 failure worth naming here.** netcoredbg's `stepIn`
 does not enter a property getter: stopped on `total += box.Value;` it lands on the next

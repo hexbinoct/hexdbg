@@ -1,9 +1,11 @@
 # hexdbg engine — design
 
-> **Status 2026-09-01, end of day: built to; milestones 1–3 (§7 and the two after it,
-> stepping and `set`) are delivered.** The seven hand-written scenarios and the two
-> set-heavy ported ones run hexdbg as an arm and are green. Everything in §3–§6 is as
-> written, with one addition §4 did not foresee: a value node stores the *path* it was
+> **Status 2026-09-04: built to and beyond.** Milestones 1–3 (§7 and the two after it,
+> stepping and `set`) were delivered on 2026-09-01; since then the engine is the fourth
+> arm in all 33 difftest scenarios, green, and every surface §8 listed as out of Phase 1
+> except hot reload, interop and attach-by-name is in (exception filters, function
+> breakpoints, the thread list, conditions, attach by pid; the §7 table says where).
+> Everything in §3–§6 is as written, with one addition §4 did not foresee: a value node stores the *path* it was
 > reached by (local, member, element, expression) and re-fetches along it on every read,
 > because an `ICorDebugObjectValue` is a snapshot and a node holding one goes stale after
 > a `setVariable`. difftest's self-check caught that on the first ported run; §4's
