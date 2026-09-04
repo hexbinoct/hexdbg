@@ -4,6 +4,22 @@ Last session: 2026-09-04, office (Windows). Read this first, then `WHY-RUST.md`,
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-04 (Windows, office, later): the thread list is a captured surface, and
+hexdbg names threads as netcoredbg does.** `"threads": true` records at every stop the
+count, the sorted names (netcoredbg's order is OS-thread-id order, random per run) and the
+stopping thread's name; four controls; the porter sets it for `nc-threads`; a hand-written
+`corpus/Threads` + `scenarios/threads.json` (a named worker, an unnamed one, both parked
+then joined) gives the surface something to say, the upstream debuggee being one line.
+hexdbg: `Thread._name`, else "Main Thread" for the first thread, else "<No name>"; its
+list is netcoredbg's at every stop; the integration test asserts the stopping thread's
+name. Two sharpdbg findings, both `gap`: it names the thread running `Main` "<No Name>"
+and a frameless runtime thread "Main Thread" (managed id 1 is not the main thread on .NET
+Core), and it lists that frameless thread at all. **The upstream report is drafted, not
+filed** (scratch; re-derive from the README section and the raw probe if lost). Write-up:
+`difftest/README.md` "The thread list". All 33 scenarios (a new hand-written one) run four
+arms; `captures-win` refreshed for `threads` and `nc-threads`. **All three surfaces of
+item 1 are done; what is left of the `--all` ports is in the new item 1 bullets.**
+
 **Done 2026-09-04 (Windows, office): function breakpoints are a captured surface, both
 upstream tests that use them are real diffs, and hexdbg implements the request with
 conditions; its chain is both oracles' on the first run.** The harness knob:
@@ -449,8 +465,22 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
      re-ported, hexdbg implementing names and conditions, all four arms green. README
      "Function breakpoints". Left open there: a `condition` on a *line* breakpoint (the
      gate exists; no scenario sends one), and setting a breakpoint into a running process.
-   * **`threads`** — the thread list at a stop (`VSCodeTestThreads`); names, count. Note
-     sharpdbg#40 (closed) was about thread names.
+   * ~~**`threads`**~~ **done 2026-09-04 (Windows)**: knob, capture, four controls, port,
+     a hand-written `threads` scenario, hexdbg naming threads as netcoredbg does, all four
+     arms green. README "The thread list". Two sharpdbg findings drafted for upstream.
+   * **A `condition` on a line breakpoint** — `VSCodeTestBreakpoint` sets working ones
+     and three meant to fail (a non-boolean, a missing name, an exception during
+     evaluation). Knob: `condition` on a scenario breakpoint entry, sent in
+     `setBreakpoints`; record the stop or its absence and any `breakpoint` event message.
+     hexdbg's gate (`condition.rs`) is one call away; then advertise
+     `supportsConditionalBreakpoints`. The failing-condition wording is the finding.
+   * **A breakpoint set into a running process** — `VSCodeTestBreakpointWithoutStop`'s
+     point, ported today with the set anchored at a stop instead. Harness: a timed knob
+     (send after N ms while the debuggee sleeps). Engine: hexdbg's `setBreakpoints` and
+     `setFunctionBreakpoints` while `Running` call `CreateBreakpoint` on an unsynchronised
+     process, which will fail; it needs a `Stop`, bind, `Continue` on the controller
+     thread, the way netcoredbg does it. Do the harness half first: the run will show
+     which arms already cope.
    Each one: knob → capture → control → port (`--force` on the affected tests, check the
    scenario diff is additive) → run → triage per class → README section → commit.
 
@@ -633,10 +663,12 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    `difftest/captures-win` and run the crossdiff ("Do these next" item 3). Otherwise carry
    `difftest/captures-win.zip` to the Mac (re-pack it first: `captures-win` has four
    scenarios refreshed on 2026-09-04 that the 2026-09-03 zip predates).
-3. Then "Do these next" item 1, the one surface still uncaptured — the thread list
-   (`nc-threads`) — or attach. Exception filters (2026-09-03) and function breakpoints
-   (2026-09-04) are the template: knob → capture → control → port with `--force` (arms
-   are kept) → run → triage per class → README → commit.
+3. Then "Do these next" item 1's two new bullets — a `condition` on a line breakpoint
+   (small: the gate exists), then a breakpoint set into a running process (engine work)
+   — or attach. Exception filters, function breakpoints and the thread list are the
+   template: knob → capture → control → port with `--force` (arms are kept) → run →
+   triage per class → README → commit. File the drafted sharpdbg thread-list report if
+   it has not been.
 
 A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
 what provokes the recorded `stepping` race.

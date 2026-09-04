@@ -300,6 +300,10 @@ struct Process {
     held: Option<ComPtr<ICorDebugController>>,
     steppers: Vec<ComPtr<ICorDebugStepper>>,
     terminating: bool,
+    /// The first managed thread the launched process created: the main thread, for the
+    /// name a client shows when the program never named it (netcoredbg's rule, and its
+    /// wording).
+    main_thread: Option<u32>,
     /// A stop the runtime reported while it still had callbacks queued for the same
     /// synchronisation point (a step that completes on a breakpoint's line arrives as
     /// two callbacks). Held until the queue drains, then reported once.
@@ -726,6 +730,7 @@ impl Controller {
                 let mut id = 0u32;
                 com_call!(thread, GetID, &mut id)?;
                 process.threads.push((id, thread.clone()));
+                process.main_thread.get_or_insert(id);
                 self.emit(DebugEvent::ThreadStarted(id));
             }
             EventKind::ExitThread { thread, .. } => {
@@ -892,12 +897,30 @@ impl Controller {
                 Ok(Reply::Done)
             }
             Request::Threads => {
-                let threads = match &self.state {
-                    State::Running(p) => &p.threads,
-                    State::Stopped(s) => &s.process.threads,
+                // Named the way netcoredbg names them: the managed `Thread._name` field
+                // when the program set one (the field, not the property: no code runs on
+                // a thread that may be anywhere), else "Main Thread" for the first thread
+                // the process created, else "<No name>". Read only at a stop; while
+                // running the object is not reachable and the fallbacks stand.
+                let (process, stopped) = match &self.state {
+                    State::Running(p) => (p, false),
+                    State::Stopped(s) => (&s.process, true),
                     _ => return Ok(Reply::Threads(Vec::new())),
                 };
-                Ok(Reply::Threads(threads.iter().map(|(id, _)| ThreadSummary { id: *id, name: format!("Thread #{id}") }).collect()))
+                let name_of = |id: u32, thread: &ComPtr<ICorDebugThread>| -> String {
+                    let named = stopped
+                        .then(|| com_get!(thread, GetObject => ICorDebugValue).ok())
+                        .flatten()
+                        .and_then(|object| values::member(&object, "_name", &process.modules, None).ok())
+                        .and_then(|name| values::string_text(&name).ok().flatten())
+                        .filter(|name| !name.is_empty());
+                    match named {
+                        Some(name) => name,
+                        None if process.main_thread == Some(id) => "Main Thread".to_string(),
+                        None => "<No name>".to_string(),
+                    }
+                };
+                Ok(Reply::Threads(process.threads.iter().map(|(id, thread)| ThreadSummary { id: *id, name: name_of(*id, thread) }).collect()))
             }
             Request::StackTrace { thread_id, start, levels } => {
                 let s = self.stopped_mut()?;
@@ -1217,6 +1240,7 @@ impl Controller {
             held: None,
             steppers: Vec::new(),
             terminating: false,
+            main_thread: None,
             exceptions: HashMap::new(),
             exception_info: HashMap::new(),
             pending_stop: None,

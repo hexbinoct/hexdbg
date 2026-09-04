@@ -628,6 +628,14 @@ def harvest_function_breakpoints(text: str) -> list[dict]:
     return script
 
 
+def uses_thread_list(text: str) -> bool:
+    """Whether the test reads the `threads` list at a stop (`VSCodeTestThreads` asserts
+    that the stopping thread is in it). Ported as the scenario's `threads` knob, which
+    records the list at every stop; the assertion itself is not carried, the differ
+    compares what each arm listed."""
+    return "isThredInThreadsList" in text or "ThreadsRequest()" in text
+
+
 def harvest_launch_flags(text: str) -> dict:
     """`justMyCode` / `stopAtEntry` as the test itself sets them.
 
@@ -835,6 +843,7 @@ def port(test_name: str, force: bool) -> dict | None:
             **({"function_breakpoints": function_script} if function_script else {}),
             "variables_depth": 2,
             **({"just_my_code": False} if not harvest_launch_flags(text)["just_my_code"] else {}),
+            **({"threads": True} if uses_thread_list(text) else {}),
             "arms": arms,
         }
         scenario_path.parent.mkdir(parents=True, exist_ok=True)
@@ -880,6 +889,7 @@ def port(test_name: str, force: bool) -> dict | None:
             # stay byte-identical.
             **{k: v for k, v in harvest_launch_flags(text).items()
                if not (k == "enable_step_filtering" and v)},
+            **({"threads": True} if uses_thread_list(text) else {}),
             "arms": arms,
         }
         scenario_path.parent.mkdir(parents=True, exist_ok=True)
@@ -918,6 +928,7 @@ def port(test_name: str, force: bool) -> dict | None:
         "source": "Program.cs",
         "breakpoints": breakpoints,
         "variables_depth": 2,
+        **({"threads": True} if uses_thread_list(text) else {}),
         "arms": arms,
     }
     # A breakpoint-driven test does not need the entry stop, so stopAtEntry is not

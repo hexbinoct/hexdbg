@@ -192,6 +192,37 @@ def _exception_info(client: DapClient, thread_id: int) -> dict:
     return out
 
 
+def _threads(client: DapClient, thread_id: int) -> dict:
+    """The thread list at a stop, as a client's Threads pane would show it.
+
+    Ids are the adapter's (OS ids on every .NET adapter, and stripped by the normaliser
+    as volatile), so what is diffable is the *count*, the *names*, and whether the thread
+    the stop was reported on is in the list at all -- the one thing netcoredbg's own
+    `VSCodeTestThreads` asserts, and a real failure mode: a client that cannot find the
+    stopping thread in the list shows no stack. `stopped` is that thread's name, `None`
+    when it is missing. A name is whatever the adapter chose for a thread with no managed
+    name, so "Main Thread" against "<No name>" is a finding, not noise, and is recorded
+    as such. The names are *sorted*, the one place this file gives up an ordering: DAP
+    does not order the list, and netcoredbg's order is its OS-thread-id order, which is
+    different on every run, so the adapter's order is not an answer anyone gave.
+    """
+    try:
+        response = client.request("threads", {}, required=False)
+    except DapExited:
+        raise
+    except DapError as exc:
+        return {"success": False, "message": str(exc)}
+    if not response.get("success", True):
+        return {"success": False, "message": response.get("message")}
+    threads = client.body(response).get("threads", []) or []
+    stopped = next((t.get("name") for t in threads if t.get("id") == thread_id), None)
+    return {
+        "count": len(threads),
+        "stopped": stopped,
+        "names": sorted(str(t.get("name")) for t in threads),
+    }
+
+
 def _set_exception_breakpoints(client: DapClient, change: dict) -> dict:
     """Send one `setExceptionBreakpoints` and record the request next to the answer.
 
@@ -716,6 +747,15 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
             return record
     if not deep:
         return record
+
+    # The thread list, only where the scenario asks: it is a surface of its own, and a
+    # capture taken before the knob existed is unchanged.
+    if scenario.get("threads"):
+        try:
+            record["threads"] = _threads(client, thread_id)
+        except DapExited as exc:
+            record["adapter_exited"] = str(exc)
+            return record
 
     frame_id = frames[0].get("id")
     depth = scenario.get("variables_depth", DEFAULT_DEPTH)

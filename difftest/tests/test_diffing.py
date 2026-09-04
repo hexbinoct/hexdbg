@@ -86,6 +86,13 @@ class _FakeClient:
                 {"verified": False, "message": f"no function {bp['name']!r}"}
                 if bp["name"].startswith("missing") else {"verified": True, "line": 20}
                 for bp in arguments.get("breakpoints", [])]}}
+        if command == "threads":
+            # The stopping thread (id 1) and a named worker; a stop scripted with
+            # `threads: []` is an adapter whose list is empty.
+            if self._current.get("threads") == []:
+                return {"success": True, "body": {"threads": []}}
+            return {"success": True, "body": {"threads": [
+                {"id": 1, "name": "Main Thread"}, {"id": 7, "name": "worker-named"}]}}
         if command == "exceptionInfo":
             info = self._current.get("exceptionInfo")
             if info is None:
@@ -183,7 +190,7 @@ LAST_CLIENT = None
 
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
                        sets=None, dies_on=None, filters_at=None, initial_filters=None,
-                       function_sets=None):
+                       function_sets=None, threads=False):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
@@ -211,6 +218,8 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
         scenario["exception_breakpoints"] = initial_filters
     if function_sets is not None:
         scenario["function_breakpoints"] = function_sets
+    if threads:
+        scenario["threads"] = True
     real = capture.DapClient
 
     def make(argv, cwd=None, log=None):
@@ -876,6 +885,27 @@ def main() -> int:
     found = diffing.diff(normalize.normalize(a), normalize.normalize(b))
     ok &= check("an arm that fails to bind a name is one divergence at that entry's path",
                 [f["path"] for f in found] == [".function_breakpoints[0].breakpoints[1].verified"])
+
+    # --- the thread list. Recorded at a stop only where the scenario asks, as the count,
+    #     the names in the adapter's order, and the name of the thread the stop was
+    #     reported on -- `None` when that thread is not listed, which is the failure the
+    #     upstream test is about. Ids are volatile and are not part of the record.
+    run = _run_fake_scenario([[frame_at(10)]], threads=True)
+    listed = run.data["stops"][0].get("threads")
+    ok &= check("with the knob, a stop records the thread list without ids",
+                listed == {"count": 2, "stopped": "Main Thread", "names": ["Main Thread", "worker-named"]})
+    ok &= check("without it, nothing is asked",
+                "threads" not in _run_fake_scenario([[frame_at(10)]]).data["stops"][0]
+                and not any(c == "threads" for c, _ in LAST_CLIENT.requests))
+    empty = _run_fake_scenario([{"frames": [frame_at(10)], "threads": []}], threads=True)
+    ok &= check("a list without the stopping thread records it as missing, not as a crash",
+                empty.data["stops"][0]["threads"] == {"count": 0, "stopped": None, "names": []}
+                and empty.data["errors"] == [])
+    a = {"stops": [{"marker": "x", "threads": listed}]}
+    b = {"stops": [{"marker": "x", "threads": dict(listed, names=["<No name>", "worker-named"], stopped="<No name>")}]}
+    found = diffing.diff(normalize.normalize(a), normalize.normalize(b))
+    ok &= check("a differently named thread is reported at its name and at the stopped thread",
+                sorted(f["path"] for f in found) == [".stops[0].threads.names[0]", ".stops[0].threads.stopped"])
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1

@@ -1,0 +1,33 @@
+{
+  "name": "threads",
+  "project": "../corpus/Threads",
+  "source": "Program.cs",
+  "threads": true,
+  "breakpoints": [
+    {
+      "marker": "both_waiting"
+    },
+    {
+      "marker": "after_join"
+    }
+  ],
+  "variables_depth": 1,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

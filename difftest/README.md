@@ -1494,6 +1494,52 @@ Not done here, and worth saying: conditions are honoured on function breakpoints
 `supportsConditionalBreakpoints: false`; the gate is one call away from a line breakpoint
 once a scenario asks for it. `hitCondition` is accepted and ignored.
 
+### The thread list (2026-09-04, Windows)
+
+The last of the three surfaces the `--all` ports are about, and the thinnest upstream:
+`VSCodeTestThreads` asserts one thing, that the thread a stop was reported on is in the
+`threads` list. A scenario says `"threads": true` and every stop records the list as a
+client's Threads pane would show it: the `count`, the `names`, and `stopped`, the name of
+the thread the stop was reported on, `None` when it is not listed (the upstream failure
+mode: a client that cannot find the stopping thread shows no stack). Ids are the OS ids
+on every .NET adapter and the normaliser already strips them. The names are **sorted**,
+the one place the capture gives up an ordering on purpose: DAP does not order the list,
+and netcoredbg's order is its OS-thread-id order, different on every run (its two runtime
+arms disagreed with each other on the first run). Four controls. The porter sets the knob
+for a test that reads the list (`isThredInThreadsList`). The upstream debuggee is one
+line and one thread, so `corpus/Threads` and `scenarios/threads.json` add a hand-written
+one: a worker the program named, a worker it did not, both parked on a managed wait at
+`both_waiting`, both joined at `after_join`.
+
+**hexdbg names threads the way netcoredbg does** (`session.rs`, `Request::Threads`): the
+managed `Thread._name` field when the program set one (the field, not the property: no
+code runs on a thread that may be anywhere), else "Main Thread" for the first thread the
+launched process created, else "<No name>". Before this its names were `Thread #<os id>`,
+which is what sharpdbg#40 was filed about on the other side. The list is the threads the
+runtime announced with `CreateThread`, as netcoredbg's is. **hexdbg's list is
+netcoredbg's at every stop of both scenarios**, count, names and the stopping thread's
+name. The engine's integration test now asserts the stopping thread is "Main Thread".
+
+What the two scenarios found, 34 divergences in eight classes, four of them the standard
+ones a new hand-written scenario carries (sharpdbg's paging hints and pending message,
+frame naming, hexdbg's early-verified breakpoints), one the runtime axis (a
+`System.Threading.Thread` expands to 22 members on .NET 10 and 20 on .NET 9 under
+netcoredbg), one hexdbg's usual Phase 1 fields-only expansion of that object, and two
+about sharpdbg's list, both `gap`:
+
+- **sharpdbg names the thread running `Main` "<No Name>", and names another thread "Main
+  Thread".** Its rule is managed thread id 1; on .NET Core that id belongs to whichever
+  thread created a managed `Thread` object first, and here it is a runtime thread, so at
+  `after_join` sharpdbg's list reads "Main Thread" for a thread with no frames and "<No
+  Name>" for the one that stopped in `Main`. Both scenarios show it, the one-line upstream
+  debuggee included. netcoredbg's rule, the first `CreateThread` of a launched process, is
+  the right one and is what hexdbg does. Confirmed by a raw probe with a `stackTrace` per
+  listed id; the upstream report is drafted.
+- **sharpdbg lists one thread more at every stop**: a runtime thread with no managed
+  frames and no `CreateThread` callback (`stackTrace` answers nothing for it), as "<No
+  Name>". A row a client cannot show a stack for.
+- The fallback name's spelling, "<No name>" against "<No Name>": `expected`, wording.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
@@ -1514,10 +1560,11 @@ once a scenario asks for it. `hitCondition` is accepted and ignored.
   still harvests only expressions, so netcoredbg's 345 stepping calls and 335 `WasStep`
   assertions remain corpus programs with their assertions dropped. Teaching the porter to
   harvest a step script from a `Label.Checkpoint` chain is the next coverage win.
-- **Exception breakpoint filters and function breakpoints are captured now** (the two
-  sections above); `setVariable` and `setExpression` were already. Of the surfaces the
-  `--all` ports are about, the thread list, attach, and setting a breakpoint into a
-  *running* process (`VSCodeTestBreakpointWithoutStop`'s point) are still not.
+- **Exception breakpoint filters, function breakpoints and the thread list are captured
+  now** (the three sections above); `setVariable` and `setExpression` were already. Of the
+  surfaces the `--all` ports are about, attach, a `condition` on a *line* breakpoint
+  (`VSCodeTestBreakpoint` sets three that are meant to fail) and setting a breakpoint
+  into a *running* process (`VSCodeTestBreakpointWithoutStop`'s point) are still not.
 - **A set's read-back walks the variables tree, not `evaluate`**, so it sees what a
   client's Variables pane would see. That is deliberate, and it means a stale tree (the
   struct-field case above) is reported as the value not changing. The static-member case

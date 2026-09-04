@@ -113,6 +113,14 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     assert!(frames[0].name.starts_with("Basics.Program.Probe("), "{}", frames[0].name);
     assert!(frames[1].name.starts_with("Basics.Program.Main("), "{}", frames[1].name);
 
+    // The thread the stop was reported on is listed, and it is the main thread: the
+    // program never named it, so the name is the debugger's, and "Main Thread" is the
+    // one every client shows (README "The thread list": sharpdbg names another thread
+    // that, and this one "<No Name>").
+    let Reply::Threads(threads) = engine.request(Request::Threads).unwrap() else { panic!() };
+    let stopped = threads.iter().find(|t| t.id == thread_id).unwrap_or_else(|| panic!("thread {thread_id} not listed in {threads:?}"));
+    assert_eq!(stopped.name, "Main Thread");
+
     let Reply::Scopes(scopes) = engine.request(Request::Scopes { frame_id: frames[0].id }).unwrap() else { panic!() };
     assert_eq!(scopes.len(), 1);
     assert_eq!(scopes[0].name, "Locals");

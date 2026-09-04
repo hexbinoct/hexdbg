@@ -16,6 +16,30 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
+    "34f26190e5f0742d": {
+      "left": "'Main Thread'",
+      "note": "sharpdbg names the thread running Main '<No Name>' and calls a thread with no managed frames 'Main Thread' (its rule is managed thread id 1, which on .NET Core belongs to whichever thread created a Thread object first, not to the main thread); netcoredbg and hexdbg name the first thread of the launched process 'Main Thread', and it is the one that stopped. A client's thread list points the user at the wrong row. gap on sharpdbg; an upstream report is drafted (README 'The thread list').",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.stopped",
+      "right": "'<No Name>'",
+      "verdict": "gap"
+    },
+    "35a27d4dd92e59f6": {
+      "left": "1",
+      "note": "sharpdbg lists one thread more than netcoredbg and hexdbg at every stop: a runtime thread with no managed frames and no CreateThread callback (its stackTrace is empty), shown as '<No Name>'. netcoredbg lists the threads the runtime announced, which are the ones a client can show a stack for; hexdbg does the same. gap on sharpdbg; drafted for upstream with the main-thread naming (README 'The thread list').",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.count",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "8b1d3a436a0b2deb": {
+      "left": "'Main Thread'",
+      "note": "sharpdbg names the thread running Main '<No Name>' and calls a thread with no managed frames 'Main Thread' (its rule is managed thread id 1, which on .NET Core belongs to whichever thread created a Thread object first, not to the main thread); netcoredbg and hexdbg name the first thread of the launched process 'Main Thread', and it is the one that stopped. A client's thread list points the user at the wrong row. gap on sharpdbg; an upstream report is drafted (README 'The thread list').",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names[0]",
+      "right": "'<No Name>'",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -23,6 +47,14 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "d85327fbbf898c13": {
+      "left": "1 items",
+      "note": "sharpdbg lists one thread more than netcoredbg and hexdbg at every stop: a runtime thread with no managed frames and no CreateThread callback (its stackTrace is empty), shown as '<No Name>'. netcoredbg lists the threads the runtime announced, which are the ones a client can show a stack for; hexdbg does the same. gap on sharpdbg; drafted for upstream with the main-thread naming (README 'The thread list').",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names",
+      "right": "2 items",
+      "verdict": "gap"
     }
   },
   "rules": [
