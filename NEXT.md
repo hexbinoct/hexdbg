@@ -1,8 +1,47 @@
 # Resume here
 
-Last session: 2026-09-04, office (Windows). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-05, Mac (morning, short). Before that 2026-09-04, office (Windows). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
+
+**Done 2026-09-05 (Mac, morning, 30 minutes): the platform axis ran on real archives
+from two machines, for the first time.** `captures-win` (Sep 4) unzipped beside
+`captures-osx-arm64`; the first crossdiff was mostly archive skew (the Mac half was Sep 2,
+before five re-ports and the marker/threads/attach knobs), so hexdbg was rebuilt here from
+the Sep 4 source (`cargo test` 27), the full suite re-dumped (33 scenarios, four arms, 32
+green; `nc-exceptionbreakpoint` needed one twin entry, sharpdbg's one-frame exception
+`StackTrace`, because the Windows fingerprint carries CRLF and the Mac value LF) and the
+archive re-packed to `captures-osx-arm64.zip`. **The second crossdiff is the real one:**
+`difftest/crossdiff-win-vs-osx-2026-09-05.txt`, 132 pairings, 25 with untriaged platform
+divergences, **none triaged yet** because each is its own class. Read by class:
+* Address noise: `_ipForWatsonBuckets`, `_stackTrace` bytes, `_methodPtr`, `m_handle`,
+  `m_cache`, `nullable_dt1`/`nullable_guid` (DateTime.Now, a fresh Guid). Needs a rule
+  under the platform pairing, not entries: the values never repeat.
+* `_watsonBuckets`/`SerializationWatsonBuckets` type and value: Windows-only runtime
+  state, null elsewhere. `expected`, one entry class.
+* Exception `StackTrace` strings: CRLF vs LF. `expected`.
+* CoreLib frame line/column (Dispatch, StartCallback, WorkerThreadStart, RunInternal):
+  most likely different 10.0.x patch runtimes on the two boxes; check the versions before
+  judging. The Mac has 10.0.11 and 9.0.19.
+* netcoredbg's pool-thread frame count in `nc-asyncstepping` (11 vs 10): the known
+  control from README "hexdbg on macOS/arm64". It showed up as predicted.
+* **Three sharpdbg findings, platform-dependent behaviour, worth the upstream report:**
+  `threads`/`nc-threads` list one fewer thread on macOS and the stopping thread is
+  "Main Thread" here but "<No Name>" on Windows (its naming is by managed id, see the
+  drafted report); `nc-asyncstepping` takes one extra `step` on macOS before the
+  `test_async_void3` breakpoint (line 73 then 74) where Windows lands on it directly, and
+  then Windows exits where the Mac has a stop left; `nc-nojmcasyncstepping` step 1 lands
+  in a different frame on each platform (Object..ctor on Windows,
+  AsyncTaskMethodBuilder.Create here) with the rest of the stack shifted. Whether those two
+  are races needs a second run on each side before recording anything.
+
+The stale report over the two archives was still 584; over all three
+(`captures-linux-arm64` is on this box) it is **109**, `difftest/stale-three-platforms-
+2026-09-05.txt`: 72 of them in `stepping` are `(path gone)` because frame keys gained the
+`Module.dll!` prefix since they were recorded. **Not pruned**; read that file, then
+`cd difftest && python -m difftest.stale captures-win captures-osx-arm64 captures-linux-arm64 --prune`.
+Both reports are committed as plain text so the Windows session can triage from them
+without the archives; `captures-osx-arm64.zip` (Sep 5) still has to be carried by hand.
 
 **Done 2026-09-04 (Windows, office, latest): the stale-entry report.** The adjudication
 store remembers what it was asked (`seen`, `matched_entries`, `matched_rules`) and
@@ -585,7 +624,7 @@ on Windows". **The suite is the to-do list**: add `{"adapter": "hexdbg", "framew
    * **Measure on a clean machine** — `python tools/bench_ready.py` must print CLEAN
      before any number that decides anything (NEXT "Before any deciding measurement").
 
-3. **Run `crossdiff` on the two real archives. Both halves exist now.** The Mac half is
+3. ~~**Run `crossdiff` on the two real archives.**~~ **Ran 2026-09-05 on the Mac; the report and its class list are at the top of this file, triage is the open work.** The paragraph below is the original plan. The Mac half is
    `difftest/captures-osx-arm64.zip`, taken 2026-09-02 night with the hexdbg arm, all 32
    green. **The Windows half is `difftest/captures-win.zip` on the office box, packed
    2026-09-03** from a complete 32-of-32 four-arm dump (the eight scenarios armed that day
@@ -687,7 +726,7 @@ cd ../difftest && python3 -m difftest.run scenarios/*.json scenarios/ported/*.js
 
 Still open on this machine, in order:
 
-1. **Crossdiff** — item 3 under "Do these next". Needs the Windows archive carried here
+1. ~~**Crossdiff**~~ **done 2026-09-05, see the top of this file; the platform classes await triage.** Was: item 3 under "Do these next". Needs the Windows archive carried here
    (or this one carried there); `difftest/captures-osx-arm64.zip` is packed and waiting.
    `difftest/captures-win.zip` (286 KB, gitignored, re-packed 2026-09-03 12:40 from the
    complete four-arm dump) is on the office box only; git does not carry it and `noted`

@@ -1,0 +1,159 @@
+captures from 3 archive(s), platform(s): darwin-arm64, linux-aarch64, win32-AMD64
+
+asynciter (scenarios/adjudications/asynciter.json): 2 stale of 70 entries, 1 stale of 6 rules; 0 name a path no capture has
+  [gap] 2 under netcoredbg/net10.0 vs hexdbg/net10.0: hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary["a"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.
+      .stops[3].scopes[0:Locals].variables[2:collected].children
+      .stops[3].scopes[0:Locals].variables[2:collected].namedVariables
+  rule 0 [flaky] *.children[*:Item]* under every pairing: netcoredbg func-evaluates the List<T>.Item indexer during variable expansion with no index argument, so the getter throws TargetParameterCountException ('Parameter count mismatch'). Whether that func-eval runs at all depends on thread state after `await Task.Yield()`, so the two arms disagree by timing, roughly 1 run in 8. Quarantined as flaky rather than expected: the divergence is timing noise, but the underlying behaviour is a real netcoredbg limitation and our engine should not copy it. ROADMAP 6.4 anticipates this ('debugger tests are racy by nature').
+
+basics (scenarios/adjudications/basics.json): 6 stale of 90 entries, 0 stale of 5 rules; 0 name a path no capture has
+  [gap] 5 under netcoredbg/net10.0 vs hexdbg/net10.0: hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.
+      .stops[0].scopes[0:Locals].variables[2:lookup].children[7:_comparer].children
+      .stops[0].scopes[0:Locals].variables[2:lookup].children[7:_comparer].children[0:_underlyingComparer].namedVariables
+      .stops[0].scopes[0:Locals].variables[1:names].children
+      .stops[0].scopes[0:Locals].variables[1:names].namedVariables
+      (+1 more)
+  [gap] 1 under netcoredbg/net10.0 vs hexdbg/net10.0: Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.
+      .stops[0].set.Locals:missing = 1.message
+
+collections (scenarios/adjudications/collections.json): 4 stale of 89 entries, 0 stale of 4 rules; 0 name a path no capture has
+  [gap] 4 under netcoredbg/net10.0 vs hexdbg/net10.0: hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary["a"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.
+      .stops[0].scopes[0:Locals].variables[1:dictionary].children[7:_comparer].namedVariables
+      .stops[0].scopes[0:Locals].variables[0:list].children
+      .stops[0].scopes[0:Locals].variables[0:list].namedVariables
+      .stops[0].scopes[0:Locals].variables[2:set].children[7:_comparer].namedVariables
+
+generics (scenarios/adjudications/generics.json): 1 stale of 55 entries, 0 stale of 3 rules; 0 name a path no capture has
+  [gap] 1 under netcoredbg/net10.0 vs hexdbg/net10.0: hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary["a"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.
+      .stops[0].scopes[0:Locals].variables[3:deep].children[0:Value].children[1:Value].namedVariables
+
+graphs (scenarios/adjudications/graphs.json): 0 stale of 38 entries, 0 stale of 8 rules; 0 name a path no capture has
+
+shapes (scenarios/adjudications/shapes.json): 0 stale of 20 entries, 0 stale of 5 rules; 0 name a path no capture has
+
+stepping (scenarios/adjudications/stepping.json): 80 stale of 154 entries, 0 stale of 6 rules; 72 name a path no capture has
+  [expected] 72 under netcoredbg/net10.0 vs netcoredbg/net9.0, 66 at a path no capture has: Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.
+      .stops[3].frames[10:System.Threading.ThreadPoolWorkQueue.Dispatch()].name  (path gone)
+      .stops[2].steps[1].frames[9:System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.AsyncStateMachineBox<Stepping.Program.<DelayedAsync>d__2>.MoveNext()].name  (path gone)
+      .stops[2].steps[0].frames
+      .stops[3].steps[0].frames[9:System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop()].source  (path gone)
+      (+68 more)
+  [gap] 7 under netcoredbg/net10.0 vs sharpdbg/net10.0, 5 at a path no capture has: Stack composition below an async method, the same class the hand-written and ported corpora already record. Stepping inside `Main` -- which is `async Task Main` and so runs as `<Main>d__0.MoveNext()` -- the two arms compose the frames beneath it differently: sharpdbg shows one more frame and attributes a source file and line to `AsyncMethodBuilderCore.Start`, where netcoredbg leaves it at line 0 with no source. What a debugger should show below an await is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm.
+      .stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].line  (path gone)
+      .stops[1].steps[1].frames[0:Stepping.Program.<Main>d__0.MoveNext()].line
+      .stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].source  (path gone)
+      .stops[1].steps[0].frames[1:System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<Stepping.Program.<Main>d__0>()].column  (path gone)
+      (+3 more)
+  [gap] 1 under netcoredbg/net10.0 vs sharpdbg/net10.0, 1 at a path no capture has: The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.
+      .stops[1].steps[0].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name  (path gone)
+
+threads (scenarios/adjudications/threads.json): 1 stale of 21 entries, 0 stale of 3 rules; 0 name a path no capture has
+  [gap] 1 under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg names the thread running Main '<No Name>' and calls a thread with no managed frames 'Main Thread' (its rule is managed thread id 1, which on .NET Core belongs to whichever thread created a Thread object first, not to the main thread); netcoredbg and hexdbg name the first thread of the launched process 'Main Thread', and it is the one that stopped. A client's thread list points the user at the wrong row. gap on sharpdbg; an upstream report is drafted (README 'The thread list').
+      .stops[0].threads.names[2]
+
+nc-asynclambdaevaluate (scenarios/ported/adjudications/nc-asynclambdaevaluate.json): 4 stale of 192 entries, 0 stale of 4 rules; 0 name a path no capture has
+  [gap] 4 under netcoredbg/net10.0 vs sharpdbg/net10.0: Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.
+      .stops[5].scopes[0:Locals].variables
+      .stops[0].scopes[0:Locals].variables
+      .stops[2].scopes[0:Locals].variables
+      .stops[3].scopes[0:Locals].variables
+
+nc-asyncstepping (scenarios/ported/adjudications/nc-asyncstepping.json): 0 stale of 1343 entries, 0 stale of 4 rules; 0 name a path no capture has
+
+nc-attach: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-attach (scenarios/ported/adjudications/nc-attach.json): 0 stale of 3 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-break: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-break (scenarios/ported/adjudications/nc-break.json): 0 stale of 63 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-breakpoint: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-breakpoint (scenarios/ported/adjudications/nc-breakpoint.json): 0 stale of 33 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-breakpointwithoutstop: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-breakpointwithoutstop (scenarios/ported/adjudications/nc-breakpointwithoutstop.json): 0 stale of 4 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-disconnect: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-disconnect (scenarios/ported/adjudications/nc-disconnect.json): 0 stale of 3 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-enum: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-enum (scenarios/ported/adjudications/nc-enum.json): 0 stale of 87 entries, 0 stale of 4 rules; 0 name a path no capture has
+
+nc-env: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-env (scenarios/ported/adjudications/nc-env.json): 0 stale of 3 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-evalarraysindexers (scenarios/ported/adjudications/nc-evalarraysindexers.json): 0 stale of 1095 entries, 0 stale of 5 rules; 0 name a path no capture has
+
+nc-evalnotenglish: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-evalnotenglish (scenarios/ported/adjudications/nc-evalnotenglish.json): 0 stale of 3 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-evaluate (scenarios/ported/adjudications/nc-evaluate.json): 11 stale of 1977 entries, 0 stale of 7 rules; 3 name a path no capture has
+  [gap] 8 under netcoredbg/net10.0 vs sharpdbg/net10.0: Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.
+      .stops[12].scopes[0:Locals].variables
+      .stops[11].scopes[0:Locals].variables
+      .stops[9].scopes[0:Locals].variables
+      .stops[0].scopes[0:Locals].variables
+      (+4 more)
+  [gap] 3 under netcoredbg/net10.0 vs sharpdbg/net10.0, 3 at a path no capture has: Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method ("Keyword 'this' is not valid in a static property, static method, or static field initializer") where netcoredbg says "The name 'this' does not exist in the current context", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline ("error CS1519: Invalid token '' in class, struct, or interface member declaration"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.
+      .stops[10].evaluate.string.success  (path gone)
+      .stops[10].evaluate.string.result  (path gone)
+      .stops[10].evaluate.string.message  (path gone)
+
+nc-exceptionbreakpoint: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-exceptionbreakpoint (scenarios/ported/adjudications/nc-exceptionbreakpoint.json): 0 stale of 255 entries, 0 stale of 6 rules; 0 name a path no capture has
+
+nc-extensionmethods (scenarios/ported/adjudications/nc-extensionmethods.json): 0 stale of 92 entries, 0 stale of 5 rules; 0 name a path no capture has
+
+nc-funcbreak: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-funcbreak (scenarios/ported/adjudications/nc-funcbreak.json): 0 stale of 50 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-generic (scenarios/ported/adjudications/nc-generic.json): 0 stale of 818 entries, 0 stale of 4 rules; 0 name a path no capture has
+
+nc-nojmcasyncstepping (scenarios/ported/adjudications/nc-nojmcasyncstepping.json): 0 stale of 626 entries, 0 stale of 3 rules; 0 name a path no capture has
+
+nc-nojmcbreakpoint: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-nojmcbreakpoint (scenarios/ported/adjudications/nc-nojmcbreakpoint.json): 0 stale of 14 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-nojmcexceptionbreakpoint: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-nojmcexceptionbreakpoint (scenarios/ported/adjudications/nc-nojmcexceptionbreakpoint.json): 0 stale of 415 entries, 0 stale of 6 rules; 0 name a path no capture has
+
+nc-nojmcnofilterstepping (scenarios/ported/adjudications/nc-nojmcnofilterstepping.json): 0 stale of 21 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [expected] *.breakpoints[*].message under netcoredbg/net10.0 vs sharpdbg/net10.0: Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify. Same judgement as the hand-written suite -- recorded as a rule because the text is a constant per adapter and a fingerprint per breakpoint index would just repeat it.
+
+nc-sizeof (scenarios/ported/adjudications/nc-sizeof.json): 0 stale of 147 entries, 0 stale of 4 rules; 0 name a path no capture has
+
+nc-stepping (scenarios/ported/adjudications/nc-stepping.json): 0 stale of 691 entries, 0 stale of 4 rules; 0 name a path no capture has
+
+nc-threads: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-threads (scenarios/ported/adjudications/nc-threads.json): 0 stale of 7 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-unhandledexception: captures-linux-arm64 has no capture for hexdbg/net10.0; their pairings are not judged from it
+
+nc-unhandledexception (scenarios/ported/adjudications/nc-unhandledexception.json): 0 stale of 8 entries, 1 stale of 4 rules; 0 name a path no capture has
+  rule 0 [gap] *.namedVariables under netcoredbg/net10.0 vs sharpdbg/net10.0: sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule. Same judgement as the hand-written suite; the ported corpus adds ~230 more instances and no new information.
+
+nc-variables (scenarios/ported/adjudications/nc-variables.json): 0 stale of 1841 entries, 0 stale of 7 rules; 0 name a path no capture has
+
+RESULT: 109 stale entries, none pruned (no --prune)

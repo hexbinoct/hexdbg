@@ -1,0 +1,2209 @@
+
+=== crossdiff captures-win vs captures-osx-arm64
+    $ /usr/local/bin/python3 -m difftest.crossdiff captures-win captures-osx-arm64
+    (/Users/ab/repos/hexdbg/difftest)
+
+===== asynciter hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== asynciter netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== asynciter netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== asynciter sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== basics hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== basics netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== basics netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== basics sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== collections hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== collections netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== collections netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== collections sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== generics hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== generics netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== generics netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== generics sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== graphs hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 27  judged: 0 (none)  untriaged: 27
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[8:[8]].value
+      win32-AMD64: '-112'
+      darwin-arm64: '48'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[9:[9]].value
+      win32-AMD64: '80'
+      darwin-arm64: '-18'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[10:[10]].value
+      win32-AMD64: '87'
+      darwin-arm64: '78'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[11:[11]].value
+      win32-AMD64: '-76'
+      darwin-arm64: '2'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[12:[12]].value
+      win32-AMD64: '-88'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[13:[13]].value
+      win32-AMD64: '1'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[16:[16]].value
+      win32-AMD64: '104'
+      darwin-arm64: '92'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[17:[17]].value
+      win32-AMD64: '33'
+      darwin-arm64: '35'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[18:[18]].value
+      win32-AMD64: '28'
+      darwin-arm64: '123'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[19:[19]].value
+      win32-AMD64: '69'
+      darwin-arm64: '9'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[20:[20]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[21:[21]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[24:[24]].value
+      win32-AMD64: '-112'
+      darwin-arm64: '-128'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[25:[25]].value
+      win32-AMD64: '-24'
+      darwin-arm64: '-39'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[26:[26]].value
+      win32-AMD64: '119'
+      darwin-arm64: '-106'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[27:[27]].value
+      win32-AMD64: '-28'
+      darwin-arm64: '109'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[28:[28]].value
+      win32-AMD64: '-95'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[32:[32]].value
+      win32-AMD64: '-72'
+      darwin-arm64: '-32'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[33:[33]].value
+      win32-AMD64: '76'
+      darwin-arm64: '-89'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[34:[34]].value
+      win32-AMD64: '41'
+      darwin-arm64: '-125'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[35:[35]].value
+      win32-AMD64: '69'
+      darwin-arm64: '9'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[36:[36]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[37:[37]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[44:[44]].value
+      win32-AMD64: '-95'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[48:[48]].value
+      win32-AMD64: '-92'
+      darwin-arm64: '-4'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[5:_stackTrace].children[49:[49]].value
+      win32-AMD64: '25'
+      darwin-arm64: '29'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[2:error].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990312'
+      darwin-arm64: '0'
+  -> 27 still untriaged
+
+===== graphs netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 61  judged: 0 (none)  untriaged: 61
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[8:[8]].value
+      win32-AMD64: '-96'
+      darwin-arm64: '-16'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[9:[9]].value
+      win32-AMD64: '52'
+      darwin-arm64: '49'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[10:[10]].value
+      win32-AMD64: '-105'
+      darwin-arm64: '116'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[11:[11]].value
+      win32-AMD64: '12'
+      darwin-arm64: '3'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[12:[12]].value
+      win32-AMD64: '-84'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[13:[13]].value
+      win32-AMD64: '1'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[16:[16]].value
+      win32-AMD64: '104'
+      darwin-arm64: '92'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[17:[17]].value
+      win32-AMD64: '33'
+      darwin-arm64: '35'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[18:[18]].value
+      win32-AMD64: '28'
+      darwin-arm64: '-66'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[19:[19]].value
+      win32-AMD64: '69'
+      darwin-arm64: '12'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[20:[20]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[21:[21]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[24:[24]].value
+      win32-AMD64: '-16'
+      darwin-arm64: '-128'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[25:[25]].value
+      win32-AMD64: '-27'
+      darwin-arm64: '25'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[26:[26]].value
+      win32-AMD64: '-66'
+      darwin-arm64: '-31'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[27:[27]].value
+      win32-AMD64: '19'
+      darwin-arm64: '108'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[28:[28]].value
+      win32-AMD64: '58'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[32:[32]].value
+      win32-AMD64: '-72'
+      darwin-arm64: '-32'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[33:[33]].value
+      win32-AMD64: '76'
+      darwin-arm64: '-89'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[34:[34]].value
+      win32-AMD64: '41'
+      darwin-arm64: '-58'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[35:[35]].value
+      win32-AMD64: '69'
+      darwin-arm64: '12'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[36:[36]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[37:[37]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[44:[44]].value
+      win32-AMD64: '58'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[48:[48]].value
+      win32-AMD64: '-92'
+      darwin-arm64: '-4'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[49:[49]].value
+      win32-AMD64: '25'
+      darwin-arm64: '29'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159471464'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[0:m_handle].value
+      win32-AMD64: '1160334520'
+      darwin-arm64: '214345696'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[0:m_handle].value
+      win32-AMD64: '1160334520'
+      darwin-arm64: '214345696'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[8:[8]].value
+      win32-AMD64: '-96'
+      darwin-arm64: '-16'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[9:[9]].value
+      win32-AMD64: '52'
+      darwin-arm64: '49'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[10:[10]].value
+      win32-AMD64: '-105'
+      darwin-arm64: '116'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[11:[11]].value
+      win32-AMD64: '12'
+      darwin-arm64: '3'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[12:[12]].value
+      win32-AMD64: '-84'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[13:[13]].value
+      win32-AMD64: '1'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[16:[16]].value
+      win32-AMD64: '104'
+      darwin-arm64: '92'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[17:[17]].value
+      win32-AMD64: '33'
+      darwin-arm64: '35'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[18:[18]].value
+      win32-AMD64: '28'
+      darwin-arm64: '-66'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[19:[19]].value
+      win32-AMD64: '69'
+      darwin-arm64: '12'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[20:[20]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[21:[21]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[24:[24]].value
+      win32-AMD64: '-16'
+      darwin-arm64: '-128'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[25:[25]].value
+      win32-AMD64: '-27'
+      darwin-arm64: '25'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[26:[26]].value
+      win32-AMD64: '-66'
+      darwin-arm64: '-31'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[27:[27]].value
+      win32-AMD64: '19'
+      darwin-arm64: '108'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[28:[28]].value
+      win32-AMD64: '58'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[32:[32]].value
+      win32-AMD64: '-72'
+      darwin-arm64: '-32'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[33:[33]].value
+      win32-AMD64: '76'
+      darwin-arm64: '-89'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[34:[34]].value
+      win32-AMD64: '41'
+      darwin-arm64: '-58'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[35:[35]].value
+      win32-AMD64: '69'
+      darwin-arm64: '12'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[36:[36]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[37:[37]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[44:[44]].value
+      win32-AMD64: '58'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[48:[48]].value
+      win32-AMD64: '-92'
+      darwin-arm64: '-4'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[49:[49]].value
+      win32-AMD64: '25'
+      darwin-arm64: '29'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159471464'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[0:m_handle].value
+      win32-AMD64: '1160334520'
+      darwin-arm64: '214345696'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[23:StackTrace].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  -> 61 still untriaged
+
+===== graphs netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 61  judged: 0 (none)  untriaged: 61
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[8:[8]].value
+      win32-AMD64: '48'
+      darwin-arm64: '80'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[9:[9]].value
+      win32-AMD64: '103'
+      darwin-arm64: '-30'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[10:[10]].value
+      win32-AMD64: '-104'
+      darwin-arm64: '-3'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[11:[11]].value
+      win32-AMD64: '125'
+      darwin-arm64: '2'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[12:[12]].value
+      win32-AMD64: '-62'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[13:[13]].value
+      win32-AMD64: '1'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[16:[16]].value
+      win32-AMD64: '71'
+      darwin-arm64: '36'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[17:[17]].value
+      win32-AMD64: '33'
+      darwin-arm64: '35'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[18:[18]].value
+      win32-AMD64: '24'
+      darwin-arm64: '54'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[19:[19]].value
+      win32-AMD64: '-103'
+      darwin-arm64: '11'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[20:[20]].value
+      win32-AMD64: '-6'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[21:[21]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[25:[25]].value
+      win32-AMD64: '-24'
+      darwin-arm64: '89'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[26:[26]].value
+      win32-AMD64: '-73'
+      darwin-arm64: '81'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[27:[27]].value
+      win32-AMD64: '-67'
+      darwin-arm64: '109'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[28:[28]].value
+      win32-AMD64: '-110'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[32:[32]].value
+      win32-AMD64: '-96'
+      darwin-arm64: '88'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[33:[33]].value
+      win32-AMD64: '15'
+      darwin-arm64: '7'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[34:[34]].value
+      win32-AMD64: '36'
+      darwin-arm64: '62'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[35:[35]].value
+      win32-AMD64: '-103'
+      darwin-arm64: '11'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[36:[36]].value
+      win32-AMD64: '-6'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[37:[37]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[44:[44]].value
+      win32-AMD64: '-6'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[45:[45]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[48:[48]].value
+      win32-AMD64: '-85'
+      darwin-arm64: '4'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[49:[49]].value
+      win32-AMD64: '25'
+      darwin-arm64: '30'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '2568495431'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[0:m_handle].value
+      win32-AMD64: '-1725689952'
+      darwin-arm64: '188614488'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[0:m_handle].value
+      win32-AMD64: '-1725689952'
+      darwin-arm64: '188614488'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[8:[8]].value
+      win32-AMD64: '48'
+      darwin-arm64: '80'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[9:[9]].value
+      win32-AMD64: '103'
+      darwin-arm64: '-30'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[10:[10]].value
+      win32-AMD64: '-104'
+      darwin-arm64: '-3'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[11:[11]].value
+      win32-AMD64: '125'
+      darwin-arm64: '2'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[12:[12]].value
+      win32-AMD64: '-62'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[13:[13]].value
+      win32-AMD64: '1'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[16:[16]].value
+      win32-AMD64: '71'
+      darwin-arm64: '36'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[17:[17]].value
+      win32-AMD64: '33'
+      darwin-arm64: '35'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[18:[18]].value
+      win32-AMD64: '24'
+      darwin-arm64: '54'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[19:[19]].value
+      win32-AMD64: '-103'
+      darwin-arm64: '11'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[20:[20]].value
+      win32-AMD64: '-6'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[21:[21]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[25:[25]].value
+      win32-AMD64: '-24'
+      darwin-arm64: '89'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[26:[26]].value
+      win32-AMD64: '-73'
+      darwin-arm64: '81'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[27:[27]].value
+      win32-AMD64: '-67'
+      darwin-arm64: '109'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[28:[28]].value
+      win32-AMD64: '-110'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[32:[32]].value
+      win32-AMD64: '-96'
+      darwin-arm64: '88'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[33:[33]].value
+      win32-AMD64: '15'
+      darwin-arm64: '7'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[34:[34]].value
+      win32-AMD64: '36'
+      darwin-arm64: '62'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[35:[35]].value
+      win32-AMD64: '-103'
+      darwin-arm64: '11'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[36:[36]].value
+      win32-AMD64: '-6'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[37:[37]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[44:[44]].value
+      win32-AMD64: '-6'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[45:[45]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[48:[48]].value
+      win32-AMD64: '-85'
+      darwin-arm64: '4'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[49:[49]].value
+      win32-AMD64: '25'
+      darwin-arm64: '30'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '2568495431'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[0:m_handle].value
+      win32-AMD64: '-1725689952'
+      darwin-arm64: '188614488'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[23:StackTrace].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  -> 61 still untriaged
+
+===== graphs sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 61  judged: 0 (none)  untriaged: 61
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[8:[8]].value
+      win32-AMD64: '-112'
+      darwin-arm64: '-96'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[9:[9]].value
+      win32-AMD64: '-20'
+      darwin-arm64: '41'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[10:[10]].value
+      win32-AMD64: '20'
+      darwin-arm64: '105'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[11:[11]].value
+      win32-AMD64: '114'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[12:[12]].value
+      win32-AMD64: '29'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[13:[13]].value
+      win32-AMD64: '1'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[16:[16]].value
+      win32-AMD64: '104'
+      darwin-arm64: '92'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[17:[17]].value
+      win32-AMD64: '33'
+      darwin-arm64: '35'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[18:[18]].value
+      win32-AMD64: '30'
+      darwin-arm64: '-76'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[19:[19]].value
+      win32-AMD64: '69'
+      darwin-arm64: '9'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[20:[20]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[21:[21]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[24:[24]].value
+      win32-AMD64: '16'
+      darwin-arm64: '96'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[25:[25]].value
+      win32-AMD64: '-25'
+      darwin-arm64: '-39'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[26:[26]].value
+      win32-AMD64: '23'
+      darwin-arm64: '5'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[27:[27]].value
+      win32-AMD64: '-45'
+      darwin-arm64: '111'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[28:[28]].value
+      win32-AMD64: '7'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[32:[32]].value
+      win32-AMD64: '-72'
+      darwin-arm64: '-32'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[33:[33]].value
+      win32-AMD64: '76'
+      darwin-arm64: '-89'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[34:[34]].value
+      win32-AMD64: '43'
+      darwin-arm64: '-68'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[35:[35]].value
+      win32-AMD64: '69'
+      darwin-arm64: '9'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[36:[36]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[37:[37]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[44:[44]].value
+      win32-AMD64: '7'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[48:[48]].value
+      win32-AMD64: '-92'
+      darwin-arm64: '-4'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].children[49:[49]].value
+      win32-AMD64: '25'
+      darwin-arm64: '29'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173121384'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].children[0:m_handle].value
+      win32-AMD64: '140717173984440'
+      darwin-arm64: '4458325984'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[0:_exceptionMethod].children[0:m_handle].value
+      win32-AMD64: '140717173984440'
+      darwin-arm64: '4458325984'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[8:[8]].value
+      win32-AMD64: '-112'
+      darwin-arm64: '-96'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[9:[9]].value
+      win32-AMD64: '-20'
+      darwin-arm64: '41'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[10:[10]].value
+      win32-AMD64: '20'
+      darwin-arm64: '105'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[11:[11]].value
+      win32-AMD64: '114'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[12:[12]].value
+      win32-AMD64: '29'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[13:[13]].value
+      win32-AMD64: '1'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[16:[16]].value
+      win32-AMD64: '104'
+      darwin-arm64: '92'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[17:[17]].value
+      win32-AMD64: '33'
+      darwin-arm64: '35'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[18:[18]].value
+      win32-AMD64: '30'
+      darwin-arm64: '-76'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[19:[19]].value
+      win32-AMD64: '69'
+      darwin-arm64: '9'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[20:[20]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[21:[21]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[24:[24]].value
+      win32-AMD64: '16'
+      darwin-arm64: '96'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[25:[25]].value
+      win32-AMD64: '-25'
+      darwin-arm64: '-39'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[26:[26]].value
+      win32-AMD64: '23'
+      darwin-arm64: '5'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[27:[27]].value
+      win32-AMD64: '-45'
+      darwin-arm64: '111'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[28:[28]].value
+      win32-AMD64: '7'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[32:[32]].value
+      win32-AMD64: '-72'
+      darwin-arm64: '-32'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[33:[33]].value
+      win32-AMD64: '76'
+      darwin-arm64: '-89'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[34:[34]].value
+      win32-AMD64: '43'
+      darwin-arm64: '-68'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[35:[35]].value
+      win32-AMD64: '69'
+      darwin-arm64: '9'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[36:[36]].value
+      win32-AMD64: '-5'
+      darwin-arm64: '1'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[37:[37]].value
+      win32-AMD64: '127'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[44:[44]].value
+      win32-AMD64: '7'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[48:[48]].value
+      win32-AMD64: '-92'
+      darwin-arm64: '-4'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[5:_stackTrace].children[49:[49]].value
+      win32-AMD64: '25'
+      darwin-arm64: '29'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173121384'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[14:TargetSite].children[0:m_handle].value
+      win32-AMD64: '140717173984440'
+      darwin-arm64: '4458325984'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[23:StackTrace].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[3:error].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/r/n   at Graphs.Program.Main() in Program.cs:line 38"'
+      darwin-arm64: '"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38"'
+  -> 61 still untriaged
+
+===== nc-asynclambdaevaluate hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-asynclambdaevaluate netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-asynclambdaevaluate netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-asynclambdaevaluate sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-asyncstepping hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-asyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 6  judged: 0 (none)  untriaged: 6
+  UNTRIAGED .stops[0].steps[34].frames
+      win32-AMD64: 11 items
+      darwin-arm64: 10 items
+  UNTRIAGED .stops[0].steps[34].frames[8:System.Threading.Tasks.Task.ExecuteWithThreadLocal()].name
+      win32-AMD64: 'System.Threading.Tasks.Task.ExecuteWithThreadLocal()'
+      darwin-arm64: 'System.Threading.ThreadPoolWorkQueue.Dispatch()'
+  UNTRIAGED .stops[0].steps[34].frames[9:System.Threading.ThreadPoolWorkQueue.Dispatch()].name
+      win32-AMD64: 'System.Threading.ThreadPoolWorkQueue.Dispatch()'
+      darwin-arm64: 'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'
+  UNTRIAGED .stops[0].steps[35].frames
+      win32-AMD64: 11 items
+      darwin-arm64: 10 items
+  UNTRIAGED .stops[0].steps[35].frames[8:System.Threading.Tasks.Task.ExecuteWithThreadLocal()].name
+      win32-AMD64: 'System.Threading.Tasks.Task.ExecuteWithThreadLocal()'
+      darwin-arm64: 'System.Threading.ThreadPoolWorkQueue.Dispatch()'
+  UNTRIAGED .stops[0].steps[35].frames[9:System.Threading.ThreadPoolWorkQueue.Dispatch()].name
+      win32-AMD64: 'System.Threading.ThreadPoolWorkQueue.Dispatch()'
+      darwin-arm64: 'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'
+  -> 6 still untriaged
+
+===== nc-asyncstepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-asyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 6  judged: 0 (none)  untriaged: 6
+  UNTRIAGED .stops[0].steps[43].frames[0:VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)].line
+      win32-AMD64: 74
+      darwin-arm64: 73
+  UNTRIAGED .stops[0].steps[43].marker
+      win32-AMD64: 'test_async_void3'
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[0].steps[43].reason
+      win32-AMD64: 'breakpoint'
+      darwin-arm64: 'step'
+  UNTRIAGED .stops[0].steps[44].frames
+      win32-AMD64: <absent>
+      darwin-arm64: [{"column": 13, "line": 74, "name": "VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)", "source": "Program.cs"}, {"column": 0, "line": 0, "name": "System.Private.CoreLib
+  UNTRIAGED .stops[0].steps[44].marker
+      win32-AMD64: <absent>
+      darwin-arm64: 'test_async_void3'
+  UNTRIAGED .stops[0].steps[44].reason
+      win32-AMD64: '<exited>'
+      darwin-arm64: 'breakpoint'
+  -> 6 still untriaged
+
+===== nc-attach hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-attach netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-attach netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-attach sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-break hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-break netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-break netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-break sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpoint sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpointwithoutstop hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpointwithoutstop netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpointwithoutstop netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-breakpointwithoutstop sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-disconnect hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-disconnect netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-disconnect netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-disconnect sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-enum hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-enum netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-enum netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-enum sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-env hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-env netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-env netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-env sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalarraysindexers hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalarraysindexers netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalarraysindexers netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalarraysindexers sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalnotenglish hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalnotenglish netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalnotenglish netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evalnotenglish sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-evaluate hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 10  judged: 0 (none)  untriaged: 10
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[24:lambda1].children[4:_methodPtr].value
+      win32-AMD64: '140717172473792'
+      darwin-arm64: '4417205232'
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[25:lambda2].children[4:_methodPtr].value
+      win32-AMD64: '140717172473816'
+      darwin-arm64: '4417205256'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[24:lambda1].children[4:_methodPtr].value
+      win32-AMD64: '140717172473792'
+      darwin-arm64: '4417205232'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[25:lambda2].children[4:_methodPtr].value
+      win32-AMD64: '140717172473816'
+      darwin-arm64: '4417205256'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[24:lambda1].children[4:_methodPtr].value
+      win32-AMD64: '140717172473792'
+      darwin-arm64: '4417205232'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[25:lambda2].children[4:_methodPtr].value
+      win32-AMD64: '140717172473816'
+      darwin-arm64: '4417205256'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[24:lambda1].children[4:_methodPtr].value
+      win32-AMD64: '140717172473792'
+      darwin-arm64: '4417205232'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[25:lambda2].children[4:_methodPtr].value
+      win32-AMD64: '140717172473816'
+      darwin-arm64: '4417205256'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[24:lambda1].children[4:_methodPtr].value
+      win32-AMD64: '140717172473792'
+      darwin-arm64: '4417205232'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[25:lambda2].children[4:_methodPtr].value
+      win32-AMD64: '140717172473816'
+      darwin-arm64: '4417205256'
+  -> 10 still untriaged
+
+===== nc-evaluate netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 10  judged: 0 (none)  untriaged: 10
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '1159020480'
+      darwin-arm64: '193213424'
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '1159020504'
+      darwin-arm64: '193213448'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '1159020480'
+      darwin-arm64: '193213424'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '1159020504'
+      darwin-arm64: '193213448'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '1159020480'
+      darwin-arm64: '193213424'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '1159020504'
+      darwin-arm64: '193213448'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '1159020480'
+      darwin-arm64: '193213424'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '1159020504'
+      darwin-arm64: '193213448'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '1159020480'
+      darwin-arm64: '193213424'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '1159020504'
+      darwin-arm64: '193213448'
+  -> 10 still untriaged
+
+===== nc-evaluate netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 10  judged: 0 (none)  untriaged: 10
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '-13550328'
+      darwin-arm64: '183841200'
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '-13550304'
+      darwin-arm64: '183841224'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '-13550328'
+      darwin-arm64: '183841200'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '-13550304'
+      darwin-arm64: '183841224'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '-13550328'
+      darwin-arm64: '183841200'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '-13550304'
+      darwin-arm64: '183841224'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '-13550328'
+      darwin-arm64: '183841200'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '-13550304'
+      darwin-arm64: '183841224'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '-13550328'
+      darwin-arm64: '183841200'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '-13550304'
+      darwin-arm64: '183841224'
+  -> 10 still untriaged
+
+===== nc-evaluate sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 10  judged: 0 (none)  untriaged: 10
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '140717172539328'
+      darwin-arm64: '4424610800'
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '140717172539352'
+      darwin-arm64: '4424610824'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '140717172539328'
+      darwin-arm64: '4424610800'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '140717172539352'
+      darwin-arm64: '4424610824'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '140717172539328'
+      darwin-arm64: '4424610800'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '140717172539352'
+      darwin-arm64: '4424610824'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '140717172539328'
+      darwin-arm64: '4424610800'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '140717172539352'
+      darwin-arm64: '4424610824'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].value
+      win32-AMD64: '140717172539328'
+      darwin-arm64: '4424610800'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[25:lambda2].children[5:_methodPtr].value
+      win32-AMD64: '140717172539352'
+      darwin-arm64: '4424610824'
+  -> 10 still untriaged
+
+===== nc-exceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 6  judged: 0 (none)  untriaged: 6
+  UNTRIAGED .stops[55].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990359'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[56].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990359'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990359'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990359'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990359'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990359'
+      darwin-arm64: '0'
+  -> 6 still untriaged
+
+===== nc-exceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 60  judged: 0 (none)  untriaged: 60
+  UNTRIAGED .stops[2].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159603566'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[4].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159619253'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[6].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159619353'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[8].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159603566'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159619253'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159619353'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[14].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159620033'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[16].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159621489'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[18].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159621941'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[20].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159620033'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[22].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159621489'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[24].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159621941'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[26].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159622389'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[26].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[26].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[29].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159622389'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[29].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[29].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159625877'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[34].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159625877'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[34].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[34].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[36].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159622389'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[36].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[36].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[38].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159625877'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[39].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159625877'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[39].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[39].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[42].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159622389'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[43].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159622389'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[43].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[43].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159625877'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159625877'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[49].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159622389'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[50].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159622389'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[50].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[50].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[54].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[55].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[55].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[56].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[56].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[4:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[4:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602583'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[61].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '1159602662'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type
+      win32-AMD64: 'byte[]'
+      darwin-arm64: 'object'
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  -> 60 still untriaged
+
+===== nc-exceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 60  judged: 0 (none)  untriaged: 60
+  UNTRIAGED .stops[2].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765929090'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[4].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765942069'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[6].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765942173'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[8].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765929090'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765942069'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765942173'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[14].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765943205'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[16].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765944485'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[18].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765945045'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[20].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765943205'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[22].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765944485'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[24].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765945045'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[26].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765952117'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[26].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[26].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[29].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765952117'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[29].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[29].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765955925'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[34].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765955925'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[34].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[34].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[36].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765952117'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[36].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[36].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[38].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765955925'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[39].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765955925'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[39].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[39].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[42].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765952117'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[43].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765952117'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[43].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[43].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765955925'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765955925'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[49].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765952117'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[50].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765952117'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[50].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[50].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value
+      win32-AMD64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+      darwin-arm64: '"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112"'
+  UNTRIAGED .stops[54].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[55].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[55].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[56].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[56].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[57].scopes[0:Locals].variables[4:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[58].scopes[0:Locals].variables[4:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '765927838'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[61].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '765927916'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type
+      win32-AMD64: 'byte[]'
+      darwin-arm64: 'object'
+  UNTRIAGED .stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  -> 60 still untriaged
+
+===== nc-exceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 31  judged: 0 (none)  untriaged: 31
+  UNTRIAGED .stops[2].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172925806'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[4].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172942629'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[6].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172942729'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[8].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172925806'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[10].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172942629'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[12].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172942729'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[14].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172948449'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[16].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172949841'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[18].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172953349'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[20].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172948449'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[22].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172949841'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[24].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172953349'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[33].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172956005'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[36].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172953525'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[38].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172956005'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[41].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172953525'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[4:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[49].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[49].scopes[0:Locals].variables[3:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[49].scopes[0:Locals].variables[4:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924823'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172924902'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[53].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value
+      win32-AMD64: 'byte[5616]'
+      darwin-arm64: 'null'
+  UNTRIAGED .stops[53].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type
+      win32-AMD64: 'byte[]'
+      darwin-arm64: 'object'
+  UNTRIAGED .stops[53].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value
+      win32-AMD64: 'byte[5616]'
+      darwin-arm64: 'null'
+  -> 31 still untriaged
+
+===== nc-extensionmethods hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-extensionmethods netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-extensionmethods netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-extensionmethods sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-funcbreak hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-funcbreak netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-funcbreak netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-funcbreak sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-generic hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-generic netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-generic netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-generic sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcasyncstepping hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcasyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcasyncstepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 58  judged: 0 (none)  untriaged: 58
+  UNTRIAGED .stops[0].steps[1].frames
+      win32-AMD64: 7 items
+      darwin-arm64: 6 items
+  UNTRIAGED .stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].column
+      win32-AMD64: 2
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].line
+      win32-AMD64: 49
+      darwin-arm64: 31
+  UNTRIAGED .stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].name
+      win32-AMD64: 'System.Private.CoreLib.dll!System.Object..ctor()'
+      darwin-arm64: 'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder.Create()'
+  UNTRIAGED .stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].source
+      win32-AMD64: 'Object.cs'
+      darwin-arm64: 'AsyncTaskMethodBuilder.cs'
+  UNTRIAGED .stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].column
+      win32-AMD64: 0
+      darwin-arm64: 13
+  UNTRIAGED .stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].line
+      win32-AMD64: 0
+      darwin-arm64: 30
+  UNTRIAGED .stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].name
+      win32-AMD64: 'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()'
+      darwin-arm64: 'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'
+  UNTRIAGED .stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].source
+      win32-AMD64: <absent>
+      darwin-arm64: 'Program.cs'
+  UNTRIAGED .stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].column
+      win32-AMD64: 13
+      darwin-arm64: 4
+  UNTRIAGED .stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].line
+      win32-AMD64: 30
+      darwin-arm64: 55
+  UNTRIAGED .stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].name
+      win32-AMD64: 'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'
+      darwin-arm64: 'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)'
+  UNTRIAGED .stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].source
+      win32-AMD64: 'Program.cs'
+      darwin-arm64: 'AsyncMethodBuilderCore.cs'
+  UNTRIAGED .stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].column
+      win32-AMD64: 4
+      darwin-arm64: 0
+  UNTRIAGED .stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].line
+      win32-AMD64: 55
+      darwin-arm64: 0
+  UNTRIAGED .stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].name
+      win32-AMD64: 'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)'
+      darwin-arm64: 'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'
+  UNTRIAGED .stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].source
+      win32-AMD64: 'AsyncMethodBuilderCore.cs'
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[0].steps[1].frames[5:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].name
+      win32-AMD64: 'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'
+      darwin-arm64: 'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.<Main>(string[] args)'
+  UNTRIAGED .stops[0].steps[1].marker
+      win32-AMD64: <absent>
+      darwin-arm64: 'test_attr_func2'
+  UNTRIAGED .stops[0].steps[7].frames[2:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[7].frames[2:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 168
+      darwin-arm64: 174
+  UNTRIAGED .stops[0].steps[7].frames[9:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[7].frames[9:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 168
+      darwin-arm64: 174
+  UNTRIAGED .stops[0].steps[7].frames[16:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line
+      win32-AMD64: 717
+      darwin-arm64: 700
+  UNTRIAGED .stops[0].steps[7].frames[17:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line
+      win32-AMD64: 1175
+      darwin-arm64: 1062
+  UNTRIAGED .stops[0].steps[7].frames[18:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line
+      win32-AMD64: 773
+      darwin-arm64: 485
+  UNTRIAGED .stops[0].steps[8].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[8].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 168
+      darwin-arm64: 174
+  UNTRIAGED .stops[0].steps[8].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[8].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 168
+      darwin-arm64: 174
+  UNTRIAGED .stops[0].steps[8].frames[15:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line
+      win32-AMD64: 717
+      darwin-arm64: 700
+  UNTRIAGED .stops[0].steps[8].frames[16:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line
+      win32-AMD64: 1175
+      darwin-arm64: 1062
+  UNTRIAGED .stops[0].steps[8].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line
+      win32-AMD64: 773
+      darwin-arm64: 485
+  UNTRIAGED .stops[0].steps[9].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[9].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 168
+      darwin-arm64: 174
+  UNTRIAGED .stops[0].steps[9].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[9].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 168
+      darwin-arm64: 174
+  UNTRIAGED .stops[0].steps[9].frames[15:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line
+      win32-AMD64: 717
+      darwin-arm64: 700
+  UNTRIAGED .stops[0].steps[9].frames[16:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line
+      win32-AMD64: 1175
+      darwin-arm64: 1062
+  UNTRIAGED .stops[0].steps[9].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line
+      win32-AMD64: 773
+      darwin-arm64: 485
+  UNTRIAGED .stops[0].steps[10].frames[3:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[10].frames[3:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 226
+      darwin-arm64: 232
+  UNTRIAGED .stops[0].steps[10].frames[5:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line
+      win32-AMD64: 808
+      darwin-arm64: 761
+  UNTRIAGED .stops[0].steps[10].frames[6:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line
+      win32-AMD64: 1175
+      darwin-arm64: 1062
+  UNTRIAGED .stops[0].steps[10].frames[7:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line
+      win32-AMD64: 773
+      darwin-arm64: 485
+  UNTRIAGED .stops[0].steps[11].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[11].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 226
+      darwin-arm64: 232
+  UNTRIAGED .stops[0].steps[11].frames[3:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line
+      win32-AMD64: 808
+      darwin-arm64: 761
+  UNTRIAGED .stops[0].steps[11].frames[4:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line
+      win32-AMD64: 1175
+      darwin-arm64: 1062
+  UNTRIAGED .stops[0].steps[11].frames[5:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line
+      win32-AMD64: 773
+      darwin-arm64: 485
+  UNTRIAGED .stops[0].steps[12].frames[0:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].steps[12].frames[0:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line
+      win32-AMD64: 226
+      darwin-arm64: 232
+  UNTRIAGED .stops[0].steps[12].frames[2:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line
+      win32-AMD64: 808
+      darwin-arm64: 761
+  UNTRIAGED .stops[0].steps[12].frames[3:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line
+      win32-AMD64: 1175
+      darwin-arm64: 1062
+  UNTRIAGED .stops[0].steps[12].frames[4:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line
+      win32-AMD64: 773
+      darwin-arm64: 485
+  UNTRIAGED .stops[0].steps[13].frames[1:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line
+      win32-AMD64: 808
+      darwin-arm64: 761
+  UNTRIAGED .stops[0].steps[13].frames[2:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line
+      win32-AMD64: 1175
+      darwin-arm64: 1062
+  UNTRIAGED .stops[0].steps[13].frames[3:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line
+      win32-AMD64: 773
+      darwin-arm64: 485
+  -> 58 still untriaged
+
+===== nc-nojmcbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcbreakpoint sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 6  judged: 0 (none)  untriaged: 6
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[1:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990264'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[1:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990264'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[1:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990264'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[2:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990264'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[1:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990264'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[2:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717172990264'
+      darwin-arm64: '0'
+  -> 6 still untriaged
+
+===== nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 33  judged: 0 (none)  untriaged: 33
+  UNTRIAGED .stops[1].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159406670'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[3].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159422357'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[5].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159422457'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[7].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159406670'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159422357'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159422457'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159423345'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[15].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159424529'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[17].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159424837'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[19].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159423345'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[21].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159424529'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[23].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159424837'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159430149'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[35].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159425477'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[37].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159430149'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[40].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159425477'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[44].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405880'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[51].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '1159405959'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type
+      win32-AMD64: 'byte[]'
+      darwin-arm64: 'object'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  -> 33 still untriaged
+
+===== nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 33  judged: 0 (none)  untriaged: 33
+  UNTRIAGED .stops[1].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281804066'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[3].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281817045'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[5].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281817149'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[7].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281804066'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281817045'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281817149'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281818181'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[15].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281819461'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[17].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281819893'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[19].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281818181'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[21].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281819461'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[23].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281819893'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281832277'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[35].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281827093'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[37].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281832277'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[40].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281827093'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[44].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803070'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[51].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '4281803148'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables
+      win32-AMD64: 5616
+      darwin-arm64: <absent>
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type
+      win32-AMD64: 'byte[]'
+      darwin-arm64: 'object'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value
+      win32-AMD64: '{byte[5616]}'
+      darwin-arm64: 'null'
+  -> 33 still untriaged
+
+===== nc-nojmcexceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 31  judged: 0 (none)  untriaged: 31
+  UNTRIAGED .stops[1].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173056590'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[3].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173073413'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[5].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173074409'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[7].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173056590'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[9].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173073413'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[11].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173074409'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[13].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173080401'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[15].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173083953'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[17].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173084133'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[19].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173080401'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[21].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173083953'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[23].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173084133'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[32].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173087141'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[35].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173084309'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[37].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173087141'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[40].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173084309'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[44].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[45].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[46].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[47].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[2:e1].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[48].scopes[0:Locals].variables[3:e2].children[10:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055800'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[51].scopes[0:Locals].variables[0:$exception].children[16:_ipForWatsonBuckets].value
+      win32-AMD64: '140717173055879'
+      darwin-arm64: '0'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value
+      win32-AMD64: 'byte[5616]'
+      darwin-arm64: 'null'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type
+      win32-AMD64: 'byte[]'
+      darwin-arm64: 'object'
+  UNTRIAGED .stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value
+      win32-AMD64: 'byte[5616]'
+      darwin-arm64: 'null'
+  -> 31 still untriaged
+
+===== nc-nojmcnofilterstepping hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcnofilterstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcnofilterstepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-nojmcnofilterstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-sizeof hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-sizeof netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-sizeof netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-sizeof sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-stepping hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-stepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-stepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-stepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-threads hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-threads netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-threads netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-threads sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 2  judged: 0 (none)  untriaged: 2
+  UNTRIAGED .stops[0].threads.count
+      win32-AMD64: 2
+      darwin-arm64: 1
+  UNTRIAGED .stops[0].threads.names
+      win32-AMD64: 2 items
+      darwin-arm64: 1 items
+  -> 2 still untriaged
+
+===== nc-unhandledexception hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-unhandledexception netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-unhandledexception netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-unhandledexception sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-variables hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-variables netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-variables netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== nc-variables sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 2  judged: 0 (none)  untriaged: 2
+  UNTRIAGED .stops[1].evaluate.nullable_dt1.result
+      win32-AMD64: '3/9/2026 12:39:44 PM'
+      darwin-arm64: '9/5/2026 7:01:28\u202fAM'
+  UNTRIAGED .stops[1].evaluate.nullable_guid.result
+      win32-AMD64: '1a2c3be9-ffe2-44f7-9297-c3f480a3be65'
+      darwin-arm64: 'b007518f-5eec-4ab2-a89e-072e41cf9c50'
+  -> 2 still untriaged
+
+===== shapes hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== shapes netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 1  judged: 0 (none)  untriaged: 1
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].children[2:m_handle].value
+      win32-AMD64: '1160338136'
+      darwin-arm64: '124770984'
+  -> 1 still untriaged
+
+===== shapes netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 1  judged: 0 (none)  untriaged: 1
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].children[2:m_handle].value
+      win32-AMD64: '-1725555264'
+      darwin-arm64: '170015392'
+  -> 1 still untriaged
+
+===== shapes sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 2  judged: 0 (none)  untriaged: 2
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].children[1:m_cache].value
+      win32-AMD64: '2906813372408'
+      darwin-arm64: '4298446840'
+  UNTRIAGED .stops[0].scopes[0:Locals].variables[1:person].children[0:EqualityContract].children[2:m_handle].value
+      win32-AMD64: '140717173922520'
+      darwin-arm64: '4453620392'
+  -> 2 still untriaged
+
+===== stepping hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== stepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== stepping netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== stepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== threads hexdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== threads netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== threads netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 0  judged: 0 (none)  untriaged: 0
+
+===== threads sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64 =====
+divergences: 6  judged: 0 (none)  untriaged: 6
+  UNTRIAGED .stops[0].threads.count
+      win32-AMD64: 4
+      darwin-arm64: 3
+  UNTRIAGED .stops[0].threads.names
+      win32-AMD64: 4 items
+      darwin-arm64: 3 items
+  UNTRIAGED .stops[0].threads.names[1]
+      win32-AMD64: '<No Name>'
+      darwin-arm64: 'Main Thread'
+  UNTRIAGED .stops[0].threads.names[2]
+      win32-AMD64: 'Main Thread'
+      darwin-arm64: 'worker-named'
+  UNTRIAGED .stops[0].threads.stopped
+      win32-AMD64: '<No Name>'
+      darwin-arm64: 'Main Thread'
+  UNTRIAGED .stops[1].threads.stopped
+      win32-AMD64: '<No Name>'
+      darwin-arm64: 'Main Thread'
+  -> 6 still untriaged
+
+RESULT: untriaged platform divergences present — triage them

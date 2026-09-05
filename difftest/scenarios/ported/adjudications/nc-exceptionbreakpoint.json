@@ -96,6 +96,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "0aaea59f7485c44c": {
+      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
+      "note": "sharpdbg's exception StackTrace and SerializationStackTraceString carry only the throwing frame where netcoredbg's carry the throw and the catching wrapper frame; the same class as entry 68356407c63964a4, recorded on Windows. PLATFORM darwin-arm64: the string's line separator is the runtime's Environment.NewLine (CRLF on Windows, LF here), so the Windows fingerprint does not match this platform's value and this entry is its twin.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
+      "right": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27\"'",
+      "verdict": "gap"
+    },
     "0ad7dc25aafdbecd": {
       "left": "<absent>",
       "note": "exceptionInfo.details.innerException is optional; netcoredbg omits it when there is no inner exception and sharpdbg sends an empty array. Both legal.",
@@ -894,6 +902,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[20].scopes[0:Locals].variables[0:$exception].value",
       "right": "'System.NullReferenceException: Object reference not set to an instance of an object.\\n   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception_NullReferenceException_with_catch() in Program.cs:line 49'",
+      "verdict": "gap"
+    },
+    "70146caeec34861c": {
+      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
+      "note": "sharpdbg's exception StackTrace and SerializationStackTraceString carry only the throwing frame where netcoredbg's carry the throw and the catching wrapper frame; the same class as entry 68356407c63964a4, recorded on Windows. PLATFORM darwin-arm64: the string's line separator is the runtime's Environment.NewLine (CRLF on Windows, LF here), so the Windows fingerprint does not match this platform's value and this entry is its twin.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
+      "right": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27\"'",
       "verdict": "gap"
     },
     "725105d4f548c699": {
