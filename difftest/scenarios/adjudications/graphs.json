@@ -16,6 +16,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "0d48fc6edec7b84a": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[3:_innerException].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "10b8876a8f5a71b2": {
       "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -32,6 +40,22 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "122b657b126ea0f8": {
+      "left": "1",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[3:_innerException].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "16b58ed793591291": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[2:Next].children[4:Peers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
     "1c1873d0abf3172c": {
       "left": "11 members; only here: Count, IsFixedSize, IsReadOnly, IsSynchronized, Item, Keys, SyncRoot, Values, count, head (+1 more)",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
@@ -39,6 +63,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[18:Data].children",
       "right": "1 members; only here: Raw View",
       "verdict": "gap"
+    },
+    "1c1a603d7f8da6cf": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:head].children[4:Peers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "22cb262b6c6133de": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[4:Peers].children[0:_items].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
     },
     "258b7c93faf69d7f": {
       "left": "'\"InvalidOperationException\"'",
@@ -88,6 +128,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "364e0cc8231503d4": {
+      "left": "'System.Collections.ListDictionaryInternal'",
+      "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[2:_data].type",
+      "right": "'System.Collections.IDictionary'",
+      "verdict": "gap"
+    },
     "38b188c11eb24eb6": {
       "left": "'\"boom from node 1\"'",
       "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
@@ -128,12 +176,44 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "4775afa52aec5a13": {
+      "left": "26",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].namedVariables",
+      "right": "14",
+      "verdict": "gap"
+    },
     "479bc9d227b07f7b": {
       "left": "3 items",
       "note": "netcoredbg reports ALREADY-UNWOUND frames as live. Stopped inside a catch block at Program.cs:43, netcoredbg returns three frames - Main:43, Boom:55, Main:38 - where sharpdbg returns one, Main:43. Boom:55 is the throw site and Main:38 is the 'Boom(head.Id)' call inside the try: both were unwound before the catch ran, so they are not on the thread any more. Both arms agree on the top frame, so this is the frame LIST, not the stop location. Recorded as a triage item per ROADMAP 6.1 rather than ruled a netcoredbg defect, but the evidence points that way and our engine should return the live stack.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].frames",
       "right": "1 items",
+      "verdict": "gap"
+    },
+    "48a0f3eb030c947b": {
+      "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[3:_innerException].children",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4efdb1420311df4c": {
+      "left": "26",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].namedVariables",
+      "right": "14",
+      "verdict": "gap"
+    },
+    "4f4077083d74bb88": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[4:Peers].children",
+      "right": "4 members; _items, _size, _version, Static members",
       "verdict": "gap"
     },
     "4fa1e5266730e8a3": {
@@ -150,6 +230,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.error.GetType().Name.message",
       "right": "\"'error.GetType().Name' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "5e4f0d409c85bad0": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:head].children[4:Peers].children",
+      "right": "4 members; _items, _size, _version, Static members",
       "verdict": "gap"
     },
     "61dbedf7ce8b4322": {
@@ -176,12 +264,44 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "6f4c06af3c0a5078": {
+      "left": "4",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[4:Peers].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "76846fb5ca9f133a": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[11:_xptrs].type",
+      "right": "'nint'",
+      "verdict": "expected"
+    },
+    "8342eed39f18d28e": {
+      "left": "'\"Graphs\"'",
+      "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[9:_source].value",
+      "right": "'null'",
+      "verdict": "gap"
+    },
     "8dfd06c952179b0a": {
       "left": "'string'",
       "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.error.Message.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "952240c4f70d0c13": {
+      "left": "26 members; only here: Data, HResult, HasBeenThrown, HelpLink, InnerException, Message, SerializationStackTraceString, SerializationWatsonBuckets, Source, StackTrace (+2 more)",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children",
+      "right": "14 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+4 more)",
       "verdict": "gap"
     },
     "97a1a56f38be9b11": {
@@ -198,6 +318,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:error].children[2:_data].children",
       "right": "1 members; only here: Raw View",
+      "verdict": "gap"
+    },
+    "99b68bd3f073dee1": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[2:_data].value",
+      "right": "'null'",
       "verdict": "gap"
     },
     "9dbed28b29ad02c7": {
@@ -232,12 +360,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "b5c8d6c78112afb4": {
+      "left": "11",
+      "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[2:_data].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "b988c8d806df5f94": {
       "left": "[{\"name\": \"Static members\", \"namedVariables\": 2, \"type\": \"\", \"value\": \"\"}]",
       "note": "Expansion of a null InnerException (and its _innerException backing field). netcoredbg synthesises a single 'Static members' child under the null reference; sharpdbg expands to nothing. Neither is a value error - the exception has no inner exception either way - but the node counts differ, so a client walking the tree sees different shapes. Glob matches both InnerException and _innerException.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[3:_innerException].children",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bad2ea495cd0c559": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:head].children[2:Next].children[4:Peers].namedVariables",
+      "right": "4",
       "verdict": "gap"
     },
     "bcc74a38516e85ee": {
@@ -256,12 +400,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d1a4c87db0ba0da3": {
+      "left": "1",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[3:_innerException].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "d35dee9edb5f503b": {
       "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[2:Next].children[4:Peers].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "d513f0e2fc2f49ba": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[4:Peers].namedVariables",
+      "right": "4",
       "verdict": "gap"
     },
     "d6bc8f3ae58c3f50": {
@@ -288,6 +448,14 @@
       "right": "\"'System.Collections.Generic.List<Graphs.Node>' does not contain a field named 'Count' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
+    "ea1fdffc79d4c483": {
+      "left": "26 members; only here: Data, HResult, HasBeenThrown, HelpLink, InnerException, Message, SerializationStackTraceString, SerializationWatsonBuckets, Source, StackTrace (+2 more)",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children",
+      "right": "14 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+4 more)",
+      "verdict": "gap"
+    },
     "ec8a690f79c8b4e2": {
       "left": "'{System.InvalidOperationException}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -296,13 +464,29 @@
       "right": "'System.InvalidOperationException: boom from node 1\\n   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55\\n   at Graphs.Program.Main() in Program.cs:line 38'",
       "verdict": "gap"
     },
-    "f2b1d6b198bb0094": {
-      "left": "5 members; only here: $exception",
-      "note": "netcoredbg adds the $exception pseudo-variable to Locals at a stop inside a catch; hexdbg does not surface it yet (ROADMAP 4C, Phase 2). Gap on hexdbg; re-opens when it lands.",
+    "fba8baaad60c7c77": {
+      "left": "[{\"name\": \"head\", \"type\": \"System.Collections.ListDictionaryInternal.DictionaryNode\", \"value\": \"null\"}, {\"name\": \"version\", \"type\": \"int\", \"value\": \"0\"}, {\"name\": \"count\", \"type\": \"int\", \"value\": \"0\"}",
+      "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables",
-      "right": "4 members; head, cyclic, error, depth",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[2:_data].children",
+      "right": "<absent>",
       "verdict": "gap"
+    },
+    "fe327a8a28ba20f6": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Message, Source, Data, TargetSite, StackTrace, HResult and the rest of System.Exception's, List<T>'s Count, Capacity, Item: func-eval, Phase 3), no synthetic 'Static members' node (netcoredbg gives even a null _innerException one child, that node), no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands. Unmasked by $exception landing (2026-09-05): while hexdbg's Locals lacked it the differ stopped at the list and never compared the members of the exception locals beside it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:cyclic].children[3:Self].children[4:Peers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "ff8d2790145a719d": {
+      "left": "'IntPtr'",
+      "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[11:_xptrs].type",
+      "right": "'nint'",
+      "verdict": "expected"
     }
   },
   "rules": [

@@ -429,6 +429,17 @@ impl Stopped {
         ((self.generation & 0x7FF) << 20) | (index as u32 + 1)
     }
 
+    /// The exception the frame's thread is throwing or handling, if any: what `$exception`
+    /// names. The runtime keeps it set from the throw through the catch handler, so a
+    /// breakpoint inside a `catch` sees it too. Only the stopping thread is asked; a
+    /// frame walked on another thread has no `$exception` here.
+    fn current_exception(&self, frame: usize) -> Option<ComPtr<ICorDebugValue>> {
+        if self.frames.get(frame)?.0 != self.thread_id {
+            return None;
+        }
+        com_get!(self.thread, GetCurrentException => ICorDebugValue).ok().filter(|v| !values::is_null_reference(v))
+    }
+
     fn frame_index(&self, id: u32) -> Option<usize> {
         if id >> 20 != self.generation & 0x7FF {
             return None;
@@ -475,6 +486,7 @@ impl Stopped {
                     .ok_or_else(|| Error::Message(format!("no local named '{name}'")))
             }
             Source::Expression { frame, expression } => eval::evaluate(expression, &self.frames[*frame].1, &self.process.modules),
+            Source::Exception { frame } => self.current_exception(*frame).ok_or_else(|| Error::Message("no exception on this thread".into())),
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
                 let value = self.resolve(parent)?;
@@ -949,7 +961,8 @@ impl Controller {
             Request::Scopes { frame_id } => {
                 let s = self.stopped_mut()?;
                 let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
-                let count = frames::locals(&s.frames[idx].1, &s.process.modules).map(|l| l.len()).unwrap_or(0) as u32;
+                let count = frames::locals(&s.frames[idx].1, &s.process.modules).map(|l| l.len()).unwrap_or(0) as u32
+                    + u32::from(s.current_exception(idx).is_some());
                 let reference = s.values.add(Node::Locals { frame: idx });
                 Ok(Reply::Scopes(vec![Scope { name: "Locals".into(), reference, expensive: false, named: count }]))
             }
@@ -961,7 +974,12 @@ impl Controller {
                         let frame = *frame;
                         let locals = frames::locals(&s.frames[frame].1, &s.process.modules)?;
                         let raw_frame = s.frames[frame].1.frame.clone();
-                        let mut out = Vec::with_capacity(locals.len());
+                        let mut out = Vec::with_capacity(locals.len() + 1);
+                        // `$exception` first, as netcoredbg lists it (Phase 2, ROADMAP 4C).
+                        if let Some(exception) = s.current_exception(frame) {
+                            let source = Source::Exception { frame };
+                            out.push(values::variable("$exception".into(), &exception, source, &s.process.modules, &mut s.values, Some(&raw_frame)));
+                        }
                         for (name, v) in locals {
                             let source = Source::Local { frame, name: name.clone() };
                             out.push(values::variable(name, &v, source, &s.process.modules, &mut s.values, Some(&raw_frame)));

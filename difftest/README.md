@@ -1924,6 +1924,42 @@ Left open: the porter's one-stop fallback, unchanged; a re-send that empties a s
 document's list is not sent, since an emptied document has no entry left to carry its
 spelling; and the Mac has no capture of this scenario until its next dump.
 
+### Phase 2 begins: `$exception` (2026-09-05, Windows)
+
+The first Phase 2 item, chosen because every exception scenario already carried the
+judgement it would be scored against: 56 `gap` entries saying netcoredbg lists a
+`$exception` pseudo-variable first in `Locals` at an exception stop and inside a `catch`,
+and hexdbg does not. It does now: the thread's `ICorDebugThread::GetCurrentException`,
+which the runtime keeps set from the throw through the handler, presented as a variable
+named `$exception` with the exception's type, ahead of the frame's own locals, in every
+frame of the stopping thread (netcoredbg asks the thread for every frame's scope; a frame
+walked on another thread gets none here). Its children are the object's instance fields,
+Phase 1's expansion, so its subtree diverges from netcoredbg's exactly the way `error` and
+`e1` beside it already did.
+
+All 56 entries went stale on the first run and were pruned; the four scenarios (`graphs`,
+`nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint`, `nc-unhandledexception`) are
+green live, 63, 53 and 1 stops on hexdbg as on netcoredbg. What replaced them, 828
+divergences on the hexdbg pairing, is mostly unmasking: while hexdbg's `Locals` lacked
+`$exception` the differ stopped at the list and never compared the members of the
+exception locals beside it, so the Phase 1 fields-only class (`Message`, `Source`,
+`Data`, `TargetSite` and the other properties, the `Static members` node netcoredbg gives
+even a null `_innerException`), the `nint`/`IntPtr` naming class and the array
+paging-hint class all appeared under `$exception`, `e1`, `e2` and `error` at once, each
+recorded under its existing wording. One class is new, and is a finding on netcoredbg:
+**its property func-evals mutate the exception it is showing.** Reading `Source`, `Data`
+and `TargetSite` runs their getters, which lazily fill the backing fields `_source`,
+`_data` and `_exceptionMethod`, so netcoredbg's *field* list shows an assembly name, a
+`ListDictionaryInternal` and a `RuntimeMethodInfo` the program never computed, where
+hexdbg reads the fields as they are: null, typed as declared. A debugger changing the
+debuggee's state while inspecting it is the worse side; `gap` on netcoredbg, 309 entries
+across the three scenarios. A `_ipForWatsonBuckets` address rule now exists for the hexdbg
+pairing in the two ported files, whose rules are pair-scoped.
+
+Not done: `$exception` in `evaluate` (netcoredbg's evaluator accepts the name; hexdbg's
+Phase 1 evaluator does not know it yet), and everything else on the Phase 2 list:
+`DebuggerDisplay`, collection views, `Static members`, `$returnValue`.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to

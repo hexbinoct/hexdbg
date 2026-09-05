@@ -39,13 +39,17 @@ pub enum Source {
     Expression { frame: usize, expression: String },
     Member { parent: Box<Source>, name: String },
     Element { parent: Box<Source>, indices: Vec<u32> },
+    /// The `$exception` pseudo-variable: the exception the frame's thread is throwing or
+    /// handling (`ICorDebugThread::GetCurrentException`), listed first in `Locals` at an
+    /// exception stop and inside a catch, as netcoredbg lists it.
+    Exception { frame: usize },
 }
 
 impl Source {
     /// The frame the path starts from.
     pub fn frame(&self) -> usize {
         match self {
-            Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
+            Source::Local { frame, .. } | Source::Expression { frame, .. } | Source::Exception { frame } => *frame,
             Source::Member { parent, .. } | Source::Element { parent, .. } => parent.frame(),
         }
     }

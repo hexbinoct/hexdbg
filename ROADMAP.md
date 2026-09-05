@@ -640,7 +640,9 @@ the rest of the ported suite are the open core items; `NEXT.md` has the order.
 **Phase 2 — Value presentation.** §4C. `DebuggerDisplay` first — best
 visible-quality return in the project, and the precondition for the agent surface
 being useful at all. Then `TypeProxy`, collection views, hex, `$exception`,
-`$returnValue`.
+`$returnValue`. **Started 2026-09-05 with `$exception`**, out of order, because every
+exception scenario already carried the judgement to score it against (`difftest/README.md`
+"Phase 2 begins"); `DebuggerDisplay` is next.
 
 **Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
 fallback. Gate on the lambda / LINQ watch-expression test in §4B.

@@ -4,6 +4,19 @@ Last session: 2026-09-05, office (Windows). Before that 2026-09-05, Mac (morning
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-05 (Windows, office, latest): Phase 2 started with `$exception`.** hexdbg
+lists the thread's current exception first in `Locals` at every exception stop and
+inside a catch, as netcoredbg does; the 56 `gap` entries that said it did not went stale
+on the first run and were pruned; `graphs`, `nc-exceptionbreakpoint`,
+`nc-nojmcexceptionbreakpoint` and `nc-unhandledexception` green live, stop for stop. 828
+divergences replaced them on the hexdbg pairing, nearly all unmasked instances of the
+known Phase 1 / naming / paging classes under the exception locals the differ had never
+descended into. **One new finding, on netcoredbg: its property func-evals mutate the
+exception it shows** (`Source`, `Data`, `TargetSite` fill `_source`, `_data`,
+`_exceptionMethod`), recorded as `gap` on netcoredbg, 309 entries. README "Phase 2
+begins: `$exception`". Not done: `$exception` in `evaluate`; next Phase 2 items are
+`DebuggerDisplay` (ROADMAP's first choice), collection views, `Static members`.
+
 **Done 2026-09-05 (Windows, office, later): source path resolution is a captured
 surface, `VSCodeTestSrcBreakpointResolve` is ported (26 of 28), and hexdbg binds a line
 the way netcoredbg does.** A breakpoint entry may carry `path`, a spelling sent verbatim
@@ -842,9 +855,10 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
 3. Then, with every `--all` surface captured and the stale report built, the next work
    is one of: the porter's one-stop fallback (a breakpoint-only chain asserting a single
    hit still drives one marker; ~~`VSCodeTestSrcBreakpointResolve`~~ **ported
-   2026-09-05**, see the top of this file); or Phase 2 (value presentation:
-   `$exception`, collection views, `DebuggerDisplay`), which is where the largest
-   recorded `gap` classes on hexdbg now sit. File the three sharpdbg reports (thread
+   2026-09-05**, see the top of this file); or Phase 2 (value presentation: ~~`$exception`~~
+   **done 2026-09-05**, next `DebuggerDisplay`, collection views, `Static members`,
+   `$exception` in `evaluate`), which is where the largest recorded `gap` classes on
+   hexdbg now sit. File the three sharpdbg reports (thread
    list, now with its platform line; silently passed conditions; **breakpoints bound
    into a same-named file in another folder, and one stop per breakpoint id at one
    location**, README "Source path resolution") if they have not been. The stale prune is the Mac's ("Resuming on the
@@ -915,7 +929,8 @@ Two things the port left open:
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), 34 scenarios, all adjudicated, all green on Windows (the newest not yet dumped on macOS and linux-arm64); every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries, one class of 19 waiting for a second Mac run). §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). Next: "Resuming on Windows" step 3. |
+| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). 2026-09-05: hexdbg resolves a breakpoint's document and binds one method per line as netcoredbg does (34 scenarios green). |
+| Phase 2 | **Started 2026-09-05** with `$exception` in `Locals` (56 obsolete gaps pruned; netcoredbg's property func-evals found mutating the exception's lazy fields, `gap` on netcoredbg). Next: `DebuggerDisplay`, collection views, `Static members`, `$exception` in `evaluate`. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice. |
 
 ## What difftest has already measured
