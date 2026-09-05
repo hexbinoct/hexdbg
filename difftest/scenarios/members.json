@@ -1,0 +1,39 @@
+{
+  "name": "members",
+  "project": "../corpus/Members",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "members"
+    }
+  ],
+  "variables_depth": 3,
+  "evaluate": [
+    "fields",
+    "fields.Hidden",
+    "liftedArray",
+    "liftedObject",
+    "counted",
+    "fielded",
+    "mixed",
+    "lazy"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

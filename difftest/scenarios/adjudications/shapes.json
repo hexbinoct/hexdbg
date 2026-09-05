@@ -56,6 +56,14 @@
       "right": "'12.5 USD'",
       "verdict": "gap"
     },
+    "1df8865fa2d2fb04": {
+      "left": "2",
+      "note": "hexdbg honours [DebuggerBrowsable(Never)] as of 2026-09-05 (Phase 2, engine browsable.rs). Bag's only field is Hidden, which carries it, so hexdbg now reports Bag as a leaf with no children at all; netcoredbg shows Hidden and the Count property. Honouring the attribute is right - it is what the author asked and what sharpdbg does - but hexdbg has no 'Raw View' node to reach a hidden member through, which sharpdbg offers and which is the same Phase 2 work as collection views and [DebuggerTypeProxy]. So: gap on netcoredbg for ignoring the attribute, and a gap on hexdbg for having no way back to the value, recorded together because one entry cannot be split. The surface is measured shape by shape in the members scenario (difftest/README.md '[DebuggerBrowsable] and [DebuggerTypeProxy]').",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:bag].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "2b62be626e0fd3f4": {
       "left": "True",
       "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
@@ -142,6 +150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:bag].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "a5e4c54b9bd51d14": {
+      "left": "[{\"children\": [{\"name\": \"[0]\", \"type\": \"int\", \"value\": \"1\"}, {\"name\": \"[1]\", \"type\": \"int\", \"value\": \"2\"}, {\"name\": \"[2]\", \"type\": \"int\", \"value\": \"3\"}], \"name\": \"Hidden\", \"namedVariables\": 3, \"type\":",
+      "note": "hexdbg honours [DebuggerBrowsable(Never)] as of 2026-09-05 (Phase 2, engine browsable.rs). Bag's only field is Hidden, which carries it, so hexdbg now reports Bag as a leaf with no children at all; netcoredbg shows Hidden and the Count property. Honouring the attribute is right - it is what the author asked and what sharpdbg does - but hexdbg has no 'Raw View' node to reach a hidden member through, which sharpdbg offers and which is the same Phase 2 work as collection views and [DebuggerTypeProxy]. So: gap on netcoredbg for ignoring the attribute, and a gap on hexdbg for having no way back to the value, recorded together because one entry cannot be split. The surface is measured shape by shape in the members scenario (difftest/README.md '[DebuggerBrowsable] and [DebuggerTypeProxy]').",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:bag].children",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "b164ddbfebacb2d6": {

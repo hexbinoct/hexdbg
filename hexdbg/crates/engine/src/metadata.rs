@@ -153,6 +153,39 @@ impl Metadata {
         })
     }
 
+    pub fn enum_properties(&self, td: u32) -> Result<Vec<u32>> {
+        self.enumerate(|henum, buf, n, fetched| unsafe {
+            (self.import.vtbl().EnumProperties)(self.import.as_raw(), henum, td, buf, n, fetched)
+        })
+    }
+
+    /// The token of the property this type declares under `name`, if any. Used to read an
+    /// attribute the author put on a property when what the engine is showing is the
+    /// property's compiler-generated backing field.
+    pub fn find_property(&self, td: u32, name: &str) -> Option<u32> {
+        self.enum_properties(td).ok()?.into_iter().find(|pd| self.property_name(*pd).as_deref() == Ok(name))
+    }
+
+    pub fn property_name(&self, pd: u32) -> Result<String> {
+        let mut class = 0u32;
+        let mut flags = 0u32;
+        let mut sig: *const u8 = std::ptr::null();
+        let mut sig_len = 0u32;
+        let mut cplus = 0u32;
+        let mut default: *const c_void = std::ptr::null();
+        let mut default_len = 0u32;
+        let (mut setter, mut getter, mut others) = (0u32, 0u32, 0u32);
+        unsafe {
+            icordebug::wide::read_wide(|cap, needed, buf| {
+                (self.import.vtbl().GetPropertyProps)(
+                    self.import.as_raw(), pd, &mut class, buf, cap, needed, &mut flags,
+                    &mut sig, &mut sig_len, &mut cplus, &mut default, &mut default_len,
+                    &mut setter, &mut getter, std::ptr::null_mut(), 0, &mut others,
+                )
+            })
+        }
+    }
+
     pub fn enum_methods(&self, td: u32) -> Result<Vec<u32>> {
         self.enumerate(|henum, buf, n, fetched| unsafe {
             (self.import.vtbl().EnumMethods)(self.import.as_raw(), henum, td, buf, n, fetched)

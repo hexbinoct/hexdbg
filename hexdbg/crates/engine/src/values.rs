@@ -12,6 +12,7 @@
 
 use icordebug::*;
 
+use crate::browsable::{self, Browsable};
 use crate::display;
 use crate::metadata::string_value;
 use crate::module::{Module, Modules};
@@ -247,8 +248,8 @@ pub(crate) fn describe_nested(
                     return nullable(&object, &peeled.ty, module, token, tname, modules);
                 }
             }
-            let count = instance_field_count(&peeled.ty, modules).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
-            let _ = object;
+            let count = instance_child_count(Some(&object), &peeled.ty, modules, 0).unwrap_or(0)
+                + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let (value, tname) = displayed(&peeled, tname, modules, frame, stack);
             // An object with nothing to expand is not expandable, and a paging hint of
             // zero on a reference of zero says nothing a client can use.
@@ -331,7 +332,7 @@ pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Module
                 Vec::new()
             } else {
                 let object = peeled.value.cast::<ICorDebugObjectValue>()?;
-                object_children(&object, &peeled.ty, source, modules, table, frame.as_ref())?
+                object_children(&object, &peeled.ty, source, modules, table, frame.as_ref(), 0)?
             };
             let statics = static_field_count(&peeled.ty, modules);
             if statics > 0 {
@@ -364,7 +365,10 @@ fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
         let Ok(fields) = module.metadata.enum_fields(token) else { continue };
         for fd in fields {
             if let Ok(f) = module.metadata.field_props(fd) {
-                if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 {
+                if f.attrs & fdStatic != 0
+                    && f.attrs & fdLiteral == 0
+                    && browsable::for_field(module, token, fd, &display_field_name(&f.name), &f.name) != Some(Browsable::Never)
+                {
                     n += 1;
                 }
             }
@@ -411,6 +415,9 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                 continue;
             }
             let name = display_field_name(&f.name);
+            if browsable::for_field(module, token, fd, &name, &f.name) == Some(Browsable::Never) {
+                continue;
+            }
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             match static_field_value(&t, fd, frame) {
                 Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
@@ -645,21 +652,63 @@ pub(crate) fn hierarchy(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result
     Ok(out)
 }
 
-fn instance_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<u32> {
+/// How many children an object will list: the walk `object_children` does, counting rather
+/// than reading, so `namedVariables` matches what a client gets back. A `Never` member is
+/// not counted and a `RootHidden` one counts as its own children, which is why this needs
+/// the value and not only the type.
+fn instance_child_count(object: Option<&ComPtr<ICorDebugObjectValue>>, ty: &ComPtr<ICorDebugType>, modules: &Modules, depth: usize) -> Result<u32> {
     let mut n = 0u32;
-    for (_, _, module_idx, token) in hierarchy(ty, modules)? {
+    for (_, class, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
-            if f.attrs & fdStatic == 0 && f.attrs & fdLiteral == 0 {
-                n += 1;
+            if f.attrs & fdStatic != 0 || f.attrs & fdLiteral != 0 {
+                continue;
             }
+            let state = browsable::for_field(module, token, fd, &display_field_name(&f.name), &f.name);
+            if state == Some(Browsable::Never) {
+                continue;
+            }
+            if state == Some(Browsable::RootHidden) && depth < MAX_LIFT {
+                if let Some(object) = object {
+                    if let Ok(v) = com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
+                        if let Some(lifted) = lift_count(&v, modules, depth)? {
+                            n += lifted;
+                            continue;
+                        }
+                    }
+                }
+            }
+            n += 1;
         }
     }
     Ok(n)
 }
 
-fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Vec<Variable>> {
+fn lift_count(value: &ComPtr<ICorDebugValue>, modules: &Modules, depth: usize) -> Result<Option<u32>> {
+    let peeled = peel(value)?;
+    if peeled.is_null {
+        return Ok(None);
+    }
+    if let Ok(array) = peeled.value.cast::<ICorDebugArrayValue>() {
+        let mut count = 0u32;
+        com_call!(array, GetCount, &mut count)?;
+        return Ok(Some(count));
+    }
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et)?;
+    if et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE {
+        return Ok(None);
+    }
+    let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else { return Ok(None) };
+    Ok(Some(instance_child_count(Some(&object), &peeled.ty, modules, depth + 1)?))
+}
+
+/// How deep a chain of `RootHidden` members may be lifted before the member is shown as
+/// itself. A field marked `RootHidden` whose type has one too is legal and can cycle.
+const MAX_LIFT: usize = 4;
+
+fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>, depth: usize) -> Result<Vec<Variable>> {
     let mut out = Vec::new();
     for (_, class, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
@@ -669,14 +718,51 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
                 continue;
             }
             let name = display_field_name(&f.name);
-            let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
-            match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
-                Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
-                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
+            let state = browsable::for_field(module, token, fd, &name, &f.name);
+            if state == Some(Browsable::Never) {
+                continue;
             }
+            let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
+            let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
+                Ok(v) => v,
+                Err(e) => {
+                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None });
+                    continue;
+                }
+            };
+            // RootHidden: the member's children belong to the parent and the member itself
+            // is not listed. One with nothing to give -- a primitive, a null -- is shown as
+            // itself, which is what sharpdbg does and the only answer that keeps the value.
+            if state == Some(Browsable::RootHidden) && depth < MAX_LIFT {
+                if let Some(lifted) = lift(&value, &child, modules, table, frame, depth)? {
+                    out.extend(lifted);
+                    continue;
+                }
+            }
+            out.push(variable(name, &value, child, modules, table, frame));
         }
     }
     Ok(out)
+}
+
+/// The children a `RootHidden` member contributes to its parent, or `None` when it has
+/// none to give. Their sources still run through the hidden member, so a re-read after a
+/// `setVariable` follows the path the value was actually reached by.
+fn lift(value: &ComPtr<ICorDebugValue>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>, depth: usize) -> Result<Option<Vec<Variable>>> {
+    let peeled = peel(value)?;
+    if peeled.is_null {
+        return Ok(None);
+    }
+    if let Ok(array) = peeled.value.cast::<ICorDebugArrayValue>() {
+        return Ok(Some(array_children(&array, source, modules, table, 0, None)?));
+    }
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et)?;
+    if et != ELEMENT_TYPE_CLASS && et != ELEMENT_TYPE_VALUETYPE {
+        return Ok(None);
+    }
+    let Ok(object) = peeled.value.cast::<ICorDebugObjectValue>() else { return Ok(None) };
+    Ok(Some(object_children(&object, &peeled.ty, source, modules, table, frame, depth + 1)?))
 }
 
 fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules: &Modules, table: &mut ValueTable, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {

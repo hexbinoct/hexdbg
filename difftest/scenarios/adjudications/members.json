@@ -1,0 +1,304 @@
+{
+  "entries": {
+    "007fb4b22016e909": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "[DebuggerDisplay] honoured or not, the class the display scenario records in full: netcoredbg renders '{Ns.Type}' for every annotated type. Two notes specific to these two. Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and both sharpdbg and hexdbg render 'mixed 40' from it - hiding a member does not hide it from a display. Lazy<int>'s CoreLib display renders on sharpdbg as 'ThreadSafetyMode = , IsValueCreated = True, ...': the Mode fragment comes out empty and the booleans come out as .NET's 'True' rather than the 'true' sharpdbg shows for the same value as a variable, so its fragment rendering is not the arm's own value rendering. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.lazy.result",
+      "right": "'ThreadSafetyMode = , IsValueCreated = True, IsValueFaulted = False, Value = 99'",
+      "verdict": "gap"
+    },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "03d6a7f5cbc45cf4": {
+      "left": "4",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:counted].children[0:Raw].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "10f8f2c05125ef16": {
+      "left": "2",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "1d837ceb5a8ab88a": {
+      "left": "'{Members.Mixed}'",
+      "note": "[DebuggerDisplay] honoured or not, the class the display scenario records in full: netcoredbg renders '{Ns.Type}' for every annotated type. Two notes specific to these two. Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and both sharpdbg and hexdbg render 'mixed 40' from it - hiding a member does not hide it from a display. Lazy<int>'s CoreLib display renders on sharpdbg as 'ThreadSafetyMode = , IsValueCreated = True, ...': the Mode fragment comes out empty and the booleans come out as .NET's 'True' rather than the 'true' sharpdbg shows for the same value as a variable, so its fragment rendering is not the arm's own value rendering. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].value",
+      "right": "'mixed 40'",
+      "verdict": "gap"
+    },
+    "1daab7e0ca28f924": {
+      "left": "2 members; only here: Part",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:liftedObject].children",
+      "right": "3 members; only here: A, B",
+      "verdict": "gap"
+    },
+    "28fbdbd7bcb317c1": {
+      "left": "7 members; only here: ValueForDebugDisplay, _factory, _state, _value",
+      "note": "[DebuggerTypeProxy] honoured or not: sharpdbg replaces the type's members with the proxy's and keeps the real ones under a 'Raw View' node (Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum, with Never honoured on the proxy's own HiddenOnProxy; Lazy<int> -> IsValueCreated, Value, Mode, IsValueFaulted, which is the whole reason the attribute exists). netcoredbg ignores it and lists the real members. Gap on netcoredbg. **hexdbg also lists the real members, deliberately**: a proxy's members are computed by user code, so honouring the attribute means CONSTRUCTING the proxy in the debuggee and reading it - a func-eval, which is Phase 3. These paths therefore agree with netcoredbg under the hexdbg pairing and re-open when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children",
+      "right": "5 members; only here: Raw View, Value",
+      "verdict": "gap"
+    },
+    "32c381b5d7843ab8": {
+      "left": "2 members; only here: HiddenStatic",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].children",
+      "right": "1 members; ShownStatic",
+      "verdict": "gap"
+    },
+    "40ed98f841417900": {
+      "left": "1 members; only here: X",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: when a proxy's constructor throws, sharpdbg shows the THROWN EXCEPTION's members as the value's children - _message, _stackTrace, TargetSite and the rest of System.Exception, 26 of them - with the real member under 'Raw View'. A user expanding `angry` sees something that looks like an exception object rather than an Angry, and nothing says the presentation failed. netcoredbg ignores the proxy and lists X. Gap on sharpdbg; worth an upstream report with the DebuggerDisplay set.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:angry].children",
+      "right": "27 members; only here: Data, HResult, HasBeenThrown, HelpLink, InnerException, Message, Raw View, SerializationStackTraceString, SerializationWatsonBuckets, Source (+17 more)",
+      "verdict": "gap"
+    },
+    "462a2c4528d8f591": {
+      "left": "'{Members.Mixed}'",
+      "note": "hexdbg honours [DebuggerDisplay] and netcoredbg honours none of the three presentation attributes (difftest/README.md \"`DebuggerDisplay`\"). Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and it still renders 'mixed 40': hiding a member hides it from the tree, not from a display that names it. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].value",
+      "right": "'mixed 40'",
+      "verdict": "gap"
+    },
+    "462b16a58ebac08d": {
+      "left": "7 members; only here: IsValueCreated, IsValueFaulted, Mode, ValueForDebugDisplay",
+      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children",
+      "right": "3 members; _state, _factory, _value",
+      "verdict": "gap"
+    },
+    "489549ed499a8ff3": {
+      "left": "2",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:liftedObject].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
+    "4c923b493be57bf9": {
+      "left": "3",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:derived].namedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "4e00e4215add80fe": {
+      "left": "3 members; only here: Hidden",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:fields].children",
+      "right": "2 members; Shown, Folded",
+      "verdict": "gap"
+    },
+    "4eded3aac5200ae3": {
+      "left": "3 members; only here: Hidden",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:fields].children",
+      "right": "2 members; Shown, Folded",
+      "verdict": "gap"
+    },
+    "526a032fa62c58b9": {
+      "left": "3 members; only here: BaseHidden",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:derived].children",
+      "right": "2 members; Own, BaseShown",
+      "verdict": "gap"
+    },
+    "57788596d9ffd850": {
+      "left": "2",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "58b6e1ded6426dfe": {
+      "left": "2 members; only here: Items",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].children",
+      "right": "4 members; only here: [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "6623f36c24a3fe6b": {
+      "left": "3 members; only here: BaseHidden",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:derived].children",
+      "right": "2 members; Own, BaseShown",
+      "verdict": "gap"
+    },
+    "71cbf63f8a8b9cfb": {
+      "left": "1 members; only here: Raw",
+      "note": "[DebuggerTypeProxy] honoured or not: sharpdbg replaces the type's members with the proxy's and keeps the real ones under a 'Raw View' node (Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum, with Never honoured on the proxy's own HiddenOnProxy; Lazy<int> -> IsValueCreated, Value, Mode, IsValueFaulted, which is the whole reason the attribute exists). netcoredbg ignores it and lists the real members. Gap on netcoredbg. **hexdbg also lists the real members, deliberately**: a proxy's members are computed by user code, so honouring the attribute means CONSTRUCTING the proxy in the debuggee and reading it - a func-eval, which is Phase 3. These paths therefore agree with netcoredbg under the hexdbg pairing and re-open when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:counted].children",
+      "right": "3 members; only here: Count, First, Raw View",
+      "verdict": "gap"
+    },
+    "7599304b02a83edb": {
+      "left": "2 members; only here: Also, Real",
+      "note": "[DebuggerTypeProxy] honoured or not: sharpdbg replaces the type's members with the proxy's and keeps the real ones under a 'Raw View' node (Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum, with Never honoured on the proxy's own HiddenOnProxy; Lazy<int> -> IsValueCreated, Value, Mode, IsValueFaulted, which is the whole reason the attribute exists). netcoredbg ignores it and lists the real members. Gap on netcoredbg. **hexdbg also lists the real members, deliberately**: a proxy's members are computed by user code, so honouring the attribute means CONSTRUCTING the proxy in the debuggee and reading it - a func-eval, which is Phase 3. These paths therefore agree with netcoredbg under the hexdbg pairing and re-open when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].children",
+      "right": "2 members; only here: Raw View, Sum",
+      "verdict": "gap"
+    },
+    "7ca7b50d2626d40c": {
+      "left": "'{Members.Mixed}'",
+      "note": "hexdbg honours [DebuggerDisplay] and netcoredbg honours none of the three presentation attributes (difftest/README.md \"`DebuggerDisplay`\"). Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and it still renders 'mixed 40': hiding a member hides it from the tree, not from a display that names it. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.mixed.result",
+      "right": "'mixed 40'",
+      "verdict": "gap"
+    },
+    "8d4c7ce84d2ed078": {
+      "left": "2",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "91023da9b675df84": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:counted].children[0:Raw].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "912a127c7a938bd5": {
+      "left": "3",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:fields].namedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "993e6e0fbd66dd7d": {
+      "left": "2",
+      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:captured].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "9c04182a9b661624": {
+      "left": "'{System.Lazy<int>}'",
+      "note": "[DebuggerDisplay] honoured or not, the class the display scenario records in full: netcoredbg renders '{Ns.Type}' for every annotated type. Two notes specific to these two. Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and both sharpdbg and hexdbg render 'mixed 40' from it - hiding a member does not hide it from a display. Lazy<int>'s CoreLib display renders on sharpdbg as 'ThreadSafetyMode = , IsValueCreated = True, ...': the Mode fragment comes out empty and the booleans come out as .NET's 'True' rather than the 'true' sharpdbg shows for the same value as a variable, so its fragment rendering is not the arm's own value rendering. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].value",
+      "right": "'ThreadSafetyMode = , IsValueCreated = True, IsValueFaulted = False, Value = 99'",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "ad941a137ea8a577": {
+      "left": "2 members; only here: Doubled",
+      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:captured].children",
+      "right": "1 members; Plain",
+      "verdict": "gap"
+    },
+    "c5ef8958ecde200c": {
+      "left": "2 members; only here: HiddenStatic",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].children",
+      "right": "1 members; ShownStatic",
+      "verdict": "gap"
+    },
+    "c5fb940a24e00407": {
+      "left": "7",
+      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
+    "dc1408b3daf889ea": {
+      "left": "'{Members.Mixed}'",
+      "note": "[DebuggerDisplay] honoured or not, the class the display scenario records in full: netcoredbg renders '{Ns.Type}' for every annotated type. Two notes specific to these two. Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and both sharpdbg and hexdbg render 'mixed 40' from it - hiding a member does not hide it from a display. Lazy<int>'s CoreLib display renders on sharpdbg as 'ThreadSafetyMode = , IsValueCreated = True, ...': the Mode fragment comes out empty and the booleans come out as .NET's 'True' rather than the 'true' sharpdbg shows for the same value as a variable, so its fragment rendering is not the arm's own value rendering. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.mixed.result",
+      "right": "'mixed 40'",
+      "verdict": "gap"
+    },
+    "e035962e5315893e": {
+      "left": "1 members; only here: Real",
+      "note": "[DebuggerTypeProxy] honoured or not: sharpdbg replaces the type's members with the proxy's and keeps the real ones under a 'Raw View' node (Counted -> Count, First; Fielded -> Doubled; Mixed -> Sum, with Never honoured on the proxy's own HiddenOnProxy; Lazy<int> -> IsValueCreated, Value, Mode, IsValueFaulted, which is the whole reason the attribute exists). netcoredbg ignores it and lists the real members. Gap on netcoredbg. **hexdbg also lists the real members, deliberately**: a proxy's members are computed by user code, so honouring the attribute means CONSTRUCTING the proxy in the debuggee and reading it - a func-eval, which is Phase 3. These paths therefore agree with netcoredbg under the hexdbg pairing and re-open when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:fielded].children",
+      "right": "2 members; only here: Doubled, Raw View",
+      "verdict": "gap"
+    },
+    "eae5688c4379d72f": {
+      "left": "2 members; only here: Items",
+      "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. sharpdbg lifts the array; it does NOT lift the object, so LiftedObject agrees with netcoredbg on both oracles and the differ cannot see that half. hexdbg lifts both, which is where LiftedObject does diverge, under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].children",
+      "right": "4 members; only here: [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "f8763d6ad0664176": {
+      "left": "2 members; only here: Real",
+      "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:mixed].children",
+      "right": "1 members; Also",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    }
+  ]
+}

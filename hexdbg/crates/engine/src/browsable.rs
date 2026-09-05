@@ -1,0 +1,95 @@
+//! `[DebuggerBrowsable]`: ROADMAP §4C's second presentation attribute, and the one that
+//! decides *which children a value has* rather than what its summary says.
+//!
+//! Three states. `Never` hides the member; `Collapsed` is the default and changes nothing;
+//! `RootHidden` drops the member itself and gives its children to the parent, which is how
+//! a wrapper around an array reads as the array. (`DebuggerBrowsableState` once had
+//! `Expanded = 1`; it is gone from the .NET enum and is treated as `Collapsed`.)
+//!
+//! Measured against both oracles before it was written
+//! (`difftest/scenarios/members.json`, `difftest/README.md` "`DebuggerBrowsable` and
+//! `DebuggerTypeProxy`"): **netcoredbg honours the attribute on a property and not on a
+//! field**, so its recorded baseline of "honours none of the three" is true of `Bag.Hidden`
+//! and not of a `Never` property; sharpdbg honours it on both, and lifts a `RootHidden`
+//! array but not a `RootHidden` object.
+//!
+//! ## The auto-property trap
+//!
+//! **The C# compiler emits `[DebuggerBrowsable(Never)]` on the backing field of every
+//! auto-property.** It means "do not show the raw field beside the property"; an engine
+//! that lists fields and hides `Never` ones without knowing that deletes every
+//! auto-property from its own output. hexdbg lists the backing field *as* the property
+//! (`values::display_field_name` renames `<Amount>k__BackingField` to `Amount`), so for a
+//! backing field it reads the attribute the author wrote **on the property** and ignores
+//! the compiler's on the field. That is both halves of the rule: `Auto.Value` stays
+//! visible, and a `Never` the author put on an auto-property is honoured.
+
+use crate::module::Module;
+
+const ATTRIBUTE: &str = "System.Diagnostics.DebuggerBrowsableAttribute";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Browsable {
+    Never,
+    Collapsed,
+    RootHidden,
+}
+
+/// The state governing a field, following the auto-property rule above. `None` is the
+/// default, which is `Collapsed`.
+pub fn for_field(module: &Module, declaring: u32, field_token: u32, display_name: &str, raw_name: &str) -> Option<Browsable> {
+    let meta = &module.metadata;
+    if is_backing_field(raw_name) {
+        // The compiler's own Never on the field says "show the property, not me", and the
+        // property is what this engine is showing. The author's intent, if any, is on the
+        // property.
+        let property = meta.find_property(declaring, display_name)?;
+        return meta.custom_attribute(property, ATTRIBUTE).as_deref().and_then(parse_blob);
+    }
+    meta.custom_attribute(field_token, ATTRIBUTE).as_deref().and_then(parse_blob)
+}
+
+fn is_backing_field(raw_name: &str) -> bool {
+    raw_name.starts_with('<') && raw_name.ends_with(">k__BackingField")
+}
+
+/// A custom attribute blob (ECMA-335 II.23.3): the prolog, then the state as its
+/// underlying `int32`.
+fn parse_blob(blob: &[u8]) -> Option<Browsable> {
+    if blob.len() < 6 || u16::from_le_bytes([blob[0], blob[1]]) != 0x0001 {
+        return None;
+    }
+    match i32::from_le_bytes([blob[2], blob[3], blob[4], blob[5]]) {
+        0 => Some(Browsable::Never),
+        3 => Some(Browsable::RootHidden),
+        _ => Some(Browsable::Collapsed),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_state_from_a_blob() {
+        assert_eq!(parse_blob(&[0x01, 0x00, 0, 0, 0, 0, 0x00, 0x00]), Some(Browsable::Never));
+        assert_eq!(parse_blob(&[0x01, 0x00, 2, 0, 0, 0, 0x00, 0x00]), Some(Browsable::Collapsed));
+        assert_eq!(parse_blob(&[0x01, 0x00, 3, 0, 0, 0, 0x00, 0x00]), Some(Browsable::RootHidden));
+        // Expanded = 1 is gone from the .NET enum; anything unknown is the default.
+        assert_eq!(parse_blob(&[0x01, 0x00, 1, 0, 0, 0, 0x00, 0x00]), Some(Browsable::Collapsed));
+    }
+
+    #[test]
+    fn a_short_or_unprefixed_blob_is_not_a_state() {
+        assert_eq!(parse_blob(&[0x01, 0x00, 0, 0]), None);
+        assert_eq!(parse_blob(&[0x02, 0x00, 0, 0, 0, 0]), None);
+    }
+
+    #[test]
+    fn only_a_compiler_backing_field_defers_to_its_property() {
+        assert!(is_backing_field("<Amount>k__BackingField"));
+        assert!(!is_backing_field("Amount"));
+        assert!(!is_backing_field("_amount"));
+        assert!(!is_backing_field("<Amount>"));
+    }
+}

@@ -5,6 +5,7 @@
 //! (`DESIGN.md` §1, §2).
 
 mod breakpoints;
+mod browsable;
 mod condition;
 mod display;
 mod error;

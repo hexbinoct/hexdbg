@@ -201,8 +201,19 @@ Three paths, not two:
   shapes. sharpdbg, the only arm that honours it, turned out to get five of them wrong —
   no quoting so `,nq` is a no-op, no `\{` escape, a failing fragment replacing the whole
   value, a null on a fragment path throwing out of the display, `Name`/`Type` folded into
-  the value — and to ignore the attribute's inheritance. The other two attributes are
-  still open.
+  the value — and to ignore the attribute's inheritance.
+- **`DebuggerBrowsable` done 2026-09-05** (`Never`, `Collapsed`, `RootHidden`, on fields,
+  statics and base-class fields), scored against the `members` scenario. **The baseline
+  above needs one correction: netcoredbg honours the attribute on a *property* and not on
+  a field**, so "honours none of the three" is true of `Bag.Hidden` and not of a `Never`
+  property. Two more sharpdbg defects: `RootHidden` lifts an array but not an object, and
+  a proxy whose constructor throws expands into the thrown exception's members. The trap
+  worth knowing: the compiler puts `[DebuggerBrowsable(Never)]` on every auto-property
+  backing field and on a primary constructor's capture.
+- **`DebuggerTypeProxy` is Phase 3, not Phase 2.** A proxy's members are computed by user
+  code, so honouring the attribute means constructing the proxy in the debuggee and
+  reading it — a func-eval. Measured and recorded as a gap on hexdbg; sharpdbg does it
+  through its IL interpreter.
 - Collection & dictionary summaries; lazy / paged child enumeration for large sets
 - "Raw View", static members node, non-public members node
 - Hex / decimal formatting
@@ -652,7 +663,8 @@ exception scenario already carried the judgement to score it against (`difftest/
 against sharpdbg, the only arm that honours it, through a corpus program and scenario of
 its own (`difftest/README.md` "`DebuggerDisplay`"): five sharpdbg defects came out of the
 comparison and a fragment needing func-eval falls back to `{Ns.Type}` until Phase 3. Next:
-`TypeProxy`, `Browsable`, collection views, `$exception` in `evaluate`.
+`Browsable` (2026-09-05 too), collection views and a `Raw View` node, `$exception` in
+`evaluate`. `TypeProxy` moved to Phase 3, where its func-eval lives.
 
 **Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
 fallback. Gate on the lambda / LINQ watch-expression test in §4B.

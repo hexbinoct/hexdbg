@@ -156,6 +156,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Graphs` | deep chain, self-referencing and mutually cyclic graphs, exception in flight (`$exception` and the caught local) |
 | `Stepping` | where a step lands: into a static method, a local function, a lambda, a property getter, an `await`, a `foreach` |
 | `Display` | `[DebuggerDisplay]`, one shape per local: `,nq`, escaped braces, an empty string, a fragment naming nothing, a fragment needing a call, inheritance, `Name`/`Type`, a generic, a self-reference, a struct, displayed array and list elements |
+| `Members` | `[DebuggerBrowsable]` (`Never`, `Collapsed`, `RootHidden`) on fields, statics, base-class fields and properties; the compiler's own `Never` on an auto-property backing field and on a primary constructor's capture; `[DebuggerTypeProxy]` with a property proxy, a field proxy, a throwing proxy, a CoreLib proxy (`Lazy<T>`) and both attributes at once |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
@@ -2051,6 +2052,105 @@ both `Shapes.Money` — the type §6.2 put there for this. Nothing in `collectio
 
 Still open on this surface: `DebuggerTypeProxy` and `DebuggerBrowsable`, the other two
 attributes of §4C, and every fragment that needs a call.
+
+### `DebuggerBrowsable` and `DebuggerTypeProxy` (2026-09-05, Windows)
+
+§4C's other two attributes, and the ones that decide *which children a value has* rather
+than what its summary says. `corpus/Shapes` has carried a `Bag` with both since §6.2 and
+only ever asked whether an arm honours them; `corpus/ported/VSCodeTestVariables` has a
+struct with `RootHidden` and `Never` on properties that no scenario inspects. So, as with
+`DebuggerDisplay`, the surface got a program and scenario of its own — `corpus/Members`,
+`scenarios/members.json` — measured against both oracles before any engine code was
+written.
+
+**They are not the same kind of work, and only one of them is Phase 2.** `Browsable` is
+metadata plus presentation. A **`TypeProxy`'s members are computed by user code**: honouring
+it means constructing the proxy in the debuggee (`new CountedProxy(counted)`) and reading
+it, which is a func-eval and therefore Phase 3. hexdbg implements the first and records the
+second as a gap with the measurement behind it.
+
+| Shape | netcoredbg | sharpdbg | hexdbg |
+|---|---|---|---|
+| `Never` on a field | shown | hidden | hidden |
+| `Never` on a static | shown | hidden | hidden |
+| `Never` on a base class's field | shown | hidden | hidden |
+| `Never` on a **property** | **hidden** | hidden | n/a (lists no properties) |
+| `Collapsed` | shown | shown | shown |
+| `RootHidden` over an array | `Items` | `[0] [1] [2]` | `[0] [1] [2]` |
+| `RootHidden` over an object | `Part` | **`Part`** | `A B` |
+| `RootHidden` over an int, over null | shown | shown | shown |
+| auto-property backing field | `Value` | `Value` | `Value` |
+| primary-constructor capture `<seed>P` | hidden | hidden | hidden |
+| `TypeProxy`, property proxy | `Raw` | `Count`, `First`, `Raw View` | `Raw` |
+| `TypeProxy`, field proxy | `Real` | `Doubled`, `Raw View` | `Real` |
+| `TypeProxy`, ctor throws | `X` | **the exception's 26 members** | `X` |
+| `TypeProxy` on `Lazy<int>` | 7 raw members | `IsValueCreated`, `Value`, `Mode`, … | 3 raw members |
+| `Never` on a proxy's own member | n/a | hidden | n/a |
+
+**The finding that refines a recorded baseline: netcoredbg honours `DebuggerBrowsable` on
+a property and not on a field.** `Props` lists `ShownStored` alone on every arm — the two
+`Never` properties are hidden — while `Fields.Hidden`, `BaseWithHidden.BaseHidden` and
+`Statics.HiddenStatic` are all shown. The baseline recorded on 2026-08-30, "netcoredbg
+honours none of the three", was measured on `Bag.Hidden`, which is a field, and is true
+only of fields. The property half never diverges, so the differ cannot see it; it is here
+because the corpus was built to ask.
+
+**Two more sharpdbg defects**, on top of the six the `DebuggerDisplay` scenario found.
+(1) `RootHidden` lifts an array and **not an object**: `LiftedObject` shows `Part` under
+sharpdbg exactly as under netcoredbg, so the two oracles agree by accident and only the
+hexdbg pairing shows it. (2) **When a proxy's constructor throws, sharpdbg shows the thrown
+exception's members as the value's children** — `_message`, `_stackTrace`, `TargetSite`
+and the rest of `System.Exception`, twenty-six of them, with the real member tucked under
+`Raw View`. A user expanding `angry` sees what looks like an exception object rather than
+an `Angry`, and nothing says the presentation failed. Also visible on `Lazy<int>`: its
+CoreLib display renders as `ThreadSafetyMode = , IsValueCreated = True, …` — the `Mode`
+fragment comes out empty, and the booleans come out as .NET's `True` where the same value
+as a variable renders `true`, so sharpdbg's fragment rendering is not its own value
+rendering.
+
+#### The auto-property trap, and its second half
+
+**The C# compiler emits `[DebuggerBrowsable(Never)]` on the backing field of every
+auto-property.** It means "do not show the raw field beside the property". An engine that
+lists fields and hides `Never` ones without knowing that deletes every auto-property from
+its own output — `Money.Amount`, `Person.First`, every positional record member, most of
+the ported corpus. `Auto` is the control that catches it, and hexdbg's rule is: for a
+compiler-generated `<X>k__BackingField`, which it already presents *as* the property `X`,
+read the attribute the author put **on the property** and ignore the compiler's on the
+field. That is both halves — `Auto.Value` stays, and a `Never` the author wrote on an
+auto-property is honoured, which is why `Props` agrees with both oracles.
+
+The second half has no property to fall back to. **A primary constructor captures its
+parameter in a compiler-generated `<seed>P` field that the compiler also marks `Never`**,
+and there is nothing to show in its place. `Captured` settles it by measurement rather
+than argument: **all three arms hide it**, and the two oracles surface the captured value
+through the `Doubled` property instead. hexdbg hides it and, listing no properties, shows
+`Plain` alone — the missing member is the recorded Phase 1 properties gap, not a new one.
+`corpus/Stepping`'s `Box` is the same shape and is why its `namedVariables` moved.
+
+#### What hexdbg does
+
+`engine/src/browsable.rs`, three unit tests. `Never` skips the member in the instance
+list, in a base class's contribution and under the `Static members` node, and the
+`namedVariables` count is computed by the same walk so the hint matches what a client gets
+back. `RootHidden` drops the member and splices in its children — an array's elements or
+an object's fields, where sharpdbg does only the first — and a member with nothing to give
+(a primitive, a null) is shown as itself, which is the only answer that does not lose the
+value. A lifted child's `Source` still runs through the hidden member, so a re-read after
+a `setVariable` follows the path the value was actually reached by, and a chain of
+`RootHidden` members stops at four deep because such a chain is legal and can cycle.
+
+One cost is recorded rather than hidden: `Shapes.Bag`'s only field is its `Never` one, so
+hexdbg now reports `Bag` as a leaf with nothing to expand. Honouring the attribute is
+right, but hexdbg has no `Raw View` node to reach a hidden member through — the same Phase
+2 work as collection views and the proxy itself.
+
+53 divergences under the new scenario, all adjudicated: 31 on the sharpdbg pairing (2
+`expected`, 29 `gap`), 22 on hexdbg's (4 `expected`, 18 `gap`). Elsewhere the change moved
+two paths in `shapes` and six in `stepping`, both recorded above.
+
+Still open on §4C: `DebuggerTypeProxy` (Phase 3, it needs the func-eval), a `Raw View`
+node, and collection views.
 
 ## Known limits
 
