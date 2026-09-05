@@ -65,6 +65,23 @@ where each side came from rather than trusting a directory name. Judgements live
 difference is a different question, and a note written about two debuggers disagreeing must
 not silently cover one debugger disagreeing with itself.
 
+**First run on real archives from two machines, 2026-09-05 (Mac).** `captures-win`
+(2026-09-04, four arms) against `captures-osx-arm64` re-dumped the same morning from the
+same engine source: 132 pairings, 25 with untriaged platform divergences, report committed
+as `crossdiff-win-vs-osx-2026-09-05.txt`. Two lessons before any triage. First, the
+archives must be from the same scenario shapes and harness fields, or the report is
+archive skew: the first attempt against a three-day-old Mac dump was dominated by
+re-ported scenarios and fields that did not exist yet. Second, a fingerprinted arm-vs-arm
+entry can be platform-bound without saying so: sharpdbg's one-frame exception
+`StackTrace` was judged on Windows with CRLF in the value and did not match the LF value
+here, so the Mac has its own twin entry with a `PLATFORM` note. What the axis found, by
+class, is listed in `NEXT.md` (address noise wanting a rule under the platform pairing,
+Windows-only Watson buckets, CoreLib line numbers that are probably patch-version
+differences, the pool-thread frame-count control below showing up as predicted, and
+three sharpdbg behaviours that differ by platform: its thread list and stopping-thread
+name, an extra step in `nc-asyncstepping`, and a different first landing in
+`nc-nojmcasyncstepping`). Nothing is judged yet; each is one class.
+
 `run.py --baseline DIR` does the same comparison but captures fresh first, which is the
 developer's version of the question — "does this machine agree with the recorded one?"
 `crossdiff` is CI's version, and re-runs nothing.
@@ -1332,7 +1349,8 @@ them the ones every hexdbg pairing carries:
 
 The full-suite dump with four arms took about 32 minutes on this machine, not the 15
 recorded for three; `captures-win.zip` (0.2 MB) is packed for the crossdiff against
-`captures-osx-arm64.zip`, which is on the Mac.
+`captures-osx-arm64.zip`, which is on the Mac. (Both crossed on 2026-09-05; see "The
+platform axis" at the top.)
 
 ### Exception breakpoint filters: the first captured surface of the `--all` ports (2026-09-03, Windows)
 

@@ -331,7 +331,9 @@ Outstanding: **§6.6** release automation alone. **§6.4** is built (§6.10) and
 -- and netcoredbg's four stepping tests were ported to use it on 2026-09-02. As of
 2026-09-04 `setVariable`, exception filters, function breakpoints, the thread list,
 conditional breakpoints, the `setBreakpoints` script, breakpoints set into a running
-process and attach are all captured too (`difftest/README.md`, one section each). Still
+process and attach are all captured too (`difftest/README.md`, one section each). The
+platform axis (§6.9's `crossdiff`) ran on real Windows and macOS archives on 2026-09-05;
+its 25 divergent pairings are listed by class in `NEXT.md` and await triage. Still
 uncovered: logpoints, multi-thread, multi-process.
 
 **The first stepping run found a §5 failure worth naming here.** netcoredbg's `stepIn`
