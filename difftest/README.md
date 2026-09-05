@@ -816,8 +816,8 @@ first marker and captures the variables tree there; `nc-break` came out as a ste
 these tests are *about* upstream — exception filters, function breakpoints, attach,
 disconnect, threads, environment — is mostly not a captured surface yet, so each is one
 stop's worth of coverage over a program the corpus did not have. `VSCodeTestSrcBreakpointResolve`
-is refused: it keeps a second source file under `folder/`, and the porter carries only
-`Program.cs`, so it says so instead of producing a program that does not compile.
+was refused then: it keeps a second source file under `folder/`, and the porter carried only
+`Program.cs`. It is ported since 2026-09-05 ("Source path resolution" under Findings).
 `--all` skips a test already ported rather than stopping at it.
 
 All fourteen are green; the runtime axis produced **zero** divergences on every one, and
@@ -1757,7 +1757,8 @@ With this, **every surface the twelve breakpoint-only ports are about is capture
 implemented**: exception filters, function breakpoints, the thread list, conditions, the
 breakpoint script, breakpoints into a running process, attach. What the ports still do
 not carry is in the porter's own limits: the one-stop fallback for a breakpoint-only chain
-asserting a single hit, and the SrcBreakpointResolve shape (a second source file).
+asserting a single hit, and (until later the same day, "Source path resolution" below)
+the SrcBreakpointResolve shape (a second source file).
 
 ### The platform axis, triaged (2026-09-05, Windows)
 
@@ -1850,6 +1851,79 @@ the old label until it is re-dumped. Three controls.
 three archives, and the Linux one is on the Mac; pruning from two would delete every
 `PLATFORM linux-arm64` entry as stale. The pair alone still says 584.
 
+### Source path resolution: the two-file test, ported (2026-09-05, Windows)
+
+`VSCodeTestSrcBreakpointResolve` was the one DAP test the porter refused. It keeps a
+second `Program.cs` under `folder/` on purpose, a trap for a debugger that matches
+documents by file name, and sets its breakpoints under a dozen spellings of the first
+file's path. What it is about is a surface the harness did not have: **which document a
+`setBreakpoints` binds to** when the client's path is relative, dotted, differently cased
+or names no file at all, and where on the line it binds when the line has no code, sits
+inside a lambda, or carries two local functions.
+
+The knobs. A breakpoint entry may carry `path`, a spelling sent **verbatim** as the
+request's `source.path` (`name` is its base name): `../Program.cs`,
+`VSCodeTestSrcBreakpointResolve/Program.cs`, `./VSCodeTestSrcBreakpointResolve/folder/../Program.cs`,
+`../wrong_folder/./Program.cs`, and, as a per-platform dict, `PROGRAM.CS` on Windows
+against `Program.cs` elsewhere. Entries are grouped by spelling into one `setBreakpoints`
+per document, the scenario's own file first, and the record keeps the shape one document
+always had, each spelled answer carrying the `path` it was asked under and the `source`
+the adapter says it bound to, relative to the project when it lies under it. Verbatim,
+not joined to anything: the first attempt joined a spelling to the project's parent, and
+netcoredbg refuses an absolute path it does not know outright, applying its relative rule
+to relative spellings only, which is what upstream sends. A frame's `source` is
+project-relative too now, so `folder/Program.cs` is not `Program.cs`; the normaliser
+folds only absolute and here-relative paths, and leaves `path` fields alone. The porter
+carries every `.cs` beside the test at its relative path, folds an `if (isWindows) ...
+else ...` pair of breakpoint calls into one dict-path entry, and turns
+`AddManualBreakpoint("Program.cs", N)`, a breakpoint by literal upstream line number that
+stripping the checkpoints would move, into a `manual_N` marker on that line before the
+strip. The port is 4 initial breakpoints, 9 re-sends and 47 markers, run to exit; the
+four existing breakpoint-script ports re-port byte-identical; ten controls.
+
+**netcoredbg's chain is the upstream test's, 33 stops.** Every spelling resolved to
+`Program.cs` (its rule: fold `.` and `..`, a bare name takes the shortest same-named
+document, a longer tail the shortest path ending with it), the wrong-folder spellings
+unbound, `PROGRAM.CS` bound on Windows, one stop per line however many spellings bound
+it, a blank line inside a delegate moved to the delegate's next statement, a field
+initialiser stopping in both constructors. The runtime axis: zero.
+
+**sharpdbg binds into the wrong file, and stops once per breakpoint id** (`gap`, for the
+upstream report). Every breakpoint it was asked for, under the absolute path of the right
+file as much as under a spelling, bound into `folder/Program.cs` at its one statement: a
+raw probe with the right file's line 47 by absolute path and `../Program.cs` line 56
+stopped at `folder/Program.cs:379` both times. It matches documents by file name and
+takes the first, so the chain never starts: four stops at the trap line, one per
+breakpoint id bound there, where netcoredbg stops once for a location however many
+breakpoints resolve to it. 8 divergences; the other seven are the pending-message rule
+and the spelling echoed as the source of an unverified answer.
+
+**hexdbg needed two engine changes, and then walked the 33 stops landing for landing.**
+First, `ppdb::resolve_document`: netcoredbg's spelling rule, behind `find_document` so
+every bind path uses it (at request time, from the program's PDB before its module loads,
+on module load), with one departure, a tail matches at a directory boundary; the
+breakpoint answer names the document it bound to. Second, the engine finding of the
+day: **`resolve_line` bound a line into every method that had code on it.** A statement
+and the lambda or local function starting on the same line bound in both and stopped
+twice; `void a() { }; void b() { };` stopped in `Main`'s empty statement and then in `a`;
+a blank line inside a delegate bound to the enclosing `ForEach` call instead of the
+delegate's next statement: 41 stops against 33. It follows netcoredbg's rule now
+(`GetMethodTokensByLineNumber` and the managed `ResolveBreakPoints`): one method per
+line, the innermost whose range holds the line, else the one starting on it, else the
+first below; inside it the point ending soonest at or after the line; a nested method
+starting on or right below the line wins when its first point ends before the enclosing
+method's does, unless its whole body lies inside that point, a lambda passed as an
+argument, which binds to the call; a span that appears in several methods, the
+constructors' field initialiser, binds in all of them. 89 divergences in five classes,
+all known ones: the frame-naming rule, hexdbg's early-verified answers (now naming the
+document), the unverified answer's absent line, the wording for a document nobody has,
+and the Phase 1 tree of a `List<string>` (`gap`) with its array paging hint. `cargo
+test` 28, the new one the spelling rule over the test's own two documents.
+
+Left open: the porter's one-stop fallback, unchanged; a re-send that empties a spelled
+document's list is not sent, since an emptied document has no entry left to carry its
+spelling; and the Mac has no capture of this scenario until its next dump.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
@@ -1874,8 +1948,9 @@ three archives, and the Linux one is on the Mac; pruning from two would delete e
   breakpoints and breakpoints set into the running process are captured now** (the five
   sections above) and so is attach (the sixth); `setVariable` and `setExpression` were
   already. Every surface the `--all` ports are about is captured; what the ports leave
-  behind is the porter's one-stop fallback for a chain that asserts a single hit, and the
-  two-file `VSCodeTestSrcBreakpointResolve`.
+  behind is the porter's one-stop fallback for a chain that asserts a single hit; the
+  two-file `VSCodeTestSrcBreakpointResolve` is ported since 2026-09-05, with a `path`
+  spelling per breakpoint entry ("Source path resolution" above).
 - **A set's read-back walks the variables tree, not `evaluate`**, so it sees what a
   client's Variables pane would see. That is deliberate, and it means a stale tree (the
   struct-field case above) is reported as the value not changing. The static-member case

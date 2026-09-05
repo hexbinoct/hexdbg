@@ -336,7 +336,10 @@ platform axis (§6.9's `crossdiff`) ran on real Windows and macOS archives on 20
 and its 25 divergent pairings were triaged the same day (`difftest/README.md` "The
 platform axis, triaged": two harness defects, seven address-noise rules, three oracle
 behaviours that differ by platform, one race, one class of 19 waiting for a second Mac
-run). Still uncovered: logpoints, multi-thread, multi-process.
+run). Later that day source path resolution became a captured surface and the one
+DAP test the porter had refused, `VSCodeTestSrcBreakpointResolve`, was ported (26 of 28;
+`difftest/README.md` "Source path resolution"). Still uncovered: logpoints,
+multi-thread, multi-process.
 
 **The first stepping run found a §5 failure worth naming here.** netcoredbg's `stepIn`
 does not enter a property getter: stopped on `total += box.Value;` it lands on the next

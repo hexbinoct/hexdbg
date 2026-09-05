@@ -21,6 +21,11 @@ fn breakpoint_json(s: &BreakpointStatus) -> Value {
     if let Some(m) = &s.message {
         b["message"] = json!(m);
     }
+    if let Some(path) = &s.source {
+        // Which document a spelled path bound to; the resolve question's answer.
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+        b["source"] = json!({ "name": name, "path": path });
+    }
     b
 }
 

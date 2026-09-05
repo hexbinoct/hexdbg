@@ -172,6 +172,10 @@ pub struct BreakpointStatus {
     /// The line the breakpoint will stop on, when known.
     pub line: Option<u32>,
     pub message: Option<String>,
+    /// The document a line breakpoint bound to, as the PDB names it. A request may spell
+    /// the file relatively (`../Program.cs`) and two documents may share a name, so the
+    /// answer says which one it meant, as netcoredbg's does.
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -289,10 +293,11 @@ impl Breakpoints {
     fn function_status(&self, f: &FunctionRequested, any_symbols: bool) -> BreakpointStatus {
         let first = self.function_bound.iter().find(|b| b.id == f.id);
         match first {
-            Some(b) => BreakpointStatus { id: f.id, verified: true, line: Some(b.line), message: None },
+            Some(b) => BreakpointStatus { id: f.id, verified: true, line: Some(b.line), message: None, source: None },
             None => BreakpointStatus {
                 id: f.id,
                 verified: false,
+                source: None,
                 line: None,
                 message: Some(match &f.error {
                     Some(e) => e.clone(),
@@ -437,18 +442,20 @@ impl Breakpoints {
 
         let mut statuses: Vec<BreakpointStatus> = requested
             .iter()
-            .map(|r| BreakpointStatus { id: r.id, verified: false, line: None, message: None })
+            .map(|r| BreakpointStatus { id: r.id, verified: false, line: None, message: None, source: None })
             .collect();
 
         // Bind against every loaded module that owns the document.
         let mut skipped: Vec<u32> = Vec::new();
         for (module_idx, doc) in modules.find_document(path) {
             let module = modules.get(module_idx).unwrap();
+            let document = module.pdb.as_ref().map(|pdb| pdb.documents()[doc].name.clone());
             for (r, status) in requested.iter().zip(statuses.iter_mut()) {
                 match self.bind_line(module_idx, module, doc, r) {
                     Binding::Bound(line) => {
                         status.verified = true;
                         status.line = Some(line);
+                        status.source = document.clone();
                     }
                     Binding::Skipped => skipped.push(r.id),
                     Binding::None => {}
@@ -468,6 +475,7 @@ impl Breakpoints {
                         if let Some(hit) = pdb.resolve_line(doc, r.line).first() {
                             status.verified = true;
                             status.line = Some(hit.line);
+                            status.source = Some(pdb.documents()[doc].name.clone());
                         }
                     }
                 }
@@ -503,10 +511,16 @@ impl Breakpoints {
                     continue;
                 }
                 match self.bind_line(module_idx, module, doc, r) {
-                    Binding::Bound(line) => changed.push(BreakpointStatus { id: r.id, verified: true, line: Some(line), message: None }),
+                    Binding::Bound(line) => changed.push(BreakpointStatus {
+                        id: r.id,
+                        verified: true,
+                        line: Some(line),
+                        message: None,
+                        source: Some(pdb.documents()[doc].name.clone()),
+                    }),
                     // Answered verified from the PDB before the module loaded; now that
                     // the method's just-my-code status is known the answer changes.
-                    Binding::Skipped => changed.push(BreakpointStatus { id: r.id, verified: false, line: None, message: Some(SKIPPED_MESSAGE.to_string()) }),
+                    Binding::Skipped => changed.push(BreakpointStatus { id: r.id, verified: false, line: None, message: Some(SKIPPED_MESSAGE.to_string()), source: None }),
                     Binding::None => {}
                 }
             }

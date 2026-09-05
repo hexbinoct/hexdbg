@@ -47,6 +47,38 @@ fn markers(source: &Path) -> Vec<(String, u32)> {
 }
 
 #[test]
+fn a_breakpoint_path_resolves_the_way_netcoredbg_resolves_it() {
+    // The document table of netcoredbg's own resolve test: two files named Program.cs.
+    let docs = [
+        "F:\\repo\\corpus\\ported\\VSCodeTestSrcBreakpointResolve\\folder\\Program.cs",
+        "F:\\repo\\corpus\\ported\\VSCodeTestSrcBreakpointResolve\\Program.cs",
+    ];
+    let resolve = |p: &str| ppdb::resolve_document(&docs, p);
+    // Exact, either separator spelling.
+    assert_eq!(resolve("F:/repo/corpus/ported/VSCodeTestSrcBreakpointResolve/Program.cs"), Some(1));
+    assert_eq!(resolve(docs[0]), Some(0));
+    // A bare name, and a `..` with nothing to pop, take the shortest same-named document.
+    assert_eq!(resolve("Program.cs"), Some(1));
+    assert_eq!(resolve("../Program.cs"), Some(1));
+    // A tail matches at a directory boundary, `.` and `..` folded first.
+    assert_eq!(resolve("VSCodeTestSrcBreakpointResolve/Program.cs"), Some(1));
+    assert_eq!(resolve("./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"), Some(1));
+    assert_eq!(resolve("folder/Program.cs"), Some(0));
+    assert_eq!(resolve("ported/VSCodeTestSrcBreakpointResolve/folder/Program.cs"), Some(0));
+    // A tail that is no document's, and a partial directory name, match nothing.
+    assert_eq!(resolve("../wrong_folder/./Program.cs"), None);
+    assert_eq!(resolve("./wrong_folder/Program.cs"), None);
+    assert_eq!(resolve("older/Program.cs"), None);
+    assert_eq!(resolve("Other.cs"), None);
+    // An absolute path that is no document is nobody's, even with the right name.
+    assert_eq!(resolve("/somewhere/else/Program.cs"), None);
+    assert_eq!(resolve("D:/x/Program.cs"), None);
+    // Case folds only where the file system does.
+    let upper = resolve("./VSCodeTestSrcBreakpointResolve/PROGRAM.CS");
+    assert_eq!(upper, if cfg!(windows) { Some(1) } else { None });
+}
+
+#[test]
 fn basics_pdb_matches_its_assembly_and_names_its_source() {
     let dll = built("Basics", "net10.0");
     let (path, pdb) = ppdb::find_for_assembly(&dll).expect("find and match the PDB");

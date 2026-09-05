@@ -134,3 +134,67 @@ pub fn same_document(a: &str, b: &str) -> bool {
         a == b
     }
 }
+
+/// Which of `documents` a breakpoint request's `path` names.
+///
+/// The exact document first (`same_document`). Otherwise the rule netcoredbg applies
+/// (`ModulesSources::ResolveRelativeSourceFileName`), so that a client's spelling binds
+/// the same file under both: an absolute path that is no document is nobody's; a
+/// relative spelling has its `.` and `..` folded (a `..` with nothing left to pop is
+/// dropped, so `../Program.cs` is `Program.cs`), and then, among the documents with its
+/// file name, a bare name takes the shortest path and a longer tail the shortest path
+/// that ends with it at a directory boundary. Separators fold; case as `same_document`.
+/// `wrong_folder/Program.cs` matches nothing, `Dir/folder/../Program.cs` matches
+/// `.../Dir/Program.cs` and not `.../Dir/folder/Program.cs`. The one departure from
+/// netcoredbg is the boundary: its tail compare would let `older/Program.cs` match
+/// `folder/Program.cs`.
+pub fn resolve_document(documents: &[&str], path: &str) -> Option<usize> {
+    if let Some(i) = documents.iter().position(|d| same_document(d, path)) {
+        return Some(i);
+    }
+    let spelled = path.replace('\\', "/");
+    let bytes = spelled.as_bytes();
+    let absolute = spelled.starts_with('/')
+        || (bytes.len() > 2 && bytes[1] == b':' && bytes[2] == b'/');
+    if absolute {
+        return None;
+    }
+    let mut dirs: Vec<&str> = Vec::new();
+    let mut parts = spelled.split('/').peekable();
+    let mut file = "";
+    while let Some(part) = parts.next() {
+        if parts.peek().is_none() {
+            file = part;
+            break;
+        }
+        match part {
+            "" | "." => {}
+            ".." => {
+                dirs.pop();
+            }
+            dir => dirs.push(dir),
+        }
+    }
+    if file.is_empty() {
+        return None;
+    }
+    let same = |a: &str, b: &str| if cfg!(windows) { a.eq_ignore_ascii_case(b) } else { a == b };
+    let tail = if dirs.is_empty() { file.to_string() } else { format!("{}/{}", dirs.join("/"), file) };
+    let mut best: Option<(usize, usize)> = None;
+    for (i, document) in documents.iter().enumerate() {
+        let name = document.replace('\\', "/");
+        let base = name.rsplit('/').next().unwrap_or(&name);
+        if !same(base, file) {
+            continue;
+        }
+        let fits = dirs.is_empty()
+            || (name.len() > tail.len()
+                && name.is_char_boundary(name.len() - tail.len())
+                && same(&name[name.len() - tail.len()..], &tail)
+                && name.as_bytes()[name.len() - tail.len() - 1] == b'/');
+        if fits && best.map_or(true, |(_, len)| name.len() < len) {
+            best = Some((i, name.len()));
+        }
+    }
+    best.map(|(i, _)| i)
+}

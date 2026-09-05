@@ -779,6 +779,7 @@ impl Controller {
                                 verified: true,
                                 line: self.breakpoints.line_of(id),
                                 message: Some(format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'.")),
+                                source: None,
                             }));
                             stop_ids.push(id);
                         }

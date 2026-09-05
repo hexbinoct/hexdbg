@@ -4,6 +4,32 @@ Last session: 2026-09-05, office (Windows). Before that 2026-09-05, Mac (morning
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-05 (Windows, office, later): source path resolution is a captured
+surface, `VSCodeTestSrcBreakpointResolve` is ported (26 of 28), and hexdbg binds a line
+the way netcoredbg does.** A breakpoint entry may carry `path`, a spelling sent verbatim
+as the request's `source.path` (`../Program.cs`, `Dir/folder/../Program.cs`,
+`wrong_folder/Program.cs`, a per-platform dict for `PROGRAM.CS`); one `setBreakpoints`
+per spelling, answers carrying the `path` asked under and the `source` bound to; a
+frame's `source` is project-relative, so the trap file `folder/Program.cs` is told apart;
+the normaliser folds only absolute and here-relative paths and leaves `path` fields
+alone. The porter carries extra `.cs` files, merges `if (isWindows)` branches, and turns
+`AddManualBreakpoint` line numbers into `manual_N` markers before the strip; the four
+existing breakpoint-script ports re-port byte-identical. `nc-srcbreakpointresolve`:
+4 initial breakpoints, 9 re-sends, 47 markers, run to exit. **netcoredbg: the upstream
+chain, 33 stops, every spelling resolved.** **sharpdbg: binds every breakpoint, even by
+the right absolute path, into `folder/Program.cs` (matches by file name, first wins) and
+stops once per breakpoint id at that one location: four stops, `gap`, for the upstream
+report** (probe kept in the session scratchpad; the README section has the facts).
+**hexdbg: two engine changes.** `ppdb::resolve_document` is netcoredbg's spelling rule
+behind every bind, the answer names the bound document; and `resolve_line` bound a line
+into every method with code on it (a statement and the lambda starting on it both
+stopped; a blank line inside a delegate bound to the enclosing call), 41 stops against
+33, now netcoredbg's one-method-per-line rule, landing for landing. 89 divergences on
+hexdbg in five known classes, 8 on sharpdbg. `cargo test` 28; controls 160; 34
+scenarios; `captures-win` has the new scenario and is re-packed, the Mac archive does
+not yet. README "Source path resolution". Still open from the porter: the one-stop
+fallback; an emptied spelled document's re-send is not sent.
+
 **Done 2026-09-05 (Windows, office): the platform axis triaged, class by class.** The
 Mac's `captures-osx-arm64.zip` unzipped beside `captures-win`; the local crossdiff
 reproduced the morning's report line for line. Two harness defects came out of it first:
@@ -754,11 +780,16 @@ Still open on this machine, in order:
 
 1. ~~**Crossdiff**~~ **done 2026-09-05 and triaged the same day on Windows** (the top
    of this file). **What is left of it is the Mac's, about 20 minutes:**
-   * Unzip the re-packed `difftest/captures-win.zip` (2026-09-05 10:00, carried by
-     hand; `graphs` and `nc-exceptionbreakpoint` re-captured under the fixed CRLF fold)
-     over `captures-win`, and `git pull` for the platform judgements. `python3 -m
-     difftest.crossdiff captures-win captures-osx-arm64` should then show exactly one
-     red pairing, `nc-nojmcasyncstepping sharpdbg/net10.0`, 19 untriaged.
+   * Unzip the re-packed `difftest/captures-win.zip` (2026-09-05, carried by hand;
+     `graphs` and `nc-exceptionbreakpoint` re-captured under the fixed CRLF fold, and
+     the new `nc-srcbreakpointresolve` added) over `captures-win`, and `git pull` for
+     the platform judgements. `python3 -m difftest.crossdiff captures-win
+     captures-osx-arm64` should then show exactly one red pairing,
+     `nc-nojmcasyncstepping sharpdbg/net10.0`, 19 untriaged, and a NOTE that
+     `nc-srcbreakpointresolve` is only in `captures-win`: run it here once
+     (`python3 -m difftest.run scenarios/ported/nc-srcbreakpointresolve.json --dump
+     captures-osx-arm64`), triage what the Mac's paths do to it (the `PROGRAM.CS`
+     spelling is expected to stay unbound here, netcoredbg included), and re-pack.
    * Run `scenarios/ported/nc-nojmcasyncstepping.json` twice more, each with `--dump`
      to a scratch directory, and compare sharpdbg's step 1 with the archive's: on the
      Mac it landed in `AsyncTaskMethodBuilder.Create()` (`AsyncTaskMethodBuilder.cs:31`,
@@ -810,11 +841,13 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    unzipped in `difftest/` here, and `captures-win.zip` is re-packed for the trip back.**
 3. Then, with every `--all` surface captured and the stale report built, the next work
    is one of: the porter's one-stop fallback (a breakpoint-only chain asserting a single
-   hit still drives one marker) and `VSCodeTestSrcBreakpointResolve` (two source files);
-   or Phase 2 (value presentation: `$exception`, collection views, `DebuggerDisplay`),
-   which is where the largest recorded `gap` classes on hexdbg now sit. File the two
-   drafted sharpdbg reports (thread list, now with its platform line; silently passed
-   conditions) if they have not been. The stale prune is the Mac's ("Resuming on the
+   hit still drives one marker; ~~`VSCodeTestSrcBreakpointResolve`~~ **ported
+   2026-09-05**, see the top of this file); or Phase 2 (value presentation:
+   `$exception`, collection views, `DebuggerDisplay`), which is where the largest
+   recorded `gap` classes on hexdbg now sit. File the three sharpdbg reports (thread
+   list, now with its platform line; silently passed conditions; **breakpoints bound
+   into a same-named file in another folder, and one stop per breakpoint id at one
+   location**, README "Source path resolution") if they have not been. The stale prune is the Mac's ("Resuming on the
    Mac" item 1): the pair alone says 584 and the `PLATFORM linux-arm64` entries are
    current there, not stale, so do not `--prune` from two archives on this box.
 
@@ -881,7 +914,7 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
-| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 25 of netcoredbg's 28 DAP tests ported and triaged, 33 scenarios, all adjudicated, all green on Windows, macOS and linux-arm64; every `--all` surface captured; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries, one class of 19 waiting for a second Mac run). §6.6 (release automation) is the only untouched item. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), 34 scenarios, all adjudicated, all green on Windows (the newest not yet dumped on macOS and linux-arm64); every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries, one class of 19 waiting for a second Mac run). §6.6 (release automation) is the only untouched item. |
 | Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). Next: "Resuming on Windows" step 3. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice. |
 

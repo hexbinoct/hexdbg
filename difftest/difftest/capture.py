@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import time
 from typing import Any
 
@@ -109,14 +110,21 @@ def _marker_at(scenario: dict, line: int | None, source: str | None = None) -> s
     another file at the same line number -- sharpdbg attributes decompiled CoreLib lines
     to runtime frames, and on macOS its `nc-nojmcasyncstepping` step 1 sat at
     `AsyncTaskMethodBuilder.cs:31` -- is not on the marker, and calling it one made a
-    landing in the runtime read as a landing on `test_attr_func2`. A frame with no source
-    name keeps the line-only match: an adapter that gives none gives line 0 with it.
+    landing in the runtime read as a landing on `test_attr_func2`. `source` is the
+    capture's name for the frame's file (`_relative_source`): compared whole when it is
+    a project-relative path, so a second `folder/Program.cs` is not the first one, and
+    by file name when the adapter gave only a name. A frame with no source keeps the
+    line-only match: an adapter that gives none gives line 0 with it.
     """
     if line is None:
         return None
     own = scenario.get("source")
-    if source and own and os.path.basename(source) != os.path.basename(own):
-        return None
+    if source and own:
+        own = own.replace("\\", "/")
+        same = (source == own if "/" in source
+                else os.path.basename(source) == os.path.basename(own))
+        if not same:
+            return None
     for name, at in (scenario.get("markers") or {}).items():
         if at == line:
             return name
@@ -240,6 +248,101 @@ def _set_breakpoints(client: DapClient, source_path: str, breakpoints: list[dict
         record["message"] = response.get("message")
     record["breakpoints"] = _breakpoint_answers(client, response)
     return response, record
+
+
+def _spelling(path: Any) -> str | None:
+    """A breakpoint's `path`, as this platform sends it.
+
+    A string is sent as written. A dict picks by `sys.platform` (`win32`, `darwin`,
+    `linux`), falling back to `default`: netcoredbg's own resolve test spells a path
+    `PROGRAM.CS` on Windows and `Program.cs` elsewhere, because the file system's case
+    rule is part of what it is testing.
+    """
+    if isinstance(path, dict):
+        return path.get(sys.platform, path.get("default"))
+    return path
+
+
+def _documents(cwd: str, scenario: dict, breakpoints: list[dict]) -> list[tuple[str | None, str, list[dict]]]:
+    """Group a set's breakpoints by the document they are sent for.
+
+    A `setBreakpoints` is per document, so entries with a `path` go out in their own
+    request. The scenario's `source` is the first document, sent as the absolute path of
+    the built program's file. A `path` is a *spelling* the scenario chose --
+    `../Program.cs`, `Dir/folder/../Program.cs`, `wrong_folder/Program.cs` -- and is sent
+    exactly as written, relative and unnormalised, because how the adapter resolves that
+    spelling against the documents it knows is what the entry asks. Not joined to
+    anything: netcoredbg refuses an absolute path it does not know outright and applies
+    its tail-matching rule to relative spellings only, which is the rule upstream tests
+    by sending them bare from the suite root, where the project directory is a child;
+    `corpus/ported/<Test>/` keeps that layout so the spellings keep their meaning.
+    Documents keep first-appearance order; the default one always goes first so a
+    capture without paths is unchanged.
+    """
+    default = os.path.join(cwd, scenario["source"])
+    groups: dict[str | None, list[dict]] = {None: []}
+    for bp in breakpoints:
+        groups.setdefault(_spelling(bp.get("path")), []).append(bp)
+    return [(spelling, default if spelling is None else spelling, entries)
+            for spelling, entries in groups.items()]
+
+
+def _set_documents(client: DapClient, cwd: str, scenario: dict, breakpoints: list[dict],
+                   required: bool = True) -> dict:
+    """Send the set as one `setBreakpoints` per document and record them as one.
+
+    The record keeps the shape a single document has always had -- `request`, `success`,
+    `breakpoints` -- with the documents' answers concatenated in document order, so a
+    scenario with one document fingerprints exactly as before. An answer for a `path`
+    entry carries the `path` it was asked under and the `source` the adapter says it
+    bound to (relative to the project when it is under it, else the file's name), which
+    is the resolve question itself.
+    """
+    record: dict[str, Any] = {"request": [], "success": True, "breakpoints": []}
+    for spelling, source_path, entries in _documents(cwd, scenario, breakpoints):
+        try:
+            response, one = _set_breakpoints(client, source_path, entries, required=required)
+        except DapExited:
+            raise
+        except DapError as exc:
+            one = {"request": _breakpoint_request(entries), "success": False, "message": str(exc),
+                   "breakpoints": []}
+            response = {}
+        answers = one["breakpoints"]
+        if spelling is not None:
+            # Copies: the request items are the dicts that went over the wire.
+            one["request"] = [dict(item, path=spelling) for item in one["request"]]
+            raw = client.body(response).get("breakpoints", []) if response else []
+            for answer, bp in zip(answers, raw):
+                answer["path"] = spelling
+                answer["source"] = _relative_source(bp.get("source") or {}, cwd)
+        record["request"] += one["request"]
+        record["breakpoints"] += answers
+        if not one.get("success", True):
+            record["success"] = False
+            record.setdefault("message", one.get("message"))
+    return record
+
+
+def _relative_source(source: dict, cwd: str | None) -> str | None:
+    """A DAP `source` as the capture names it: its path relative to the project when it
+    lies under the project, else its name.
+
+    The name alone was enough while every program was one file. netcoredbg's resolve test
+    keeps a second `Program.cs` under `folder/` on purpose, so that a breakpoint bound to
+    the wrong document would look right by name; the relative path is what tells them
+    apart, and the normaliser leaves a bare relative path alone.
+    """
+    path, name = source.get("path"), source.get("name")
+    if path and cwd:
+        try:
+            base = os.path.normcase(os.path.normpath(cwd))
+            full = os.path.normcase(os.path.normpath(path))
+            if full.startswith(base + os.sep):
+                return os.path.normpath(path)[len(base) + 1:].replace("\\", "/")
+        except (TypeError, ValueError):
+            pass
+    return name or (os.path.basename(path) if path else None)
 
 
 def _remember_messages(scenario: dict, answers: list[dict]) -> None:
@@ -634,6 +737,9 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
     """Launch `program` under `adapter`, hit the scenario's breakpoints, record everything."""
     capture = Capture(scenario["name"], adapter.name, scenario.get("target", ""))
     log: list = []
+    # The project directory, for naming a frame's source relative to it; on the run's own
+    # copy of the scenario, like `_known_messages`.
+    scenario["_cwd"] = cwd
     client = DapClient(adapter.argv(), cwd=cwd, log=log)
     # A scenario that attaches starts the program itself and hands the adapter its pid;
     # netcoredbg's attach test does exactly that, with a debuggee that sleeps long enough
@@ -655,8 +761,7 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
             request_name = "launch"
         client.wait_event("initialized", timeout=30)
 
-        source_path = os.path.join(cwd, scenario["source"])
-        _, initial = _set_breakpoints(client, source_path, scenario["breakpoints"])
+        initial = _set_documents(client, cwd, scenario, scenario["breakpoints"])
         capture.data["breakpoints"] = initial["breakpoints"]
         _remember_messages(scenario, initial["breakpoints"])
 
@@ -706,8 +811,8 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                 raise RuntimeError(f"the program stopped ({record['stopped_first']}) before the "
                                    f"while-running set was sent; raise the debuggee's sleep")
             if running.get("breakpoints") is not None:
-                _, record["breakpoints"] = _set_breakpoints(
-                    client, source_path, running["breakpoints"], required=False)
+                record["breakpoints"] = _set_documents(
+                    client, cwd, scenario, running["breakpoints"], required=False)
                 _remember_messages(scenario, record["breakpoints"]["breakpoints"])
             if running.get("function_breakpoints") is not None:
                 record["function_breakpoints"] = _set_function_breakpoints(
@@ -816,13 +921,7 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                     _remember_messages(scenario, sent.get("breakpoints") or [])
                     record.setdefault("function_breakpoints", []).append(sent)
                 for entry in _breakpoint_changes_for(scenario, record.get("marker"), hits.get(here, 0)):
-                    try:
-                        _, changed = _set_breakpoints(client, source_path, entry["breakpoints"], required=False)
-                    except DapExited:
-                        raise
-                    except DapError as exc:
-                        changed = {"request": _breakpoint_request(entry["breakpoints"]),
-                                   "success": False, "message": str(exc)}
+                    changed = _set_documents(client, cwd, scenario, entry["breakpoints"], required=False)
                     _remember_messages(scenario, changed.get("breakpoints") or [])
                     record.setdefault("breakpoints_set", []).append(changed)
             client.request("continue", {"threadId": thread_id}, required=False)
@@ -876,15 +975,14 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
             "name": f.get("name"),
             "line": f.get("line"),
             "column": f.get("column"),
-            "source": (f.get("source") or {}).get("name"),
+            "source": _relative_source(f.get("source") or {}, scenario.get("_cwd")),
         }
         for f in frames
     ]
     if not frames:
         return record
 
-    record["marker"] = _marker_at(scenario, frames[0].get("line"),
-                                  (frames[0].get("source") or {}).get("name"))
+    record["marker"] = _marker_at(scenario, frames[0].get("line"), record["frames"][0]["source"])
     if record["marker"] is None and deep and frames[0].get("line"):
         # A stop's identity is the line it stopped on, named when the line has a name.
         # The differ aligns `stops` on it, so a stop on an unnamed line -- an exception

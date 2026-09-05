@@ -399,9 +399,11 @@ impl PortablePdb {
         &self.documents
     }
 
-    /// Index of the document whose path matches `path` (see [`crate::same_document`]).
+    /// Index of the document `path` names, exactly or by netcoredbg's relative-spelling
+    /// rule (see [`crate::resolve_document`]).
     pub fn find_document(&self, path: &str) -> Option<usize> {
-        self.documents.iter().position(|d| crate::same_document(&d.name, path))
+        let names: Vec<&str> = self.documents.iter().map(|d| d.name.as_str()).collect();
+        crate::resolve_document(&names, path)
     }
 
     /// Sequence points of a method by MethodDef token, in IL order.
@@ -453,37 +455,113 @@ impl PortablePdb {
     /// a lambda and its enclosing method both bind when they share a line. Within a
     /// method the first point on the line (lowest IL) is the one to stop at.
     pub fn resolve_line(&self, document: usize, line: u32) -> Vec<LineLocation> {
-        // Three tiers: a statement starting on the line; else the innermost statement
-        // whose range covers the line (a breakpoint on the third line of a three-line
-        // call binds to that call); else the nearest statement starting after the line.
-        let mut exact = false;
-        let mut covering: Option<u32> = None;
-        let mut following: Option<u32> = None;
-        for points in &self.sequence_points {
-            for p in points {
-                if p.hidden || p.document != document {
-                    continue;
-                }
-                if p.start_line == line {
-                    exact = true;
-                } else if p.start_line < line && line <= p.end_line {
-                    if covering.is_none_or(|c| p.start_line > c) {
-                        covering = Some(p.start_line);
+        // netcoredbg's rule (`GetMethodTokensByLineNumber` in modules_sources.cpp and the
+        // managed `ResolveBreakPoints`), so the two arms bind alike: ONE method per line,
+        // not every method with code on it. Before this a line shared by a statement and
+        // the lambda or local function starting on it bound in both and stopped twice,
+        // and a blank line inside a lambda bound to the enclosing call instead of the
+        // lambda's next statement (`nc-srcbreakpointresolve`, 41 stops against 33).
+        //
+        // Each method with visible points in the document has a range, its first to its
+        // last point. The method that takes the line is the innermost whose range holds
+        // it strictly inside; failing that, one starting on it (the outermost of those);
+        // failing that, the first one starting below it, so a line above all code moves
+        // down. Inside that method the point is the one ending soonest at or after the
+        // line: the statement starting there, else the statement whose span covers it
+        // (the third line of a three-line call binds to the call), else the next one.
+        // A nested method starting on the line or first below it competes: its first
+        // point wins when it ends before the enclosing method's point does, unless its
+        // whole body lies inside that point, which is a lambda passed as an argument,
+        // where the call is what the user meant. A span that appears in several methods,
+        // a field initialiser compiled into every constructor, binds in all of them.
+        #[derive(Clone, Copy)]
+        struct Range {
+            method: usize,
+            start: (u32, u16),
+            end: (u32, u16),
+        }
+        let visible = |p: &SequencePoint| !p.hidden && p.document == document;
+        let mut ranges: Vec<Range> = Vec::new();
+        for (i, points) in self.sequence_points.iter().enumerate() {
+            let mut range: Option<Range> = None;
+            for p in points.iter().filter(|p| visible(p)) {
+                let (s, e) = ((p.start_line, p.start_column), (p.end_line, p.end_column));
+                let r = range.get_or_insert(Range { method: i, start: s, end: e });
+                r.start = r.start.min(s);
+                r.end = r.end.max(e);
+            }
+            if let Some(r) = range {
+                ranges.push(r);
+            }
+        }
+        let within = |inner: &Range, outer: &Range| {
+            inner.start >= outer.start && inner.end <= outer.end && (inner.start, inner.end) != (outer.start, outer.end)
+        };
+
+        let mut holder: Option<Range> = None;
+        for r in ranges.iter().filter(|r| r.start.0 < line && line <= r.end.0) {
+            if holder.is_none_or(|h| within(r, &h)) {
+                holder = Some(*r);
+            }
+        }
+        let mut nested: Option<Range> = None;
+        let result = match holder {
+            Some(outer) => {
+                for r in ranges.iter().filter(|r| within(r, &outer) && r.start.0 >= line) {
+                    if nested.is_none_or(|n| r.start < n.start) {
+                        nested = Some(*r);
                     }
-                } else if p.start_line > line && following.is_none_or(|f| p.start_line < f) {
-                    following = Some(p.start_line);
+                }
+                outer
+            }
+            None => {
+                let mut starting: Option<Range> = None;
+                for r in ranges.iter().filter(|r| r.start.0 == line) {
+                    if starting.is_none_or(|s| within(&s, r)) {
+                        starting = Some(*r);
+                    }
+                }
+                let below = || {
+                    let mut best: Option<Range> = None;
+                    for r in ranges.iter().filter(|r| r.start.0 > line) {
+                        if best.is_none_or(|b| r.start < b.start) {
+                            best = Some(*r);
+                        }
+                    }
+                    best
+                };
+                match starting.or_else(below) {
+                    Some(r) => r,
+                    None => return Vec::new(),
+                }
+            }
+        };
+
+        let candidates = |method: usize| self.sequence_points[method].iter().filter(|p| visible(p) && p.end_line >= line);
+        let first_point = |method: usize| candidates(method).min_by_key(|p| (p.end_line, p.end_column)).copied();
+        let last_point = |method: usize| candidates(method).max_by_key(|p| (p.end_line, p.end_column)).copied();
+        let Some(current) = first_point(result.method) else { return Vec::new() };
+        let mut chosen = current;
+        if let Some(n) = nested {
+            if let (Some(start), Some(end)) = (first_point(n.method), last_point(n.method)) {
+                let inside = (start.start_line, start.start_column) > (current.start_line, current.start_column)
+                    && (end.end_line, end.end_column) < (current.end_line, current.end_column);
+                if !inside && (current.end_line, current.end_column) > (start.end_line, start.end_column) {
+                    chosen = start;
                 }
             }
         }
-        let best_line = if exact { Some(line) } else { covering.or(following) };
-        let Some(target) = best_line else { return Vec::new() };
+
+        let span = (chosen.start_line, chosen.start_column, chosen.end_line, chosen.end_column);
         let mut out = Vec::new();
         for (i, points) in self.sequence_points.iter().enumerate() {
-            if let Some(p) = points.iter().find(|p| !p.hidden && p.document == document && p.start_line == target) {
+            let same_span = |p: &&SequencePoint| visible(p) && (p.start_line, p.start_column, p.end_line, p.end_column) == span;
+            // The lowest IL offset of that span: a loop condition can carry it twice.
+            if let Some(p) = points.iter().filter(same_span).min_by_key(|p| p.il_offset) {
                 out.push(LineLocation {
                     method_token: 0x0600_0000 | (i as u32 + 1),
                     il_offset: p.il_offset,
-                    line: target,
+                    line: p.start_line,
                     document,
                 });
             }

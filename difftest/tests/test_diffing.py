@@ -207,7 +207,7 @@ LAST_CLIENT = None
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
                        sets=None, dies_on=None, filters_at=None, initial_filters=None,
                        function_sets=None, threads=False, condition=None, changes=None,
-                       while_running=None, attach=False):
+                       while_running=None, attach=False, path=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
@@ -220,6 +220,8 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
     breakpoint = {"line": 10, "marker": "BREAK1"}
     if condition is not None:
         breakpoint["condition"] = condition
+    if path is not None:
+        breakpoint["path"] = path
     if steps:
         breakpoint["steps"] = steps
     if sets:
@@ -394,6 +396,44 @@ def main() -> int:
                 capture._marker_at(scenario, 20, "AsyncTaskMethodBuilder.cs") is None)
     ok &= check("while a frame with no source name still matches by line",
                 capture._marker_at(scenario, 20, None) == "BREAK2")
+    # A second file with the SAME name in another folder (netcoredbg's resolve test keeps
+    # one on purpose) is told apart by the project-relative path the capture records.
+    ok &= check("a same-named file in another folder is not the scenario's source",
+                capture._marker_at(scenario, 20, "folder/Program.cs") is None
+                and capture._marker_at(scenario, 20, "Program.cs") == "BREAK2")
+    import os as _os
+    here = _os.path.abspath("proj")
+    ok &= check("a frame's source under the project is named relative to it",
+                capture._relative_source(
+                    {"path": _os.path.join(here, "folder", "Program.cs"), "name": "Program.cs"},
+                    here) == "folder/Program.cs")
+    ok &= check("and one outside the project by its name",
+                capture._relative_source({"path": "/_/src/libraries/X.cs", "name": "X.cs"}, here)
+                == "X.cs")
+    ok &= check("a per-platform path spelling picks this platform's",
+                capture._spelling({"win32": "A", "default": "B"})
+                == ({"win32": "A"}.get(capture.sys.platform, "B"))
+                and capture._spelling("plain") == "plain")
+
+    # --- a breakpoint with a `path` goes out in its own setBreakpoints, under the
+    #     spelling the scenario wrote (joined, never normalised: how the adapter resolves
+    #     `../Program.cs` is the question), and its answer says which path it was asked
+    #     under. The scenario's own document still goes first, so a capture without paths
+    #     is unchanged.
+    spelled = _run_fake_scenario([[FRAME]], path="../Program.cs")
+    sets = [a for c, a in LAST_CLIENT.requests if c == "setBreakpoints"]
+    ok &= check("a path entry is sent as its own document, after the scenario's own",
+                len(sets) == 2 and sets[0]["source"]["name"] == "Program.cs"
+                and sets[0]["breakpoints"] == [] and sets[1]["breakpoints"] == [{"line": 10}])
+    ok &= check("under the spelling as written, not a normalised one",
+                sets[1]["source"]["path"].replace("\\", "/").endswith("../Program.cs")
+                and sets[1]["source"]["name"] == "Program.cs")
+    ok &= check("and the answer records the spelling it was asked under",
+                spelled.data["breakpoints"] == [{"verified": True, "line": 10, "message": None,
+                                                 "path": "../Program.cs", "source": None}])
+    plain = _run_fake_scenario([[FRAME]])
+    ok &= check("while an entry without a path records exactly what it always did",
+                plain.data["breakpoints"] == [{"verified": True, "line": 10, "message": None}])
 
     # --- nested expansion must be compared, not just the top level
     nested = clone(
@@ -793,6 +833,18 @@ def main() -> int:
                 normalize.normalize({"value": '"a\\r\\nb"'}) != normalize.normalize({"value": '"ab"'}))
     ok &= check("a value that merely contains a slash is left alone",
                 normalize.normalize({"value": "3/4"}) == {"value": "3/4"})
+    # The capture names a frame's file relative to the project, and a second file with
+    # the same name in a subfolder is exactly what that spelling tells apart; only an
+    # absolute or here-relative path is the machine's and folded to the name.
+    ok &= check("a bare project-relative path is kept whole",
+                normalize.normalize({"source": "folder/Program.cs"}) == {"source": "folder/Program.cs"})
+    ok &= check("while absolute and here-relative paths still fold to the file name",
+                normalize.normalize({"a": "/x/y/folder/Program.cs", "b": "C:/x/folder/Program.cs",
+                                     "c": "../x/folder/Program.cs", "d": "./folder/Program.cs"})
+                == {"a": "Program.cs", "b": "Program.cs", "c": "Program.cs", "d": "Program.cs"})
+    ok &= check("and an absolute path embedded in a sentence folds too",
+                normalize.normalize({"v": "at X in /u/ab/p/Program.cs:line 5"})
+                == {"v": "at X in Program.cs:line 5"})
 
     # --- the async-continuation flake rule. A rule is the dangerous kind of adjudication,
     #     so pin what it covers AND what it must not: runtime plumbing is quarantined, the

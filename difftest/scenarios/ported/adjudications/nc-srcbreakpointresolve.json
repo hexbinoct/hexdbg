@@ -1,0 +1,362 @@
+{
+  "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "0481c66163fb71ac": {
+      "left": "4",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "1c667f0745ff416d": {
+      "left": "44",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "47",
+      "verdict": "expected"
+    },
+    "1cf57b3c5bf1206a": {
+      "left": "4",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2658a9894375a00b": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "2dc02ced42de0e0f": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "3149a16f4b4eb35a": {
+      "left": "<absent>",
+      "note": "An answer to a breakpoint set under a path spelling, before launch: sharpdbg echoes the spelling back as the answer's source (nothing is bound yet; the echo is the request), netcoredbg's pending answer carries no source at all and names the document only once it has bound. Both are unverified answers to the same request; expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[1].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "353d16e924f9a9ea": {
+      "left": "33 members; only here: bp13, bp15, bp16, bp17, bp18, bp20, bp20_1, bp20_2, bp21, bp21_1 (+18 more)",
+      "note": "sharpdbg binds a line breakpoint to the wrong document when two files share a name. The program keeps a second Program.cs under folder/ (Samsung's trap for exactly this), and every breakpoint sharpdbg was asked for, under the absolute path of the right file as much as under a relative spelling, bound into folder/Program.cs at its one statement (a raw probe: the right file's line 47 by absolute path, and ../Program.cs line 56, both stop at folder/Program.cs:379). It matches documents by file name and takes the first, so the 33-stop chain never starts: four stops at folder/Program.cs:379, one per breakpoint id, which is the second defect, one stop per breakpoint bound to one location where netcoredbg stops once. netcoredbg resolves every spelling to the right file, its 33 stops are the upstream test's, and its wrong_folder spellings stay unbound. gap on sharpdbg; for the upstream report.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "4 members; only here: line 379",
+      "verdict": "gap"
+    },
+    "3d9d0baf2b834cd2": {
+      "left": "48",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].line",
+      "right": "47",
+      "verdict": "expected"
+    },
+    "3e4645df04485837": {
+      "left": "50",
+      "note": "An unverified answer for a spelling that names no document (wrong_folder/Program.cs): netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].breakpoints_set[2].breakpoints[5].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "3f66c47053510a64": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].children[0:_items].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "431790034ddd0c34": {
+      "left": "<absent>",
+      "note": "An answer to a breakpoint set under a path spelling, before launch: sharpdbg echoes the spelling back as the answer's source (nothing is bound yet; the echo is the request), netcoredbg's pending answer carries no source at all and names the document only once it has bound. Both are unverified answers to the same request; expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[3].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "5d0a6c87d7426173": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "65aad62b8d0acc7e": {
+      "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
+      "note": "A breakpoint under a spelling that names no document (../wrong_folder/./Program.cs, ./wrong_folder/Program.cs): both answer verified:false and neither ever stops for it; netcoredbg says 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', hexdbg 'No symbols have been loaded for this document yet.'. The wording is the adapter's; the answer is the same. expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].breakpoints_set[2].breakpoints[5].message",
+      "right": "'No symbols have been loaded for this document yet.'",
+      "verdict": "expected"
+    },
+    "745fa98d6054ee48": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "7a032fef5227183b": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "7ad11e6490d4150a": {
+      "left": "<absent>",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "8a4434b64b2afa0a": {
+      "left": "45",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].line",
+      "right": "47",
+      "verdict": "expected"
+    },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "8e1988efcc71e46f": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "8e8200f888b8f855": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].children[0:_items].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "8ef5dc3054acb5b9": {
+      "left": "<absent>",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "8f902432ccec7f74": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].children[0:_items].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "9452fccfb7c501ae": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "9afde054bf02091a": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "a282f48062b1a4ee": {
+      "left": "4",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ae11db964ad9242d": {
+      "left": "<absent>",
+      "note": "An answer to a breakpoint set under a path spelling, before launch: sharpdbg echoes the spelling back as the answer's source (nothing is bound yet; the echo is the request), netcoredbg's pending answer carries no source at all and names the document only once it has bound. Both are unverified answers to the same request; expected.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[2].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "ae61301a4df33613": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].children[0:_items].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "c2f858ccab65c36f": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "c8bc56b01260feef": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "c8e7aff64fdae197": {
+      "left": "<absent>",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "cb364325f00bf0ba": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "cdecd0c0f9b02b1c": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "d6cd62e414b321f9": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].children[0:_items].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "e7fd7b87b1680479": {
+      "left": "4",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "ead7505ae0c257fc": {
+      "left": "'The breakpoint will not currently be hit. No symbols have been loaded for this document.'",
+      "note": "A breakpoint under a spelling that names no document (../wrong_folder/./Program.cs, ./wrong_folder/Program.cs): both answer verified:false and neither ever stops for it; netcoredbg says 'The breakpoint will not currently be hit. No symbols have been loaded for this document.', hexdbg 'No symbols have been loaded for this document yet.'. The wording is the adapter's; the answer is the same. expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].breakpoints_set[1].breakpoints[5].message",
+      "right": "'No symbols have been loaded for this document yet.'",
+      "verdict": "expected"
+    },
+    "ed1ab7738848f910": {
+      "left": "59",
+      "note": "An unverified answer for a spelling that names no document (wrong_folder/Program.cs): netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].breakpoints_set[1].breakpoints[5].line",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "f1aca2c678596add": {
+      "left": "4",
+      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f2f1e1e946ec6a2f": {
+      "left": "46",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].line",
+      "right": "47",
+      "verdict": "expected"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify. The same rule as nc-breakpoint's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming: netcoredbg renders Ns.Type.Method() with no parameters; hexdbg renders declared parameter types and names, both with generic methods named by their instantiation. A rendering choice (DESIGN.md section 10), not a different frame; line, column and source are still compared.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    }
+  ]
+}

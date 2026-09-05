@@ -647,7 +647,76 @@ def harvest_function_breakpoints(text: str) -> list[dict]:
 # The Context calls a line-breakpoint script is made of.
 LINEBP_CALL = re.compile(
     r"Context\.(WasBreakpointHit|WasExceptionBreakpointHitInExternalCode|WasExceptionBreakpointHit"
+    r"|WasManualBreakpointHit|AddManualBreakpoint"
     r"|AddBreakpoint|RemoveBreakpoint|SetBreakpoints|PrepareEnd)\s*\(")
+
+# `if (isWindows) Context.X(...); else Context.X(...);` -- the resolve test spells one
+# path `PROGRAM.CS` on Windows, where the file system folds case, and `Program.cs`
+# elsewhere. The porter cannot evaluate the condition, so the two calls become one whose
+# path argument carries both spellings for `_path_arg` to turn into a per-platform dict.
+PLATFORM_BRANCH = re.compile(
+    r"if\s*\(\s*isWindows\s*\)\s*(Context\.(Add|Remove)Breakpoint\s*\([^;]*\)\s*;)"
+    r"\s*else\s*(Context\.\2Breakpoint\s*\([^;]*\)\s*;)")
+MANUAL_BREAKPOINT = re.compile(
+    r'Context\.AddManualBreakpoint\s*\(\s*[^,]+,\s*"([^"]+)"\s*,\s*(\d+)\s*\)')
+
+
+def merge_platform_branches(text: str) -> str:
+    """Fold each `if (isWindows) A else B` pair of breakpoint calls into one call whose
+    path reads `win32:<A's path>|default:<B's path>`. Both branches must differ only in
+    the path, or the test is doing something the port does not carry."""
+    def merge(match: re.Match) -> str:
+        first, second = match.group(1), match.group(3)
+        a = split_args(first[first.index("(") + 1:find_matching(first, first.index("("), "(", ")") - 1])
+        b = split_args(second[second.index("(") + 1:find_matching(second, second.index("("), "(", ")") - 1])
+        if len(a) != 3 or len(b) != 3 or a[:2] != b[:2]:
+            raise SystemExit(f"platform branches differ in more than the path: {first} / {second}")
+        merged = f'"win32:{unquote(a[2])}|default:{unquote(b[2])}"'
+        return f"Context.{match.group(2)}Breakpoint({a[0]}, {a[1]}, {merged});"
+    return PLATFORM_BRANCH.sub(merge, text)
+
+
+def _path_arg(literal: str | None):
+    """A path argument as the scenario carries it: a spelling, or a per-platform dict
+    from `merge_platform_branches`, or None for the scenario's own file (the upstream
+    harness names the file bare, `Program.cs`, and sends it as one document with the
+    default entries; a spelling equal to that name is the same document)."""
+    if literal is None:
+        return None
+    if literal.startswith("win32:") and "|default:" in literal:
+        win, rest = literal[len("win32:"):].split("|default:", 1)
+        return {"win32": win, "default": rest}
+    if literal == "Program.cs":
+        return None
+    return literal
+
+
+def mark_manual_lines(text: str) -> str:
+    """Give each `AddManualBreakpoint("Program.cs", N)` a marker on line N.
+
+    The upstream call sets a breakpoint by literal line number, which the port cannot
+    keep: stripping the checkpoint lambdas moves every line below them. Appending
+    `Label.Breakpoint("manual_N")` to line N *before* the strip lets `rewrite_markers`
+    turn it into a `// BREAK: manual_N` that moves with the code, and the harvest names
+    the entry and the hit by that marker. Only the test's own file is addressed this way;
+    a manual breakpoint in another file is not ported.
+    """
+    lines = text.split("\n")
+    seen: set[int] = set()
+    for match in MANUAL_BREAKPOINT.finditer(text):
+        file_name, number = match.group(1), int(match.group(2))
+        if file_name != "Program.cs":
+            raise SystemExit(f"AddManualBreakpoint in {file_name!r} is not ported")
+        if number in seen:
+            continue
+        seen.add(number)
+        if number < 1 or number > len(lines):
+            raise SystemExit(f"AddManualBreakpoint line {number} is outside the file")
+        if BREAKPOINT.search(lines[number - 1]):
+            raise SystemExit(f"line {number} already carries a marker; a manual breakpoint "
+                             f"there would be a second one on the line")
+        lines[number - 1] = f'{lines[number - 1]} Label.Breakpoint("manual_{number}");'
+    return "\n".join(lines)
 
 
 def harvest_line_breakpoints(text: str) -> tuple[list[dict], list[dict]]:
@@ -673,21 +742,40 @@ def harvest_line_breakpoints(text: str) -> tuple[list[dict], list[dict]]:
             args = split_args(body[open_paren + 1:close - 1])
             if kind == "WasBreakpointHit":
                 events.append(("bp", unquote(args[1]) if len(args) > 1 else None))
+            elif kind == "WasManualBreakpointHit":
+                events.append(("bp", f"manual_{args[2].strip()}" if len(args) > 2 else None))
             elif kind.startswith("WasExceptionBreakpointHit"):
                 events.append(("exc",))
             elif kind == "PrepareEnd":
                 events.append(("configured",))
             elif kind == "AddBreakpoint":
                 if len(args) < 2 or unquote(args[1]) is None:
-                    continue  # the SrcBreakpointResolve shape (a path argument) is not ported
+                    continue
                 entry = {"marker": unquote(args[1])}
+                # `AddBreakpoint(trace, name, path)` in the resolve test, and
+                # `AddBreakpoint(trace, name, condition)` in the breakpoint test: the
+                # third argument is a path when it names a file and a condition otherwise.
+                # Both tests' spellings are unambiguous (a condition has no `.cs` in it).
                 if len(args) > 2 and unquote(args[2]) is not None:
-                    entry["condition"] = unquote(args[2])
+                    third = unquote(args[2])
+                    if third.lower().endswith(".cs"):
+                        path = _path_arg(third)
+                        if path is not None:
+                            entry["path"] = path
+                    else:
+                        entry["condition"] = third
+                state.append(entry)
+            elif kind == "AddManualBreakpoint":
+                entry = {"marker": f"manual_{args[2].strip()}"}
+                path = _path_arg(unquote(args[1]))
+                if path is not None:
+                    entry["path"] = path
                 state.append(entry)
             elif kind == "RemoveBreakpoint":
                 name = unquote(args[1]) if len(args) > 1 else None
+                path = _path_arg(unquote(args[2])) if len(args) > 2 else None
                 for i, entry in enumerate(state):
-                    if entry["marker"] == name:
+                    if entry["marker"] == name and entry.get("path") == path:
                         del state[i]
                         break
             elif kind == "SetBreakpoints" and not _set_into_running(body, match.start()):
@@ -907,15 +995,21 @@ def port(test_name: str, force: bool) -> dict | None:
     source = SUITE / test_name / "Program.cs"
     if not source.is_file():
         raise SystemExit(f"no such test: {source}")
-    # Only Program.cs is carried over. A test with more source than that
-    # (VSCodeTestSrcBreakpointResolve keeps a second file under folder/) would port as a
-    # program that does not compile, so it is refused here rather than discovered at build.
-    extra = [p for p in (SUITE / test_name).rglob("*.cs") if p != source]
-    if extra:
-        print(f"  skip {test_name}: source beyond Program.cs is not ported "
-              f"({', '.join(str(p.relative_to(SUITE / test_name)) for p in extra[:3])})")
-        return None
+    # Program.cs is the test; any other .cs under the test is debuggee code carried over
+    # as it is, at the same relative path (VSCodeTestSrcBreakpointResolve keeps a second
+    # `folder/Program.cs` so that a breakpoint resolved to the wrong file would bind
+    # there). One that references the harness would not compile without it, and is
+    # refused here rather than discovered at build.
+    extra = [p for p in sorted((SUITE / test_name).rglob("*.cs")) if p != source]
+    for path in extra:
+        body = path.read_text(encoding="utf-8")
+        if "NetcoreDbgTest" in body or "Label." in body:
+            print(f"  skip {test_name}: {path.relative_to(SUITE / test_name)} references the "
+                  f"harness and is not ported")
+            return None
     text = source.read_text(encoding="utf-8")
+    text = merge_platform_branches(text)
+    text = mark_manual_lines(text)
 
     expressions = harvest_expressions(text)
     debuggee = extract_debuggee(text, test_name)
@@ -935,6 +1029,12 @@ def port(test_name: str, force: bool) -> dict | None:
     usings = "\n".join(extract_usings(text))
     (project / "Program.cs").write_text(
         header + "\n" + usings + "\n\n" + debuggee + "\n", encoding="utf-8")
+    for path in extra:
+        relative = path.relative_to(SUITE / test_name)
+        target = project / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(NOTICE.format(source=f"test-suite/{test_name}/{relative.as_posix()}")
+                          + "\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
     (project / f"{test_name}.csproj").write_text(CSPROJ, encoding="utf-8")
 
     arms = [
@@ -979,18 +1079,22 @@ def port(test_name: str, force: bool) -> dict | None:
         # recorded at every such stop and diffed instead.
         if line_initial or while_running:
             # The harvested initial set, which is empty when every line breakpoint the
-            # test sets goes into the running process.
-            declared = [e["marker"] for e in line_initial if e["marker"] in set(markers)]
-            conditions = {e["marker"]: e["condition"] for e in line_initial if "condition" in e}
+            # test sets goes into the running process. Kept entry by entry: the same
+            # marker may be set under two path spellings in the resolve test.
+            initial_entries = [e for e in line_initial if e["marker"] in set(markers)]
         else:
-            declared = [name for name in _dedupe(ADD_BREAKPOINT.findall(text))
-                        if name in set(markers)]
-            conditions = {}
+            initial_entries = [{"marker": name} for name in _dedupe(ADD_BREAKPOINT.findall(text))
+                               if name in set(markers)]
+        declared = [e["marker"] for e in initial_entries]
+        conditions = {e["marker"]: e["condition"] for e in initial_entries if "condition" in e}
         breakpoints = []
-        for name in declared:
+        for source_entry in initial_entries:
+            name = source_entry["marker"]
             entry: dict = {"marker": name, "evaluate": []}
-            if name in conditions:
-                entry["condition"] = conditions[name]
+            if "path" in source_entry:
+                entry["path"] = source_entry["path"]
+            if "condition" in source_entry:
+                entry["condition"] = source_entry["condition"]
             if filters_by_marker.get(name):
                 entry["exception_breakpoints"] = filters_by_marker[name]
             breakpoints.append(entry)

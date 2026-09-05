@@ -18,8 +18,13 @@ VOLATILE_KEYS = {"variablesReference", "id", "frameId", "threadId", "seq", "requ
 ADDRESS = re.compile(r"0x[0-9A-Fa-f]{4,16}")
 # A path ending in a source or build artefact, ANYWHERE in a string rather than only as
 # the whole of one. Slashes only: backslashes are folded to '/' before this runs, so one
-# pattern covers both platforms' spellings.
-SOURCE_PATH = re.compile(r"[^\s\"'(),;]*/([^\s\"'(),;/]+\.(?:cs|dll|exe|pdb))")
+# pattern covers both platforms' spellings. Only a path that is absolute (`/`, `C:/`) or
+# spelled from here (`./`, `../`) is folded: those are the machine-specific ones. A bare
+# relative path -- `folder/Program.cs`, which is how the capture names a frame's file
+# relative to the project -- is the program's own spelling and is kept whole, because
+# a second file with the same name in another folder is exactly what it tells apart.
+SOURCE_PATH = re.compile(
+    r"(?<![^\s\"'(),;])(?:[A-Za-z]:/|/|\.{1,2}/)[^\s\"'(),;]*/([^\s\"'(),;/]+\.(?:cs|dll|exe|pdb))")
 # Some engines render an object as {Type} and others as Type; that is a presentation
 # difference worth *seeing*, so it is deliberately NOT normalised away here.
 
@@ -27,8 +32,11 @@ SOURCE_PATH = re.compile(r"[^\s\"'(),;]*/([^\s\"'(),;/]+\.(?:cs|dll|exe|pdb))")
 def normalize(value: Any, target: str | None = None) -> Any:
     """Recursively normalise a capture for comparison."""
     if isinstance(value, dict):
+        # A `path` field is the scenario's own spelling of a document
+        # (`./Dir/folder/../Program.cs`), recorded so the answer says what it was asked
+        # under; it carries no machine and must survive the path folds below whole.
         return {
-            k: normalize(v, target)
+            k: (v if k == "path" else normalize(v, target))
             for k, v in value.items()
             if k not in VOLATILE_KEYS and v is not None
         }

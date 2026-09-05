@@ -1,0 +1,439 @@
+{
+  "name": "nc-srcbreakpointresolve",
+  "ported_from": "netcoredbg test-suite/VSCodeTestSrcBreakpointResolve (MIT, Samsung Electronics)",
+  "project": "../../corpus/ported/VSCodeTestSrcBreakpointResolve",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "bp1",
+      "evaluate": []
+    },
+    {
+      "marker": "bp2",
+      "evaluate": [],
+      "path": "../Program.cs"
+    },
+    {
+      "marker": "bp3",
+      "evaluate": [],
+      "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+    },
+    {
+      "marker": "bp4",
+      "evaluate": [],
+      "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+    }
+  ],
+  "stops": "until_exit",
+  "breakpoint_changes": [
+    {
+      "at": "resolved_bp1",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "bp0_delete_test1"
+        }
+      ]
+    },
+    {
+      "at": "resolved_bp1",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        }
+      ]
+    },
+    {
+      "at": "resolved_bp1",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "bp5"
+        },
+        {
+          "marker": "bp5_resolve_wrong_source",
+          "path": "../wrong_folder/./Program.cs"
+        }
+      ]
+    },
+    {
+      "at": "resolved_bp2",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        }
+      ]
+    },
+    {
+      "at": "resolved_bp2",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "bp6",
+          "path": {
+            "win32": "./VSCodeTestSrcBreakpointResolve/PROGRAM.CS",
+            "default": "./VSCodeTestSrcBreakpointResolve/Program.cs"
+          }
+        },
+        {
+          "marker": "bp6_resolve_wrong_source",
+          "path": "./wrong_folder/Program.cs"
+        }
+      ]
+    },
+    {
+      "at": "resolved_bp3",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        }
+      ]
+    },
+    {
+      "at": "resolved_bp3",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "resolved_bp4"
+        },
+        {
+          "marker": "bp7"
+        },
+        {
+          "marker": "bp8",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp9",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        }
+      ]
+    },
+    {
+      "at": "resolved_bp4",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "resolved_bp4"
+        },
+        {
+          "marker": "bp7"
+        },
+        {
+          "marker": "bp8",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp9",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "bp10"
+        },
+        {
+          "marker": "bp11"
+        },
+        {
+          "marker": "bp12"
+        },
+        {
+          "marker": "bp13"
+        },
+        {
+          "marker": "bp14"
+        },
+        {
+          "marker": "bp15"
+        },
+        {
+          "marker": "bp16"
+        },
+        {
+          "marker": "bp17"
+        },
+        {
+          "marker": "bp18"
+        },
+        {
+          "marker": "bp19"
+        },
+        {
+          "marker": "bp20"
+        },
+        {
+          "marker": "bp20_1"
+        },
+        {
+          "marker": "bp20_2"
+        },
+        {
+          "marker": "bp21"
+        },
+        {
+          "marker": "bp21_1"
+        },
+        {
+          "marker": "bp21_2"
+        },
+        {
+          "marker": "bp22"
+        },
+        {
+          "marker": "bp22_1"
+        },
+        {
+          "marker": "bp22_2"
+        },
+        {
+          "marker": "bp23"
+        },
+        {
+          "marker": "bp24"
+        },
+        {
+          "marker": "bp25"
+        }
+      ]
+    },
+    {
+      "at": "bp23",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "bp1"
+        },
+        {
+          "marker": "bp2",
+          "path": "../Program.cs"
+        },
+        {
+          "marker": "bp3",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp4",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "resolved_bp4"
+        },
+        {
+          "marker": "bp7"
+        },
+        {
+          "marker": "bp8",
+          "path": "VSCodeTestSrcBreakpointResolve/Program.cs"
+        },
+        {
+          "marker": "bp9",
+          "path": "./VSCodeTestSrcBreakpointResolve/folder/../Program.cs"
+        },
+        {
+          "marker": "bp10"
+        },
+        {
+          "marker": "bp11"
+        },
+        {
+          "marker": "bp12"
+        },
+        {
+          "marker": "bp13"
+        },
+        {
+          "marker": "bp14"
+        },
+        {
+          "marker": "bp15"
+        },
+        {
+          "marker": "bp16"
+        },
+        {
+          "marker": "bp17"
+        },
+        {
+          "marker": "bp18"
+        },
+        {
+          "marker": "bp19"
+        },
+        {
+          "marker": "bp20"
+        },
+        {
+          "marker": "bp20_1"
+        },
+        {
+          "marker": "bp20_2"
+        },
+        {
+          "marker": "bp21"
+        },
+        {
+          "marker": "bp21_1"
+        },
+        {
+          "marker": "bp21_2"
+        },
+        {
+          "marker": "bp22"
+        },
+        {
+          "marker": "bp22_1"
+        },
+        {
+          "marker": "bp22_2"
+        },
+        {
+          "marker": "bp23"
+        },
+        {
+          "marker": "bp24"
+        },
+        {
+          "marker": "bp25"
+        },
+        {
+          "marker": "manual_287"
+        },
+        {
+          "marker": "manual_291"
+        }
+      ]
+    }
+  ],
+  "variables_depth": 2,
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}
