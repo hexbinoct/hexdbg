@@ -197,6 +197,12 @@ Three paths, not two:
   field; `[DebuggerTypeProxy]` is ignored and the object expands to its real members. This
   item is therefore greenfield differentiation against the MIT baseline, not catch-up —
   which is what makes it the best visible-quality return in the plan.
+- **`DebuggerDisplay` done 2026-09-05**, scored against the `display` scenario's seventeen
+  shapes. sharpdbg, the only arm that honours it, turned out to get five of them wrong —
+  no quoting so `,nq` is a no-op, no `\{` escape, a failing fragment replacing the whole
+  value, a null on a fragment path throwing out of the display, `Name`/`Type` folded into
+  the value — and to ignore the attribute's inheritance. The other two attributes are
+  still open.
 - Collection & dictionary summaries; lazy / paged child enumeration for large sets
 - "Raw View", static members node, non-public members node
 - Hex / decimal formatting
@@ -642,7 +648,11 @@ visible-quality return in the project, and the precondition for the agent surfac
 being useful at all. Then `TypeProxy`, collection views, hex, `$exception`,
 `$returnValue`. **Started 2026-09-05 with `$exception`**, out of order, because every
 exception scenario already carried the judgement to score it against (`difftest/README.md`
-"Phase 2 begins"); `DebuggerDisplay` is next.
+"Phase 2 begins"). **`DebuggerDisplay` landed the same day**, measured shape by shape
+against sharpdbg, the only arm that honours it, through a corpus program and scenario of
+its own (`difftest/README.md` "`DebuggerDisplay`"): five sharpdbg defects came out of the
+comparison and a fragment needing func-eval falls back to `{Ns.Type}` until Phase 3. Next:
+`TypeProxy`, `Browsable`, collection views, `$exception` in `evaluate`.
 
 **Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
 fallback. Gate on the lambda / LINQ watch-expression test in §4B.

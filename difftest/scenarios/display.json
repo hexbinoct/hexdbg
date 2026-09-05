@@ -1,0 +1,39 @@
+{
+  "name": "display",
+  "project": "../corpus/Display",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "display"
+    }
+  ],
+  "variables_depth": 2,
+  "evaluate": [
+    "money",
+    "money.Currency",
+    "link",
+    "box",
+    "wallet",
+    "reading",
+    "called",
+    "cycle"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

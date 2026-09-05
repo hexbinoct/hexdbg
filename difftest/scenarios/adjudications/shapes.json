@@ -1,5 +1,13 @@
 {
   "entries": {
+    "002f5b83fbcc8a26": {
+      "left": "'{Shapes.Money}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs), so Money's '{Amount} {Currency,nq}' renders '12.5 USD' in Locals and in evaluate, where netcoredbg renders '{Shapes.Money}' because it honours none of the three presentation attributes. This is the same class the sharpdbg pairing already records on these two paths, and the surface is measured shape by shape in the display scenario (difftest/README.md \"DebuggerDisplay\"). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.money.result",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
     "01e27e8dc07a0e7b": {
       "left": "'string'",
       "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
@@ -38,6 +46,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:person].children",
       "right": "3 members; First, Last, Age",
+      "verdict": "gap"
+    },
+    "149b4c1104065251": {
+      "left": "'{Shapes.Money}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs), so Money's '{Amount} {Currency,nq}' renders '12.5 USD' in Locals and in evaluate, where netcoredbg renders '{Shapes.Money}' because it honours none of the three presentation attributes. This is the same class the sharpdbg pairing already records on these two paths, and the surface is measured shape by shape in the display scenario (difftest/README.md \"DebuggerDisplay\"). Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:money].value",
+      "right": "'12.5 USD'",
       "verdict": "gap"
     },
     "2b62be626e0fd3f4": {

@@ -6,6 +6,7 @@
 
 mod breakpoints;
 mod condition;
+mod display;
 mod error;
 mod eval;
 mod frames;

@@ -155,6 +155,7 @@ tests/                  negative controls for the differ and the capture loop
 | `Collections` | BCL collections, 2-D and jagged arrays, empty array, `Span<T>` / `ReadOnlySpan<T>` (ref structs), 1,000- and 300-element collections at paging boundaries |
 | `Graphs` | deep chain, self-referencing and mutually cyclic graphs, exception in flight (`$exception` and the caught local) |
 | `Stepping` | where a step lands: into a static method, a local function, a lambda, a property getter, an `await`, a `foreach` |
+| `Display` | `[DebuggerDisplay]`, one shape per local: `,nq`, escaped braces, an empty string, a fragment naming nothing, a fragment needing a call, inheritance, `Name`/`Type`, a generic, a self-reference, a struct, displayed array and list elements |
 
 Breakpoints are placed by `// BREAK: name` markers in the source and referred to by name
 from the scenario. Hardcoded line numbers are a silent-failure mode: edit the program, the
@@ -1959,6 +1960,97 @@ pairing in the two ported files, whose rules are pair-scoped.
 Not done: `$exception` in `evaluate` (netcoredbg's evaluator accepts the name; hexdbg's
 Phase 1 evaluator does not know it yet), and everything else on the Phase 2 list:
 `DebuggerDisplay`, collection views, `Static members`, `$returnValue`.
+
+### `DebuggerDisplay` (2026-09-05, Windows)
+
+The second Phase 2 item and ROADMAP §4C's first choice: `[DebuggerDisplay("{Amount}
+{Currency,nq}")]` rendering `12.5 USD` where an engine that ignores it renders
+`{Ns.Money}`. `corpus/Shapes` has carried one such type since §6.2 and answered only
+whether an arm honours the attribute at all; the question this time was *how*, so the
+surface got a corpus program and a scenario of its own, `corpus/Display` and
+`scenarios/display.json`, one local per shape. **sharpdbg is the only arm that honours it,
+so it is the reference the rules were measured against and netcoredbg is the control**,
+rendering `{Ns.Type}` for all seventeen locals.
+
+Measured first, implemented second. What the reference does, and where hexdbg follows it:
+
+| Shape | netcoredbg | sharpdbg | hexdbg |
+|---|---|---|---|
+| `{Amount} {Currency,nq}` | `{Display.Money}` | `12.5 USD` | `12.5 USD` |
+| `{Amount} {Currency}`, no `nq` | `{Display.QuotedMoney}` | `12.5 USD` | `12.5 "USD"` |
+| `{_name,nq} -> {Next._name,nq}` | `{Display.Link}` | `head -> tail` | `head -> tail` |
+| the same, with `Next` null | `{Display.Link}` | `error: CIL execution failed …NullReferenceException` | `tail -> <error: Object reference not set…>` |
+| `\{{Value}\}` | `{Display.Braced}` | `error: A '{' character may only be escaped by doubling` | `{3}` |
+| `{NoSuchMember}` | `{Display.Missing}` | `error: The name 'NoSuchMember' does not exist…` | `<error: …does not contain a field named 'NoSuchMember'…>` |
+| `""` | `{Display.Empty}` | `` (empty) | `` (empty) |
+| `{Sum}`, a computed property | `{Display.Summed}` | `42` | `{Display.Summed}` |
+| `{Describe()}`, a method | `{Display.Called}` | `called 5` | `{Display.Called}` |
+| inherited from a base | `{Display.Derived}` | `{Display.Derived}` | `base b` |
+| `Name =`, `Type =` | `{Display.Labelled}` | `renamed = 11` | `11`, typed `RetypedThing` |
+| `box of {Value}`, `Value` a `Money` | `{Display.Box<…>}` | `box of Display.Money` | `box of 1 EUR` |
+| `cycle {Other}`, pointing at itself | `{Display.Cycle}` | `cycle Display.Cycle` | `cycle {Display.Cycle}` |
+| `List<Money>`, CoreLib's `Count = {Count}` | `{System…List<…>}` | `Count = 1` | `{System…List<…>}` |
+
+**Five sharpdbg defects came out of that table, all of them REVERSE DIRECTION — the
+reference implementation is worse than the arm being built against it.** (1) A string
+fragment is never quoted, which makes `,nq` — a specifier whose entire meaning is *no
+quotes* — a no-op, and makes a quoted string impossible to ask for. (2) `\{` and `\}`, the
+documented escape for a literal brace, are not implemented: sharpdbg compiles the display
+string as a C# interpolated string and fails the whole value on the backslash. (3) A
+fragment that names nothing replaces the *whole* value with the error rather than its own
+place in it, so `Name={Name} Bad={Nope}` loses the half that worked. (4) A null anywhere on
+a fragment's member path does the same, through a `NullReferenceException` out of its IL
+interpreter — an ordinary shape for a linked structure, and the head of the very same list
+renders fine. (5) `Name =` is folded into the *value* (`renamed = 11`) and `Type =` is
+dropped, where both name columns, not the value. A sixth is invisible to the differ
+because it makes the two oracles agree by accident: **sharpdbg does not honour attribute
+inheritance**, though `DebuggerDisplayAttribute` is `Inherited = true`, so a derived type
+that declares none of its own gets `{Ns.Derived}` from both arms. Recorded in the hexdbg
+pairing's note for that local, which is the only place the harness can see it.
+
+**hexdbg's own rules, each of them a decision the measurement forced** (engine
+`display.rs`, five unit tests, and the entry per shape in
+`scenarios/adjudications/display.json`):
+
+* A fragment's value is rendered the way the debugger renders any value, so a string is
+  quoted and `,nq` is what removes the quotes. Any other trailing all-letters specifier
+  (`h`, `d`, `ac`) is dropped and the value rendered, rather than the display failing; the
+  comma in `grid[1, 2]` is not a specifier.
+* `\{`, `\}` and `\` are literals. An unterminated `{` is literal text.
+* The attribute is looked up on the type and then on each base, so inheritance works.
+* Displays compose: a fragment holding an object is rendered by *that* object's display,
+  which is most of what makes the attribute worth having on a tree. It terminates because
+  a type already being rendered further up the stack is not re-entered — that is what
+  turns `cycle {Other}` on a self-reference into `cycle {Display.Cycle}` instead of a
+  recursion — with a depth cap of four behind it for a long chain of distinct types.
+* `Type =` names the type column. **`Name =` is read past and deliberately not applied**:
+  a local's name is the name the source gave it and the name a client sends back in
+  `setVariable`, and renaming it from an attribute on the value's type would break that
+  round trip for a presentation nicety.
+
+**The rule that matters most is what happens when a fragment cannot be evaluated**, and it
+splits by *whose* fault the failure is. A fragment that fails for a reason about the
+program — no member of that name, a null on the path — puts `<error: …>` in that
+fragment's place and the rest of the display still renders, because that is information. A
+fragment the engine cannot evaluate *yet* — a property with a body, a method call, both
+Phase 3's func-eval — abandons the whole display and falls back to `{Ns.Type}`. Without
+that second half the feature would be a regression: `List<T>`'s own CoreLib display is
+`Count = {Count}`, `Count` is a property, and every list in every scope would have read
+`<error: …properties and methods are not evaluated in Phase 1>` instead of its type. The
+two are told apart by asking the type whether it has a property or method of that name
+after the field lookup misses, which is the same distinction the Phase 1 evaluator already
+draws between "that is Phase 3" and "no such name". Those locals therefore *agree* with
+netcoredbg today and re-open when func-eval lands.
+
+90 divergences under the new scenario, all adjudicated: 54 on the sharpdbg pairing (4
+`expected`, 50 `gap`), 36 on hexdbg's (7 `expected`, 29 `gap`). Nearly every `gap` is on
+netcoredbg, which honours none of the three presentation attributes; the five above are on
+sharpdbg. Elsewhere in the suite the change moved exactly two values, both in `shapes`,
+both `Shapes.Money` — the type §6.2 put there for this. Nothing in `collections` or
+`basics` moved, which is the fallback rule doing its job.
+
+Still open on this surface: `DebuggerTypeProxy` and `DebuggerBrowsable`, the other two
+attributes of §4C, and every fragment that needs a call.
 
 ## Known limits
 

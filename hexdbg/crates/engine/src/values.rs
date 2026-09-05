@@ -3,14 +3,16 @@
 //! Phase 1 rendering, chosen to match what both oracles already agree on so that the first
 //! divergences are about substance (`DESIGN.md` §7): primitives as C# literals, `97 'a'`
 //! for a char, strings quoted, `null`, objects as `{Ns.Type}`, arrays as `{int[5]}`, enums
-//! by name. No `DebuggerDisplay`, no properties, no `ToString()` — Phase 2 owns
-//! presentation and func-eval is Phase 3.
+//! by name. No properties and no `ToString()` — func-eval is Phase 3. `DebuggerDisplay`
+//! is honoured (Phase 2, `display.rs`): a type that carries one is rendered by it instead
+//! of as `{Ns.Type}`.
 //!
 //! Every value handle here is stop-scoped. They live in a [`ValueTable`] owned by the
 //! session's `Stopped` state and are dropped with it (`DESIGN.md` §4).
 
 use icordebug::*;
 
+use crate::display;
 use crate::metadata::string_value;
 use crate::module::{Module, Modules};
 use crate::types::{is_primitive, type_name, type_parameters};
@@ -168,6 +170,17 @@ fn peel(original: &ComPtr<ICorDebugValue>) -> Result<Peeled> {
 }
 
 pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Described> {
+    describe_nested(original, modules, frame, &mut Vec::new())
+}
+
+/// `describe`, carrying the stack of types whose `[DebuggerDisplay]` is being rendered
+/// further up so that a display naming a value of its own type terminates (`display.rs`).
+pub(crate) fn describe_nested(
+    original: &ComPtr<ICorDebugValue>,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    stack: &mut Vec<(usize, u32)>,
+) -> Result<Described> {
     let peeled = peel(original)?;
     let tname = type_name(&peeled.ty, modules)?;
     if peeled.is_null {
@@ -236,10 +249,11 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules, frame: Opt
             }
             let count = instance_field_count(&peeled.ty, modules).unwrap_or(0) + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let _ = object;
+            let (value, tname) = displayed(&peeled, tname, modules, frame, stack);
             // An object with nothing to expand is not expandable, and a paging hint of
             // zero on a reference of zero says nothing a client can use.
             Ok(Described {
-                value: format!("{{{tname}}}"),
+                value,
                 type_name: tname,
                 expand: if count > 0 { Expand::Object } else { Expand::No },
                 named: if count > 0 { Some(count) } else { None },
@@ -254,6 +268,40 @@ pub fn describe(original: &ComPtr<ICorDebugValue>, modules: &Modules, frame: Opt
         }
         _ => Ok(Described { value: format!("{{{tname}}}"), type_name: tname, expand: Expand::No, named: None, indexed: None }),
     }
+}
+
+/// The value text and type name for an object, `[DebuggerDisplay]` applied if the type
+/// carries one and every fragment of it could be rendered (`display.rs`); `{Ns.Type}` and
+/// the real type name otherwise.
+fn displayed(
+    peeled: &Peeled,
+    tname: String,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    stack: &mut Vec<(usize, u32)>,
+) -> (String, String) {
+    let default = format!("{{{tname}}}");
+    let Some((key, Some(spec))) = display::lookup(&peeled.ty, modules) else {
+        return (default, tname);
+    };
+    if display::re_entered(key, stack) {
+        return (default, tname);
+    }
+    stack.push(key);
+    let rendered = display::render(&spec, &peeled.value, modules, frame, stack);
+    stack.pop();
+    match rendered {
+        Some(text) => (text, spec.type_name.unwrap_or(tname)),
+        None => (default, tname),
+    }
+}
+
+/// Whether the value's type declares a property or method of this name: the difference
+/// between "that needs func-eval" and "no such member".
+pub fn has_accessor_named(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> bool {
+    let Ok(peeled) = peel(v) else { return false };
+    let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return false };
+    class_has_accessor(&class, name, modules)
 }
 
 /// Describe and register: the `Variable` a DAP client sees. `source` is how `v` was
@@ -575,7 +623,7 @@ fn nullable(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, m
 
 // ---------------------------------------------------------------- children
 
-fn hierarchy(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<Vec<(ComPtr<ICorDebugType>, ComPtr<ICorDebugClass>, usize, u32)>> {
+pub(crate) fn hierarchy(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result<Vec<(ComPtr<ICorDebugType>, ComPtr<ICorDebugClass>, usize, u32)>> {
     let mut out = Vec::new();
     let mut current = Some(ty.clone());
     while let Some(t) = current {

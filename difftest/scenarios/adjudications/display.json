@@ -1,0 +1,544 @@
+{
+  "entries": {
+    "023723741b86cfeb": {
+      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
+      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].children",
+      "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "056e0e5493157c12": {
+      "left": "'{Display.Missing}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: a fragment naming a member that does not exist replaces the WHOLE value with the error, rather than the fragment's place in it. Here the display is only '{NoSuchMember}' so the difference is invisible, but the same code path is what loses the good half of 'Name={Name} Bad={Nope}'. hexdbg substitutes '<error: ...>' for the failing fragment and renders the rest. Gap on sharpdbg for the containment; gap on netcoredbg for showing no display at all.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:missing].value",
+      "right": "\"error: The name 'NoSuchMember' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "083331e6337dd743": {
+      "left": "'{Display.Missing}'",
+      "note": "A fragment naming a member the type does not have puts '<error: ...>' in THAT fragment's place and the rest of the display still renders; the failure is about the program, so it is shown rather than swallowed. Contrast the two cases hexdbg does swallow - a fragment needing func-eval ('{Sum}', '{Describe()}') abandons the whole display and falls back to '{Ns.Type}', because that limitation is the engine's and not the user's to read; those paths agree with netcoredbg and so do not appear here. sharpdbg replaces the whole value with the error instead. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[6:missing].value",
+      "right": "\"<error: 'Display.Missing' does not contain a field named 'NoSuchMember' (properties and methods are not evaluated in Phase 1)>\"",
+      "verdict": "gap"
+    },
+    "086f4ed15e6f2703": {
+      "left": "3",
+      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:link].namedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "0eaf4337d1bdcfd0": {
+      "left": "'{Display.Labelled}'",
+      "note": "'Type =' on the attribute names the type column, so Labelled reports 'RetypedThing' and its value is the display string's '{Value}', 11. 'Name =' is read past and deliberately not applied: a local's name is the name the source gave it and the name a client sends back in setVariable, and renaming it from an attribute on the value's type would break that round trip for a presentation nicety. sharpdbg folds Name into the value instead ('renamed = 11') and drops Type. Gap on netcoredbg, which honours neither.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:labelled].value",
+      "right": "'11'",
+      "verdict": "gap"
+    },
+    "0fb0abc2f952a56e": {
+      "left": "'Display.Labelled'",
+      "note": "'Type =' on the attribute names the type column, so Labelled reports 'RetypedThing' and its value is the display string's '{Value}', 11. 'Name =' is read past and deliberately not applied: a local's name is the name the source gave it and the name a client sends back in setVariable, and renaming it from an attribute on the value's type would break that round trip for a presentation nicety. sharpdbg folds Name into the value instead ('renamed = 11') and drops Type. Gap on netcoredbg, which honours neither.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:labelled].type",
+      "right": "'RetypedThing'",
+      "verdict": "gap"
+    },
+    "1df3439cbf5b148c": {
+      "left": "'{Display.Cycle}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: a fragment holding an object is rendered by ToString(), not by that object's own DebuggerDisplay, so 'box of {Value}' over a Money gives 'box of Display.Money' where the same Money as a local gives '1 EUR'. Displays therefore do not compose, which is most of what makes them worth having on a tree of objects. hexdbg renders 'box of 1 EUR', and stops a self-referential display ('cycle {Other}' on a value pointing at itself) by not re-entering a type already being rendered: 'cycle {Display.Cycle}'. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:cycle].value",
+      "right": "'cycle Display.Cycle'",
+      "verdict": "gap"
+    },
+    "204378b301d1d069": {
+      "left": "'{Display.QuotedMoney}'",
+      "note": "A string fragment without ',nq' keeps its quotes: '[DebuggerDisplay(\"{Amount} {Currency}\")]' renders '12.5 \"USD\"' and the ',nq' twin renders '12.5 USD'. A fragment's value is rendered the way the debugger renders any value, and 'nq' - no quotes - only has a meaning if the default is quotes. netcoredbg shows no display at all; sharpdbg never quotes, which makes the specifier a no-op there, recorded as a gap under that pairing. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:quoted].value",
+      "right": "'12.5 \"USD\"'",
+      "verdict": "gap"
+    },
+    "20b8f79e603842f9": {
+      "left": "3 members; only here: Name",
+      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:link].children",
+      "right": "2 members; _name, Next",
+      "verdict": "gap"
+    },
+    "24564cb6335e6aae": {
+      "left": "'{Display.Reading}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:reading].value",
+      "right": "'High at 4'",
+      "verdict": "gap"
+    },
+    "252e9a36b7618e23": {
+      "left": "'{Display.Cycle}'",
+      "note": "The composition above terminates: a type already being rendered further up the stack is not re-entered, so '[DebuggerDisplay(\"cycle {Other}\")]' on a value pointing at itself renders 'cycle {Display.Cycle}' - the outer display applied once, the fragment falling back to the default rendering - rather than recursing. A depth cap of four backs it up for a long chain of distinct types. netcoredbg renders no display; sharpdbg never composes, so it never had the problem. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.cycle.result",
+      "right": "'cycle {Display.Cycle}'",
+      "verdict": "gap"
+    },
+    "2feaa5a318d3ce48": {
+      "left": "2",
+      "note": "An enum field of a struct: netcoredbg advertises two named children on the enum value (its declared members), hexdbg renders an enum by name as a leaf with no children. Both show the same value, 'High'; only whether the value is expandable differs, and DAP leaves that to the adapter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:reading].children[0:Level].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "33c284283dd3c3d1": {
+      "left": "'{Display.Braced}'",
+      "note": "'\\{' and '\\}' in a display string are literal braces, so '\\{{Value}\\}' renders '{3}'. netcoredbg shows no display; sharpdbg fails the whole value on the escape, recorded under that pairing. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:braced].value",
+      "right": "'{3}'",
+      "verdict": "gap"
+    },
+    "34571ccfa9fad615": {
+      "left": "'{Display.Overriding}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:overriding].value",
+      "right": "'derived 10'",
+      "verdict": "gap"
+    },
+    "34f3f0e43c5ee097": {
+      "left": "'{Display.Box<Display.Money>}'",
+      "note": "Displays compose: a fragment holding an object is rendered by that object's own display, so 'box of {Value}' over a Money gives 'box of 1 EUR'. This is most of what makes the attribute worth having on a tree of objects. netcoredbg renders no display; sharpdbg renders the fragment with ToString() and gives 'box of Display.Money'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:box].value",
+      "right": "'box of 1 EUR'",
+      "verdict": "gap"
+    },
+    "3732a5198f339050": {
+      "left": "3 members; only here: Sum",
+      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:computed].children",
+      "right": "2 members; A, B",
+      "verdict": "gap"
+    },
+    "381e8a83fa171d09": {
+      "left": "'{Display.Money}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.money.result",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
+    "3a667499fbfd60f5": {
+      "left": "'{Display.Derived}'",
+      "note": "DebuggerDisplayAttribute is Inherited = true, so Derived, which declares none of its own, shows its base's 'base {Tag,nq}' - 'base b'. netcoredbg honours no display, and sharpdbg looks only at the type itself and renders '{Display.Derived}' here, which is why this path does not diverge under that pairing at all: the two oracles agree by accident. Overriding, which declares its own, renders it on both. Gap on netcoredbg; a sharpdbg gap the differ cannot see, recorded in difftest/README.md \"DebuggerDisplay\".",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:derived].value",
+      "right": "'base b'",
+      "verdict": "gap"
+    },
+    "3f3f34c761a7a32b": {
+      "left": "'{Display.Money[2]}'",
+      "note": "Array summary spelling: netcoredbg '{Display.Money[2]}', sharpdbg 'Display.Money[2]'. Only the braces differ, and DAP specifies neither. hexdbg follows netcoredbg's spelling.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.wallet.result",
+      "right": "'Display.Money[2]'",
+      "verdict": "expected"
+    },
+    "44cf1c8e0110fda1": {
+      "left": "'{Display.Constant}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:constant].value",
+      "right": "'literal, no fragments'",
+      "verdict": "gap"
+    },
+    "4f0d73b9b6648800": {
+      "left": "'{Display.Money}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:money].value",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
+    "5054df174382dfd4": {
+      "left": "'{Display.Summed}'",
+      "note": "A DebuggerDisplay fragment that needs a call: '{Sum}' on a computed property and '{Describe()}' on a method. sharpdbg IL-interprets both and shows '42' and 'called 5'; netcoredbg shows '{Ns.Type}'. Gap on netcoredbg. This is the pair of cases hexdbg deliberately does not render either - func-eval is Phase 3, and a display whose fragment needs one falls back to '{Ns.Type}' rather than putting a Phase 3 notice in the value - so hexdbg agrees with netcoredbg here and these paths do not appear under that pairing. They re-open when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:computed].value",
+      "right": "'42'",
+      "verdict": "gap"
+    },
+    "57898c903a5daf9e": {
+      "left": "'{Display.Constant}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:constant].value",
+      "right": "'literal, no fragments'",
+      "verdict": "gap"
+    },
+    "5896a5c370fb4dbc": {
+      "left": "'{Display.Link}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.link.result",
+      "right": "'head -> tail'",
+      "verdict": "gap"
+    },
+    "597cc36ec5bee83a": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:wallet].indexedVariables",
+      "right": "2",
+      "verdict": "expected"
+    },
+    "59b7fdd3a1c4e041": {
+      "left": "'{Display.Link}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:link].value",
+      "right": "'head -> tail'",
+      "verdict": "gap"
+    },
+    "5e7f679f35a36b3b": {
+      "left": "'{Display.Braced}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: '\\{' and '\\}', the documented way to put a literal brace in a DebuggerDisplay string, are not implemented. sharpdbg compiles the display string as a C# interpolated string, so '\\{{Value}\\}' fails the whole value with \"A '{' character may only be escaped by doubling '{{'; Unrecognized escape sequence\". hexdbg renders '{3}'. Gap on sharpdbg; worth an upstream report.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:braced].value",
+      "right": "\"error: A '{' character may only be escaped by doubling '{{' in an interpolated string.; Unrecognized escape sequence; Unrecognized escape sequence\"",
+      "verdict": "gap"
+    },
+    "63c8c3582091ee0c": {
+      "left": "'{Display.QuotedMoney}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect the display scenario was built to find: a string fragment is not quoted. '[DebuggerDisplay(\"{Amount} {Currency}\")]' renders '12.5 USD' under sharpdbg, exactly what '{Currency,nq}' renders, so the ',nq' specifier - whose whole meaning is 'no quotes' - is a no-op there and a display cannot ask for a quoted string at all. hexdbg renders '12.5 \"USD\"' here and '12.5 USD' for the nq twin. Gap on sharpdbg (and on netcoredbg, which renders neither).",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:quoted].value",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
+    "65b483f82fa201e7": {
+      "left": "'{Display.Labelled}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: '[DebuggerDisplay(\"{Value}\", Name = \"renamed\", Type = \"RetypedThing\")]' renders the VALUE as 'renamed = 11'. Name and Type name the name and type columns; folding Name into the value loses nothing here but would hide the value on any display where the two differ, and Type is dropped entirely. hexdbg renders the value '11' and puts RetypedThing in the type column, and deliberately does not apply Name to a variable's name - a local's name is the name a client sends back in setVariable. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[11:labelled].value",
+      "right": "'renamed = 11'",
+      "verdict": "gap"
+    },
+    "6e2db4e8aef0ec4a": {
+      "left": "'{Display.Box<Display.Money>}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: a fragment holding an object is rendered by ToString(), not by that object's own DebuggerDisplay, so 'box of {Value}' over a Money gives 'box of Display.Money' where the same Money as a local gives '1 EUR'. Displays therefore do not compose, which is most of what makes them worth having on a tree of objects. hexdbg renders 'box of 1 EUR', and stops a self-referential display ('cycle {Other}' on a value pointing at itself) by not re-entering a type already being rendered: 'cycle {Display.Cycle}'. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:box].value",
+      "right": "'box of Display.Money'",
+      "verdict": "gap"
+    },
+    "712cb158b51f360f": {
+      "left": "'{Display.Link}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.link.result",
+      "right": "'head -> tail'",
+      "verdict": "gap"
+    },
+    "7e98626c548789a8": {
+      "left": "'{Display.Money[2]}'",
+      "note": "Array summary spelling: netcoredbg '{Display.Money[2]}', sharpdbg 'Display.Money[2]'. Only the braces differ, and DAP specifies neither. hexdbg follows netcoredbg's spelling.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:wallet].value",
+      "right": "'Display.Money[2]'",
+      "verdict": "expected"
+    },
+    "809ef5b628385597": {
+      "left": "'{Display.Cycle}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: a fragment holding an object is rendered by ToString(), not by that object's own DebuggerDisplay, so 'box of {Value}' over a Money gives 'box of Display.Money' where the same Money as a local gives '1 EUR'. Displays therefore do not compose, which is most of what makes them worth having on a tree of objects. hexdbg renders 'box of 1 EUR', and stops a self-referential display ('cycle {Other}' on a value pointing at itself) by not re-entering a type already being rendered: 'cycle {Display.Cycle}'. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:cycle].children[0:Other].value",
+      "right": "'cycle Display.Cycle'",
+      "verdict": "gap"
+    },
+    "85d7524b621d1b06": {
+      "left": "'{Display.Money}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:wallet].children[1:[1]].value",
+      "right": "'2 JPY'",
+      "verdict": "gap"
+    },
+    "874ca105478baaab": {
+      "left": "'{Display.Money}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:money].value",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
+    "89badaeb476827f2": {
+      "left": "'{Display.Box<Display.Money>}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: a fragment holding an object is rendered by ToString(), not by that object's own DebuggerDisplay, so 'box of {Value}' over a Money gives 'box of Display.Money' where the same Money as a local gives '1 EUR'. Displays therefore do not compose, which is most of what makes them worth having on a tree of objects. hexdbg renders 'box of 1 EUR', and stops a self-referential display ('cycle {Other}' on a value pointing at itself) by not re-entering a type already being rendered: 'cycle {Display.Cycle}'. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.box.result",
+      "right": "'box of Display.Money'",
+      "verdict": "gap"
+    },
+    "910937c16eaa2f79": {
+      "left": "'{Display.Reading}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.reading.result",
+      "right": "'High at 4'",
+      "verdict": "gap"
+    },
+    "951729e25e2177ea": {
+      "left": "'{Display.Money}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:wallet].children[0:[0]].value",
+      "right": "'1 GBP'",
+      "verdict": "gap"
+    },
+    "95c0c5f12a9e5462": {
+      "left": "'{Display.Money}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:box].children[0:Value].value",
+      "right": "'1 EUR'",
+      "verdict": "gap"
+    },
+    "95e53cecc6a97f25": {
+      "left": "'{Display.Link}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: a null on a fragment's member path throws out of the display and the value becomes 'error: CIL execution failed at IL_0011 (callvirt): NullReferenceException'. This is the tail Link, whose Next is null, so '{Next._name,nq}' cannot resolve - an entirely ordinary shape for a linked structure, and the head of the same list renders fine. hexdbg renders 'tail -> <error: Object reference not set to an instance of an object.>', keeping the half that resolved. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:link].children[2:Next].value",
+      "right": "'error: CIL execution failed at IL_0011 (ldfld): InvalidOperationException: CorDebugValue is not an CorDebugObjectValue'",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "a31336b1a5504767": {
+      "left": "4",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].children[0:_items].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "a7c4c5a7d466fcc9": {
+      "left": "'{Display.Reading}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:reading].value",
+      "right": "'High at 4'",
+      "verdict": "gap"
+    },
+    "ab957d4813b03054": {
+      "left": "'{Display.Box<Display.Money>}'",
+      "note": "Displays compose: a fragment holding an object is rendered by that object's own display, so 'box of {Value}' over a Money gives 'box of 1 EUR'. This is most of what makes the attribute worth having on a tree of objects. netcoredbg renders no display; sharpdbg renders the fragment with ToString() and gives 'box of Display.Money'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.box.result",
+      "right": "'box of 1 EUR'",
+      "verdict": "gap"
+    },
+    "ad0d0838c06933e4": {
+      "left": "'{Display.Overriding}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[10:overriding].value",
+      "right": "'derived 10'",
+      "verdict": "gap"
+    },
+    "afc39a4f257967fb": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands List<Display.Money> into its implementation - _items, _size, _version, Capacity, Item and every explicit interface member, 13 children; sharpdbg shows a view, the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. Same cause as the collections scenario's entry; recorded here too because this scenario's List is a list of displayed elements, which is what the view is for.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].children",
+      "right": "2 members; only here: Raw View, [0]",
+      "verdict": "gap"
+    },
+    "b14e7f14c57a5b3d": {
+      "left": "'{Display.Empty}'",
+      "note": "An empty display string, '[DebuggerDisplay(\"\")]', renders the empty value: the attribute is the author saying the display is empty, not saying nothing. sharpdbg does the same. netcoredbg honours no display and shows '{Display.Empty}'. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:empty].value",
+      "right": "''",
+      "verdict": "gap"
+    },
+    "b4da92f7010f4940": {
+      "left": "'{Display.Link}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:link].value",
+      "right": "'head -> tail'",
+      "verdict": "gap"
+    },
+    "b7cb59f466999444": {
+      "left": "'{Display.Money}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:wallet].children[0:[0]].value",
+      "right": "'1 GBP'",
+      "verdict": "gap"
+    },
+    "b9c7d0146e9eb049": {
+      "left": "13",
+      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].namedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "bb576922cd24509a": {
+      "left": "'{Display.Money}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.money.result",
+      "right": "'12.5 USD'",
+      "verdict": "gap"
+    },
+    "cc70ec42125a3b56": {
+      "left": "'{Display.Reading}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.reading.result",
+      "right": "'High at 4'",
+      "verdict": "gap"
+    },
+    "cca1617f4006e84b": {
+      "left": "'{Display.Empty}'",
+      "note": "An empty display string, '[DebuggerDisplay(\"\")]'. sharpdbg renders the empty value, netcoredbg '{Display.Empty}' because it honours nothing. Recorded apart from the plain cases because it is a judgement rather than a capability: hexdbg follows sharpdbg and renders nothing, reading the attribute as the author saying the display is empty. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[5:empty].value",
+      "right": "''",
+      "verdict": "gap"
+    },
+    "d03e6d0d38b41c7c": {
+      "left": "'{Display.Cycle}'",
+      "note": "The composition above terminates: a type already being rendered further up the stack is not re-entered, so '[DebuggerDisplay(\"cycle {Other}\")]' on a value pointing at itself renders 'cycle {Display.Cycle}' - the outer display applied once, the fragment falling back to the default rendering - rather than recursing. A depth cap of four backs it up for a long chain of distinct types. netcoredbg renders no display; sharpdbg never composes, so it never had the problem. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:cycle].value",
+      "right": "'cycle {Display.Cycle}'",
+      "verdict": "gap"
+    },
+    "e46e1cbe15ed9aba": {
+      "left": "'{System.Collections.Generic.List<Display.Money>}'",
+      "note": "[DebuggerDisplay] honoured or not, the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display inherited through a value's own type, and a display on a child (an array element, a fragment's value) and on a CoreLib type (List<T>'s own 'Count = {Count}'). sharpdbg renders it, netcoredbg renders '{Ns.Type}' for every one because it honours none of the three presentation attributes. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. hexdbg renders all of these too as of 2026-09-05 (Phase 2, engine display.rs), which is why the same paths appear under the hexdbg pairing.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].value",
+      "right": "'Count = 1'",
+      "verdict": "gap"
+    },
+    "e4b29c57c2d7eead": {
+      "left": "3",
+      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[7:computed].namedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "eb757a9d790f0268": {
+      "left": "'{Display.Cycle}'",
+      "note": "REVERSE DIRECTION, a sharpdbg defect: a fragment holding an object is rendered by ToString(), not by that object's own DebuggerDisplay, so 'box of {Value}' over a Money gives 'box of Display.Money' where the same Money as a local gives '1 EUR'. Displays therefore do not compose, which is most of what makes them worth having on a tree of objects. hexdbg renders 'box of 1 EUR', and stops a self-referential display ('cycle {Other}' on a value pointing at itself) by not re-entering a type already being rendered: 'cycle {Display.Cycle}'. Gap on sharpdbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.cycle.result",
+      "right": "'cycle Display.Cycle'",
+      "verdict": "gap"
+    },
+    "ecfbd1d23e037f6e": {
+      "left": "'{Display.Money}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:wallet].children[1:[1]].value",
+      "right": "'2 JPY'",
+      "verdict": "gap"
+    },
+    "f0a20c4966ce8727": {
+      "left": "'{Display.Cycle}'",
+      "note": "The composition above terminates: a type already being rendered further up the stack is not re-entered, so '[DebuggerDisplay(\"cycle {Other}\")]' on a value pointing at itself renders 'cycle {Display.Cycle}' - the outer display applied once, the fragment falling back to the default rendering - rather than recursing. A depth cap of four backs it up for a long chain of distinct types. netcoredbg renders no display; sharpdbg never composes, so it never had the problem. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:cycle].children[0:Other].value",
+      "right": "'cycle {Display.Cycle}'",
+      "verdict": "gap"
+    },
+    "f1cc89188d632a14": {
+      "left": "'{Display.Money}'",
+      "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[12:box].children[0:Value].value",
+      "right": "'1 EUR'",
+      "verdict": "gap"
+    },
+    "f2e5fe5945ede912": {
+      "left": "'{Display.Called}'",
+      "note": "A DebuggerDisplay fragment that needs a call: '{Sum}' on a computed property and '{Describe()}' on a method. sharpdbg IL-interprets both and shows '42' and 'called 5'; netcoredbg shows '{Ns.Type}'. Gap on netcoredbg. This is the pair of cases hexdbg deliberately does not render either - func-eval is Phase 3, and a display whose fragment needs one falls back to '{Ns.Type}' rather than putting a Phase 3 notice in the value - so hexdbg agrees with netcoredbg here and these paths do not appear under that pairing. They re-open when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:called].value",
+      "right": "'called 5'",
+      "verdict": "gap"
+    },
+    "f368eb0d01b30bc8": {
+      "left": "<absent>",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].children[0:_items].indexedVariables",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "f7129e6eaf42c821": {
+      "left": "'{Display.Called}'",
+      "note": "A DebuggerDisplay fragment that needs a call: '{Sum}' on a computed property and '{Describe()}' on a method. sharpdbg IL-interprets both and shows '42' and 'called 5'; netcoredbg shows '{Ns.Type}'. Gap on netcoredbg. This is the pair of cases hexdbg deliberately does not render either - func-eval is Phase 3, and a display whose fragment needs one falls back to '{Ns.Type}' rather than putting a Phase 3 notice in the value - so hexdbg agrees with netcoredbg here and these paths do not appear under that pairing. They re-open when func-eval lands.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.called.result",
+      "right": "'called 5'",
+      "verdict": "gap"
+    },
+    "f923d66ecefbe6a9": {
+      "left": "2",
+      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[15:wallet].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    }
+  ]
+}

@@ -4,7 +4,48 @@ Last session: 2026-09-05, office (Windows). Before that 2026-09-05, Mac (morning
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
-**Done 2026-09-05 (Windows, office, latest): Phase 2 started with `$exception`.** hexdbg
+**Done 2026-09-05 (Windows, office, latest): Phase 2's `DebuggerDisplay`, measured shape
+by shape before it was written.** `corpus/Shapes` has carried one annotated type since
+§6.2 and only ever asked whether an arm honours the attribute; the question this time was
+*how*, so the surface got a corpus program and scenario of its own — `corpus/Display`,
+`scenarios/display.json`, seventeen locals, one shape each (`,nq`, escaped braces, an
+empty string, a fragment naming nothing, fragments needing a call, inheritance,
+`Name`/`Type`, a generic, a self-reference, a struct, displayed array and list elements).
+**sharpdbg is the only arm that honours it, so it was run first as the reference and
+netcoredbg is the control**, rendering `{Ns.Type}` for all seventeen. **Five sharpdbg
+defects came out of that table, all reverse-direction:** a string fragment is never quoted
+(so `,nq`, whose whole meaning is *no quotes*, is a no-op and a quoted string cannot be
+asked for); `\{`/`\}`, the documented escape, fail the whole value; a fragment naming
+nothing replaces the whole value rather than its own place; a null on a fragment's member
+path throws a `NullReferenceException` out of the display; `Name =` is folded into the
+*value* (`renamed = 11`) and `Type =` dropped. A sixth is invisible to the differ because
+it makes both oracles agree by accident: **sharpdbg ignores the attribute's inheritance**,
+though it is `Inherited = true`. **hexdbg** (`engine/src/display.rs`, five unit tests)
+quotes unless `,nq`, honours the escapes, walks base types, composes — a fragment holding
+an object is rendered by *that* object's display, `box of 1 EUR` — and terminates by not
+re-entering a type already on the render stack (`cycle {Display.Cycle}`), with a depth cap
+of four behind it; `Type =` names the type column and `Name =` is deliberately not applied
+to a variable's name. **The load-bearing rule is what happens when a fragment will not
+evaluate:** a failure about the *program* (no such member, a null) puts `<error: …>` in
+that fragment's place and the rest still renders; a fragment needing func-eval (a property
+body, a method call — Phase 3) abandons the display and falls back to `{Ns.Type}`, because
+without that every `List<T>` in every scope would have read a Phase 3 notice — CoreLib's
+own display for it is `Count = {Count}`. Those locals therefore agree with netcoredbg
+today and re-open when func-eval lands. 90 divergences under the new scenario, all
+adjudicated (54 sharpdbg: 4 `expected`, 50 `gap`; 36 hexdbg: 7 `expected`, 29 `gap`);
+elsewhere in the suite it moved exactly two values, both `Shapes.Money`. **Also: the
+`threads` scenario raced.** The debuggee sometimes has one extra unnamed runtime thread
+alive at `both_waiting`, so an arm reports 4 and the sorted name list shifts — 2 of 8
+arm-runs, once on hexdbg inside the full suite and once on netcoredbg/net10.0 standalone,
+three standalone runs clean, so it is load-sensitive and debuggee-side, landing on
+whichever arm loses the toss. Recorded `flaky` as entries, not a rule, so an unseen shape
+re-opens. `cargo test` 33; controls 160; 35 scenarios, four arms, **all green live**;
+README "`DebuggerDisplay`". `captures-win` re-dumped whole from this run and
+**`captures-win.zip` re-packed (07:45) — this supersedes the 10:00 zip of the morning.**
+Not done on this surface: `DebuggerTypeProxy`, `DebuggerBrowsable`, and every fragment
+that needs a call.
+
+**Done 2026-09-05 (Windows, office, afternoon): Phase 2 started with `$exception`.** hexdbg
 lists the thread's current exception first in `Locals` at every exception stop and
 inside a catch, as netcoredbg does; the 56 `gap` entries that said it did not went stale
 on the first run and were pruned; `graphs`, `nc-exceptionbreakpoint`,
@@ -793,16 +834,18 @@ Still open on this machine, in order:
 
 1. ~~**Crossdiff**~~ **done 2026-09-05 and triaged the same day on Windows** (the top
    of this file). **What is left of it is the Mac's, about 20 minutes:**
-   * Unzip the re-packed `difftest/captures-win.zip` (2026-09-05, carried by hand;
-     `graphs` and `nc-exceptionbreakpoint` re-captured under the fixed CRLF fold, and
-     the new `nc-srcbreakpointresolve` added) over `captures-win`, and `git pull` for
-     the platform judgements. `python3 -m difftest.crossdiff captures-win
-     captures-osx-arm64` should then show exactly one red pairing,
-     `nc-nojmcasyncstepping sharpdbg/net10.0`, 19 untriaged, and a NOTE that
-     `nc-srcbreakpointresolve` is only in `captures-win`: run it here once
-     (`python3 -m difftest.run scenarios/ported/nc-srcbreakpointresolve.json --dump
-     captures-osx-arm64`), triage what the Mac's paths do to it (the `PROGRAM.CS`
-     spelling is expected to stay unbound here, netcoredbg included), and re-pack.
+   * Unzip the re-packed `difftest/captures-win.zip` (**2026-09-05 07:45, the whole
+     suite re-dumped in one run — carry this one, not the 10:00 zip**; it has the new
+     `display` scenario, `nc-srcbreakpointresolve`, and every value moved by hexdbg's
+     `DebuggerDisplay`) over `captures-win`, and `git pull` for the platform judgements.
+     `python3 -m difftest.crossdiff captures-win captures-osx-arm64` should then show one
+     red pairing, `nc-nojmcasyncstepping sharpdbg/net10.0`, 19 untriaged, and a NOTE that
+     **`nc-srcbreakpointresolve` and `display` are only in `captures-win`**: run both here
+     once (`python3 -m difftest.run scenarios/ported/nc-srcbreakpointresolve.json
+     scenarios/display.json --dump captures-osx-arm64`), triage what the Mac's paths do to
+     the first (the `PROGRAM.CS` spelling is expected to stay unbound here, netcoredbg
+     included), and re-pack. `display` should be identical across platforms; a difference
+     there is a finding, since nothing in it is address- or path-shaped.
    * Run `scenarios/ported/nc-nojmcasyncstepping.json` twice more, each with `--dump`
      to a scratch directory, and compare sharpdbg's step 1 with the archive's: on the
      Mac it landed in `AsyncTaskMethodBuilder.Create()` (`AsyncTaskMethodBuilder.cs:31`,
@@ -856,9 +899,11 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    is one of: the porter's one-stop fallback (a breakpoint-only chain asserting a single
    hit still drives one marker; ~~`VSCodeTestSrcBreakpointResolve`~~ **ported
    2026-09-05**, see the top of this file); or Phase 2 (value presentation: ~~`$exception`~~
-   **done 2026-09-05**, next `DebuggerDisplay`, collection views, `Static members`,
-   `$exception` in `evaluate`), which is where the largest recorded `gap` classes on
-   hexdbg now sit. File the three sharpdbg reports (thread
+   and ~~`DebuggerDisplay`~~ **both done 2026-09-05**, next `DebuggerTypeProxy` and
+   `DebuggerBrowsable` — the other two §4C attributes, and `corpus/Shapes` already has a
+   `Bag` carrying both with sharpdbg as the only reference — then collection views,
+   `Static members`, `$exception` in `evaluate`), which is where the largest recorded
+   `gap` classes on hexdbg now sit. File the three sharpdbg reports (thread
    list, now with its platform line; silently passed conditions; **breakpoints bound
    into a same-named file in another folder, and one stop per breakpoint id at one
    location**, README "Source path resolution") if they have not been. The stale prune is the Mac's ("Resuming on the
@@ -928,10 +973,10 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
-| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), 34 scenarios, all adjudicated, all green on Windows (the newest not yet dumped on macOS and linux-arm64); every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries, one class of 19 waiting for a second Mac run). §6.6 (release automation) is the only untouched item. |
-| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). 2026-09-05: hexdbg resolves a breakpoint's document and binds one method per line as netcoredbg does (34 scenarios green). |
-| Phase 2 | **Started 2026-09-05** with `$exception` in `Locals` (56 obsolete gaps pruned; netcoredbg's property func-evals found mutating the exception's lazy fields, `gap` on netcoredbg). Next: `DebuggerDisplay`, collection views, `Static members`, `$exception` in `evaluate`. |
-| Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), 35 scenarios (`display` added 2026-09-05), all adjudicated, all green on Windows (the newest not yet dumped on macOS and linux-arm64); every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries, one class of 19 waiting for a second Mac run). §6.6 (release automation) is the only untouched item. |
+| Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). 2026-09-05: hexdbg resolves a breakpoint's document and binds one method per line as netcoredbg does, and honours `[DebuggerDisplay]` (35 scenarios green, `cargo test` 33). |
+| Phase 2 | **Started 2026-09-05** with `$exception` in `Locals` (56 obsolete gaps pruned; netcoredbg's property func-evals found mutating the exception's lazy fields, `gap` on netcoredbg), then **`DebuggerDisplay`** the same day: a corpus program and scenario of its own, measured against sharpdbg first, five sharpdbg defects and one invisible sixth found, and a fragment needing func-eval falling back to `{Ns.Type}` until Phase 3. Next: `DebuggerTypeProxy`, `DebuggerBrowsable`, collection views, `Static members`, `$exception` in `evaluate`. |
+| Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice; the thread list (drafted); silently passed breakpoint conditions; breakpoints bound into a same-named file in another folder; and, new on 2026-09-05, **five `DebuggerDisplay` defects plus ignored attribute inheritance** (README "`DebuggerDisplay`"). |
 
 ## What difftest has already measured
 
