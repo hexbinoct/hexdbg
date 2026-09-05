@@ -1,0 +1,101 @@
+{
+  "entries": {
+    "173910679e16473f": {
+      "left": "<absent>",
+      "note": "sharpdbg's step 43, a stepOver issued inside the async void lambda at test_async_void2, either completes as a step on Main line 73 with the chain's last step (out) then running to the test_async_void3 breakpoint at line 74, or runs straight into that breakpoint with the last step finding the program exited. The archives held one shape per platform; a second Windows run on 2026-09-05 produced the macOS shape on Windows, so this is a race in sharpdbg's step-over across an async void continuation, not a platform difference. flaky: both shapes recorded, neither blessed.",
+      "pair": "nc-asyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[44].frames",
+      "right": "[{\"column\": 13, \"line\": 74, \"name\": \"VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)\", \"source\": \"Program.cs\"}, {\"column\": 0, \"line\": 0, \"name\": \"System.Private.CoreLib",
+      "verdict": "flaky"
+    },
+    "180276da7cce64d6": {
+      "left": "'test_async_void3'",
+      "note": "sharpdbg's step 43, a stepOver issued inside the async void lambda at test_async_void2, either completes as a step on Main line 73 with the chain's last step (out) then running to the test_async_void3 breakpoint at line 74, or runs straight into that breakpoint with the last step finding the program exited. The archives held one shape per platform; a second Windows run on 2026-09-05 produced the macOS shape on Windows, so this is a race in sharpdbg's step-over across an async void continuation, not a platform difference. flaky: both shapes recorded, neither blessed.",
+      "pair": "nc-asyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[43].marker",
+      "right": "<absent>",
+      "verdict": "flaky"
+    },
+    "1c8523adc4966b8a": {
+      "left": "'<exited>'",
+      "note": "sharpdbg's step 43, a stepOver issued inside the async void lambda at test_async_void2, either completes as a step on Main line 73 with the chain's last step (out) then running to the test_async_void3 breakpoint at line 74, or runs straight into that breakpoint with the last step finding the program exited. The archives held one shape per platform; a second Windows run on 2026-09-05 produced the macOS shape on Windows, so this is a race in sharpdbg's step-over across an async void continuation, not a platform difference. flaky: both shapes recorded, neither blessed.",
+      "pair": "nc-asyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[44].reason",
+      "right": "'breakpoint'",
+      "verdict": "flaky"
+    },
+    "1e26d149e345afe7": {
+      "left": "74",
+      "note": "sharpdbg's step 43, a stepOver issued inside the async void lambda at test_async_void2, either completes as a step on Main line 73 with the chain's last step (out) then running to the test_async_void3 breakpoint at line 74, or runs straight into that breakpoint with the last step finding the program exited. The archives held one shape per platform; a second Windows run on 2026-09-05 produced the macOS shape on Windows, so this is a race in sharpdbg's step-over across an async void continuation, not a platform difference. flaky: both shapes recorded, neither blessed.",
+      "pair": "nc-asyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[43].frames[0:VSCodeTestAsyncStepping.dll!VSCodeTestAsyncStepping.Program.Main(string[] args)].line",
+      "right": "73",
+      "verdict": "flaky"
+    },
+    "24648a710bb6cde4": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "netcoredbg lists one frame fewer in a pool thread's stack on macOS: at steps 34 and 35 it omits System.Threading.Tasks.Task.ExecuteWithThreadLocal() (10 frames against 11 on Windows) and the two names below it move up one. hexdbg and sharpdbg list that frame on both platforms, so it is on the managed stack there and netcoredbg's walker drops it. The control the README predicted for the platform axis ('hexdbg on macOS/arm64: the first run'), showing up as predicted. The arm-vs-arm files judge the bottom of a pool thread's stack as composition and record it per platform; here the same debugger answers differently by platform with no design decision in between, so gap on netcoredbg-on-macOS. Value-keyed, so a third shape re-opens it.",
+      "pair": "nc-asyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[35].frames[9:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "gap"
+    },
+    "3a1e46f0481e58de": {
+      "left": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "note": "netcoredbg lists one frame fewer in a pool thread's stack on macOS: at steps 34 and 35 it omits System.Threading.Tasks.Task.ExecuteWithThreadLocal() (10 frames against 11 on Windows) and the two names below it move up one. hexdbg and sharpdbg list that frame on both platforms, so it is on the managed stack there and netcoredbg's walker drops it. The control the README predicted for the platform axis ('hexdbg on macOS/arm64: the first run'), showing up as predicted. The arm-vs-arm files judge the bottom of a pool thread's stack as composition and record it per platform; here the same debugger answers differently by platform with no design decision in between, so gap on netcoredbg-on-macOS. Value-keyed, so a third shape re-opens it.",
+      "pair": "nc-asyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[34].frames[9:System.Threading.ThreadPoolWorkQueue.Dispatch()].name",
+      "right": "'System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()'",
+      "verdict": "gap"
+    },
+    "514110946fcdfc6f": {
+      "left": "11 items",
+      "note": "netcoredbg lists one frame fewer in a pool thread's stack on macOS: at steps 34 and 35 it omits System.Threading.Tasks.Task.ExecuteWithThreadLocal() (10 frames against 11 on Windows) and the two names below it move up one. hexdbg and sharpdbg list that frame on both platforms, so it is on the managed stack there and netcoredbg's walker drops it. The control the README predicted for the platform axis ('hexdbg on macOS/arm64: the first run'), showing up as predicted. The arm-vs-arm files judge the bottom of a pool thread's stack as composition and record it per platform; here the same debugger answers differently by platform with no design decision in between, so gap on netcoredbg-on-macOS. Value-keyed, so a third shape re-opens it.",
+      "pair": "nc-asyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[35].frames",
+      "right": "10 items",
+      "verdict": "gap"
+    },
+    "84974777956a2c49": {
+      "left": "'System.Threading.Tasks.Task.ExecuteWithThreadLocal()'",
+      "note": "netcoredbg lists one frame fewer in a pool thread's stack on macOS: at steps 34 and 35 it omits System.Threading.Tasks.Task.ExecuteWithThreadLocal() (10 frames against 11 on Windows) and the two names below it move up one. hexdbg and sharpdbg list that frame on both platforms, so it is on the managed stack there and netcoredbg's walker drops it. The control the README predicted for the platform axis ('hexdbg on macOS/arm64: the first run'), showing up as predicted. The arm-vs-arm files judge the bottom of a pool thread's stack as composition and record it per platform; here the same debugger answers differently by platform with no design decision in between, so gap on netcoredbg-on-macOS. Value-keyed, so a third shape re-opens it.",
+      "pair": "nc-asyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[34].frames[8:System.Threading.Tasks.Task.ExecuteWithThreadLocal()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "gap"
+    },
+    "91e9cfe6e874d6ef": {
+      "left": "'System.Threading.Tasks.Task.ExecuteWithThreadLocal()'",
+      "note": "netcoredbg lists one frame fewer in a pool thread's stack on macOS: at steps 34 and 35 it omits System.Threading.Tasks.Task.ExecuteWithThreadLocal() (10 frames against 11 on Windows) and the two names below it move up one. hexdbg and sharpdbg list that frame on both platforms, so it is on the managed stack there and netcoredbg's walker drops it. The control the README predicted for the platform axis ('hexdbg on macOS/arm64: the first run'), showing up as predicted. The arm-vs-arm files judge the bottom of a pool thread's stack as composition and record it per platform; here the same debugger answers differently by platform with no design decision in between, so gap on netcoredbg-on-macOS. Value-keyed, so a third shape re-opens it.",
+      "pair": "nc-asyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[35].frames[8:System.Threading.Tasks.Task.ExecuteWithThreadLocal()].name",
+      "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
+      "verdict": "gap"
+    },
+    "c7e0cc78c1c9ab28": {
+      "left": "<absent>",
+      "note": "sharpdbg's step 43, a stepOver issued inside the async void lambda at test_async_void2, either completes as a step on Main line 73 with the chain's last step (out) then running to the test_async_void3 breakpoint at line 74, or runs straight into that breakpoint with the last step finding the program exited. The archives held one shape per platform; a second Windows run on 2026-09-05 produced the macOS shape on Windows, so this is a race in sharpdbg's step-over across an async void continuation, not a platform difference. flaky: both shapes recorded, neither blessed.",
+      "pair": "nc-asyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[44].marker",
+      "right": "'test_async_void3'",
+      "verdict": "flaky"
+    },
+    "d30b773701aa9a84": {
+      "left": "11 items",
+      "note": "netcoredbg lists one frame fewer in a pool thread's stack on macOS: at steps 34 and 35 it omits System.Threading.Tasks.Task.ExecuteWithThreadLocal() (10 frames against 11 on Windows) and the two names below it move up one. hexdbg and sharpdbg list that frame on both platforms, so it is on the managed stack there and netcoredbg's walker drops it. The control the README predicted for the platform axis ('hexdbg on macOS/arm64: the first run'), showing up as predicted. The arm-vs-arm files judge the bottom of a pool thread's stack as composition and record it per platform; here the same debugger answers differently by platform with no design decision in between, so gap on netcoredbg-on-macOS. Value-keyed, so a third shape re-opens it.",
+      "pair": "nc-asyncstepping netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[34].frames",
+      "right": "10 items",
+      "verdict": "gap"
+    },
+    "d612440f174fcf76": {
+      "left": "'breakpoint'",
+      "note": "sharpdbg's step 43, a stepOver issued inside the async void lambda at test_async_void2, either completes as a step on Main line 73 with the chain's last step (out) then running to the test_async_void3 breakpoint at line 74, or runs straight into that breakpoint with the last step finding the program exited. The archives held one shape per platform; a second Windows run on 2026-09-05 produced the macOS shape on Windows, so this is a race in sharpdbg's step-over across an async void continuation, not a platform difference. flaky: both shapes recorded, neither blessed.",
+      "pair": "nc-asyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[43].reason",
+      "right": "'step'",
+      "verdict": "flaky"
+    }
+  },
+  "rules": []
+}

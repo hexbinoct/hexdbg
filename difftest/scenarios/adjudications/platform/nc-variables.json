@@ -1,0 +1,15 @@
+{
+  "entries": {},
+  "rules": [
+    {
+      "note": "DateTime.Now, rendered by the debuggee's own ToString() under sharpdbg: the clock, and the platform's culture data (macOS ICU puts U+202F, a narrow no-break space, before AM/PM where Windows puts a space). Neither is a debugger's answer.",
+      "pattern": "*.evaluate.nullable_dt1.result",
+      "verdict": "expected"
+    },
+    {
+      "note": "Guid.NewGuid() rendered by the debuggee under sharpdbg: fresh in every process.",
+      "pattern": "*.evaluate.nullable_guid.result",
+      "verdict": "expected"
+    }
+  ]
+}

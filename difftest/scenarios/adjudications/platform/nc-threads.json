@@ -1,0 +1,21 @@
+{
+  "entries": {
+    "d25a1e3cfc845948": {
+      "left": "2 items",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on macOS: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on macOS in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list').",
+      "pair": "nc-threads sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.names",
+      "right": "1 items",
+      "verdict": "gap"
+    },
+    "f07469421d94c06c": {
+      "left": "2",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on macOS: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on macOS in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list').",
+      "pair": "nc-threads sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.count",
+      "right": "1",
+      "verdict": "gap"
+    }
+  },
+  "rules": []
+}

@@ -1,0 +1,20 @@
+{
+  "entries": {},
+  "rules": [
+    {
+      "note": "The raw bytes of System.Exception._stackTrace, a byte[] of native code addresses; different in every process and laid out differently per platform and architecture. Not a debugger's answer, value-unstable, a rule.",
+      "pattern": "*.children[*:_stackTrace]*",
+      "verdict": "expected"
+    },
+    {
+      "note": "System.Exception._ipForWatsonBuckets is a pointer-sized code address rendered as a decimal integer: on Windows the instruction pointer Watson bucketing recorded, never the same in two processes; on macOS and Linux always 0, because the runtime only fills it on Windows. Not a debugger's answer, and value-unstable, so a rule. Same class as the arm-vs-arm rule of the same name.",
+      "pattern": "*.children[*:_ipForWatsonBuckets].value",
+      "verdict": "expected"
+    },
+    {
+      "note": "A RuntimeMethodHandle/RuntimeTypeHandle value under a MethodBase or RuntimeType reached through TargetSite, _exceptionMethod or a record's EqualityContract: a process address rendered as an integer, never the same on two machines.",
+      "pattern": "*.children[*:m_handle].value",
+      "verdict": "expected"
+    }
+  ]
+}

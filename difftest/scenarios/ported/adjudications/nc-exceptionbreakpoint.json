@@ -98,7 +98,7 @@
     },
     "0aaea59f7485c44c": {
       "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
-      "note": "sharpdbg's exception StackTrace and SerializationStackTraceString carry only the throwing frame where netcoredbg's carry the throw and the catching wrapper frame; the same class as entry 68356407c63964a4, recorded on Windows. PLATFORM darwin-arm64: the string's line separator is the runtime's Environment.NewLine (CRLF on Windows, LF here), so the Windows fingerprint does not match this platform's value and this entry is its twin.",
+      "note": "sharpdbg's exception StackTrace and SerializationStackTraceString carry only the throwing frame where netcoredbg's carry the throw and the catching wrapper frame; recorded on the Mac, 2026-09-05. The string's line separator is the runtime's Environment.NewLine, CRLF on Windows and LF elsewhere; netcoredbg renders it escaped and the normaliser folds that spelling too (2026-09-05), so one entry matches both platforms where the Windows and macOS runs once needed one each.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
       "right": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27\"'",
@@ -880,14 +880,6 @@
       "right": "'sbyte[48]'",
       "verdict": "gap"
     },
-    "68356407c63964a4": {
-      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
-      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
-      "right": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27\"'",
-      "verdict": "gap"
-    },
     "6a4ccd39c327c0b9": {
       "left": "'UIntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -906,7 +898,7 @@
     },
     "70146caeec34861c": {
       "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
-      "note": "sharpdbg's exception StackTrace and SerializationStackTraceString carry only the throwing frame where netcoredbg's carry the throw and the catching wrapper frame; the same class as entry 68356407c63964a4, recorded on Windows. PLATFORM darwin-arm64: the string's line separator is the runtime's Environment.NewLine (CRLF on Windows, LF here), so the Windows fingerprint does not match this platform's value and this entry is its twin.",
+      "note": "sharpdbg's exception StackTrace and SerializationStackTraceString carry only the throwing frame where netcoredbg's carry the throw and the catching wrapper frame; recorded on the Mac, 2026-09-05. The string's line separator is the runtime's Environment.NewLine, CRLF on Windows and LF elsewhere; netcoredbg renders it escaped and the normaliser folds that spelling too (2026-09-05), so one entry matches both platforms where the Windows and macOS runs once needed one each.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
       "right": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27\"'",
@@ -1263,14 +1255,6 @@
       "path": ".stops[8].scopes[0:Locals].variables[0:$exception].children[10:_ipForWatsonBuckets].type",
       "right": "'nuint'",
       "verdict": "expected"
-    },
-    "93afa7fb8b9c523c": {
-      "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/r/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
-      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
-      "right": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27\"'",
-      "verdict": "gap"
     },
     "9509d5db425b4731": {
       "left": "'UIntPtr'",

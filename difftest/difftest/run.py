@@ -176,8 +176,25 @@ def dump_captures(normalised: list, dump_dir: Path, scenario_name: str) -> None:
         "platform": PLATFORM,
         "taken": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "arms": [name for name, _ in normalised],
+        # The runtime patches the debuggee could have run on. A crossdiff between two
+        # machines on different patches sees CoreLib frames at different lines and cannot
+        # tell that from a platform difference unless the archive says (2026-09-05: the
+        # office box ran 10.0.1, the Mac 10.0.11, and the report could only guess).
+        "runtimes": installed_runtimes(),
     }
     (dump_dir / "_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+
+
+def installed_runtimes() -> list[str]:
+    """`Microsoft.NETCore.App` versions `dotnet --list-runtimes` reports, sorted."""
+    try:
+        out = subprocess.run(["dotnet", "--list-runtimes"], capture_output=True, text=True,
+                             timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found = re.findall(r"^Microsoft\.NETCore\.App (\S+)", out, flags=re.MULTILINE)
+    return sorted(set(found), key=lambda v: [int(p) if p.isdigit() else p
+                                             for p in re.split(r"[.\-]", v)])
 
 
 def diff_against_baseline(normalised: list, baseline_dir: Path, store, scenario_name: str,
@@ -312,8 +329,20 @@ def load_dump(dump_dir: Path, scenario_name: str, arms: list) -> list:
         path = dump_dir / (name.replace("/", "_") + ".json")
         if not path.is_file():
             raise RuntimeError(f"no capture for {name} in {dump_dir}; run with --dump first")
-        out.append((name, json.loads(path.read_text(encoding="utf-8"))))
+        out.append((name, load_capture(path)))
     return out
+
+
+def load_capture(path: Path) -> dict:
+    """A dumped capture, normalised again with today's rules.
+
+    A dump is normalised output, and the normaliser is idempotent on it, so this changes
+    nothing for an archive taken under the current rules. It matters when a rule is
+    added: the escaped-CRLF fold of 2026-09-05 was found by a crossdiff over archives
+    that already existed, and without this every fix to `normalize.py` would wait for
+    both machines to re-capture before the archives stopped diverging on the old spelling.
+    """
+    return normalize.normalize(json.loads(path.read_text(encoding="utf-8")))
 
 
 def diff_and_triage(args, scenario_path: Path, scenario: dict, normalised: list) -> int:

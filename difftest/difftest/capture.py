@@ -96,7 +96,7 @@ def _variables(client: DapClient, reference: int, depth: int) -> list[dict]:
     return out
 
 
-def _marker_at(scenario: dict, line: int | None) -> str | None:
+def _marker_at(scenario: dict, line: int | None, source: str | None = None) -> str | None:
     """Which named line in the source this stop is sitting on.
 
     Every `// BREAK: name` in the program is consulted, not just the ones the scenario set
@@ -104,8 +104,18 @@ def _marker_at(scenario: dict, line: int | None) -> str | None:
     interesting question is whether the two arms decided the same thing. Naming that line
     is what makes the answer durable: `landed on step_func1` survives an edit to the
     program, `landed on line 372` does not.
+
+    The line is only a name inside the scenario's own source file. A frame that names
+    another file at the same line number -- sharpdbg attributes decompiled CoreLib lines
+    to runtime frames, and on macOS its `nc-nojmcasyncstepping` step 1 sat at
+    `AsyncTaskMethodBuilder.cs:31` -- is not on the marker, and calling it one made a
+    landing in the runtime read as a landing on `test_attr_func2`. A frame with no source
+    name keeps the line-only match: an adapter that gives none gives line 0 with it.
     """
     if line is None:
+        return None
+    own = scenario.get("source")
+    if source and own and os.path.basename(source) != os.path.basename(own):
         return None
     for name, at in (scenario.get("markers") or {}).items():
         if at == line:
@@ -873,7 +883,8 @@ def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool =
     if not frames:
         return record
 
-    record["marker"] = _marker_at(scenario, frames[0].get("line"))
+    record["marker"] = _marker_at(scenario, frames[0].get("line"),
+                                  (frames[0].get("source") or {}).get("name"))
     if record["marker"] is None and deep and frames[0].get("line"):
         # A stop's identity is the line it stopped on, named when the line has a name.
         # The differ aligns `stops` on it, so a stop on an unnamed line -- an exception

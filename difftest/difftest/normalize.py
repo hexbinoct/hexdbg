@@ -45,6 +45,13 @@ def _normalize_string(text: str, target: str | None) -> str:
     # same scenario across runtimes is a supported axis, so the moniker must not make
     # every path differ on its own.
     text = re.sub(r"net\d+\.\d+", "netX.0", text)
+    # The line-ending fold below has to run on the ESCAPED spelling first: netcoredbg
+    # renders a string value with C# escapes, so its Windows `StackTrace` carries the four
+    # characters `\r\n`, and the separator fold would turn that into `/r/n` before the
+    # CRLF fold could see it. Found by the first real crossdiff (2026-09-05): every
+    # exception string netcoredbg rendered diverged Windows-against-macOS on the escape
+    # alone, while sharpdbg's, rendered with real line breaks, did not.
+    text = text.replace("\\r\\n", "\\n")
     text = text.replace("\\", "/")
     # Line endings inside a rendered value are Environment.NewLine in the debuggee's
     # runtime, not a debugger's choice: the same sharpdbg renders an exception's ToString()

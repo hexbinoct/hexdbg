@@ -1,0 +1,15 @@
+{
+  "entries": {},
+  "rules": [
+    {
+      "note": "A RuntimeMethodHandle/RuntimeTypeHandle value under a MethodBase or RuntimeType reached through TargetSite, _exceptionMethod or a record's EqualityContract: a process address rendered as an integer, never the same on two machines.",
+      "pattern": "*.children[*:m_handle].value",
+      "verdict": "expected"
+    },
+    {
+      "note": "RuntimeType.m_cache, a native pointer under the record's EqualityContract, which only sharpdbg lists; a process address rendered as an integer.",
+      "pattern": "*.children[*:m_cache].value",
+      "verdict": "expected"
+    }
+  ]
+}

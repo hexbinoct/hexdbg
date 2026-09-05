@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 
 from . import diffing
+from .run import load_capture
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -58,7 +59,7 @@ def _load(dump_dir: Path, arms: list[dict]) -> tuple[list, list[str]]:
         name = f"{arm['adapter']}/{arm['framework']}"
         path = dump_dir / (name.replace("/", "_") + ".json")
         if path.is_file():
-            present.append((name, json.loads(path.read_text(encoding="utf-8"))))
+            present.append((name, load_capture(path)))
         else:
             missing.append(name)
     return present, missing

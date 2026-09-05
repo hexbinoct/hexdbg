@@ -367,6 +367,7 @@ def main() -> int:
     #     scenario evaluates NOTHING, both arms agree about nothing, and the run is green
     #     for exactly the wrong reason.
     scenario = {
+        "source": "Program.cs",
         "evaluate": ["everywhere"],
         "breakpoints": [
             {"marker": "BREAK1", "line": 10, "evaluate": ["only_at_1"]},
@@ -384,6 +385,15 @@ def main() -> int:
     ok &= check("the stop records which breakpoint it landed on",
                 capture._marker_at(scenario, 20) == "BREAK2"
                 and capture._marker_at(scenario, 999) is None)
+    # A marker names a line of the scenario's OWN source. sharpdbg attributes decompiled
+    # CoreLib lines to runtime frames, and one of them sat at line 31 of another file
+    # while the program's line 31 was a marker: the landing read as being on the marker.
+    ok &= check("a marker is a line of the scenario's own file",
+                capture._marker_at(scenario, 20, "Program.cs") == "BREAK2")
+    ok &= check("and the same line number in a runtime source is not on it",
+                capture._marker_at(scenario, 20, "AsyncTaskMethodBuilder.cs") is None)
+    ok &= check("while a frame with no source name still matches by line",
+                capture._marker_at(scenario, 20, None) == "BREAK2")
 
     # --- nested expansion must be compared, not just the top level
     nested = clone(
@@ -773,6 +783,14 @@ def main() -> int:
                 normalize.normalize({"value": "a\r\nb"}) == normalize.normalize({"value": "a\nb"}))
     ok &= check("but the line break itself is not erased",
                 normalize.normalize({"value": "a\r\nb"}) == {"value": "a\nb"})
+    # netcoredbg renders a string with C# escapes, so the line ending arrives as the four
+    # characters backslash-r-backslash-n; the first real crossdiff (2026-09-05) found
+    # every one of its exception strings diverging on that alone.
+    ok &= check("an ESCAPED CRLF normalises like an escaped LF",
+                normalize.normalize({"value": '"a\\r\\nb"'})
+                == normalize.normalize({"value": '"a\\nb"'}))
+    ok &= check("and an escaped line break is still there afterwards",
+                normalize.normalize({"value": '"a\\r\\nb"'}) != normalize.normalize({"value": '"ab"'}))
     ok &= check("a value that merely contains a slash is left alone",
                 normalize.normalize({"value": "3/4"}) == {"value": "3/4"})
 
@@ -845,6 +863,29 @@ def main() -> int:
     code, out = _run(left, _archive(pathlib.Path(box) / "other", "linux-x86_64", "1",
                                     scenario="graphs"))
     ok &= check("no shared scenario is an error, not a silent green", code == 2)
+
+    # --accept on the platform axis goes through the same report_pair as the arm axis,
+    # which reads run.py's whole flag set; the first real one died on a missing attribute.
+    def _accept(a, b, **kw):
+        buf = _io.StringIO()
+        with _ctx.redirect_stdout(buf):
+            code = crossdiff.compare(a, b, str(pathlib.Path(box) / "adj.json"),
+                                     crossdiff._Accept(**kw))
+        return code, buf.getvalue()
+
+    code, out = _accept(left, right, note="probe", only=["*.nothing"])
+    ok &= check("an --accept-only that matches nothing records nothing",
+                code == 1 and "recorded" not in out)
+    code, out = _accept(left, right, note="probe", only=["*.value"], pair="*netcoredbg*",
+                        left="*1*", right="*2*")
+    ok &= check("an --accept-only glob with pair and value globs records the entry",
+                code == 0 and "recorded 1" in out)
+    code, _ = _run(left, right)
+    ok &= check("and the pairing is green afterwards", code == 0)
+    adj = _json.loads((pathlib.Path(box) / "adj.json").read_text())
+    ok &= check("as an entry keyed on the pairing, not a rule",
+                len(adj["entries"]) == 1 and adj["rules"] == []
+                and "linux-x86_64 vs darwin-arm64" in next(iter(adj["entries"].values()))["pair"])
     _shutil.rmtree(box, ignore_errors=True)
 
     # --- the DAP client hands an event out once. An adapter may write `stopped` before its

@@ -26,26 +26,56 @@ import sys
 from pathlib import Path
 
 from . import diffing
-from .run import report_pair
+from .run import load_capture, report_pair
 
 HERE = Path(__file__).resolve().parent.parent
 
 
 class _Accept:
-    """The subset of run.py's args that report_pair reads."""
+    """The subset of run.py's args that report_pair reads.
 
-    def __init__(self, note=None, only=None, verdict="expected", as_rule=False):
+    Every field report_pair touches has to exist here, with run.py's shape: `accept_only`
+    is a list of globs there, and the first `--accept` on a real crossdiff (2026-09-05)
+    died on the missing `accept_left` before recording anything.
+    """
+
+    def __init__(self, note=None, only=None, verdict="expected", as_rule=False,
+                 left=None, right=None, pair=None):
         self.accept = note
-        self.accept_only = only
+        self.accept_only = list(only) if only else None
         self.verdict = verdict
         self.as_rule = as_rule
+        self.accept_left = left
+        self.accept_right = right
+        self.accept_pair = pair
+
+
+def _meta_of(directory: Path) -> dict:
+    meta = directory / "_meta.json"
+    if meta.is_file():
+        return json.loads(meta.read_text(encoding="utf-8"))
+    return {}
 
 
 def _platform_of(directory: Path, fallback: str) -> str:
-    meta = directory / "_meta.json"
-    if meta.is_file():
-        return json.loads(meta.read_text(encoding="utf-8")).get("platform", fallback)
-    return fallback
+    return _meta_of(directory).get("platform", fallback)
+
+
+def _note_runtimes(left_dir: Path, right_dir: Path, there: str, here: str) -> None:
+    """Say when the two archives were taken on different runtime patches.
+
+    A platform difference and a patch difference look the same in a stack: the first
+    crossdiff found CoreLib frames at different lines on the two machines, and the
+    machines turned out to run 10.0.1 and 10.0.11. The archive has to carry the version
+    for the report to say which axis it is looking at; older archives carry none.
+    """
+    left, right = _meta_of(left_dir).get("runtimes"), _meta_of(right_dir).get("runtimes")
+    if left is None and right is None:
+        print("NOTE neither archive records its runtime versions (dumped before they were "
+              "kept); a CoreLib line or frame difference may be a patch, not a platform")
+    elif left != right:
+        print(f"NOTE runtimes differ: {there} has {left}, {here} has {right}; a CoreLib "
+              f"line or frame difference may be the patch, not the platform")
 
 
 def _scenarios(root: Path) -> dict[str, Path]:
@@ -68,6 +98,10 @@ def compare(left_root: Path, right_root: Path, adjudications: Path | None,
             print(f"NOTE {len(names)} scenario(s) {label}: {', '.join(names)}")
 
     exit_code = 0
+    first = shared[0]
+    _note_runtimes(left_scenarios[first], right_scenarios[first],
+                   _platform_of(left_scenarios[first], left_root.name),
+                   _platform_of(right_scenarios[first], right_root.name))
     for name in shared:
         left_dir, right_dir = left_scenarios[name], right_scenarios[name]
         there = _platform_of(left_dir, left_root.name)
@@ -87,15 +121,18 @@ def compare(left_root: Path, right_root: Path, adjudications: Path | None,
             exit_code |= 1
             continue
 
+        before = (len(store.entries), len(store.rules))
         for arm in sorted(arms):
-            left = json.loads((left_dir / f"{arm}.json").read_text(encoding="utf-8"))
-            right = json.loads((right_dir / f"{arm}.json").read_text(encoding="utf-8"))
+            left = load_capture(left_dir / f"{arm}.json")
+            right = load_capture(right_dir / f"{arm}.json")
             pair = f"{name} {arm.replace('_', '/')} on {there} vs {here}"
             print(f"\n===== {pair} =====")
             result = diffing.triage(diffing.diff(left, right), pair, store)
             exit_code |= report_pair(result, pair, store, accept, there, here)
 
-        if accept.accept:
+        # Only a store that gained something is written: an --accept aimed at one
+        # scenario must not leave an empty judgement file behind every other one.
+        if accept.accept and (len(store.entries), len(store.rules)) != before:
             store.save()
     return exit_code
 
@@ -106,14 +143,30 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("baseline", help="a --dump root taken on one platform")
     parser.add_argument("other", help="a --dump root taken on another")
     parser.add_argument("--accept", metavar="NOTE", help="record untriaged divergences")
-    parser.add_argument("--accept-only", metavar="GLOB", help="restrict --accept to a path")
+    parser.add_argument("--accept-only", metavar="GLOB", action="append",
+                        help="with --accept, only paths matching GLOB; may be repeated")
+    parser.add_argument("--accept-left", metavar="GLOB", default=None,
+                        help="with --accept, only where the baseline's value matches GLOB")
+    parser.add_argument("--accept-right", metavar="GLOB", default=None,
+                        help="with --accept, only where the other side's value matches GLOB")
+    parser.add_argument("--accept-pair", metavar="GLOB", default=None,
+                        help="with --accept, only pairings matching GLOB (e.g. '*sharpdbg*')")
     parser.add_argument("--verdict", default="expected")
-    parser.add_argument("--as-rule", action="store_true")
+    parser.add_argument("--as-rule", action="store_true",
+                        help="with one --accept-only, record a path rule scoped to the "
+                             "pairing instead of fingerprinted entries")
     parser.add_argument("--adjudications", default=None)
     args = parser.parse_args(argv)
+    if (args.accept_only or args.as_rule or args.accept_left or args.accept_right
+            or args.accept_pair) and not args.accept:
+        parser.error("--accept-only/--accept-left/--accept-right/--accept-pair/--as-rule "
+                     "need --accept")
+    if args.as_rule and len(args.accept_only or []) != 1:
+        parser.error("--as-rule needs exactly one --accept-only")
 
     code = compare(Path(args.baseline), Path(args.other), args.adjudications,
-                   _Accept(args.accept, args.accept_only, args.verdict, args.as_rule))
+                   _Accept(args.accept, args.accept_only, args.verdict, args.as_rule,
+                           args.accept_left, args.accept_right, args.accept_pair))
     print("\nRESULT:", "green (no untriaged platform divergences)" if code == 0
           else "untriaged platform divergences present — triage them")
     return code

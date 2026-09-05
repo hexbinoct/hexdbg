@@ -74,13 +74,19 @@ archive skew: the first attempt against a three-day-old Mac dump was dominated b
 re-ported scenarios and fields that did not exist yet. Second, a fingerprinted arm-vs-arm
 entry can be platform-bound without saying so: sharpdbg's one-frame exception
 `StackTrace` was judged on Windows with CRLF in the value and did not match the LF value
-here, so the Mac has its own twin entry with a `PLATFORM` note. What the axis found, by
-class, is listed in `NEXT.md` (address noise wanting a rule under the platform pairing,
-Windows-only Watson buckets, CoreLib line numbers that are probably patch-version
-differences, the pool-thread frame-count control below showing up as predicted, and
-three sharpdbg behaviours that differ by platform: its thread list and stopping-thread
-name, an extra step in `nc-asyncstepping`, and a different first landing in
-`nc-nojmcasyncstepping`). Nothing is judged yet; each is one class.
+here, so the Mac got its own twin entry with a `PLATFORM` note (which turned out to be a
+normaliser gap, fixed the same day; the twin is now the only entry). **Triaged the same
+day on Windows**, class by class, into `scenarios/adjudications/platform/`: the
+write-up is "The platform axis, triaged" under Findings, the post-triage report is
+`crossdiff-win-vs-osx-2026-09-05-triaged.txt`, and one class of 19 is deliberately still
+open, waiting for a second Mac run.
+
+`crossdiff` takes the same `--accept`, `--accept-only`, `--accept-left`, `--accept-right`,
+`--accept-pair`, `--verdict` and `--as-rule` flags as `run.py`, and only writes a
+judgement file that gained something. An archive's `_meta.json` records the installed
+`Microsoft.NETCore.App` versions since 2026-09-05, and the report says when the two
+sides differ, or when neither side recorded them: a CoreLib frame at a different line is
+the patch axis before it is the platform axis.
 
 `run.py --baseline DIR` does the same comparison but captures fresh first, which is the
 developer's version of the question — "does this machine agree with the recorded one?"
@@ -1752,6 +1758,97 @@ implemented**: exception filters, function breakpoints, the thread list, conditi
 breakpoint script, breakpoints into a running process, attach. What the ports still do
 not carry is in the porter's own limits: the one-stop fallback for a breakpoint-only chain
 asserting a single hit, and the SrcBreakpointResolve shape (a second source file).
+
+### The platform axis, triaged (2026-09-05, Windows)
+
+The morning's report (132 pairings, 25 with divergences, 594 untriaged, taken on the Mac
+with both archives from the same engine source) triaged from the office box with both
+archives unzipped side by side. The result is `crossdiff-win-vs-osx-2026-09-05-triaged.txt`:
+548 divergences under 25 pairings, 509 `expected`, 14 `gap`, 6 `flaky`, 19 still
+untriaged on purpose. The judgements are the first contents of
+`scenarios/adjudications/platform/`: ten files, eleven hand-written rules, 85 entries.
+In the order it went:
+
+**Two harness defects, both found by the report itself.** `crossdiff --accept` had never
+been run for real: `_Accept` lacked the value and pair globs that `report_pair` reads,
+and handed `--accept-only` over as a string where `run.py` passes a list, so the first
+accept died before recording anything. It takes `run.py`'s whole flag set now and writes
+only the judgement files that gained something. The second was in `normalize.py`: the
+CRLF fold folds real line breaks, and netcoredbg renders a string value with C# escapes,
+so its Windows `StackTrace` carried the four characters `\r\n`, which the path-separator
+fold turned into `/r/n` before the line-ending fold ran. sharpdbg renders real line
+breaks and folded fine, which is why the morning's twin entry was on the netcoredbg side
+of a pair. 48 of the 594 were that spelling, every exception string netcoredbg rendered
+in `graphs` and `nc-exceptionbreakpoint`. The fold covers the escaped spelling now, and a
+dumped capture is normalised again when it is loaded (`load_capture`, used by
+`--from-dump`, `crossdiff` and `stale`), so the next normaliser fix reaches an archive
+without a re-capture. This one could not: the old spelling had already lost its
+backslashes, so the two Windows scenarios were re-captured (both green live, the two
+Windows-only CRLF fingerprints went stale and were pruned, the Mac's twin is the one entry
+for both platforms) and `captures-win.zip` re-packed. Controls for both.
+
+**Address noise is rules, and there are seven of them.** `Exception._stackTrace` bytes,
+`_ipForWatsonBuckets` (a code address on Windows, always 0 elsewhere), `m_handle` and
+`m_cache` under `TargetSite`, `_exceptionMethod` and a record's `EqualityContract`, a
+delegate's `_methodPtr`, and `nc-variables`' `DateTime.Now` and `Guid.NewGuid()` results
+(the clock, a fresh Guid, and on macOS ICU's U+202F before "AM"). None can repeat between
+two processes, so no fingerprint could ever match twice; they carry no `pair`, because
+every arm reads a different address on another machine. 444 of the 548, judged by rule.
+
+**Windows-only Watson state** (26 entries, `expected`): at the unhandled stop
+`_watsonBuckets` is a `byte[5616]` on Windows and null on macOS, `SerializationWatsonBuckets`
+follows it. The runtime fills the field on Windows only; every debugger reads it as it is.
+
+**sharpdbg's decompiled CoreLib lines are the patch axis, most likely** (39 entries,
+`expected`, `nc-nojmcasyncstepping` steps 7 to 13). The versions were checked before
+judging: the office box runs `Microsoft.NETCore.App` 10.0.1, the Mac 10.0.11, and
+`RunInternal`, `Dispatch`, `WorkerThreadStart` and `StartCallback` differ by a handful of
+lines and one column, which is a source change between patches. The landings agree at
+every step. Value-keyed, so when either box moves to the other's patch the entries go
+stale if the lines then agree and re-open if they do not; only then is it a platform
+finding. `_meta.json` records the runtimes from now on so the next report can say this
+itself.
+
+**netcoredbg drops a pool-thread frame on macOS** (6 entries, `gap`): at `nc-asyncstepping`
+steps 34 and 35 it omits `Task.ExecuteWithThreadLocal()`, 10 frames against 11 on Windows.
+hexdbg and sharpdbg list the frame on both platforms, so it is on the managed stack there.
+The control predicted under "hexdbg on macOS/arm64", showing up as predicted. The arm-vs-arm
+files call the bottom of a pool thread's stack composition; here the same debugger answers
+differently by platform with no design decision in between, so `gap` on netcoredbg-on-macOS.
+
+**sharpdbg's thread list is platform-dependent** (8 entries in `threads` and `nc-threads`,
+`gap`): on Windows it lists one thread more, a runtime thread with no managed frames and no
+`CreateThread` callback, shown as "<No Name>". That thread holds managed id 1 there, and
+sharpdbg names "Main Thread" by managed id 1, so the thread running `Main` is "<No Name>"
+on Windows and "Main Thread" on macOS in `threads.json` (in `nc-threads`, where the program
+creates no `Thread`, it is "<No Name>" on both). netcoredbg and hexdbg list the same threads
+with the same names on both platforms. The drafted upstream report ("The thread list")
+gains a platform line.
+
+**sharpdbg's step-over across an async void continuation is a race, not a platform
+difference** (6 entries, `flaky`): step 43 of `nc-asyncstepping`, a `stepOver` inside the
+async void lambda at `test_async_void2`, either completes as a step on `Main` line 73 with
+the chain's last step running to the `test_async_void3` breakpoint, or runs straight into
+that breakpoint with the last step finding the program exited. The archives held one shape
+per platform; a second Windows run produced the macOS shape on Windows. Both shapes
+recorded, neither blessed.
+
+**Still open, 19 entries: sharpdbg's first `stepIn` in `nc-nojmcasyncstepping`.** Step 1
+enters the `[DebuggerStepThrough]` async method (sharpdbg has no attribute filtering) and
+lands in `Object..ctor()` on Windows, in `AsyncTaskMethodBuilder.Create()` on macOS, with
+the frames under it shifted; the second Windows run landed identically, so Windows is
+stable and the plausible cause is JIT inlining that differs by architecture or patch. The
+record said a second run on each side before judging; the Mac's is the one missing
+(`NEXT.md`, "Resuming on the Mac"). One harness fix came out of reading it: a marker was
+attributed by line number alone, so the Mac's landing at `AsyncTaskMethodBuilder.cs:31`
+read as a landing on `test_attr_func2`, whose line is 31 of `Program.cs`. A marker now
+names a line of the scenario's own source file; a frame with no source name still matches
+by line (an adapter that gives none gives line 0 with it). The archived Mac capture keeps
+the old label until it is re-dumped. Three controls.
+
+**Not done here: the stale prune.** `stale-three-platforms-2026-09-05.txt` lists 109 over
+three archives, and the Linux one is on the Mac; pruning from two would delete every
+`PLATFORM linux-arm64` entry as stale. The pair alone still says 584.
 
 ## Known limits
 

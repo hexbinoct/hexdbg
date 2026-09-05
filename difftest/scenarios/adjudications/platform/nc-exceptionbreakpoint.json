@@ -1,0 +1,115 @@
+{
+  "entries": {
+    "19e7718a2bcd3516": {
+      "left": "'byte[5616]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[53].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "1ff7d2d93bf4e85d": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "3559e235ac6a1bfa": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[53].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
+    "36cebccb994ee592": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
+    "3ec23f852be1f3ba": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "5f258863432dcfb3": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "7874698e2ff4ab69": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
+    "8d41d31b7811ae6e": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "a4da891d5158adf5": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "b47009932051357c": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "c3ff8a26c3c3dcd1": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "ccd2c8e5cc83e306": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "fc41ced9240e8161": {
+      "left": "'byte[5616]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
+      "pair": "nc-exceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[53].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    }
+  },
+  "rules": [
+    {
+      "note": "System.Exception._ipForWatsonBuckets is a pointer-sized code address rendered as a decimal integer: on Windows the instruction pointer Watson bucketing recorded, never the same in two processes; on macOS and Linux always 0, because the runtime only fills it on Windows. Not a debugger's answer, and value-unstable, so a rule. Same class as the arm-vs-arm rule of the same name.",
+      "pattern": "*.children[*:_ipForWatsonBuckets].value",
+      "verdict": "expected"
+    }
+  ]
+}

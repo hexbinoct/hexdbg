@@ -332,9 +332,11 @@ Outstanding: **§6.6** release automation alone. **§6.4** is built (§6.10) and
 2026-09-04 `setVariable`, exception filters, function breakpoints, the thread list,
 conditional breakpoints, the `setBreakpoints` script, breakpoints set into a running
 process and attach are all captured too (`difftest/README.md`, one section each). The
-platform axis (§6.9's `crossdiff`) ran on real Windows and macOS archives on 2026-09-05;
-its 25 divergent pairings are listed by class in `NEXT.md` and await triage. Still
-uncovered: logpoints, multi-thread, multi-process.
+platform axis (§6.9's `crossdiff`) ran on real Windows and macOS archives on 2026-09-05
+and its 25 divergent pairings were triaged the same day (`difftest/README.md` "The
+platform axis, triaged": two harness defects, seven address-noise rules, three oracle
+behaviours that differ by platform, one race, one class of 19 waiting for a second Mac
+run). Still uncovered: logpoints, multi-thread, multi-process.
 
 **The first stepping run found a §5 failure worth naming here.** netcoredbg's `stepIn`
 does not enter a property getter: stopped on `total += box.Value;` it lands on the next

@@ -1,0 +1,10 @@
+{
+  "entries": {},
+  "rules": [
+    {
+      "note": "The native entry point of a delegate (Delegate._methodPtr), a code address rendered as an integer; different in every process and on every architecture. Same class as the arm-vs-arm rule.",
+      "pattern": "*.children[*:_methodPtr].value",
+      "verdict": "expected"
+    }
+  ]
+}

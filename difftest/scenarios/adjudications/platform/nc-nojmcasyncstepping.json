@@ -1,0 +1,317 @@
+{
+  "entries": {
+    "00983583cf43a70f": {
+      "left": "717",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[8].frames[15:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "700",
+      "verdict": "expected"
+    },
+    "050ac3dd14a1958c": {
+      "left": "773",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[12].frames[4:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "485",
+      "verdict": "expected"
+    },
+    "1d2140a796affb90": {
+      "left": "226",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[12].frames[0:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "232",
+      "verdict": "expected"
+    },
+    "20aed7916e0bdcc4": {
+      "left": "226",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[10].frames[3:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "232",
+      "verdict": "expected"
+    },
+    "24b472c52835eb09": {
+      "left": "773",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[10].frames[7:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "485",
+      "verdict": "expected"
+    },
+    "3d898ea6b6f606d7": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[10].frames[3:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "3ee1777b0c0be45e": {
+      "left": "808",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[11].frames[3:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "761",
+      "verdict": "expected"
+    },
+    "4265fc68a4d0d1df": {
+      "left": "773",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[13].frames[3:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "485",
+      "verdict": "expected"
+    },
+    "4ca004cfd4f21bdb": {
+      "left": "808",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[12].frames[2:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "761",
+      "verdict": "expected"
+    },
+    "519c04032f66dc02": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[8].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "5534ebaa36ea046f": {
+      "left": "1175",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[11].frames[4:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "expected"
+    },
+    "6503137fa8aadd92": {
+      "left": "1175",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[9].frames[16:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "expected"
+    },
+    "67c957031205d68a": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[11].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "6b2b0936f915b0a8": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[7].frames[9:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "6c027c31c802bd56": {
+      "left": "168",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[8].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "174",
+      "verdict": "expected"
+    },
+    "72b2afe1328ac11e": {
+      "left": "168",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[9].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "174",
+      "verdict": "expected"
+    },
+    "780dc607d7523bdf": {
+      "left": "1175",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[8].frames[16:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "expected"
+    },
+    "8aa83406b9e97f69": {
+      "left": "168",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[7].frames[9:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "174",
+      "verdict": "expected"
+    },
+    "8e41269e460e76ef": {
+      "left": "773",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[11].frames[5:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "485",
+      "verdict": "expected"
+    },
+    "95a8aae3a00c6230": {
+      "left": "773",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[9].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "485",
+      "verdict": "expected"
+    },
+    "95ba37c7ba5c0606": {
+      "left": "808",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[10].frames[5:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "761",
+      "verdict": "expected"
+    },
+    "979c67a1048630dc": {
+      "left": "168",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[8].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "174",
+      "verdict": "expected"
+    },
+    "a17a51d8d1fcbfd2": {
+      "left": "168",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[7].frames[2:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "174",
+      "verdict": "expected"
+    },
+    "b0855a22530f6a06": {
+      "left": "773",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[8].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "485",
+      "verdict": "expected"
+    },
+    "c43b462818fa3f5e": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[7].frames[2:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "c581f3ef580f4a11": {
+      "left": "808",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[13].frames[1:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "761",
+      "verdict": "expected"
+    },
+    "c694c30b16dc7e52": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[9].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "cd87c6002711442d": {
+      "left": "717",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[9].frames[15:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "700",
+      "verdict": "expected"
+    },
+    "cdbbecc0751c0232": {
+      "left": "168",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[9].frames[8:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "174",
+      "verdict": "expected"
+    },
+    "cff1d9d88ed4452f": {
+      "left": "773",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[7].frames[18:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "485",
+      "verdict": "expected"
+    },
+    "d008eb53db0154ba": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[12].frames[0:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "d05b337fdb14919d": {
+      "left": "1175",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[13].frames[2:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "expected"
+    },
+    "d6e8e74c43522e96": {
+      "left": "717",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[7].frames[16:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "700",
+      "verdict": "expected"
+    },
+    "d8bc281c8f3b5b67": {
+      "left": "1175",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[12].frames[3:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "expected"
+    },
+    "da85a1ac9deaa8eb": {
+      "left": "226",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[11].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
+      "right": "232",
+      "verdict": "expected"
+    },
+    "dade09ded7e4f3d1": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[9].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "dc70b660bd29cd9e": {
+      "left": "4",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[8].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
+      "right": "3",
+      "verdict": "expected"
+    },
+    "e4e89cc1277a97e4": {
+      "left": "1175",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[10].frames[6:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "expected"
+    },
+    "e892eb37d5f0763c": {
+      "left": "1175",
+      "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[7].frames[17:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
+      "right": "1062",
+      "verdict": "expected"
+    }
+  },
+  "rules": []
+}
