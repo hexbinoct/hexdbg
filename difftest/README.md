@@ -2158,9 +2158,13 @@ node, and collection views.
   adjudicate one: where the arms disagree there is no majority, only two opinions and a
   judgement call recorded in a file. Several `gap` notes say which arm looks right and
   why; none of them is proof.
-- 197 divergences in the hand-written suite and 1,353 in the ported one are recorded as
-  `gap` — real differences, deliberately not blessed. A green run means every divergence
-  has been *looked at*, not that the debuggers agree.
+- **466 divergences in the hand-written suite and 8,564 in the ported one are recorded as
+  `gap`** — real differences, deliberately not blessed, plus 10 and 26 `gap` rules covering
+  many instances each. (Counted 2026-09-05 as entries with `"verdict": "gap"` in
+  `scenarios/adjudications/*.json` and `scenarios/ported/adjudications/*.json`; the figures
+  that stood here before, 197 and 1,353, were from an earlier and smaller suite and were
+  not re-counted as it grew. Re-count that way rather than trusting this line.) A green run
+  means every divergence has been *looked at*, not that the debuggers agree.
 - **Nothing here asserts an independently correct value.** Every judgement is relative:
   the arms agree, or a recorded adjudication says which is right. That structurally cannot
   catch both debuggers being wrong the same way — and the ported suite makes the

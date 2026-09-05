@@ -939,10 +939,10 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    **collection views and a `Raw View` node** — the same Phase 2 work, and what `Shapes.Bag`
    now needs to be reachable at all — then `$exception` in `evaluate`. **`DebuggerTypeProxy`
    moved to Phase 3**: a proxy's members need the proxy constructed, which is a func-eval),
-   which is where the largest recorded `gap` classes on hexdbg now sit. File the three sharpdbg reports (thread
-   list, now with its platform line; silently passed conditions; **breakpoints bound
-   into a same-named file in another folder, and one stop per breakpoint id at one
-   location**, README "Source path resolution") if they have not been. The stale prune is the Mac's ("Resuming on the
+   which is where the largest recorded `gap` classes on hexdbg now sit. File the **eight**
+   unfiled sharpdbg reports if they have not been — the State table's "Open" row lists
+   them, and three are drafted (thread list, now with its platform line; silently passed
+   conditions; breakpoints bound into a same-named file in another folder). The stale prune is the Mac's ("Resuming on the
    Mac" item 1): the pair alone says 584 and the `PLATFORM linux-arm64` entries are
    current there, not stale, so do not `--prune` from two archives on this box.
 
