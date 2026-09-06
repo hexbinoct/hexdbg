@@ -182,8 +182,22 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     assert_eq!(v.value, "4");
     let Reply::Evaluate(v) = eval("numbers.Length").unwrap() else { panic!() };
     assert_eq!((v.value.as_str(), v.type_name.as_str()), ("5", "int"));
-    let err = eval("names.Count").unwrap_err().to_string();
-    assert!(err.contains("Phase 1") || err.contains("field"), "refusal must say why: {err}");
+    // A collection view answers `Count` and a positional index without a func-eval: the
+    // number and the element are in the fields the view already reads (Phase 2).
+    let Reply::Evaluate(v) = eval("names.Count").unwrap() else { panic!() };
+    assert_eq!((v.value.as_str(), v.type_name.as_str()), ("2", "int"));
+    let Reply::Evaluate(v) = eval("names[1]").unwrap() else { panic!() };
+    assert_eq!(v.value, "\"beta\"");
+    let Reply::Evaluate(v) = eval("lookup.Count").unwrap() else { panic!() };
+    assert_eq!(v.value, "2");
+    // Past the end is an out-of-range answer, not a refusal: the view knows the count.
+    let err = eval("names[9]").unwrap_err().to_string();
+    assert!(err.contains("outside the bounds"), "{err}");
+    // But a dictionary is NOT indexed by position -- `lookup[0]` is C# for "the value
+    // under the key 0", which needs the real indexer, so it must still refuse rather than
+    // hand back the first entry.
+    let err = eval("lookup[0]").unwrap_err().to_string();
+    assert!(err.contains("indexer") || err.contains("Phase 3"), "must not answer positionally: {err}");
     let err = eval("nope").unwrap_err().to_string();
     assert!(err.contains("does not exist"), "{err}");
 

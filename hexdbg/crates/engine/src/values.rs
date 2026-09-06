@@ -1267,6 +1267,51 @@ fn not_indexable(peeled: &Peeled, modules: &Modules) -> crate::Error {
     }
 }
 
+/// How many elements a viewed collection has, or `None` when the value has no view.
+///
+/// This is what lets the evaluator answer `list.Count` without a func-eval: `Count` is a
+/// property, so Phase 1 refuses it in general, but for a collection the view has already
+/// read the number out of the fields. Every layout in the table has a `Count` property, so
+/// this applies to all of them — unlike positional indexing, which does not
+/// (`collections::indexes_by_position`).
+pub fn view_count(v: &ComPtr<ICorDebugValue>, modules: &Modules) -> Option<usize> {
+    let peeled = peel(v).ok()?;
+    if peeled.is_null {
+        return None;
+    }
+    backing(&peeled, modules).map(|view| view.count)
+}
+
+/// Element `index` of a viewed collection whose indexer is positional, or `None` when the
+/// value has no view or has one that C# does not index by position — in which case the
+/// caller refuses as it did before, because a wrong answer here would be a plausible one.
+pub fn view_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let peeled = peel(v)?;
+    if peeled.is_null {
+        return Ok(None);
+    }
+    let Some(view) = backing(&peeled, modules) else { return Ok(None) };
+    if !collections::indexes_by_position(view.layout) {
+        return Ok(None);
+    }
+    let Layout::Prefix { array, .. } = view.layout else { return Ok(None) };
+    if index as usize >= view.count {
+        return msg("Index was outside the bounds of the array.");
+    }
+    let Some(module) = modules.get(view.module_idx) else { return Ok(None) };
+    let peeled_array = peel(&field_of(&view.object, &view.class, module, view.token, array)?)?;
+    if peeled_array.is_null {
+        return Ok(None);
+    }
+    let raw = peeled_array.value.cast::<ICorDebugArrayValue>()?;
+    let mut capacity = 0u32;
+    com_call!(raw, GetCount, &mut capacity)?;
+    if index >= capacity {
+        return msg("Index was outside the bounds of the array.");
+    }
+    Ok(Some(com_get!(raw, GetElementAtPosition => ICorDebugValue, index)?))
+}
+
 /// An element of an array value by flat position.
 pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;

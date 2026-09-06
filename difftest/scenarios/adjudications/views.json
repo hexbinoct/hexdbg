@@ -776,6 +776,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "9b596b1e83106921": {
+      "left": "'{Views.Point}'",
+      "note": "[DebuggerDisplay] on Views.Point: netcoredbg renders '{Ns.Type}' for an annotated type, the recorded display class. This path used to be a hexdbg gap (it could not index a List<T> at all); now that the collection view answers a positional index without a func-eval, hexdbg evaluates points[1] and renders it by its display, so the remaining difference is the attribute, not the indexing. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.points[1].result",
+      "right": "'(3, 4)'",
+      "verdict": "gap"
+    },
     "9bb8716a07ad398d": {
       "left": "'{System.Collections.Generic.Dictionary<string, Views.Point>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",

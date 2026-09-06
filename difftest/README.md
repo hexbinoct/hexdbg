@@ -2258,11 +2258,49 @@ note. **`SortedList<K,V>` is a deliberate omission**: it is array-backed like th
 as *parallel* `keys` and `values` arrays, a shape the table does not have a variant for yet,
 so it falls back. Adding it is small and is the obvious companion to the item below.
 
-Left open here, and worth doing next because it is now cheap: **hexdbg's evaluator still
-cannot index a collection**. `few[2]` goes through `List<T>`'s indexer, a property, and is
-refused as Phase 3 — but the view already computes the path of element *i*, so an integer
-index needs no func-eval, only the wiring. A string-keyed `dict["c"]` is a separate and
-smaller gap: the Phase 1 parser does not accept that form at all.
+### Evaluating through a view
+
+Done straight after, because the view had already made it cheap: **`list.Count` and
+`list[2]` now evaluate without a func-eval.** `Count` is a property and `[i]` goes through
+`get_Item`, so Phase 1 refused both; but for a viewed collection the count and the element
+are in fields the view has already read.
+
+**`Count` applies to every layout. Positional indexing applies only to `List<T>`**, and
+that distinction is the whole of the care here (`collections::indexes_by_position`):
+
+* `Dictionary<K,V>`'s indexer is `this[TKey]`, so **`d[0]` on a `Dictionary<int, string>`
+  is a lookup of the key `0`, not the first entry**. Answering it out of the view would be
+  wrong in the quietest possible way — a real value from the wrong place — and in a corpus
+  where keys often are `0, 1, 2` the two coincide and hide it.
+* `Stack<T>`, `Queue<T>` and `HashSet<T>` have **no indexer at all**, so `s[0]` is not a C#
+  expression and the refusal is the correct answer.
+
+The view still *presents* all of them as `[0]`, `[1]`, …, and `setVariable` addresses those
+children by name. Presentation of position and expression syntax are different questions,
+and conflating them is how a debugger invents a language semantic that does not exist.
+
+`nc-evalarraysindexers` is where this got checked against the real thing, and it says two
+useful things. **In range the arms now agree** — `lists[4]` is `"four"` on both — so the
+view's positional index gives the same answer as netcoredbg's actual `get_Item` func-eval,
+which is the closest thing to a proof that the layout reading is right. **Out of range they
+diverge, and not in hexdbg's disfavour**: `lists[5]` answers `success: false` with
+`Index was outside the bounds of the array.`, while netcoredbg reports the throw as a
+**successful** evaluation whose value is the exception object, `{ArgumentOutOfRangeException}`
+— the recorded 52-path finding, met again from a new direction.
+
+**A string-keyed `dict["c"]` is deliberately not done, and it is not the freebie it looks
+like.** The view names children by *rendered* key, so a lookup could match on that text —
+but a `Dictionary` with a custom comparer breaks it: under `StringComparer.OrdinalIgnoreCase`
+C# finds `d["C"]` and a rendered-text match does not, so the lookup would be *incorrectly
+refused*. Detecting the default comparer is not simple either, since `_comparer` is non-null
+even by default for string keys. It wants the real evaluator, or a comparer check written on
+purpose.
+
+One record-quality item this left behind: in `nc-evalarraysindexers` the `.success`,
+`.result` and `.type` entries for `List<T>` index paths still match by value and so did not
+re-open, but their **note now gives the wrong reason** — it says hexdbg refuses the indexer
+as Phase 3, which is no longer why those paths differ. They want re-noting on the next
+triage pass of that scenario.
 
 And one thing this does **not** close, despite the node being named the same: `Raw View`
 appears under a *collection view*, so the cost recorded under `DebuggerBrowsable` stands —

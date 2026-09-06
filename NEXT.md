@@ -53,19 +53,39 @@ across nine other scenarios** — the same cause reaching collections already in
 — recorded under one note. `cargo test` 45.
 README "Collection views, and the `Raw View` node". **Not closed by this, despite the
 name:** `Raw View` appears under a *collection* view, so `Shapes.Bag`'s hidden-only field is
-still unreachable — an object-level `Raw View` is separate work. **Left open and worth
-doing next because it is now cheap: the evaluator still cannot index a collection.**
-`few[2]` is refused as Phase 3, but the view already computes element *i*'s path, so an
-integer index needs no func-eval, only the wiring.
+still unreachable — an object-level `Raw View` is separate work. **And then the evaluator, straight after, because the view
+had made it cheap: `list.Count` and `list[2]` now evaluate without a func-eval.** `Count`
+applies to every layout; **positional indexing applies only to `List<T>`**, and that is the
+whole of the care — `d[0]` on a `Dictionary<int, string>` is C# for *the value under key 0*,
+not the first entry, and `Stack`/`Queue`/`HashSet` have no indexer at all, so those still
+refuse. The view still presents all of them as `[0]`, `[1]`, …; presentation of position and
+expression syntax are different questions. `nc-evalarraysindexers` checked it against the
+real thing and says two useful things: **in range the arms now agree** (`lists[4]` is
+`"four"` on both, so the view's index gives the same answer as netcoredbg's actual `get_Item`
+func-eval — the closest thing to a proof the layout reading is right), and out of range
+hexdbg answers `success:false` with the C# message where **netcoredbg calls the throw a
+successful evaluation whose value is `{ArgumentOutOfRangeException}`** (the recorded 52-path
+finding, met from a new direction). **`dict["c"]` is deliberately not done and is not the
+freebie it looks:** matching on the rendered key breaks under a custom comparer —
+`StringComparer.OrdinalIgnoreCase` makes C# find `d["C"]` where a text match does not, so
+the lookup would be *incorrectly refused* — and detecting the default comparer is not simple
+(`_comparer` is non-null even by default for string keys). One record-quality item left
+behind: `nc-evalarraysindexers`'s `.success`/`.result`/`.type` entries for `List<T>` index
+paths still match by value, so they did not re-open, but **their note now gives the wrong
+reason** (it says hexdbg refuses the indexer). Re-note them next time that scenario is
+triaged.
 
 **A note on this session's runs:** a CPU-heavy research job was running on this box
 throughout, so the suite was re-run **excluding `threads`, `nc-asyncstepping` and
 `nc-breakpointwithoutstop`** — the three that are load-sensitive by construction (the first
 two are already recorded `flaky`; the third sends its breakpoint after a fixed delay with
 nothing stopped). Those three need a re-run on a quiet machine before the suite is called
-green end to end. The other 34 are green, but in **four batches rather than one process**:
-a single 34-scenario run was killed by the OS for low memory, which is a fact about the box
-that day and not about the harness.
+green end to end. The other **35 are green** (34 plus `nc-threads`, which an over-broad
+exclusion pattern — `threads.json` also matches `nc-threads.json` — dropped from the batches
+and which was then run on its own), but in **batches rather than one process**: a single
+34-scenario run was killed by the OS for low memory, which is a fact about the box that day
+and not about the harness. **Rebuilding hexdbg invalidates a run in flight**, since the
+harness prefers `target/release`; one run had to be discarded for that.
 
 **`stepping` reported untriaged once in that batched run and was green on four consecutive
 re-runs. That is the recorded async-continuation race behaving exactly as designed, not a

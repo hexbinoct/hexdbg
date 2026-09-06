@@ -673,11 +673,17 @@ its own (`difftest/README.md` "`DebuggerDisplay`"): five sharpdbg defects came o
 comparison and a fragment needing func-eval falls back to `{Ns.Type}` until Phase 3.
 `Browsable` landed the same day, and **collection views with the `Raw View` node on
 2026-09-06** (`difftest/README.md` "Collection views, and the `Raw View` node").
-`TypeProxy` moved to Phase 3, where its func-eval lives. Note the gap `Browsable` left is
-**not** closed by this: `Raw View` appears under a collection view, so `Shapes.Bag`, whose
-only field is a hidden one, is still a leaf with nothing to reach it through. Next on this phase: indexing a
-collection in `evaluate` (cheap now — the view already computes each element's path), hex
-and decimal formatting, `$returnValue`, and `$exception` in `evaluate`.
+`TypeProxy` moved to Phase 3, where its func-eval lives. **The evaluator then gained
+`list.Count` and `list[2]` off the back of the view** — no func-eval, because the count and
+the element are in fields it already reads; positional indexing is restricted to `List<T>`
+because `d[0]` on a dictionary is a key lookup and the other containers have no indexer.
+Note the gap `Browsable` left is **not** closed by any of this: `Raw View` appears under a
+collection view, so `Shapes.Bag`, whose only field is a hidden one, is still a leaf with
+nothing to reach it through. Next on this phase: `SortedList<K,V>`
+(array-backed, but as *parallel* `keys`/`values` arrays, a variant the table lacks), an
+object-level `Raw View`, hex and decimal formatting, `$returnValue`, and `$exception` in
+`evaluate`. A key-based `dict["c"]` wants the real evaluator or a deliberate comparer check,
+not a rendered-key match.
 
 **Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
 fallback. Gate on the lambda / LINQ watch-expression test in §4B.

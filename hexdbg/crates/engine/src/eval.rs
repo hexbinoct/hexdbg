@@ -116,6 +116,14 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                         return synthesize_int(n as i32, frame, modules, &current);
                     }
                 }
+                // `Count` is a property, so Phase 1 refuses it in general -- but a value
+                // with a collection view has already read the number out of its fields, so
+                // this one needs no func-eval (Phase 2, `collections.rs`).
+                if member == "Count" {
+                    if let Some(n) = values::view_count(&current, modules) {
+                        return synthesize_int(n as i32, frame, modules, &current);
+                    }
+                }
                 current = values::member(&current, &member, modules, raw_frame)?;
             }
             Tok::LBracket => {
@@ -130,7 +138,14 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                     }
                 }
                 current = if indices.len() == 1 {
-                    values::array_element(&current, indices[0], modules)?
+                    // A `List<T>` indexes by position, and the view knows where element i
+                    // lives, so this needs no func-eval either. Only `List<T>`: a
+                    // dictionary's `d[0]` is a lookup of the key 0 and the rest have no
+                    // indexer, so those still refuse (`collections::indexes_by_position`).
+                    match values::view_element(&current, indices[0], modules)? {
+                        Some(v) => v,
+                        None => values::array_element(&current, indices[0], modules)?,
+                    }
                 } else {
                     values::array_element_at(&current, &indices, modules)?
                 };

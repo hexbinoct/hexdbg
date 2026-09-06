@@ -124,6 +124,28 @@ pub fn is_live(next: i32) -> bool {
     next >= END_OF_CHAIN
 }
 
+/// Whether `c[i]` in C# means "the element at position `i`" for this layout, which decides
+/// whether the evaluator may answer an integer index out of the view instead of refusing it
+/// as a func-eval.
+///
+/// **Only `List<T>` and the `Collection<T>` wrappers**, whose indexer is declared
+/// `this[int index]` and is positional. Everything else would be inventing a language
+/// semantic that does not exist:
+///
+/// * `Dictionary<K,V>`'s indexer is `this[TKey]`, so `d[0]` on a `Dictionary<int, string>`
+///   is a **lookup of the key 0**, not the first entry. Answering it positionally would be
+///   wrong in the quietest possible way — a plausible value from the wrong place — and the
+///   two coincide often enough in a corpus to hide it.
+/// * `Stack<T>`, `Queue<T>` and `HashSet<T>` have **no indexer at all**, so `s[0]` is not a
+///   C# expression and the honest answer is the refusal.
+///
+/// The view still *presents* all of them as `[0]`, `[1]`, … because that is a presentation
+/// of position, and `setVariable` addresses those children by name through
+/// `values::view_child_source`. Presentation and expression syntax are different questions.
+pub fn indexes_by_position(layout: Layout) -> bool {
+    matches!(layout, Layout::Prefix { .. })
+}
+
 /// How many of the used slots hold an element: the count a summary line reports, without
 /// reading a single entry. `None` when the two fields cannot both be believed — a negative
 /// count, or more holes than slots — in which case there is no view and the value is shown
@@ -211,6 +233,17 @@ mod tests {
         // A second removal links through the first: -3 - 1 = -4. Both are holes.
         assert_eq!(live_entries(&[-4, -2, -1]), vec![2]);
         assert_eq!(live_entries(&[]), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn only_a_list_may_be_indexed_by_position() {
+        assert!(indexes_by_position(layout_for("System.Collections.Generic.List`1").unwrap()));
+        // d[0] on a Dictionary<int, string> looks up the key 0, not the first entry.
+        assert!(!indexes_by_position(layout_for("System.Collections.Generic.Dictionary`2").unwrap()));
+        // No indexer at all on these three, so c[0] is not a C# expression.
+        assert!(!indexes_by_position(layout_for("System.Collections.Generic.Stack`1").unwrap()));
+        assert!(!indexes_by_position(layout_for("System.Collections.Generic.Queue`1").unwrap()));
+        assert!(!indexes_by_position(layout_for("System.Collections.Generic.HashSet`1").unwrap()));
     }
 
     #[test]

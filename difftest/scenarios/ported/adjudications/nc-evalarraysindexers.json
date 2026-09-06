@@ -1128,6 +1128,14 @@
       "right": "'\\'slist[ \"one\"]\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
       "verdict": "gap"
     },
+    "1e04390f18868819": {
+      "left": "<absent>",
+      "note": "An out-of-range index into a List<T>. hexdbg now evaluates the index through the collection view rather than refusing it as a func-eval, so its message changed from 'indexing a List<string> goes through its indexer' to the C# error itself, 'Index was outside the bounds of the array.', and the old entry re-opened on the new value -- which is the fingerprinting doing its job. netcoredbg still reports the throw as a SUCCESSFUL evaluation with the exception object as the value ({System.ArgumentOutOfRangeException}), the recorded 52-path finding, so it has no message at all. Gap on netcoredbg. Note the in-range case now AGREES: lists[4] is 'four' on both, so the view's positional index gives the same answer as netcoredbg's real get_Item func-eval.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[5].message",
+      "right": "'Index was outside the bounds of the array.'",
+      "verdict": "gap"
+    },
     "1e0e63ddb507be85": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2006,6 +2014,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[ i4 ].s.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "365fa3acfb8377d0": {
+      "left": "<absent>",
+      "note": "An out-of-range index into a List<T>. hexdbg now evaluates the index through the collection view rather than refusing it as a func-eval, so its message changed from 'indexing a List<string> goes through its indexer' to the C# error itself, 'Index was outside the bounds of the array.', and the old entry re-opened on the new value -- which is the fingerprinting doing its job. netcoredbg still reports the throw as a SUCCESSFUL evaluation with the exception object as the value ({System.ArgumentOutOfRangeException}), the recorded 52-path finding, so it has no message at all. Gap on netcoredbg. Note the in-range case now AGREES: lists[4] is 'four' on both, so the view's positional index gives the same answer as netcoredbg's real get_Item func-eval.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[5].message",
+      "right": "'Index was outside the bounds of the array.'",
       "verdict": "gap"
     },
     "36a87a0ca1a23c3e": {
