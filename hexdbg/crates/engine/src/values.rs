@@ -13,6 +13,7 @@
 use icordebug::*;
 
 use crate::browsable::{self, Browsable};
+use crate::collections::{self, Layout};
 use crate::display;
 use crate::metadata::string_value;
 use crate::module::{Module, Modules};
@@ -67,6 +68,10 @@ pub enum Node {
     Array { source: Source },
     /// The static fields of an object's type, the synthetic `Static members` child.
     Statics { source: Source, frame: Option<ComPtr<ICorDebugFrame>> },
+    /// The same object as its `Object` node, expanded *without* its collection view: the
+    /// synthetic `Raw View` child a view hides the real fields behind. It resolves along
+    /// the same path — this is one value presented two ways, not two values.
+    Raw { source: Source, frame: Option<ComPtr<ICorDebugFrame>> },
 }
 
 pub struct ValueTable {
@@ -248,6 +253,22 @@ pub(crate) fn describe_nested(
                     return nullable(&object, &peeled.ty, module, token, tname, modules);
                 }
             }
+            // A known collection reads as its elements, with the real fields kept under a
+            // `Raw View` child (`collections.rs`). `Count = N` is the very display CoreLib
+            // puts on all of these; the view can render it because it has the count from
+            // the fields, where the attribute's own `{Count}` is a property and would need
+            // the Phase 3 func-eval. Elements are indexed children and `Raw View` a named
+            // one, which is exactly DAP's own split.
+            if let Some(view) = backing(&peeled, modules) {
+                return Ok(Described {
+                    value: format!("Count = {}", view.count),
+                    type_name: tname,
+                    expand: Expand::Object,
+                    named: Some(1),
+                    indexed: Some(view.count as u32),
+                });
+            }
+
             let count = instance_child_count(Some(&object), &peeled.ty, modules, 0).unwrap_or(0)
                 + u32::from(static_field_count(&peeled.ty, modules) > 0);
             let (value, tname) = displayed(&peeled, tname, modules, frame, stack);
@@ -299,10 +320,21 @@ fn displayed(
 
 /// Whether the value's type declares a property or method of this name: the difference
 /// between "that needs func-eval" and "no such member".
+/// The walk is over the value's *type* hierarchy, not `class_has_accessor`'s over the
+/// metadata `extends` token, because a **generic** base class is a TypeSpec rather than a
+/// TypeDef and that walk stops at one. Every collection in `corpus/Views` has a generic
+/// base, and getting this wrong is not quiet: a `[DebuggerDisplay("Count = {Count}")]` on
+/// a type whose `Count` is inherited reads as "no such member", which puts `<error: ...>`
+/// in the value where the rule is to fall back to `{Ns.Type}` and wait for Phase 3.
 pub fn has_accessor_named(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> bool {
     let Ok(peeled) = peel(v) else { return false };
-    let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return false };
-    class_has_accessor(&class, name, modules)
+    let getter = format!("get_{name}");
+    let Ok(levels) = hierarchy(&peeled.ty, modules) else { return false };
+    levels.into_iter().any(|(_, _, module_idx, token)| {
+        modules
+            .get(module_idx)
+            .is_some_and(|m| m.metadata.has_method(token, name) || m.metadata.has_method(token, &getter))
+    })
 }
 
 /// Describe and register: the `Variable` a DAP client sees. `source` is how `v` was
@@ -328,18 +360,17 @@ pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Module
         Node::Locals { .. } => Ok(Vec::new()),
         Node::Object { source, frame } => {
             let peeled = peel(resolved)?;
-            let mut out = if peeled.is_null {
-                Vec::new()
-            } else {
-                let object = peeled.value.cast::<ICorDebugObjectValue>()?;
-                object_children(&object, &peeled.ty, source, modules, table, frame.as_ref(), 0)?
-            };
-            let statics = static_field_count(&peeled.ty, modules);
-            if statics > 0 {
-                let reference = table.add(Node::Statics { source: source.clone(), frame: frame.clone() });
-                out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None });
+            // A collection is presented as its elements; its fields live under `Raw View`.
+            if !peeled.is_null {
+                if let Some(view) = backing(&peeled, modules) {
+                    return collection_children(&view, source, modules, table, frame.as_ref(), start, count);
+                }
             }
-            Ok(out)
+            raw_children(&peeled, source, modules, table, frame.as_ref())
+        }
+        Node::Raw { source, frame } => {
+            let peeled = peel(resolved)?;
+            raw_children(&peeled, source, modules, table, frame.as_ref())
         }
         Node::Array { source } => {
             let peeled = peel(resolved)?;
@@ -354,6 +385,395 @@ pub fn children(node: &Node, resolved: &ComPtr<ICorDebugValue>, modules: &Module
             static_children(&peeled.ty, source, frame.as_ref(), modules, table)
         }
     }
+}
+
+/// An object's own children: its fields, plus `Static members` if its type has any. This
+/// is the whole of an ordinary object's expansion and the whole of a collection's
+/// `Raw View`, which is the point — a view hides these, it does not replace them.
+fn raw_children(peeled: &Peeled, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Vec<Variable>> {
+    let mut out = if peeled.is_null {
+        Vec::new()
+    } else {
+        let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+        object_children(&object, &peeled.ty, source, modules, table, frame, 0)?
+    };
+    let statics = static_field_count(&peeled.ty, modules);
+    if statics > 0 {
+        let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None });
+    }
+    Ok(out)
+}
+
+/// A collection view resolved against a value: the layout, the object its elements are
+/// actually read out of, and how many there are.
+///
+/// `hops` is the chain of fields walked to reach that object, empty for everything except
+/// a `Delegated` layout — an `ObservableCollection<int>` presents the `List<int>` inside
+/// its `items` field. Children rebuild their paths through the same chain, so a child of a
+/// view is reached by the route the value was actually reached by and a re-read after a
+/// `setVariable` still resolves (the invariant `Source` exists for).
+struct Backing {
+    layout: Layout,
+    object: ComPtr<ICorDebugObjectValue>,
+    ty: ComPtr<ICorDebugType>,
+    class: ComPtr<ICorDebugClass>,
+    module_idx: usize,
+    token: u32,
+    hops: Vec<&'static str>,
+    count: usize,
+}
+
+impl Backing {
+    /// The path to the object the elements come out of.
+    fn source(&self, of_value: &Source) -> Source {
+        self.hops.iter().fold(of_value.clone(), |acc, f| Source::Member { parent: Box::new(acc), name: (*f).to_string() })
+    }
+}
+
+/// The collection view for a value, or `None` — which is not a failure but the fallback to
+/// the raw expansion, for an unknown type and equally for a known one whose fields are not
+/// where this expects them (`collections.rs`, "Why this is a table and not a mechanism").
+fn backing(peeled: &Peeled, modules: &Modules) -> Option<Backing> {
+    let mut object = peeled.value.cast::<ICorDebugObjectValue>().ok()?;
+    let mut ty = peeled.ty.clone();
+    let mut hops: Vec<&'static str> = Vec::new();
+    // `Collection<T>` wraps a `List<T>` and nothing in the table nests deeper; the cap is
+    // so that a future entry pointing at itself cannot spin here.
+    for _ in 0..3 {
+        let (layout, class, module_idx, token) = layout_of(&ty, modules)?;
+        let module = modules.get(module_idx)?;
+        if let Layout::Delegated { field } = layout {
+            let inner = peel(&field_of(&object, &class, module, token, field).ok()?).ok()?;
+            if inner.is_null {
+                return None;
+            }
+            object = inner.value.cast::<ICorDebugObjectValue>().ok()?;
+            ty = inner.ty.clone();
+            hops.push(field);
+            continue;
+        }
+        let count = element_count(&object, &class, module, token, layout)?;
+        return Some(Backing { layout, object, ty, class, module_idx, token, hops, count });
+    }
+    None
+}
+
+/// The first layout in the type's own hierarchy, with the level that declares its fields.
+/// The walk is what makes `ObservableCollection<T>` find `Collection<T>`'s.
+fn layout_of(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Option<(Layout, ComPtr<ICorDebugClass>, usize, u32)> {
+    for (_, class, module_idx, token) in hierarchy(ty, modules).ok()? {
+        let module = modules.get(module_idx)?;
+        let full = module.metadata.type_def_full_name(token).ok()?;
+        if let Some(layout) = collections::layout_for(&full) {
+            return Some((layout, class, module_idx, token));
+        }
+    }
+    None
+}
+
+/// A field of an object read at the level that declares it. `field_by_name` asks the
+/// object's own class, which is right for its own fields and wrong for a base's — and a
+/// `Delegated` layout is always reading a base's.
+fn field_of(object: &ComPtr<ICorDebugObjectValue>, class: &ComPtr<ICorDebugClass>, module: &Module, token: u32, name: &str) -> Result<ComPtr<ICorDebugValue>> {
+    for fd in module.metadata.enum_fields(token)? {
+        if module.metadata.field_props(fd)?.name == name {
+            return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
+        }
+    }
+    msg(format!("no field {name}"))
+}
+
+/// An integer field, or `None` when it is missing or is not something an integer can be
+/// read out of — either way, no view.
+fn int_field(object: &ComPtr<ICorDebugObjectValue>, class: &ComPtr<ICorDebugClass>, module: &Module, token: u32, name: &str) -> Option<i64> {
+    let value = field_of(object, class, module, token, name).ok()?;
+    Some(le_i64(&read_generic(&value).ok()?))
+}
+
+/// How many elements the collection has, cheaply enough for a summary line.
+fn element_count(object: &ComPtr<ICorDebugObjectValue>, class: &ComPtr<ICorDebugClass>, module: &Module, token: u32, layout: Layout) -> Option<usize> {
+    match layout {
+        Layout::Prefix { count, .. } | Layout::Reversed { count, .. } | Layout::Ring { count, .. } => {
+            let n = int_field(object, class, module, token, count)?;
+            (n >= 0).then_some(n as usize)
+        }
+        Layout::Entries { used, free, .. } => collections::live_count(
+            int_field(object, class, module, token, used)?,
+            int_field(object, class, module, token, free)?,
+        ),
+        // Resolved before this is reached; a chain that never bottoms out has no view.
+        Layout::Delegated { .. } => None,
+    }
+}
+
+/// The children of a collection view: the elements of the requested window, then the
+/// `Raw View` node that keeps the real fields reachable.
+fn collection_children(
+    view: &Backing,
+    source: &Source,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    start: usize,
+    count: Option<usize>,
+) -> Result<Vec<Variable>> {
+    let end = count.map_or(view.count, |c| (start + c).min(view.count)).min(view.count);
+    let backing_source = view.source(source);
+    let Some(module) = modules.get(view.module_idx) else { return Ok(Vec::new()) };
+    let mut out = match view.layout {
+        Layout::Entries { .. } => entry_children(view, &backing_source, module, modules, table, frame, start, end)?,
+        _ => sequence_children(view, &backing_source, module, modules, table, frame, start, end)?,
+    };
+    // The raw expansion, still reachable. Its own path is the value's, because a view and
+    // its `Raw View` are one object presented two ways.
+    let raw = instance_child_count(Some(&view.object), &view.ty, modules, 0).unwrap_or(0);
+    let reference = table.add(Node::Raw { source: source.clone(), frame: frame.cloned() });
+    out.push(Variable {
+        name: "Raw View".into(),
+        value: String::new(),
+        type_name: String::new(),
+        reference,
+        named: Some(raw.max(1)),
+        indexed: None,
+    });
+    Ok(out)
+}
+
+/// Elements held directly in a backing array: `List<T>`, `Stack<T>`, `Queue<T>`. The three
+/// differ only in which slot holds element `i`, which is `collections.rs`'s arithmetic.
+fn sequence_children(
+    view: &Backing,
+    backing_source: &Source,
+    module: &Module,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    start: usize,
+    end: usize,
+) -> Result<Vec<Variable>> {
+    let (array, head) = match view.layout {
+        Layout::Prefix { array, .. } | Layout::Reversed { array, .. } => (array, 0usize),
+        Layout::Ring { array, head, .. } => (
+            array,
+            int_field(&view.object, &view.class, module, view.token, head).filter(|h| *h >= 0).unwrap_or(0) as usize,
+        ),
+        _ => return Ok(Vec::new()),
+    };
+    let value = field_of(&view.object, &view.class, module, view.token, array)?;
+    let peeled = peel(&value)?;
+    if peeled.is_null {
+        return Ok(Vec::new());
+    }
+    let raw = peeled.value.cast::<ICorDebugArrayValue>()?;
+    let mut capacity = 0u32;
+    com_call!(raw, GetCount, &mut capacity)?;
+    let array_source = Source::Member { parent: Box::new(backing_source.clone()), name: array.to_string() };
+    let mut out = Vec::new();
+    for i in start..end {
+        let slot = match view.layout {
+            Layout::Reversed { .. } => collections::reversed_index(view.count, i),
+            Layout::Ring { .. } => collections::ring_index(head, capacity as usize, i),
+            _ => Some(i),
+        };
+        // A slot outside the array is a layout this does not understand after all: say so
+        // in that element's place rather than dropping it and reporting a short collection.
+        let Some(slot) = slot.filter(|s| *s < capacity as usize) else {
+            out.push(unreadable(format!("[{i}]"), "element is outside the backing array"));
+            continue;
+        };
+        let name = format!("[{i}]");
+        let child = Source::Element { parent: Box::new(array_source.clone()), indices: vec![slot as u32] };
+        match com_get!(raw, GetElementAtPosition => ICorDebugValue, slot as u32) {
+            Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
+            Err(e) => out.push(unreadable(name, &format!("{e}"))),
+        }
+    }
+    Ok(out)
+}
+
+/// Elements held in an entry array with holes in it: `HashSet<T>` and `Dictionary<K,V>`.
+/// A dictionary's child is *named* by its key and valued by its value, which is what
+/// `DebugViewDictionaryItem<K,V>` asks for and what VS shows.
+fn entry_children(
+    view: &Backing,
+    backing_source: &Source,
+    module: &Module,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    start: usize,
+    end: usize,
+) -> Result<Vec<Variable>> {
+    let Layout::Entries { entries, value, .. } = view.layout else {
+        return Ok(Vec::new());
+    };
+    let array_value = field_of(&view.object, &view.class, module, view.token, entries)?;
+    let peeled = peel(&array_value)?;
+    if peeled.is_null {
+        return Ok(Vec::new());
+    }
+    let raw = peeled.value.cast::<ICorDebugArrayValue>()?;
+    let array_source = Source::Member { parent: Box::new(backing_source.clone()), name: entries.to_string() };
+    let mut out = Vec::new();
+    for (slot, name) in entry_slots(view, module, modules, frame, Some(end))?.into_iter().skip(start).take(end.saturating_sub(start)) {
+        let entry = com_get!(raw, GetElementAtPosition => ICorDebugValue, slot as u32)?;
+        let peeled_entry = peel(&entry)?;
+        let class = com_get!(peeled_entry.ty, GetClass => ICorDebugClass)?;
+        let (entry_module, entry_token) = modules.for_class(&class)?;
+        let object = peeled_entry.value.cast::<ICorDebugObjectValue>()?;
+        let entry_source = Source::Element { parent: Box::new(array_source.clone()), indices: vec![slot as u32] };
+        let child = Source::Member { parent: Box::new(entry_source), name: value.to_string() };
+        match field_of(&object, &class, entry_module, entry_token, value) {
+            Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
+            Err(e) => out.push(unreadable(name, &format!("{e}"))),
+        }
+    }
+    Ok(out)
+}
+
+/// The live entries of an `Entries` layout in view order: which backing slot each is in,
+/// and the name its child is listed under — `[i]` for a set, `["a"]` for a dictionary,
+/// whose children are named by their keys.
+///
+/// Shared by the expansion and by the path lookup a `setVariable` goes through, so a set
+/// can only ever follow a route a read actually produced. Only the used prefix is walked,
+/// and only here: a summary line gets its count from `_count - _freeCount` and never pays
+/// for this.
+/// `limit` stops the walk once that many live entries have been found, which is what an
+/// expansion wants: serving a fifty-element window out of a thousand-entry dictionary
+/// should not read a thousand entries. A lookup by name passes `None`, because the entry it
+/// is after may be the last one.
+fn entry_slots(view: &Backing, module: &Module, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>, limit: Option<usize>) -> Result<Vec<(usize, String)>> {
+    let Layout::Entries { entries, used, next, key, .. } = view.layout else {
+        return Ok(Vec::new());
+    };
+    let used = int_field(&view.object, &view.class, module, view.token, used).filter(|u| *u >= 0).unwrap_or(0) as usize;
+    let array_value = field_of(&view.object, &view.class, module, view.token, entries)?;
+    let peeled = peel(&array_value)?;
+    if peeled.is_null || used == 0 {
+        return Ok(Vec::new());
+    }
+    let raw = peeled.value.cast::<ICorDebugArrayValue>()?;
+    let mut capacity = 0u32;
+    com_call!(raw, GetCount, &mut capacity)?;
+    let used = used.min(capacity as usize);
+
+    let mut nexts = Vec::with_capacity(used);
+    let mut keys = Vec::with_capacity(used);
+    let mut found = 0usize;
+    for slot in 0..used {
+        if limit.is_some_and(|l| found >= l) {
+            break;
+        }
+        let entry = com_get!(raw, GetElementAtPosition => ICorDebugValue, slot as u32)?;
+        let peeled_entry = peel(&entry)?;
+        let class = com_get!(peeled_entry.ty, GetClass => ICorDebugClass)?;
+        let (entry_module, entry_token) = modules.for_class(&class)?;
+        let object = peeled_entry.value.cast::<ICorDebugObjectValue>()?;
+        // A `next` that cannot be read is treated as a live entry: showing a stale element
+        // is recoverable, dropping a real one silently is not.
+        let link = int_field(&object, &class, entry_module, entry_token, next).unwrap_or(-1) as i32;
+        if collections::is_live(link) {
+            found += 1;
+        }
+        nexts.push(link);
+        // Named by the key only when the key renders as a scalar -- a primitive, a string,
+        // an enum. An object key renders as `{Ns.Type}`, which is the same text for every
+        // entry, and DAP addresses a child by name: five children called
+        // `[{Ns.MyInt}]` make `setVariable` on the third of them write the first. Falling
+        // back to `[i]` there keeps every name unique, and the keys are still exact under
+        // `Raw View`. The rule is by key *type*, so a collection does not change how it
+        // names its children as its contents change.
+        keys.push(match key {
+            None => None,
+            Some(key) => field_of(&object, &class, entry_module, entry_token, key)
+                .ok()
+                .and_then(|k| describe(&k, modules, frame).ok())
+                .filter(|d| matches!(d.expand, Expand::No))
+                .map(|d| d.value),
+        });
+    }
+
+    Ok(collections::live_entries(&nexts)
+        .into_iter()
+        .enumerate()
+        .map(|(i, slot)| {
+            let name = match keys.get(slot).and_then(|k| k.as_deref()) {
+                Some(rendered) => collections::entry_name(rendered),
+                None => format!("[{i}]"),
+            };
+            (slot, name)
+        })
+        .collect())
+}
+
+/// The path to a named child of a collection view, or `None` when the value has no view
+/// and its children really are its fields.
+///
+/// A view's child is not a member of the value: element `[2]` is a slot of a backing array
+/// — not even slot 2, once a queue has wrapped or a stack is read from its top — and a
+/// dictionary's `["a"]` is the `value` field of an entry. So a `setVariable` has to follow
+/// the route the read came back on. Asking the collection for a field named `[2]` would
+/// either fail or, worse, succeed against the wrong thing.
+pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> Result<Option<Source>> {
+    let peeled = peel(resolved)?;
+    if peeled.is_null {
+        return Ok(None);
+    }
+    let Some(view) = backing(&peeled, modules) else { return Ok(None) };
+    // `Raw View` resolves to the value itself; it is the same object without the view.
+    if name == "Raw View" {
+        return Ok(Some(source.clone()));
+    }
+    let Some(module) = modules.get(view.module_idx) else { return Ok(None) };
+    let backing_source = view.source(source);
+    match view.layout {
+        Layout::Entries { entries, value, .. } => {
+            let Some((slot, _)) = entry_slots(&view, module, modules, None, None)?.into_iter().find(|(_, n)| n == name) else {
+                return Ok(None);
+            };
+            let array = Source::Member { parent: Box::new(backing_source), name: entries.to_string() };
+            Ok(Some(Source::Member {
+                parent: Box::new(Source::Element { parent: Box::new(array), indices: vec![slot as u32] }),
+                name: value.to_string(),
+            }))
+        }
+        Layout::Prefix { array, .. } | Layout::Reversed { array, .. } | Layout::Ring { array, .. } => {
+            let Some(i) = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).and_then(|s| s.trim().parse::<usize>().ok()) else {
+                return Ok(None);
+            };
+            if i >= view.count {
+                return Ok(None);
+            }
+            let value = field_of(&view.object, &view.class, module, view.token, array)?;
+            let peeled_array = peel(&value)?;
+            if peeled_array.is_null {
+                return Ok(None);
+            }
+            let mut capacity = 0u32;
+            com_call!(peeled_array.value.cast::<ICorDebugArrayValue>()?, GetCount, &mut capacity)?;
+            let slot = match view.layout {
+                Layout::Reversed { .. } => collections::reversed_index(view.count, i),
+                Layout::Ring { head, .. } => collections::ring_index(
+                    int_field(&view.object, &view.class, module, view.token, head).filter(|h| *h >= 0).unwrap_or(0) as usize,
+                    capacity as usize,
+                    i,
+                ),
+                _ => Some(i),
+            };
+            let Some(slot) = slot.filter(|s| *s < capacity as usize) else { return Ok(None) };
+            let array = Source::Member { parent: Box::new(backing_source), name: array.to_string() };
+            Ok(Some(Source::Element { parent: Box::new(array), indices: vec![slot as u32] }))
+        }
+        Layout::Delegated { .. } => Ok(None),
+    }
+}
+
+/// A child that exists but could not be read. It is listed rather than dropped so that the
+/// count a client was given still matches what it gets back.
+fn unreadable(name: String, why: &str) -> Variable {
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None }
 }
 
 /// How many static, non-constant fields the type (bases included) declares.

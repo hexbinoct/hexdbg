@@ -1,5 +1,85 @@
 # Resume here
 
+**Done 2026-09-06 (Windows, office): §4C's collection and dictionary views, with the
+`Raw View` node under them.** `corpus/Views` and `scenarios/views.json`, seventeen locals,
+one per question the shape of a view has to answer, measured on both oracles first as
+usual. **netcoredbg has no view at all**; **sharpdbg views everything** — including the
+tree-backed types, through its IL interpreter running each type's `[DebuggerTypeProxy]` —
+and gets every hard case right, so it was the reference. hexdbg
+(`engine/src/collections.rs`, eight unit tests) covers the array-backed BCL layouts:
+`List<T>`, `Stack<T>` (reversed), `Queue<T>` (a circular buffer read from its head),
+`HashSet<T>` and `Dictionary<K,V>` (entry arrays with holes), and `Collection<T>`, which is
+not a collection itself but wraps a `List<T>` — that last one is how `ObservableCollection`
+works, and it is resolved by walking the type hierarchy. **Three decisions worth not
+re-litigating.** (1) It is a **hardcoded table, deliberately**, because the general
+mechanism is `[DebuggerTypeProxy]` and 2026-09-05 measured that into Phase 3; it recognises
+**by type identity, never duck-typing**, and **falls back to the raw expansion** whenever
+the fields are not where it expects, so a future BCL that moves one degrades rather than
+lying. `LinkedList`, `SortedDictionary` and `SortedSet` are deliberately absent and are in
+the corpus so the fallback is *measured*. (2) It **pages the DAP way** — `indexedVariables`
+plus a `start`/`count` window, elements indexed and `Raw View` named — rather than
+bucketing into `[0..99]` as sharpdbg does, which is a pre-DAP VS presentation. (3) A
+**dictionary child is named by its key** and valued by its value, as
+`DebugViewDictionaryItem`'s own display asks; sharpdbg folds both into the value, the same
+`Name =` defect already recorded against it. **Two layout facts had to be measured and both
+would have been wrong from memory:** the two entry types spell their fields differently
+(`Dictionary.Entry` lowercase `next`/`key`/`value`, `HashSet.Entry` capitalised
+`Next`/`Value` with an `int` hash), and — written the wrong way round first and caught by
+the corpus — **a freed entry's `next` is -2, not -3**, because it holds
+`StartOfFreeList - freeList` and `freeList` is -1 until something is freed. Taking -3 as
+the boundary lets the first hole through, and it is a *plausible* hole: `Remove` clears a
+reference key, so it reads as a real element with a null key and the removed value. Live is
+`next >= -1`, the rule the BCL's own enumerator uses. **A ninth sharpdbg defect** (still
+unfiled, nine now): a dictionary view `ToString()`s its values, so `Dictionary<string,
+Point>` lists `[origin] = Views.Point` where the same `Point` in a list renders `(1, 2)`.
+**One hexdbg bug the corpus found on the way, fixed:** the accessor lookup behind
+`[DebuggerDisplay]`'s "needs func-eval vs no such member" test walked base types through the
+metadata `extends` token and stopped at a **generic** base (a TypeSpec, not a TypeDef), so
+an inherited `Count` read as "no such member" and put `<error: …>` in the value instead of
+falling back to `{Ns.Type}`; seen on `ObservableCollection<int>` and `SortedDictionary`'s
+inner `TreeSet<T>`. Also: **`setVariable` goes through the view's own paths**
+(`values::view_child_source`), because element `[2]` is a slot of a backing array and not
+even slot 2 once a queue has wrapped — asking the collection for a field named `[2]` could
+succeed against the wrong thing. **A dictionary child is key-named only when the key renders
+as a scalar**, and the rest of the suite is what forced that: `nc-evalarraysindexers` has a
+`Dictionary<MyInt, MyString>`, an object key renders `{Ns.MyInt}` for *every* entry, and DAP
+addresses a child by name — five identically-named children mean a `setVariable` on the
+third writes the first. A non-scalar key falls back to `[i]`; the rule is by key *type* so
+naming does not shift as contents change. **`SortedList<K,V>` is a deliberate omission** —
+array-backed, but as *parallel* `keys`/`values` arrays, a variant the table does not have
+yet, so it falls back. 174 divergences under the new scenario, all adjudicated
+(63 sharpdbg: 2 `expected`, 61 `gap`; 111 hexdbg: 3 `expected`, 108 `gap`), and **86 more
+across nine other scenarios** — the same cause reaching collections already in their corpora
+— recorded under one note. `cargo test` 45.
+README "Collection views, and the `Raw View` node". **Not closed by this, despite the
+name:** `Raw View` appears under a *collection* view, so `Shapes.Bag`'s hidden-only field is
+still unreachable — an object-level `Raw View` is separate work. **Left open and worth
+doing next because it is now cheap: the evaluator still cannot index a collection.**
+`few[2]` is refused as Phase 3, but the view already computes element *i*'s path, so an
+integer index needs no func-eval, only the wiring.
+
+**A note on this session's runs:** a CPU-heavy research job was running on this box
+throughout, so the suite was re-run **excluding `threads`, `nc-asyncstepping` and
+`nc-breakpointwithoutstop`** — the three that are load-sensitive by construction (the first
+two are already recorded `flaky`; the third sends its breakpoint after a fixed delay with
+nothing stopped). Those three need a re-run on a quiet machine before the suite is called
+green end to end. The other 34 are green, but in **four batches rather than one process**:
+a single 34-scenario run was killed by the OS for low memory, which is a fact about the box
+that day and not about the harness.
+
+**`stepping` reported untriaged once in that batched run and was green on four consecutive
+re-runs. That is the recorded async-continuation race behaving exactly as designed, not a
+new finding.** `scenarios/adjudications/stepping.json`'s two `flaky` rules quarantine the
+frame *names* below an async continuation (netcoredbg/net10 resuming inline, 12 frames,
+against net9 on a thread-pool worker, 5) and say in their own note that they deliberately do
+**not** cover the frame-*count* divergence, because a name pattern cannot express it: "when
+the race hits, that still surfaces once per affected stop… make it visible exactly once
+rather than hide it." The same note records it as load-sensitive and seen only inside
+multi-scenario runs, with solo runs green — which is precisely what happened here. Nothing
+recorded, nothing to record. One process note all the same: that batch's output was filtered
+to summary lines, so the pairing could not be confirmed after the fact. **Capture full
+output before re-running a suspected flake.**
+
 Last session: 2026-09-05, office (Windows). Before that 2026-09-05, Mac (morning, short). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**

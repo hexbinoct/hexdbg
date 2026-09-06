@@ -16,6 +16,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0f68bb818d70beae": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
     "16e68a8cdfee4e92": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on and names the document it resolved the spelling to (../Program.cs, VSCodeTestSrcBreakpointResolve/Program.cs and ./VSCodeTestSrcBreakpointResolve/folder/../Program.cs all to Program.cs, by netcoredbg's own relative-spelling rule); netcoredbg answers verified:false 'pending', echoing the requested line with no document, and binds later, when its re-sent answers name the same document at the same line. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line and document agree.",
@@ -23,6 +31,14 @@
       "path": ".breakpoints[2].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "1b679ad5957ea9bd": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
     },
     "1c667f0745ff416d": {
       "left": "44",
@@ -47,6 +63,14 @@
       "path": ".breakpoints[3].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "2c5d548d9078cf5f": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "1",
+      "verdict": "gap"
     },
     "2dc02ced42de0e0f": {
       "left": "13",
@@ -80,6 +104,14 @@
       "right": "47",
       "verdict": "expected"
     },
+    "3e16ad666a552a98": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
     "3e4645df04485837": {
       "left": "50",
       "note": "An unverified answer for a spelling that names no document (wrong_folder/Program.cs): netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",
@@ -96,6 +128,22 @@
       "right": "4",
       "verdict": "expected"
     },
+    "3fa9a38ea58276dc": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "40238ddb240e5e7e": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
     "431790034ddd0c34": {
       "left": "<absent>",
       "note": "An answer to a breakpoint set under a path spelling, before launch: sharpdbg echoes the spelling back as the answer's source (nothing is bound yet; the echo is the request), netcoredbg's pending answer carries no source at all and names the document only once it has bound. Both are unverified answers to the same request; expected.",
@@ -103,6 +151,14 @@
       "path": ".breakpoints[3].source",
       "right": "'Program.cs'",
       "verdict": "expected"
+    },
+    "48728b898292231a": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
     },
     "49173231b094f4c4": {
       "left": "False",
@@ -128,6 +184,30 @@
       "right": "'No symbols have been loaded for this document yet.'",
       "verdict": "expected"
     },
+    "6d83cdde71a3bf3c": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "6febcaeac3187300": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "7432c58e5d20c308": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
     "745fa98d6054ee48": {
       "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
       "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
@@ -151,6 +231,14 @@
       "path": ".breakpoints[2].source",
       "right": "'Program.cs'",
       "verdict": "expected"
+    },
+    "834f4b085be5fc21": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
     },
     "8a4434b64b2afa0a": {
       "left": "45",
@@ -208,6 +296,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "95b10d62102ba426": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
     "9afde054bf02091a": {
       "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
       "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
@@ -248,12 +344,44 @@
       "right": "4",
       "verdict": "expected"
     },
+    "b1131b93d4991591": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "bb524dffcfd213ff": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "bc38c37d121c674b": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[27].scopes[0:Locals].variables[1:numbers].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
     "c2f858ccab65c36f": {
       "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
       "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[32].scopes[0:Locals].variables[1:numbers].children",
       "right": "4 members; _items, _size, _version, Static members",
+      "verdict": "gap"
+    },
+    "c6f757df866e3d26": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
     "c8bc56b01260feef": {
@@ -296,12 +424,36 @@
       "right": "4",
       "verdict": "expected"
     },
+    "da5c03b75f3400fc": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[1:numbers].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "e08ae1a50b9d5c94": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[31].scopes[0:Locals].variables[1:numbers].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
     "e7fd7b87b1680479": {
       "left": "4",
       "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[17].scopes[0:Locals].variables[1:numbers].children[0:_items].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e8f3a8a506af834d": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[17].scopes[0:Locals].variables[1:numbers].value",
+      "right": "'Count = 2'",
       "verdict": "gap"
     },
     "e960bc66e9236c61": {
@@ -343,6 +495,14 @@
       "path": ".breakpoints[2].line",
       "right": "47",
       "verdict": "expected"
+    },
+    "f8db727fc8a1b9b4": {
+      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[1:numbers].children",
+      "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
     }
   },
   "rules": [

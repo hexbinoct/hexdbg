@@ -1,0 +1,48 @@
+{
+  "name": "views",
+  "project": "../corpus/Views",
+  "source": "Program.cs",
+  "variables_depth": 3,
+  "breakpoints": [
+    {
+      "marker": "views"
+    }
+  ],
+  "evaluate": [
+    "few",
+    "few[2]",
+    "words[0]",
+    "empty",
+    "missing",
+    "big[999]",
+    "dict",
+    "dict[\"c\"]",
+    "set",
+    "wrapped",
+    "stack",
+    "nested[0][1]",
+    "points[1]",
+    "byName[\"unit\"]",
+    "linked",
+    "sorted",
+    "observable"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

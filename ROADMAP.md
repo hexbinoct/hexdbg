@@ -214,8 +214,16 @@ Three paths, not two:
   code, so honouring the attribute means constructing the proxy in the debuggee and
   reading it — a func-eval. Measured and recorded as a gap on hexdbg; sharpdbg does it
   through its IL interpreter.
-- Collection & dictionary summaries; lazy / paged child enumeration for large sets
-- "Raw View", static members node, non-public members node
+- **Collection & dictionary views done 2026-09-06**, with the `Raw View` node under them,
+  scored against the `views` scenario. A hardcoded reading of the array-backed BCL layouts
+  (`engine/src/collections.rs`), deliberately, because the general mechanism is
+  `[DebuggerTypeProxy]` and that is Phase 3; unknown and tree-backed types fall back to the
+  raw expansion. Paged the DAP way — `indexedVariables` plus a `start`/`count` window — not
+  bucketed into `[0..99]` as sharpdbg does. Two layout facts had to be measured: the two
+  entry types spell their fields differently, and a freed entry's `next` is **-2, not -3**.
+  A ninth sharpdbg defect (a dictionary view `ToString()`s its values) and one hexdbg bug
+  (an accessor lookup stopping at a generic base class) came out of it.
+- Static members node **done**; non-public members node
 - Hex / decimal formatting
 - **Return value on step-out** — `ICorDebugILFrame3::GetReturnValueForILOffset`;
   expose as `$returnValue`
@@ -662,9 +670,14 @@ exception scenario already carried the judgement to score it against (`difftest/
 "Phase 2 begins"). **`DebuggerDisplay` landed the same day**, measured shape by shape
 against sharpdbg, the only arm that honours it, through a corpus program and scenario of
 its own (`difftest/README.md` "`DebuggerDisplay`"): five sharpdbg defects came out of the
-comparison and a fragment needing func-eval falls back to `{Ns.Type}` until Phase 3. Next:
-`Browsable` (2026-09-05 too), collection views and a `Raw View` node, `$exception` in
-`evaluate`. `TypeProxy` moved to Phase 3, where its func-eval lives.
+comparison and a fragment needing func-eval falls back to `{Ns.Type}` until Phase 3.
+`Browsable` landed the same day, and **collection views with the `Raw View` node on
+2026-09-06** (`difftest/README.md` "Collection views, and the `Raw View` node").
+`TypeProxy` moved to Phase 3, where its func-eval lives. Note the gap `Browsable` left is
+**not** closed by this: `Raw View` appears under a collection view, so `Shapes.Bag`, whose
+only field is a hidden one, is still a leaf with nothing to reach it through. Next on this phase: indexing a
+collection in `evaluate` (cheap now — the view already computes each element's path), hex
+and decimal formatting, `$returnValue`, and `$exception` in `evaluate`.
 
 **Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
 fallback. Gate on the lambda / LINQ watch-expression test in §4B.

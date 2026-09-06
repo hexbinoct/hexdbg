@@ -2152,6 +2152,126 @@ two paths in `shapes` and six in `stepping`, both recorded above.
 Still open on §4C: `DebuggerTypeProxy` (Phase 3, it needs the func-eval), a `Raw View`
 node, and collection views.
 
+## Collection views, and the `Raw View` node
+
+§4C's "collection & dictionary summaries": the presentation that makes a `List<T>` read as
+its elements instead of as `_items` / `_size` / `_version`, with the fields still reachable
+under a `Raw View` child. `corpus/Views` and `scenarios/views.json`, seventeen locals, one
+per question the shape of a view has to answer.
+
+**The baseline, measured first as usual.** netcoredbg has no view at all: every container
+expands raw, plus the properties and explicit interface members it func-evals — thirteen
+children for a `List<T>`, twenty-eight for a `Dictionary<K,V>`. **sharpdbg views
+everything**, including the tree- and node-backed types, and gets every hard case right:
+the hole a removal leaves is skipped, a wrapped `Queue<T>` reads from its head, a
+`Stack<T>` reads from its top. It can do the general thing because its IL interpreter runs
+each type's `[DebuggerTypeProxy]`. It buckets a collection over 100 into `[0..99]`,
+`[100..199]`, … and does that to plain arrays too.
+
+**hexdbg pages instead of bucketing.** DAP has a first-class mechanism for a large
+collection — `indexedVariables` on the variable and a `start`/`count` window on the request
+— and the elements of a view are indexed children while `Raw View` is a named one, so
+`namedVariables: 1` with `indexedVariables: 1000` says exactly the right thing. sharpdbg's
+buckets are a pre-DAP VS presentation. This is the one place hexdbg deliberately does not
+follow the arm that has the feature.
+
+**Why it is a table and not a mechanism, and what that costs.** The .NET mechanism for a
+view is `[DebuggerTypeProxy]`, which the BCL puts on all of these types, and 2026-09-05
+measured that into Phase 3: a proxy's members are computed by user code, so honouring it
+means constructing the proxy in the debuggee. `engine/src/collections.rs` is therefore a
+deliberate stopgap — a hardcoded reading of known layouts, recognised **by type identity,
+never by duck-typing**, and **falling back to the raw expansion whenever the fields are not
+where it expects**, so a future BCL that moves one degrades to the old behaviour instead of
+reporting confident nonsense. `LinkedList<T>`, `SortedDictionary<K,V>` and `SortedSet<T>`
+are deliberately absent, because presenting them means walking a structure rather than
+reading a field; the corpus carries one of each so the fallback is measured, not assumed.
+
+Six shapes, five of which can produce a plausible wrong answer rather than an obvious
+failure — which is why each has a local of its own:
+
+| shape | the trap |
+|---|---|
+| `List<T>` | the backing array is longer than the count; the slack holds defaults |
+| `Queue<T>` | a circular buffer, so the array in order is not the contents in order |
+| `Stack<T>` | enumerates the reverse of its array |
+| `Dictionary<K,V>`, `HashSet<T>` | a removal leaves a hole that iteration must skip |
+| `Collection<T>` | not a collection itself; the elements are in the `List<T>` it wraps |
+
+**Two things had to be measured rather than remembered, and both would have been wrong.**
+First, the entry layouts: `Dictionary<K,V>.Entry` spells its fields lowercase — `hashCode`
+(uint), `next`, `key`, `value` — while `HashSet<T>.Entry` spells the same idea capitalised
+and with a differently-signed hash, `HashCode` (int), `Next`, `Value`. Second, and this one
+was written the wrong way round first and caught by the corpus: **a freed entry's `next` is
+-2, not -3**. It holds `StartOfFreeList - freeList` with `StartOfFreeList` = -3, and
+`freeList` is -1 until something has been freed, so the *first* removal writes -3 - (-1).
+Taking -3 as the boundary lets the first hole in any collection through, and it is a
+plausible-looking hole: `Dictionary.Remove` clears a reference key, so the entry reads as a
+real element with a **null key and the removed value**. The rule is the one the BCL's own
+enumerator uses: live when `next >= -1`. A collection that has only ever been added to
+cannot ask this question, which is exactly why `corpus/Views` removes an element.
+
+**A dictionary's child is named by its key** — `["origin"]` valued `(0, 0)` — which is what
+`DebugViewDictionaryItem<K,V>`'s own `[DebuggerDisplay("{Value}", Name = "[{Key}]")]` asks
+for. sharpdbg folds both into the value instead (`[a] = 1`), the same `Name =` defect
+already recorded against it under `[DebuggerDisplay]`, showing up in a second position.
+
+**But only when the key renders as a scalar**, and the rest of the suite is what forced
+that. `nc-evalarraysindexers` has a `Dictionary<MyInt, MyString>`, and an object key renders
+as `{Ns.MyInt}` — the same text for every entry, so all five children came out named
+`[{VSCodeTestEvalArraysIndexers.MyInt}]`. DAP addresses a child by name, so `setVariable` on
+the third of them would have written the first. A non-scalar key falls back to `[i]`, which
+keeps every name unique; the keys stay exact under `Raw View`. The rule is by key *type*, so
+a collection does not change how it names its children as its contents change. Only a corpus
+with an object-keyed dictionary in it could ask this, and ours had one only because a ported
+netcoredbg test brought it.
+
+**A ninth sharpdbg defect, still unfiled.** In a dictionary view the value side is
+`ToString()`'d rather than rendered as a debugger value: `Dictionary<string, Point>` lists
+`[origin] = Views.Point`, the default struct `ToString`, where the same `Point` in a
+`List<T>` renders by its `[DebuggerDisplay]` as `(1, 2)`. Only a dictionary whose values
+are a type with a meaningful display can see it — for an `int` value the two coincide.
+
+**A hexdbg bug the corpus found on the way.** `[DebuggerDisplay("Count = {Count}")]` on a
+type whose `Count` is **inherited from a generic base** rendered as
+`Count = <error: … does not contain a field named 'Count'>` instead of falling back to
+`{Ns.Type}`. The accessor lookup walked base types through the metadata `extends` token and
+stopped when it was not a TypeDef — and a generic base class is a TypeSpec. Every container
+here has one. Fixed by walking the value's type hierarchy (`ICorDebugType::GetBase`), which
+is what the field walk beside it already did; seen on `ObservableCollection<int>` and on
+`SortedDictionary`'s inner `TreeSet<T>`.
+
+**`setVariable` goes through the view's own paths.** A view's child is not a member of the
+value — element `[2]` is a slot of a backing array, and not even slot 2 once a queue has
+wrapped or a stack is read from its top — so asking the collection for a field named `[2]`
+would either fail or, worse, succeed against the wrong thing. `values::view_child_source`
+computes the same path the read came back on, and the expansion and the set share the entry
+walk so a set can only ever follow a route a read produced.
+
+174 divergences under the new scenario, all adjudicated: 63 on the sharpdbg pairing (2
+`expected`, 61 `gap`) and 111 on hexdbg's (3 `expected`, 108 `gap`).
+
+Elsewhere in the suite the change reached the collections already sitting in other corpora:
+86 divergences across nine scenarios — `graphs` (17), `nc-srcbreakpointresolve` (20),
+`nc-evalarraysindexers` (18), `collections` (12), `basics` (6), `display` (4), `asynciter`,
+`generics`, `nc-extensionmethods` (3 each) — every one the same cause and recorded under one
+note. **`SortedList<K,V>` is a deliberate omission**: it is array-backed like the rest, but
+as *parallel* `keys` and `values` arrays, a shape the table does not have a variant for yet,
+so it falls back. Adding it is small and is the obvious companion to the item below.
+
+Left open here, and worth doing next because it is now cheap: **hexdbg's evaluator still
+cannot index a collection**. `few[2]` goes through `List<T>`'s indexer, a property, and is
+refused as Phase 3 — but the view already computes the path of element *i*, so an integer
+index needs no func-eval, only the wiring. A string-keyed `dict["c"]` is a separate and
+smaller gap: the Phase 1 parser does not accept that form at all.
+
+And one thing this does **not** close, despite the node being named the same: `Raw View`
+appears under a *collection view*, so the cost recorded under `DebuggerBrowsable` stands —
+`Shapes.Bag`, whose only field is a `Never` one, is still a leaf with nothing to reach the
+hidden member through. An object-level `Raw View` is a separate piece of work.
+
+Still open on §4C: `DebuggerTypeProxy` (Phase 3), an object-level `Raw View`, a non-public
+members node, hex/decimal formatting, `$returnValue`, and `$exception` in `evaluate`.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to

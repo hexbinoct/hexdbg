@@ -142,11 +142,29 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     let elements = variables(&engine, numbers.reference);
     assert_eq!(elements.iter().map(|e| e.value.as_str()).collect::<Vec<_>>(), ["3", "1", "4", "1", "5"]);
     assert_eq!(elements[0].name, "[0]");
+    // A collection reads as its elements, with the fields under `Raw View` (Phase 2,
+    // `collections.rs`). The source says `new List<string> { "alpha", "beta" }`, so that
+    // is what the pane has to show -- not `_items`, `_size`, `_version`.
     let names = var(&locals, "names");
     assert_eq!(names.type_name, "System.Collections.Generic.List<string>");
-    assert_eq!(names.value, "{System.Collections.Generic.List<string>}");
+    assert_eq!(names.value, "Count = 2");
+    assert_eq!((names.indexed, names.named), (Some(2), Some(1)));
+    let listed = variables(&engine, names.reference);
+    assert_eq!(listed.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["[0]", "[1]", "Raw View"]);
+    assert_eq!(listed[0].value, "\"alpha\"");
+    assert_eq!(listed[1].value, "\"beta\"");
+    // The backing array is two elements into a four-element array; the view shows the two.
+    let raw = variables(&engine, var(&listed, "Raw View").reference);
+    assert_eq!(var(&raw, "_size").value, "2");
+    assert_eq!(var(&raw, "_items").value, "{string[4]}");
+
+    // A dictionary's children are named by their keys and valued by their values.
     let lookup = var(&locals, "lookup");
     assert_eq!(lookup.type_name, "System.Collections.Generic.Dictionary<string, int>");
+    assert_eq!(lookup.value, "Count = 2");
+    let pairs = variables(&engine, lookup.reference);
+    assert_eq!(pairs.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["[\"one\"]", "[\"two\"]", "Raw View"]);
+    assert_eq!((pairs[0].value.as_str(), pairs[1].value.as_str()), ("1", "2"));
     let chain = var(&locals, "chain");
     assert_eq!(chain.value, "{Basics.Node}");
     let node = variables(&engine, chain.reference);

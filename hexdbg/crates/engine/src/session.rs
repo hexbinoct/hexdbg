@@ -522,10 +522,20 @@ impl Stopped {
 
     /// The path to a named child of a node, for a `setVariable`.
     fn child_source(&mut self, reference: u32, name: &str) -> Result<Source> {
-        match self.values.get(reference) {
+        match self.values.get(reference).cloned() {
             None => Err(Error::State("unknown or stale variablesReference".into())),
-            Some(Node::Locals { frame }) => Ok(Source::Local { frame: *frame, name: name.to_string() }),
-            Some(Node::Object { source, .. }) | Some(Node::Statics { source, .. }) => Ok(Source::Member { parent: Box::new(source.clone()), name: name.to_string() }),
+            Some(Node::Locals { frame }) => Ok(Source::Local { frame, name: name.to_string() }),
+            Some(Node::Object { source, .. }) => {
+                // If this node is presented as a collection view, its children are not its
+                // fields, and the path a set follows has to be the one the read came back
+                // on (`values::view_child_source`).
+                let resolved = self.resolve(&source)?;
+                if let Some(child) = values::view_child_source(&source, &resolved, name, &self.process.modules)? {
+                    return Ok(child);
+                }
+                Ok(Source::Member { parent: Box::new(source), name: name.to_string() })
+            }
+            Some(Node::Statics { source, .. }) | Some(Node::Raw { source, .. }) => Ok(Source::Member { parent: Box::new(source), name: name.to_string() }),
             Some(Node::Array { source }) => {
                 let inner = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).ok_or_else(|| Error::Message(format!("'{name}' is not an array element name like [0]")))?;
                 let indices: Option<Vec<u32>> = inner.split(',').map(|s| s.trim().parse().ok()).collect();
@@ -991,7 +1001,7 @@ impl Controller {
                         // children are registered, and fetch its value fresh.
                         let node = node.clone();
                         let source = match &node {
-                            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } => source.clone(),
+                            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } => source.clone(),
                             Node::Locals { .. } => unreachable!(),
                         };
                         let resolved = s.resolve(&source)?;

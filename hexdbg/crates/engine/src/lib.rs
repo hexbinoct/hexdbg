@@ -6,6 +6,7 @@
 
 mod breakpoints;
 mod browsable;
+mod collections;
 mod condition;
 mod display;
 mod error;
