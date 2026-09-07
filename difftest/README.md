@@ -2310,6 +2310,31 @@ hidden member through. An object-level `Raw View` is a separate piece of work.
 Still open on §4C: `DebuggerTypeProxy` (Phase 3), an object-level `Raw View`, a non-public
 members node, hex/decimal formatting, `$returnValue`, and `$exception` in `evaluate`.
 
+## Reported upstream
+
+Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
+shapes as the repro: sharpdbg#51 (`DebuggerDisplay` rendering, six defects), #52 (`stepIn`
+entering attributed methods), #53 (a nested value going through `ToString()`), #54 (a
+breakpoint condition that fails to evaluate passed silently), #55 (`RootHidden` not lifting
+an object), #56 (a throwing `DebuggerTypeProxy` constructor), #57 (breakpoints bound by file
+name), #58 (a captured parameter listed twice), #59 (the thread list). Earlier: #47 and #48,
+fixed in 0.1.17; #49 and #50, open.
+
+Two findings were combined because the measurement said they share a root cause. The
+`box of {Value}` fragment rendering `box of Display.Money`, and the dictionary view rendering
+`[origin] = Views.Point`, are both a value nested inside another value going through
+`ToString()` rather than its own display, and a list element in the same run renders
+correctly, which is what makes it one bug in two places rather than two bugs.
+
+**Nothing was sent as a pull request, and that is a rule rather than a preference.** Writing
+the oracle's fix ourselves costs exactly what patching it locally would: "an oracle we have
+fixed is no longer independent evidence" (`CLAUDE.md`). It matters most on the surfaces
+hexdbg is diffing right now, since a `DebuggerDisplay` or collection-view fix of ours landing
+upstream would make the two arms agree because we made them agree. The one place the cost is
+near zero is behaviour fixed by an external specification rather than by our judgement, and
+even there the maintainer's own pattern is to implement from a precise diagnosis himself
+(sharpdbg#42, where a posted patch was reimplemented by him inside an hour).
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to
