@@ -2174,11 +2174,12 @@ invisible from this box. A stale report over archives of two ages says "stale" f
 "newer than my archive", which is the reading to be careful of. hexdbg rebuilt from the
 Sep 5 source (`cargo test` 37), the whole suite re-dumped, 36 scenarios and four arms:
 35 green and one untriaged, below. After that the report was the Sep 5 list again plus
-`nc-nojmcexceptionbreakpoint`'s 316, which are the `$exception` children lists recorded
-from Windows values (`_watsonBuckets` as a `byte[5616]` inside them), matched by the
-Windows archive the zip carries and not by the Sep 4 one here; and two in `threads`
-recorded on Windows on Sep 5 from a shape the Sep 4 archive does not hold. Both wait for
-the zip. `captures-osx-arm64.zip` re-packed from the fresh archive.
+`nc-nojmcexceptionbreakpoint`'s 316 and two in `threads`. The 316 went to zero once the
+Linux archive was refreshed (below): they are `$exception` children lists this Mac does
+not produce but Linux and Windows do, so a two-platform view had them wrong, as the tool's
+own help warns. The two `threads` entries were recorded on Windows on Sep 5 from a shape
+the Sep 4 archive does not hold and wait for the zip. `captures-osx-arm64.zip` re-packed
+from the fresh archive.
 
 **sharpdbg's first `stepIn` in `nc-nojmcasyncstepping` is stable on both sides** (the 19
 entries left open on Sep 5, now `expected` under the platform pairing). Two more runs
@@ -2222,6 +2223,37 @@ message, one file per arm and scenario, natively and through `ci_local.py --dock
 transcript the harness kept, and the Linux report below needed the whole of it; the
 2026-09-03 race was read from an ad-hoc one. Un-normalised on purpose: it is evidence,
 not something the differ sees.
+
+**The linux-arm64 row, refreshed, and sharpdbg's stack-less stops did not come back.**
+`ci_local.py --docker` with the transcript switch on: image rebuilt from scratch (the SDK
+base image had to be pulled again, slowly), oracles fetched and hexdbg built from a bare
+clone, controls, then all 36 scenarios with four arms, 35 green from the container and one
+untriaged, judged from the dump: at the two `stepping` stops after `await DelayedAsync`,
+netcoredbg's .NET 9 arm showed the continuation dispatched to the pool (5 frames, a fresh
+stack from `RunFromThreadPoolDispatchLoop`) where its .NET 10 arm, sharpdbg and hexdbg all
+ran it inline on the thread that completed `DelayedAsync` (13, `TrySetResult` and
+`RunContinuations` above the user's frame); the Sep 2 container run had every arm inline.
+Debuggee scheduling, not a debugger's answer, and the class the two `flaky` rules over
+CoreLib frame names already describe, so the six counts are `flaky` entries under the
+runtime pairing. Under the sharpdbg pairing the same six paths are one frame apart for a
+different reason: sharpdbg renders a `[Native to Managed Transition]` entry at the bottom
+of the pool thread's stack on Linux, which the other two do not render as a frame,
+recorded `gap` with the rest of the composition class. Then the finding this run was for:
+**sharpdbg produced no stack-less `stopped` event anywhere** — `nc-stepping` 100 steps
+with every `stackTrace` answered (the transcript has 100 `stopped` events and zero empty
+responses), `stepping` and `nc-evaluate` both `stops_without_stack: 0` — against 92 of
+131 in `nc-stepping` and the capture giving up in the other two on 2026-09-02. Same pin
+(`293d77f`, the 0.1.17 build), same image recipe, same host; what differed is that the
+Sep 2 run was under host load. The upstream report is therefore not filed: its evidence
+is one run that a second, logged run does not reproduce, and a maintainer would be right
+to ask for the transcript, which now exists for the next occurrence and not for that one.
+The 270 entries that class had (`nc-stepping` 261, `stepping` 7, `nc-evaluate` 2) were the
+only ones left stale over three fresh-enough archives and are pruned, so a recurrence
+turns the row red instead of matching a note quietly; `captures-linux-arm64-2026-09-02.zip`
+keeps the run that saw it, and the fresh archive is packed under the usual name. Worth
+noting, also the same as Sep 2: netcoredbg listed `ThreadPoolWorkQueue.Dispatch()` on
+linux-arm64 with .NET 10 this time, where the Sep 2 run had it omitted, so that walker
+difference is not stable either.
 
 The three scenarios only the Windows archive held (`nc-srcbreakpointresolve`, `display`,
 `members`) ran here into the archive, four arms each, green with nothing new; `display`

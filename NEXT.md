@@ -19,12 +19,18 @@ here, `Object..ctor()` twice on Windows, so **the 19 are `expected` under the pl
 pairing** (`scenarios/adjudications/platform/nc-nojmcasyncstepping.json`, 58 entries).
 **108 stale entries pruned** over the three archives, `--only` the seven scenarios the
 Sep 5 report listed, verified by re-diffing each from every archive and a live `stepping`
-run; `threads` (2) and `nc-nojmcexceptionbreakpoint` (316, `$exception` children lists
-with Windows `_watsonBuckets` values) deliberately not pruned until the zip is here. The
-three scenarios only `captures-win` held ran here into the archive, green. New:
-`DIFFTEST_DAP_LOG=DIR` writes every arm's raw DAP exchange, natively and through
-`ci_local.py --docker`, for the Linux sharpdbg report. `captures-osx-arm64.zip` re-packed
-(21:03). README "The platform axis, the Mac's half". Controls 160.
+run; `threads` (2, recorded on Windows from a shape the Sep 4 archive lacks) not pruned
+until the zip is here. The three scenarios only `captures-win` held ran here into the
+archive, green. New: `DIFFTEST_DAP_LOG=DIR` writes every arm's raw DAP exchange, natively
+and through `ci_local.py --docker`. **Then the linux-arm64 row, refreshed in the container
+with the transcript on: 36 scenarios, 35 green, one judged from the dump (a continuation
+dispatched vs inline at `stepping`'s two post-await stops, `flaky`; sharpdbg's
+`[Native to Managed Transition]` bottom frame, `gap`). sharpdbg's stack-less stops on
+Linux did not reproduce at all** (0 anywhere, against 92 of 131 on Sep 2, same pin), so
+the upstream report is not filed and that class's 270 entries were the only ones left
+stale over three archives and are pruned; `captures-linux-arm64-2026-09-02.zip` keeps the
+run that saw it. `captures-osx-arm64.zip` (21:03) and `captures-linux-arm64.zip` (21:42)
+re-packed. README "The platform axis, the Mac's half". Controls 160.
 
 **Done 2026-09-05 (Windows, office, latest): `DebuggerBrowsable`, and the measurement
 that says `DebuggerTypeProxy` is Phase 3.** §4C's other two attributes, through a corpus
@@ -917,8 +923,15 @@ Still open on this machine, in order:
      2026-09-03**: a harness bug (`wait_event` delivered one `stopped` twice when the
      adapter wrote it before the step response) plus hexdbg's ordering; README "A stopped
      event delivered twice". Confirmed by a second logged full-suite container run from the fixed commit under host load: 31 of 32 green, zero such answers, and the DAP log shows one `stopped` per resume in every hexdbg session. The scratch archive of that run was not kept; `captures-linux-arm64` is still the 2026-09-02 one.
-   * **sharpdbg's stack-less stops on Linux**: take a sharpdbg DAP log in the container
-     for `nc-stepping` and report upstream (MattParkerDev/sharpdbg) with it.
+   * ~~**sharpdbg's stack-less stops on Linux**: take a sharpdbg DAP log in the container
+     for `nc-stepping` and report upstream (MattParkerDev/sharpdbg) with it.~~ **Tried
+     2026-09-09 and it did not reproduce**: a full container run with
+     `DIFFTEST_DAP_LOG` on had zero stack-less stops on every scenario (README "The
+     platform axis, the Mac's half"). Not filed; the entries are pruned so a recurrence
+     goes red, and the next red `--docker` run should be re-run with
+     `DIFFTEST_DAP_LOG=some/dir python3 tools/ci_local.py --docker` and the sharpdbg
+     `.jsonl` for that scenario attached to the report. The linux archive is now
+     2026-09-09's (35 of 36 green from the container, all 36 from the dump).
 3. The pre-push hook is installed here (`--install-hook`, 2026-09-02). **It blocked the
    2026-09-02 push unnoticed** (`exec python`, and a stock Mac has only `python3`), so that
    session's two commits reached `origin` only on 2026-09-03; the hook now prefers python3.
@@ -949,7 +962,8 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    the crossdiff against the fresh `captures-win` should be green (the Sep 9 platform
    judgements are pushed: `nc-nojmcasyncstepping` 58 entries, `threads` 10). And carry
    `captures-win.zip` (Sep 5 10:00) to the Mac at the same time; the Mac's remaining prune
-   and crossdiff are blocked on it.
+   and crossdiff are blocked on it. `captures-linux-arm64.zip` (Sep 9) can travel too, so
+   this box can run a three-archive `stale` itself for the first time.
 3. Then, with every `--all` surface captured and the stale report built, the next work
    is one of: the porter's one-stop fallback (a breakpoint-only chain asserting a single
    hit still drives one marker; ~~`VSCodeTestSrcBreakpointResolve`~~ **ported

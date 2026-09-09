@@ -8,6 +8,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "05443b5d9f4db1db": {
+      "left": "13 items",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "14 items",
+      "verdict": "gap"
+    },
     "065978829dd87e0f": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -15,14 +23,6 @@
       "path": ".stops[5].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
-    },
-    "07f69f3dde7b1c4c": {
-      "left": "'inside_property'",
-      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[1].steps[0].marker",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "080adb3ab99a19c3": {
       "left": "'Program.cs'",
@@ -38,6 +38,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "0cf97b551121165f": {
+      "left": "14 items",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "15 items",
       "verdict": "gap"
     },
     "0d118184e8f4c89e": {
@@ -72,6 +80,14 @@
       "right": "5 members; only here: n",
       "verdict": "gap"
     },
+    "13698fc5e02cd8b5": {
+      "left": "13 items",
+      "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "16e68a8cdfee4e92": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
@@ -79,6 +95,14 @@
       "path": ".breakpoints[2].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "1ca516ba2488875a": {
+      "left": "13 items",
+      "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "5 items",
+      "verdict": "flaky"
     },
     "1dc6eec8d441cca9": {
       "left": "5",
@@ -128,6 +152,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "27b21677b531ea2f": {
+      "left": "13 items",
+      "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "2972653b988e0c9a": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -135,6 +167,22 @@
       "path": ".stops[4].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
+    },
+    "2fad582de0f8b3ab": {
+      "left": "13 items",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "14 items",
+      "verdict": "gap"
+    },
+    "3125e126e3987899": {
+      "left": "13 items",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "14 items",
+      "verdict": "gap"
     },
     "334e760b4873b41c": {
       "left": "12 items",
@@ -160,14 +208,6 @@
       "right": "0",
       "verdict": "expected"
     },
-    "3a4d1bd9c0afae5a": {
-      "left": "'step'",
-      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[1].steps[0].reason",
-      "right": "'breakpoint'",
-      "verdict": "gap"
-    },
     "3c1f418b9086e939": {
       "left": "59",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -192,14 +232,6 @@
       "right": "0",
       "verdict": "expected"
     },
-    "420f6d7b631860f1": {
-      "left": "5 items",
-      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[1].steps[0].frames",
-      "right": "0 items",
-      "verdict": "gap"
-    },
     "4590289797012c3e": {
       "left": "1",
       "note": "Stepping's Box is a primary-constructor class: its only field is the compiler-generated capture <seed>P, which the compiler marks [DebuggerBrowsable(Never)], and its only other member is the Value property. hexdbg honours the attribute as of 2026-09-05 and does not list properties (Phase 1), so Box has nothing to expand; netcoredbg hides the capture too and reports one child, the property. Both arms agree the capture is hidden - the members scenario measures that on all three arms - so what is left here is the recorded Phase 1 properties gap and nothing new. Gap on hexdbg; re-opens with func-eval.",
@@ -215,14 +247,6 @@
       "path": ".breakpoints[1].verified",
       "right": "True",
       "verdict": "expected"
-    },
-    "4c8296c6f81c9d5a": {
-      "left": "0",
-      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops_without_stack",
-      "right": "6",
-      "verdict": "gap"
     },
     "4ff3c2e855213abb": {
       "left": "12 items",
@@ -304,6 +328,14 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "7d91edd0be4a23a2": {
+      "left": "13 items",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "14 items",
+      "verdict": "gap"
+    },
     "7dae7fcdcf784687": {
       "left": "12 items",
       "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the nine frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
@@ -311,6 +343,22 @@
       "path": ".stops[5].frames",
       "right": "13 items",
       "verdict": "expected"
+    },
+    "809119fb3b75cc38": {
+      "left": "13 items",
+      "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
+    "81f86fcf1bb7a20c": {
+      "left": "13 items",
+      "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "5 items",
+      "verdict": "flaky"
     },
     "8294a2157e1d8e75": {
       "left": "10",
@@ -456,22 +504,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "b3a09408889dddb3": {
-      "left": "'breakpoint'",
-      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[1].reason",
-      "right": "'step'",
-      "verdict": "gap"
-    },
-    "b450f42255ab049b": {
-      "left": "0 items",
-      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".errors",
-      "right": "1 items",
-      "verdict": "gap"
-    },
     "b85082005fc44d2f": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
       "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
@@ -503,6 +535,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:box].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "c26b661ddf67238d": {
+      "left": "14 items",
+      "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "6 items",
+      "verdict": "flaky"
     },
     "c4bf9a1a2cb2c3c2": {
       "left": "5",
@@ -543,6 +583,14 @@
       "path": ".stops[4].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "ddd706f8e0cd4b0b": {
+      "left": "13 items",
+      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "14 items",
+      "verdict": "gap"
     },
     "e16d62e92989a76d": {
       "left": "12 items",
@@ -622,14 +670,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].steps[0].frames",
       "right": "14 items",
-      "verdict": "gap"
-    },
-    "f4a7591f144c0321": {
-      "left": "6 members; only here: before_loop, call_lambda, call_local",
-      "note": "sharpdbg 0.1.17 on linux-arm64 emits stopped events whose stackTrace comes back empty, far more often than the intermittent one recorded during nc-evaluate on Windows: 92 in nc-stepping's 131 steps, and past the capture's limit of six in stepping and nc-evaluate, where the capture gives up (PROBLEM, .errors). The capture skips each stack-less stop, so every later step landing shifts against the script and markers go absent: the whole chain from the first one is the consequence, not hundreds of findings. Gap on sharpdbg, linux-arm64 only (win-x64 and osx-arm64 walk these chains in step); worth an upstream report with a DAP log taken in the container.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops",
-      "right": "3 members; call_add, read_property, call_async",
       "verdict": "gap"
     },
     "ff829d4bfde8fae8": {
