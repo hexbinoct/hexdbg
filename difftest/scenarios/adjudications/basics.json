@@ -144,14 +144,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "2db7ff57541daeee": {
-      "left": "2 members; only here: Static members",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children[7:_comparer].children",
-      "right": "1 members; _underlyingComparer",
-      "verdict": "gap"
-    },
     "2fa05a6a2498152a": {
       "left": "'\"renamed\"'",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
@@ -222,14 +214,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:flag = true.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "4d528f0d9463ab5c": {
-      "left": "1",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children[7:_comparer].children[0:_underlyingComparer].namedVariables",
-      "right": "0",
       "verdict": "gap"
     },
     "4d9060e87f77ab90": {
@@ -552,28 +536,12 @@
       "right": "\"cannot convert '1' to 'string'\"",
       "verdict": "gap"
     },
-    "b2fd8c346c055da8": {
-      "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[1:names].children",
-      "right": "3 members; _items, _size, _version",
-      "verdict": "gap"
-    },
     "b33bd291c37d1ad9": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:missing = 1.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "b8b7a72a95673555": {
-      "left": "13",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[1:names].namedVariables",
-      "right": "3",
       "verdict": "gap"
     },
     "b9bd8c1455df440f": {
@@ -640,14 +608,6 @@
       "right": "'int'",
       "verdict": "expected"
     },
-    "de6c17903b9e4093": {
-      "left": "''",
-      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:missing = 1.message",
-      "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
-      "verdict": "gap"
-    },
     "e4c49cf2f199efd3": {
       "left": "<absent>",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -686,14 +646,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.numbers.Length.success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "f8fd6e65ec2f6038": {
-      "left": "2",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only: no properties (Count, Capacity, Item, explicit interface members need func-eval, Phase 3), no synthetic 'Static members' node, no collection view (Phase 2). netcoredbg lists all of those, so its member sets and namedVariables counts are larger. Gap on hexdbg; the membership and counts re-open as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:lookup].children[7:_comparer].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "fab0a4010abe01fc": {

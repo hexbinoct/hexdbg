@@ -1,5 +1,13 @@
 {
   "entries": {
+    "23f1141e69309556": {
+      "left": "3",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is a race the arm-vs-arm file already records as flaky, and the Mac archive of 2026-09-09 caught netcoredbg/net10.0 on the four-thread side of it (a second unnamed managed thread alive, the sorted names list shifted) while the Windows archive holds the three-thread shape. Recorded under this pairing so the platform report can name it, flaky rather than expected so neither shape is blessed; the same run's hexdbg and sharpdbg arms listed three on the Mac, and a live re-run of threads.json here that day put netcoredbg/net10.0 on four again. The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "threads netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.count",
+      "right": "4",
+      "verdict": "flaky"
+    },
     "2a9e68b0954ac382": {
       "left": "'<No Name>'",
       "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on macOS: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on macOS in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list').",
@@ -8,6 +16,14 @@
       "right": "'Main Thread'",
       "verdict": "gap"
     },
+    "384ab8088702f551": {
+      "left": "'Main Thread'",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is a race the arm-vs-arm file already records as flaky, and the Mac archive of 2026-09-09 caught netcoredbg/net10.0 on the four-thread side of it (a second unnamed managed thread alive, the sorted names list shifted) while the Windows archive holds the three-thread shape. Recorded under this pairing so the platform report can name it, flaky rather than expected so neither shape is blessed; the same run's hexdbg and sharpdbg arms listed three on the Mac, and a live re-run of threads.json here that day put netcoredbg/net10.0 on four again. The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "threads netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.names[1]",
+      "right": "'<No name>'",
+      "verdict": "flaky"
+    },
     "805978338fc089f9": {
       "left": "4",
       "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on macOS: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on macOS in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list').",
@@ -15,6 +31,22 @@
       "path": ".stops[0].threads.count",
       "right": "3",
       "verdict": "gap"
+    },
+    "9306fa12e7b01f9f": {
+      "left": "3 items",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is a race the arm-vs-arm file already records as flaky, and the Mac archive of 2026-09-09 caught netcoredbg/net10.0 on the four-thread side of it (a second unnamed managed thread alive, the sorted names list shifted) while the Windows archive holds the three-thread shape. Recorded under this pairing so the platform report can name it, flaky rather than expected so neither shape is blessed; the same run's hexdbg and sharpdbg arms listed three on the Mac, and a live re-run of threads.json here that day put netcoredbg/net10.0 on four again. The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "threads netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.names",
+      "right": "4 items",
+      "verdict": "flaky"
+    },
+    "9d5261186adfd32a": {
+      "left": "'worker-named'",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is a race the arm-vs-arm file already records as flaky, and the Mac archive of 2026-09-09 caught netcoredbg/net10.0 on the four-thread side of it (a second unnamed managed thread alive, the sorted names list shifted) while the Windows archive holds the three-thread shape. Recorded under this pairing so the platform report can name it, flaky rather than expected so neither shape is blessed; the same run's hexdbg and sharpdbg arms listed three on the Mac, and a live re-run of threads.json here that day put netcoredbg/net10.0 on four again. The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "threads netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'Main Thread'",
+      "verdict": "flaky"
     },
     "9e69a610abe01b2f": {
       "left": "'<No Name>'",

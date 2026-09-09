@@ -29,6 +29,9 @@ python -m difftest.run scenarios/ported/nc-evaluate.json --dump ../caps
 python -m difftest.run scenarios/ported/nc-evaluate.json --from-dump ../caps \
     --accept-only "*.evaluate.*.message" --accept-left "*0xADDR*" --verdict gap --accept "..."
 python -m difftest.run scenarios/ported/nc-evaluate.json      # the live run is the check
+
+# the raw DAP exchange of every arm, one .jsonl per arm, for an upstream report or a race
+DIFFTEST_DAP_LOG=../daplog python -m difftest.run scenarios/ported/nc-stepping.json
 ```
 
 Exit code 0 = no untriaged divergences, 1 = triage needed, 2 = an arm was unavailable.

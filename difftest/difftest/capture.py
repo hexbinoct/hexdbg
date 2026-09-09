@@ -944,7 +944,24 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
     capture.data["log_tail"] = [
         entry for kind, entry in log if kind in ("stderr", "reader-error")
     ][-20:]
+    _write_dap_log(capture, log)
     return capture
+
+
+def _write_dap_log(capture: Capture, log: list) -> None:
+    """The whole exchange, one JSON line per message, when `DIFFTEST_DAP_LOG` names a
+    directory. Not part of the capture: a transcript is evidence for an upstream report or
+    for reading a race (README "A stopped event delivered twice"), and it is the adapter's
+    raw words, un-normalised, so it never goes through the differ."""
+    directory = os.environ.get("DIFFTEST_DAP_LOG")
+    if not directory:
+        return
+    import json
+    os.makedirs(directory, exist_ok=True)
+    name = f"{capture.data['scenario']}_{capture.data['adapter']}_{capture.data['target']}.jsonl"
+    with open(os.path.join(directory, name), "w", encoding="utf-8") as fh:
+        for kind, entry in log:
+            fh.write(json.dumps({"kind": kind, "message": entry}, default=str) + "\n")
 
 
 def _capture_stop(client: DapClient, stopped: dict, scenario: dict, deep: bool = True) -> dict:

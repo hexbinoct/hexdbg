@@ -96,6 +96,22 @@
       "right": "True",
       "verdict": "expected"
     },
+    "5259689258cb4f23": {
+      "left": "4",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.count",
+      "right": "3",
+      "verdict": "flaky"
+    },
+    "528a15354ed0fd81": {
+      "left": "'<No name>'",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names[1]",
+      "right": "'Main Thread'",
+      "verdict": "flaky"
+    },
     "6648f0fa5857a903": {
       "left": "22",
       "note": "Runtime axis: System.Threading.Thread as netcoredbg expands it (fields plus func-evaled properties) has 22 members on .NET 10 and 20 on .NET 9. The same debugger on two runtimes; the variables under it are compared and agree.",
@@ -140,6 +156,14 @@
       "left": "'Main Thread'",
       "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'worker-named'",
+      "verdict": "flaky"
+    },
+    "7be9eeadfbf48971": {
+      "left": "'Main Thread'",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].threads.names[2]",
       "right": "'worker-named'",
       "verdict": "flaky"
@@ -190,6 +214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].threads.names[1]",
       "right": "'<No name>'",
+      "verdict": "flaky"
+    },
+    "b483dec5cd2bb06d": {
+      "left": "4 items",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names",
+      "right": "3 items",
       "verdict": "flaky"
     },
     "bb0a5b069580b4b4": {

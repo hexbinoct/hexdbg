@@ -8,6 +8,14 @@
       "right": "700",
       "verdict": "expected"
     },
+    "02f487c8d9d63e19": {
+      "left": "55",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].line",
+      "right": "0",
+      "verdict": "expected"
+    },
     "050ac3dd14a1958c": {
       "left": "773",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
@@ -30,6 +38,14 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[10].frames[3:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunFromThreadPoolDispatchLoop(System.Threading.Thread threadPoolThread, System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
       "right": "232",
+      "verdict": "expected"
+    },
+    "21e5a7ea26f4ce07": {
+      "left": "30",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].line",
+      "right": "55",
       "verdict": "expected"
     },
     "24b472c52835eb09": {
@@ -64,12 +80,28 @@
       "right": "485",
       "verdict": "expected"
     },
+    "490a0a6cbec2901f": {
+      "left": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].name",
+      "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
     "4ca004cfd4f21bdb": {
       "left": "808",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[12].frames[2:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
       "right": "761",
+      "verdict": "expected"
+    },
+    "5166e85a91cfbcdf": {
+      "left": "49",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].line",
+      "right": "31",
       "verdict": "expected"
     },
     "519c04032f66dc02": {
@@ -86,6 +118,30 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[11].frames[4:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
       "right": "1062",
+      "verdict": "expected"
+    },
+    "588eec4bacdcd6a0": {
+      "left": "<absent>",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].source",
+      "right": "'Program.cs'",
+      "verdict": "expected"
+    },
+    "62795a2902fadef0": {
+      "left": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].name",
+      "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "641ec3134f535dbb": {
+      "left": "4",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].column",
+      "right": "0",
       "verdict": "expected"
     },
     "6503137fa8aadd92": {
@@ -120,6 +176,14 @@
       "right": "174",
       "verdict": "expected"
     },
+    "6d383e771227c58a": {
+      "left": "2",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].column",
+      "right": "3",
+      "verdict": "expected"
+    },
     "72b2afe1328ac11e": {
       "left": "168",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
@@ -134,6 +198,22 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[8].frames[16:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
       "right": "1062",
+      "verdict": "expected"
+    },
+    "7c2eaa2946387f88": {
+      "left": "'Program.cs'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].source",
+      "right": "'AsyncMethodBuilderCore.cs'",
+      "verdict": "expected"
+    },
+    "7e43d849a50c773c": {
+      "left": "'System.Private.CoreLib.dll!System.Object..ctor()'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].name",
+      "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder.Create()'",
       "verdict": "expected"
     },
     "8aa83406b9e97f69": {
@@ -176,6 +256,14 @@
       "right": "174",
       "verdict": "expected"
     },
+    "a0629f9ab4cb9660": {
+      "left": "0",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].line",
+      "right": "30",
+      "verdict": "expected"
+    },
     "a17a51d8d1fcbfd2": {
       "left": "168",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
@@ -190,6 +278,30 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[8].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
       "right": "485",
+      "verdict": "expected"
+    },
+    "b9710467e4d80dc1": {
+      "left": "0",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].column",
+      "right": "13",
+      "verdict": "expected"
+    },
+    "c181eefa5fcaf420": {
+      "left": "'AsyncMethodBuilderCore.cs'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[4:System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)].source",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "c2666e270ad576e8": {
+      "left": "<absent>",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].marker",
+      "right": "'test_attr_func2'",
       "verdict": "expected"
     },
     "c43b462818fa3f5e": {
@@ -256,12 +368,36 @@
       "right": "1062",
       "verdict": "expected"
     },
+    "d3b022a5af826617": {
+      "left": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[5:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].name",
+      "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.<Main>(string[] args)'",
+      "verdict": "expected"
+    },
+    "d4caaccbe8acc8ac": {
+      "left": "7 items",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames",
+      "right": "6 items",
+      "verdict": "expected"
+    },
     "d6e8e74c43522e96": {
       "left": "717",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[7].frames[16:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
       "right": "700",
+      "verdict": "expected"
+    },
+    "d7311dbc0f34f241": {
+      "left": "'Object.cs'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[0:System.Private.CoreLib.dll!System.Object..ctor()].source",
+      "right": "'AsyncTaskMethodBuilder.cs'",
       "verdict": "expected"
     },
     "d8bc281c8f3b5b67": {
@@ -294,6 +430,22 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[8].frames[1:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
       "right": "3",
+      "verdict": "expected"
+    },
+    "e013785d00b80f8c": {
+      "left": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].name",
+      "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)'",
+      "verdict": "expected"
+    },
+    "e131b011c0676e8a": {
+      "left": "13",
+      "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].steps[1].frames[3:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)].column",
+      "right": "4",
       "verdict": "expected"
     },
     "e4e89cc1277a97e4": {

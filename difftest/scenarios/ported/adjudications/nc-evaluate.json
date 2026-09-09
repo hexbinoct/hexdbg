@@ -712,14 +712,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "0b62b85d11c5cc51": {
-      "left": "False",
-      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[10].evaluate.string.success",
-      "right": "True",
-      "verdict": "gap"
-    },
     "0b6ab68ec829964b": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -1008,14 +1000,6 @@
       "right": "\"error: Argument 1: cannot convert from 'int[*,*]' to 'short[*,*]'\"",
       "verdict": "gap"
     },
-    "0f47b24ac3c19dc9": {
-      "left": "<absent>",
-      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[10].evaluate.string.result",
-      "right": "\"error: Invalid expression term 'string'\"",
-      "verdict": "gap"
-    },
     "0f83ce86f498d511": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -1150,14 +1134,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[11].evaluate.+charUnary.message",
       "right": "\"'+charUnary' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
-    "11aee6fe78699820": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
     "11e2e7c6300ecb65": {
@@ -2750,14 +2726,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2.nested_static_i.result",
       "right": "'0'",
-      "verdict": "gap"
-    },
-    "2d6bbc739e218da3": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
     "2d9929cccfeef555": {
@@ -4678,14 +4646,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.1 + 1m.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "4b5ef277755dd501": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
     "4bac8db735752a1d": {
@@ -11192,14 +11152,6 @@
       "right": "\"'test_null??str_null' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
-    "b3746c6d1fe2668f": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
-      "verdict": "gap"
-    },
     "b3dc690b9a098d5a": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -11928,14 +11880,6 @@
       "right": "2 members; only here: [0, ...], [1, ...]",
       "verdict": "gap"
     },
-    "bf5479dc093a6836": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[5].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
-      "verdict": "gap"
-    },
     "bf7c70b9c3468ee2": {
       "left": "\"error: The name 'not_var' does not exist in the current context\"",
       "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
@@ -12288,14 +12232,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "c577b14ae41ad10c": {
-      "left": "\"error CS1519: Invalid token '' in class, struct, or interface member declaration\\n\"",
-      "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[10].evaluate.string.message",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "c5b86cc2164bf05e": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -12414,14 +12350,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.A_class??B_class.success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "c83af8249ffe1ce2": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
     "c882f456d432bbe4": {
@@ -12599,14 +12527,6 @@
       "path": ".breakpoints[8].verified",
       "right": "True",
       "verdict": "expected"
-    },
-    "cb74782751299262": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
-      "verdict": "gap"
     },
     "cb9197957ad3aaae": {
       "left": "False",
@@ -15166,14 +15086,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct2 ^ testStruct2.message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "f5ef3e7305d7afc9": {
-      "left": "51 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[1].scopes[0:Locals].variables",
-      "right": "51 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
     "f5f43dceb6f63dc4": {
