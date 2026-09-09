@@ -1,8 +1,30 @@
 # Resume here
 
-Last session: 2026-09-05, office (Windows). Before that 2026-09-05, Mac (morning, short). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-09, Mac (evening). Before that 2026-09-05, office (Windows). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
+
+**Done 2026-09-09 (Mac, evening, latest): the Mac's half of the platform triage, the
+stale prune, and a DAP transcript switch.** hexdbg rebuilt here from the Sep 5 source
+(`cargo test` 37) and the whole suite re-dumped to `captures-osx-arm64` (36 scenarios,
+four arms, 35 green, one untriaged and judged: the `threads` thread-count race caught
+netcoredbg/net10.0 on the four-thread side under the sharpdbg pairing, `flaky`, and the
+same under the netcoredbg platform pairing). **The re-packed `captures-win.zip` of Sep 5
+has still not been carried here**, so the Windows archive on this box is the Sep 4 one;
+the first stale report of the day said 888 for that reason alone (Windows' Sep 5 entries
+for values `$exception`, `DebuggerDisplay` and `DebuggerBrowsable` moved, invisible from
+an older archive), and the re-dump brought it back to the Sep 5 list. `nc-nojmcasyncstepping`
+run twice more: sharpdbg's step 1 lands in `AsyncTaskMethodBuilder.Create()` every time
+here, `Object..ctor()` twice on Windows, so **the 19 are `expected` under the platform
+pairing** (`scenarios/adjudications/platform/nc-nojmcasyncstepping.json`, 58 entries).
+**108 stale entries pruned** over the three archives, `--only` the seven scenarios the
+Sep 5 report listed, verified by re-diffing each from every archive and a live `stepping`
+run; `threads` (2) and `nc-nojmcexceptionbreakpoint` (316, `$exception` children lists
+with Windows `_watsonBuckets` values) deliberately not pruned until the zip is here. The
+three scenarios only `captures-win` held ran here into the archive, green. New:
+`DIFFTEST_DAP_LOG=DIR` writes every arm's raw DAP exchange, natively and through
+`ci_local.py --docker`, for the Linux sharpdbg report. `captures-osx-arm64.zip` re-packed
+(21:03). README "The platform axis, the Mac's half". Controls 160.
 
 **Done 2026-09-05 (Windows, office, latest): `DebuggerBrowsable`, and the measurement
 that says `DebuggerTypeProxy` is Phase 3.** §4C's other two attributes, through a corpus
@@ -868,34 +890,24 @@ cd ../difftest && python3 -m difftest.run scenarios/*.json scenarios/ported/*.js
 
 Still open on this machine, in order:
 
-1. ~~**Crossdiff**~~ **done 2026-09-05 and triaged the same day on Windows** (the top
-   of this file). **What is left of it is the Mac's, about 20 minutes:**
-   * Unzip the re-packed `difftest/captures-win.zip` (**2026-09-05, the whole suite re-dumped
-     in one run; check it is the right zip by `ls captures-win/members` after unzipping**, it has the new `display`
-     and `members` scenarios, `nc-srcbreakpointresolve`, and every value moved by hexdbg's
-     `DebuggerDisplay` and `DebuggerBrowsable`) over `captures-win`, and `git pull` for the platform judgements.
-     `python3 -m difftest.crossdiff captures-win captures-osx-arm64` should then show one
-     red pairing, `nc-nojmcasyncstepping sharpdbg/net10.0`, 19 untriaged, and a NOTE that
-     **`nc-srcbreakpointresolve`, `display` and `members` are only in `captures-win`**: run
-     all three here once (`python3 -m difftest.run scenarios/ported/nc-srcbreakpointresolve.json
-     scenarios/display.json scenarios/members.json --dump captures-osx-arm64`), triage what the Mac's paths do to
-     the first (the `PROGRAM.CS` spelling is expected to stay unbound here, netcoredbg
-     included), and re-pack. `display` and `members` should be identical across platforms; a difference
-     there is a finding, since nothing in it is address- or path-shaped.
-   * Run `scenarios/ported/nc-nojmcasyncstepping.json` twice more, each with `--dump`
-     to a scratch directory, and compare sharpdbg's step 1 with the archive's: on the
-     Mac it landed in `AsyncTaskMethodBuilder.Create()` (`AsyncTaskMethodBuilder.cs:31`,
-     6 frames), on Windows twice in `Object..ctor()` (7 frames). Stable on both sides:
-     record the 19 as `expected` under the platform pairing (JIT inlining that differs
-     by architecture or patch; the landing is inside the `[DebuggerStepThrough]` method
-     either way). Not stable: `flaky`, like the async-void step-over. Note that fresh
-     Mac captures will no longer label that step `test_attr_func2` (the marker is
-     source-aware now), which is expected.
-   * `python3 -m difftest.stale captures-win captures-osx-arm64 captures-linux-arm64
-     --prune` after reading `stale-three-platforms-2026-09-05.txt` (109 over three; the
-     Windows box could not prune, it has no Linux archive). Then re-run the suite's
-     controls and a `--from-dump` of `stepping` from each archive to confirm nothing
-     the prune touched still matched.
+1. ~~**Crossdiff**~~ **done 2026-09-05, triaged on Windows the same day, the Mac's half
+   done 2026-09-09** (the top of this file). **What is left needs the Windows zip:**
+   * Unzip the re-packed `difftest/captures-win.zip` (**2026-09-05 10:00, the whole suite
+     re-dumped in one run; it was not on this box on 2026-09-09 — check it is the right
+     zip by `ls captures-win/members` after unzipping**) over `captures-win`. Then
+     `python3 -m difftest.crossdiff captures-win captures-osx-arm64` should be green
+     apart from archive skew that the zip removes: on 2026-09-09, against the Sep 4
+     archive, the untriaged pairings were `shapes`/`stepping`/`graphs` hexdbg (values
+     `DebuggerDisplay`/`DebuggerBrowsable`/`$exception` moved), `graphs` and
+     `nc-exceptionbreakpoint` on every arm (the old CRLF spelling), and nothing else.
+     Anything left after the zip is a real platform finding.
+   * Then `python3 -m difftest.stale captures-win captures-osx-arm64 captures-linux-arm64`
+     and prune what is left: `threads` (2, recorded on Windows from the four-thread shape)
+     and `nc-nojmcexceptionbreakpoint` (316 on 2026-09-09, `$exception` children lists
+     carrying Windows `_watsonBuckets` values) should both go to zero with the zip; if
+     they do not, they are stale for real and `--prune --only` them.
+   * ~~Run `nc-nojmcasyncstepping` twice more~~ **done 2026-09-09, stable, 19 `expected`.**
+   * ~~The 108 the Sep 5 report listed~~ **pruned 2026-09-09.**
 2. **The `linux-arm64` row is real now**: `python tools/ci_local.py --docker` builds the
    image (Rust, dbgshim for the container's arch, the two oracles from a bare clone) and
    runs the suite with all three arms, dumping `difftest/captures-linux-arm64`; 32 of 32
@@ -931,6 +943,13 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
 2. ~~If the Mac's `captures-osx-arm64.zip` was carried here, unzip it beside
    `difftest/captures-win` and run the crossdiff~~ **done 2026-09-05; both archives are
    unzipped in `difftest/` here, and `captures-win.zip` is re-packed for the trip back.**
+   **The Mac re-packed `captures-osx-arm64.zip` again on 2026-09-09 (21:03, the whole
+   suite from the Sep 5 engine, so it has `display`, `members`, `nc-srcbreakpointresolve`
+   and every value hexdbg moved)**: carry it here and unzip it over the Sep 5 one, then
+   the crossdiff against the fresh `captures-win` should be green (the Sep 9 platform
+   judgements are pushed: `nc-nojmcasyncstepping` 58 entries, `threads` 10). And carry
+   `captures-win.zip` (Sep 5 10:00) to the Mac at the same time; the Mac's remaining prune
+   and crossdiff are blocked on it.
 3. Then, with every `--all` surface captured and the stale report built, the next work
    is one of: the porter's one-stop fallback (a breakpoint-only chain asserting a single
    hit still drives one marker; ~~`VSCodeTestSrcBreakpointResolve`~~ **ported
@@ -942,8 +961,7 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    which is where the largest recorded `gap` classes on hexdbg now sit. File the **eight**
    unfiled sharpdbg reports if they have not been — the State table's "Open" row lists
    them, and three are drafted (thread list, now with its platform line; silently passed
-   conditions; breakpoints bound into a same-named file in another folder). The stale prune is the Mac's ("Resuming on the
-   Mac" item 1): the pair alone says 584 and the `PLATFORM linux-arm64` entries are
+   conditions; breakpoints bound into a same-named file in another folder). ~~The stale prune is the Mac's~~ **pruned on the Mac 2026-09-09 (108); what is left needs the two zips exchanged**, and the `PLATFORM linux-arm64` entries are
    current there, not stale, so do not `--prune` from two archives on this box.
 
 A full four-arm dump of the suite takes about 32 minutes here; run it alone, since load is
