@@ -918,7 +918,10 @@ Still open on this machine, in order:
    image (Rust, dbgshim for the container's arch, the two oracles from a bare clone) and
    runs the suite with all three arms, dumping `difftest/captures-linux-arm64`; 32 of 32
    green from the dump on 2026-09-02 night, findings in `difftest/README.md` under
-   "hexdbg on macOS/arm64: the first run". **Open from it, in order:**
+   "hexdbg on macOS/arm64: the first run"; **re-run 2026-09-09, 36 of 36 green from the
+   dump, the archive and its zip are that run's** (the Sep 2 one is
+   `captures-linux-arm64-2026-09-02.zip`). Budget an hour-plus when the SDK base image has
+   to be pulled again. **Open from it, in order:**
    * ~~**hexdbg `nc-variables` on linux-arm64, seen once**~~ **explained and fixed
      2026-09-03**: a harness bug (`wait_event` delivered one `stopped` twice when the
      adapter wrote it before the step response) plus hexdbg's ordering; README "A stopped
@@ -952,7 +955,7 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
 **Next Windows session:**
 
 1. `git pull`; rebuild and test the engine if anything under `hexdbg/` changed on the Mac
-   (`cd hexdbg && cargo build --release && cargo test`, 27 tests).
+   (`cd hexdbg && cargo build --release && cargo test`, 37 tests).
 2. ~~If the Mac's `captures-osx-arm64.zip` was carried here, unzip it beside
    `difftest/captures-win` and run the crossdiff~~ **done 2026-09-05; both archives are
    unzipped in `difftest/` here, and `captures-win.zip` is re-packed for the trip back.**
@@ -1041,7 +1044,7 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
-| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), 36 scenarios (`display` and `members` added 2026-09-05), all adjudicated, all green on Windows (the newest not yet dumped on macOS and linux-arm64); every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries, one class of 19 waiting for a second Mac run). §6.6 (release automation) is the only untouched item. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), 36 scenarios (`display` and `members` added 2026-09-05), all adjudicated, all green on Windows, macOS/arm64 and linux-arm64 (both re-dumped 2026-09-09 from the Sep 5 engine); every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries), the last class of 19 judged from the Mac 2026-09-09; 378 stale entries pruned over three archives the same day, the rest waiting on the Windows zip reaching the Mac. §6.6 (release automation) is the only untouched item. |
 | Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). 2026-09-05: hexdbg resolves a breakpoint's document and binds one method per line as netcoredbg does, and honours `[DebuggerDisplay]` and `[DebuggerBrowsable]` (36 scenarios green, `cargo test` 37). |
 | Phase 2 | **Started 2026-09-05** with `$exception` in `Locals` (56 obsolete gaps pruned; netcoredbg's property func-evals found mutating the exception's lazy fields, `gap` on netcoredbg), then **`DebuggerDisplay`** and **`DebuggerBrowsable`** the same day, each with a corpus program and scenario of its own measured against sharpdbg first. Seven sharpdbg defects and one invisible eighth found; a display fragment needing func-eval falls back to `{Ns.Type}`; netcoredbg's recorded "honours none of the three" corrected to fields only. **`DebuggerTypeProxy` is Phase 3** - a proxy's members need the proxy constructed. Next: collection views and a `Raw View` node, `$exception` in `evaluate`. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); sharpdbg#49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions). Still unfiled: `stepIn` enters attributed methods; captured parameter listed twice; the thread list (drafted); silently passed breakpoint conditions; breakpoints bound into a same-named file in another folder; and, new on 2026-09-05, **five `DebuggerDisplay` defects plus ignored attribute inheritance**, **`RootHidden` not lifting an object** and **a throwing proxy expanding into the thrown exception** (README "`DebuggerDisplay`" and "`DebuggerBrowsable` and `DebuggerTypeProxy`"). |

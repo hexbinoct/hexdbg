@@ -1254,6 +1254,8 @@ green from the dump.** What the two runs found:
   shifts every later landing against the script, so 261 markers, reasons and frames in
   `nc-stepping` are one consequence, recorded as one `gap` class on sharpdbg, linux-arm64
   only. Worth an upstream report with a DAP log taken in the container; not filed yet.
+  **Update 2026-09-09: a second full container run, transcripts on, produced none, so the
+  report is not filed and the entries are pruned** ("The platform axis, the Mac's half").
 - **One failure, seen once, explained the next session.** In the full-suite container run
   hexdbg's `nc-variables` arm answered `stackTrace` with "the program is running" at
   stops 2 and 3 after reporting each as `stopped`, and three isolated re-runs were green.
