@@ -78,14 +78,16 @@ filed upstream, against sharpdbg's nine: the exception-mutating property func-ev
 empty refusal messages (280), `error: 0xADDR` diagnostics (~185), a throwing expression
 reported as a successful evaluation (52). **netcoredbg filed the same evening, netcoredbg#238 to #250**, thirteen causes out of the
 50 recorded classes where it is the arm at fault, the mutation bug first, repros on its own
-test-suite programs, wire text quoted (README "Reported upstream"). One decision left for
-the next session: **open Phase 3**, as a design session, not a first commit: a Rust
-expression parser diffed against Roslyn as an offline oracle, a binder over the metadata
-already read, and an IL interpreter that runs methods already in the debuggee against
-ICorDebug-backed memory with func-eval as the fallback; the user's expression is walked as
-our own AST, so nothing is compiled and Roslyn is never needed at runtime. Break the 2,517
-down by expression kind first so milestone 1 is chosen by count. README "The `Raw View`
-that was not the fix, and `SortedList<K,V>`".
+test-suite programs, wire text quoted (README "Reported upstream"). **And Phase 3 is decided: Rust, plan written, kick-off 2026-09-11.** `hexdbg/EVALUATOR.md`
+is the plan: a Rust expression parser diffed against Roslyn as an offline oracle, a binder
+over the metadata already read, a Rust CIL interpreter over a `Memory` trait the engine
+implements on ICorDebug, running only methods that already exist in the debuggee, with
+func-eval as the fallback; the user's expression walked as our own AST, so nothing is
+compiled and Roslyn is never needed at runtime. Two new workspace crates, `csharp-expr`
+and `cil`, to be published on their own once the trait stops moving. **Fan-out only after
+the M0 skeleton exists.** The kick-off checklist is §9 of that file; its first item is a
+read-only breakdown of the 2,517 by expression kind so M2–M4's order is chosen by count.
+README "The `Raw View` that was not the fix, and `SortedList<K,V>`".
 
 **Done 2026-09-09 (Mac, evening): the Mac's half of the platform triage, the
 stale prune, and a DAP transcript switch.** hexdbg rebuilt here from the Sep 5 source
@@ -1135,10 +1137,16 @@ who is waiting for whom when a stop never arrives.
 **The 2026-09-03 office session did the four steps that used to be listed here** (pull,
 rebuild and test, the complete `captures-win` refresh, the eight remaining arms), and the
 2026-09-04 session did function breakpoints; the summary at the top has the results.
-**Next Windows session:**
+**Next Windows session (2026-09-11): kick off Phase 3.** Read `hexdbg/EVALUATOR.md`, then
+its §9 checklist in order: (1) the 2,517 broken down by expression kind, read-only, and
+§5's M2–M4 order set from the counts; (2) §8's open questions answered in the file; (3) M0,
+the skeleton, one pair of hands: `crates/csharp-expr`, `crates/cil`, the `Memory` trait,
+the arena implementation, `tools/roslyn-oracle/`, the parser corpus, suite untouched and
+green; (4) only then the fan-out of §6. The older list below still applies where it is not
+struck through.
 
 1. `git pull`; rebuild and test the engine if anything under `hexdbg/` changed on the Mac
-   (`cd hexdbg && cargo build --release && cargo test`, 37 tests).
+   (`cd hexdbg && cargo build --release && cargo test`, 47 tests).
 2. ~~If the Mac's `captures-osx-arm64.zip` was carried here, unzip it beside
    `difftest/captures-win` and run the crossdiff~~ **done 2026-09-05; both archives are
    unzipped in `difftest/` here, and `captures-win.zip` is re-packed for the trip back.**

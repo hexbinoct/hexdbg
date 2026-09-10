@@ -182,6 +182,16 @@ Three paths, not two:
 **Spike B3 before committing.** Verification target: set a breakpoint, evaluate
 `list.Where(x => x.Id > 5).Select(x => x.Name).ToList()` in a watch expression.
 
+**Decided 2026-09-10: B3's shape, in Rust, without the Roslyn front half and without
+emitting IL** (`hexdbg/EVALUATOR.md`). The user's expression is walked as our own AST; a
+Rust CIL interpreter runs only the methods that already exist in the debuggee (getters,
+`ToString()`, proxy constructors, `Where`) over a `Memory` trait the engine implements on
+ICorDebug; `ICorDebugEval` is the fallback for the calls it cannot make. Roslyn is used
+once, offline, as the parser's oracle. The lambda gate above stays, and is the case where
+the interpreter calls back into the AST evaluator for the delegate. Two new workspace
+crates, `csharp-expr` and `cil`, meant to be published on their own once the trait stops
+moving.
+
 ### C. Value presentation
 
 - **`DebuggerDisplay`** — the difference between a watch window showing `Count = 3`
@@ -689,8 +699,12 @@ phase, all small next to the evaluator's 2,517 recorded gaps: hex and decimal fo
 entangled with the property gaps at the same paths. A key-based `dict["c"]` wants the real
 evaluator or a deliberate comparer check, not a rendered-key match.
 
-**Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
-fallback. Gate on the lambda / LINQ watch-expression test in §4B.
+**Phase 3 — Expression evaluator (B3, decided 2026-09-10, in Rust).** A Rust expression
+parser with Roslyn as an offline oracle, a binder over the engine's metadata, a Rust CIL
+interpreter over debuggee memory for methods that already exist in the debuggee, func-eval
+as the fallback; the user's expression walked as our own AST, nothing compiled. Plan,
+milestones and the fan-out rule in `hexdbg/EVALUATOR.md`. Gate on the lambda / LINQ
+watch-expression test in §4B. **Kick-off 2026-09-11.**
 
 **Phase 4 — Agent surface.** §5. In-process host, token-budgeted rendering,
 trace-collect. Only meaningful after Phases 2–3; shipping it earlier means shipping

@@ -195,6 +195,17 @@ Stated in advance, so the decision stays falsifiable:
 - The lifetime-safety argument never being delivered. If `Stopped<'_>` never ships, Rust's
   strongest non-performance advantage stays theoretical and the ledger looks different.
 
+## The evaluator too (2026-09-10)
+
+The one place this decision was expected to bend was Phase 3: `ROADMAP.md` §B assumed a
+Roslyn front half, which is C#, and left open how a Rust engine would host it. It does
+not need to. The expression the user types is ours to walk as an AST; the only IL worth
+interpreting is IL that already exists in the debuggee; and Roslyn's one indispensable
+role, knowing what C# parses to, is served offline as an oracle a Rust parser is diffed
+against — the same method `difftest` applies to the engine. So the evaluator is Rust as
+well, as two crates with a trait between them (`hexdbg/EVALUATOR.md`), and the ledger
+above gains nothing on the cost side that it did not already carry.
+
 ## Where the evidence lives
 
 | | |

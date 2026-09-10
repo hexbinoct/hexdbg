@@ -22,6 +22,10 @@
 > because an `ICorDebugObjectValue` is a snapshot and a node holding one goes stale after
 > a `setVariable`. difftest's self-check caught that on the first ported run; §4's
 > ownership argument covers *validity* across a resume, not *freshness* within a stop.
+>
+> **Phase 3, the expression evaluator, is decided (2026-09-10) and planned in
+> `EVALUATOR.md`**: Rust, two new crates with a `Memory` trait between them, Roslyn as an
+> offline oracle only. The `evaluate` row in §7 describes Phase 1 and is superseded by it.
 
 Phase 1 of `../ROADMAP.md` §7, written 2026-09-01 before the first line of engine code, as
 `NEXT.md` asked. This is the record of the decisions the spike did *not* make: crate layout,
