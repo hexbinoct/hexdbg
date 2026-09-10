@@ -494,7 +494,7 @@ fn int_field(object: &ComPtr<ICorDebugObjectValue>, class: &ComPtr<ICorDebugClas
 /// How many elements the collection has, cheaply enough for a summary line.
 fn element_count(object: &ComPtr<ICorDebugObjectValue>, class: &ComPtr<ICorDebugClass>, module: &Module, token: u32, layout: Layout) -> Option<usize> {
     match layout {
-        Layout::Prefix { count, .. } | Layout::Reversed { count, .. } | Layout::Ring { count, .. } => {
+        Layout::Prefix { count, .. } | Layout::Reversed { count, .. } | Layout::Ring { count, .. } | Layout::Parallel { count, .. } => {
             let n = int_field(object, class, module, token, count)?;
             (n >= 0).then_some(n as usize)
         }
@@ -523,6 +523,7 @@ fn collection_children(
     let Some(module) = modules.get(view.module_idx) else { return Ok(Vec::new()) };
     let mut out = match view.layout {
         Layout::Entries { .. } => entry_children(view, &backing_source, module, modules, table, frame, start, end)?,
+        Layout::Parallel { .. } => parallel_children(view, &backing_source, module, modules, table, frame, start, end)?,
         _ => sequence_children(view, &backing_source, module, modules, table, frame, start, end)?,
     };
     // The raw expansion, still reachable. Its own path is the value's, because a view and
@@ -708,6 +709,85 @@ fn entry_slots(view: &Backing, module: &Module, modules: &Modules, frame: Option
         .collect())
 }
 
+/// The names of a `Parallel` layout's children in view order, `["a"]` by the key when it
+/// renders as a scalar and `[i]` otherwise — the same rule, for the same reason, as
+/// `entry_slots`. The slot is always `i`, the two arrays being in step, so only the names
+/// need computing.
+///
+/// Only the first `count` keys are read: past `_size` both arrays hold stale slots, a
+/// removal having shifted the pairs down and cleared only the reference-typed side, so
+/// `values` keeps the shifted-out value there (`collections::parallel_index`). `limit`
+/// stops the read once that many names are known, which is what an expansion window wants.
+fn parallel_names(view: &Backing, module: &Module, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>, limit: Option<usize>) -> Result<Vec<String>> {
+    let Layout::Parallel { keys, .. } = view.layout else {
+        return Ok(Vec::new());
+    };
+    let peeled = peel(&field_of(&view.object, &view.class, module, view.token, keys)?)?;
+    if peeled.is_null {
+        return Ok(Vec::new());
+    }
+    let raw = peeled.value.cast::<ICorDebugArrayValue>()?;
+    let mut capacity = 0u32;
+    com_call!(raw, GetCount, &mut capacity)?;
+    let n = view.count.min(capacity as usize).min(limit.unwrap_or(usize::MAX));
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let rendered = com_get!(raw, GetElementAtPosition => ICorDebugValue, i as u32)
+            .ok()
+            .and_then(|k| describe(&k, modules, frame).ok())
+            .filter(|d| matches!(d.expand, Expand::No))
+            .map(|d| d.value);
+        out.push(match rendered {
+            Some(key) => collections::entry_name(&key),
+            None => format!("[{i}]"),
+        });
+    }
+    Ok(out)
+}
+
+/// Elements held as two arrays in step: `SortedList<K,V>`. Named by key and valued by
+/// value, as a dictionary's are, the value read out of `values` at the index the key was
+/// read out of `keys`.
+fn parallel_children(
+    view: &Backing,
+    backing_source: &Source,
+    module: &Module,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    start: usize,
+    end: usize,
+) -> Result<Vec<Variable>> {
+    let Layout::Parallel { values, .. } = view.layout else {
+        return Ok(Vec::new());
+    };
+    let names = parallel_names(view, module, modules, frame, Some(end))?;
+    let peeled = peel(&field_of(&view.object, &view.class, module, view.token, values)?)?;
+    if peeled.is_null {
+        return Ok(Vec::new());
+    }
+    let raw = peeled.value.cast::<ICorDebugArrayValue>()?;
+    let mut capacity = 0u32;
+    com_call!(raw, GetCount, &mut capacity)?;
+    let array_source = Source::Member { parent: Box::new(backing_source.clone()), name: values.to_string() };
+    let mut out = Vec::new();
+    for i in start..end {
+        let name = names.get(i).cloned().unwrap_or_else(|| format!("[{i}]"));
+        // The two arrays are the same length by construction; a `values` shorter than the
+        // count is a layout this does not understand after all, said in the element's place.
+        let Some(slot) = collections::parallel_index(view.count, i).filter(|s| *s < capacity as usize) else {
+            out.push(unreadable(name, "element is outside the backing array"));
+            continue;
+        };
+        let child = Source::Element { parent: Box::new(array_source.clone()), indices: vec![slot as u32] };
+        match com_get!(raw, GetElementAtPosition => ICorDebugValue, slot as u32) {
+            Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
+            Err(e) => out.push(unreadable(name, &format!("{e}"))),
+        }
+    }
+    Ok(out)
+}
+
 /// The path to a named child of a collection view, or `None` when the value has no view
 /// and its children really are its fields.
 ///
@@ -765,6 +845,15 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
             let Some(slot) = slot.filter(|s| *s < capacity as usize) else { return Ok(None) };
             let array = Source::Member { parent: Box::new(backing_source), name: array.to_string() };
             Ok(Some(Source::Element { parent: Box::new(array), indices: vec![slot as u32] }))
+        }
+        Layout::Parallel { values, .. } => {
+            // The child's index is the key's index in `keys`, and the value lives at the
+            // same index in `values`; the name is matched, not parsed, since it is a key.
+            let Some(i) = parallel_names(&view, module, modules, None, None)?.into_iter().position(|n| n == name) else {
+                return Ok(None);
+            };
+            let array = Source::Member { parent: Box::new(backing_source), name: values.to_string() };
+            Ok(Some(Source::Element { parent: Box::new(array), indices: vec![i as u32] }))
         }
         Layout::Delegated { .. } => Ok(None),
     }

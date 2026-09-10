@@ -36,6 +36,10 @@
 //!   differently-signed hash: `HashCode` (int), `Next`, `Value`.
 //! * `Queue<T>` is a circular buffer, so its backing array in order is not its contents in
 //!   order, and `Stack<T>` enumerates the reverse of its array.
+//! * `SortedList<K,V>` (added 2026-09-10) is two arrays in step, `keys` and `values` — no
+//!   underscore, unlike `_size` beside them — and a removal shifts both down but clears
+//!   only the reference-typed one, so past `_size` a value-typed `values` slot still holds
+//!   the element that was shifted out of it, against a null key.
 //!
 //! Each of those is a case where reading the backing store naively produces a plausible
 //! wrong answer rather than an obvious failure, which is why `corpus/Views` has a local
@@ -66,6 +70,11 @@ pub enum Layout {
         key: Option<&'static str>,
         value: &'static str,
     },
+    /// The first `count` pairs of two arrays kept in step and in key order: `keys[i]` and
+    /// `values[i]` are one element. `SortedList<K,V>`. Presented as a dictionary is, each
+    /// child named by its key; there are no holes, a removal shifting both arrays down,
+    /// but the slots past `count` are stale (`parallel_index`).
+    Parallel { keys: &'static str, values: &'static str, count: &'static str },
     /// Not a collection itself: `field` holds the one being presented. `Collection<T>`,
     /// which `ObservableCollection<T>` derives from, wraps a `List<T>` in `items`.
     Delegated { field: &'static str },
@@ -101,6 +110,7 @@ pub fn layout_for(full_name: &str) -> Option<Layout> {
             key: Some("key"),
             value: "value",
         },
+        "System.Collections.Generic.SortedList`2" => Layout::Parallel { keys: "keys", values: "values", count: "_size" },
         "System.Collections.ObjectModel.Collection`1" => Layout::Delegated { field: "items" },
         "System.Collections.ObjectModel.ReadOnlyCollection`1" => Layout::Delegated { field: "list" },
         _ => return None,
@@ -135,7 +145,9 @@ pub fn is_live(next: i32) -> bool {
 /// * `Dictionary<K,V>`'s indexer is `this[TKey]`, so `d[0]` on a `Dictionary<int, string>`
 ///   is a **lookup of the key 0**, not the first entry. Answering it positionally would be
 ///   wrong in the quietest possible way — a plausible value from the wrong place — and the
-///   two coincide often enough in a corpus to hide it.
+///   two coincide often enough in a corpus to hide it. `SortedList<K,V>` is the same
+///   indexer over a layout that *is* positional underneath, which makes the wrong answer
+///   there even more plausible.
 /// * `Stack<T>`, `Queue<T>` and `HashSet<T>` have **no indexer at all**, so `s[0]` is not a
 ///   C# expression and the honest answer is the refusal.
 ///
@@ -180,6 +192,15 @@ pub fn reversed_index(count: usize, i: usize) -> Option<usize> {
     count.checked_sub(1)?.checked_sub(i)
 }
 
+/// Which slot holds pair `i` of a `SortedList<K,V>`: `i` itself, the two arrays being in
+/// step — but only below `count`. A removal shifts both arrays down and clears only the
+/// reference-typed one, so a slot past `_size` can hold a real-looking value against a
+/// null key. That slot is stale, not an element (measured on `corpus/Views`'s
+/// `sortedList`, where slot 2 still holds the removed pair's 3).
+pub fn parallel_index(count: usize, i: usize) -> Option<usize> {
+    (i < count).then_some(i)
+}
+
 /// The `[key]` half of a dictionary entry's presentation. The view names each child by its
 /// key and gives it the value, which is what a `Dictionary<K,V>` looks like in VS and what
 /// `DebugViewDictionaryItem<K,V>`'s own `[DebuggerDisplay("{Value}", Name = "[{Key}]")]`
@@ -198,6 +219,11 @@ mod tests {
         assert_eq!(
             layout_for("System.Collections.Generic.List`1"),
             Some(Layout::Prefix { array: "_items", count: "_size" })
+        );
+        // Array-backed as two arrays in step, the arrays without the underscore `_size` has.
+        assert_eq!(
+            layout_for("System.Collections.Generic.SortedList`2"),
+            Some(Layout::Parallel { keys: "keys", values: "values", count: "_size" })
         );
         // Node- and tree-backed: no view, so the raw expansion stands.
         assert_eq!(layout_for("System.Collections.Generic.LinkedList`1"), None);
@@ -238,8 +264,10 @@ mod tests {
     #[test]
     fn only_a_list_may_be_indexed_by_position() {
         assert!(indexes_by_position(layout_for("System.Collections.Generic.List`1").unwrap()));
-        // d[0] on a Dictionary<int, string> looks up the key 0, not the first entry.
+        // d[0] on a Dictionary<int, string> looks up the key 0, not the first entry — and so
+        // does s[0] on a SortedList<int, string>, whose arrays happen to be positional.
         assert!(!indexes_by_position(layout_for("System.Collections.Generic.Dictionary`2").unwrap()));
+        assert!(!indexes_by_position(layout_for("System.Collections.Generic.SortedList`2").unwrap()));
         // No indexer at all on these three, so c[0] is not a C# expression.
         assert!(!indexes_by_position(layout_for("System.Collections.Generic.Stack`1").unwrap()));
         assert!(!indexes_by_position(layout_for("System.Collections.Generic.Queue`1").unwrap()));
@@ -287,6 +315,16 @@ mod tests {
         assert_eq!(reversed_index(3, 2), Some(0));
         assert_eq!(reversed_index(0, 0), None);
         assert_eq!(reversed_index(3, 3), None);
+    }
+
+    #[test]
+    fn a_slot_past_a_sorted_lists_count_is_stale() {
+        // corpus/Views: "c", "a", "b" added and "b" removed, so keys is [a, c, null, null]
+        // and values [1, 3, 3, 0] — slot 2 still holds the shifted-out 3 against a null key.
+        assert_eq!(parallel_index(2, 0), Some(0));
+        assert_eq!(parallel_index(2, 1), Some(1));
+        assert_eq!(parallel_index(2, 2), None);
+        assert_eq!(parallel_index(0, 0), None);
     }
 
     #[test]

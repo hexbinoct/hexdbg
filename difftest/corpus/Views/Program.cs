@@ -25,6 +25,9 @@ namespace Views;
 /// leaves stale elements past <c>_size</c> that must not appear.</item>
 /// <item>Tree- and node-backed collections, which have no backing array to read at all and
 /// must fall back to the raw expansion rather than guess.</item>
+/// <item>A <see cref="SortedList{TKey, TValue}"/>, array-backed but as two <b>parallel</b>
+/// arrays in key order, so the pair at <c>i</c> is <c>keys[i]</c> and <c>values[i]</c> and
+/// a removal shifts both rather than leaving a hole.</item>
 /// </list>
 ///
 /// The last group is the point of the fallback rule: a view here is a hardcoded reading of
@@ -104,12 +107,22 @@ public static class Program
         // rule and a real type check disagree.
         var observable = new ObservableCollection<int> { 7, 8 };
 
+        // Array-backed, but as two parallel arrays kept in key order rather than one array
+        // of entries: keys[i] and values[i] are a pair and _size says how many. Added out
+        // of order, and with one removed, because a removal shifts both arrays down and
+        // clears only the reference-typed one — so past _size a real-looking value sits
+        // against a null key, and an engine that read one array without the other would
+        // pair the wrong two. Declared last so the locals before it keep their indices.
+        var sortedList = new SortedList<string, int> { ["c"] = 3, ["a"] = 1, ["b"] = 2 };
+        sortedList.Remove("b");
+
         Console.WriteLine($"[views] few={few.Count} words={words.Count} empty={empty.Count} " +
                           $"missing={missing?.Count ?? -1} big={big.Count} dict={dict.Count} " +
                           $"emptyDict={emptyDict.Count} set={set.Count} wrapped={wrapped.Count} " +
                           $"stack={stack.Count} nested={nested.Count} points={points.Count} " +
                           $"byName={byName.Count} linked={linked.Count} sorted={sorted.Count} " +
-                          $"sortedSet={sortedSet.Count} observable={observable.Count}"); // BREAK: views
+                          $"sortedSet={sortedSet.Count} sortedList={sortedList.Count} " +
+                          $"observable={observable.Count}"); // BREAK: views
     }
 }
 

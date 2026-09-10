@@ -25,6 +25,7 @@
     "byName[\"unit\"]",
     "linked",
     "sorted",
+    "sortedList",
     "observable"
   ],
   "arms": [

@@ -677,13 +677,17 @@ comparison and a fragment needing func-eval falls back to `{Ns.Type}` until Phas
 `list.Count` and `list[2]` off the back of the view** — no func-eval, because the count and
 the element are in fields it already reads; positional indexing is restricted to `List<T>`
 because `d[0]` on a dictionary is a key lookup and the other containers have no indexer.
-Note the gap `Browsable` left is **not** closed by any of this: `Raw View` appears under a
-collection view, so `Shapes.Bag`, whose only field is a hidden one, is still a leaf with
-nothing to reach it through. Next on this phase: `SortedList<K,V>`
-(array-backed, but as *parallel* `keys`/`values` arrays, a variant the table lacks), an
-object-level `Raw View`, hex and decimal formatting, `$returnValue`, and `$exception` in
-`evaluate`. A key-based `dict["c"]` wants the real evaluator or a deliberate comparer check,
-not a rendered-key match.
+Note the gap `Browsable` left is **not** closed by any of this, and — measured 2026-09-10 —
+not by an object-level `Raw View` either: sharpdbg's `Raw View` honours `Never` exactly as
+its expansion does and exists to escape a `[DebuggerTypeProxy]`, so `Shapes.Bag` is a leaf
+because its `Count` is a property and its `Total` lives on a proxy, both Phase 3, and the
+node has no trigger in hexdbg until the proxy does (`difftest/README.md` "The `Raw View`
+that was not the fix"). **`SortedList<K,V>` landed 2026-09-10** (`Layout::Parallel`, two
+arrays in key order; the slot past `_size` measured stale and left unread). Next on this
+phase, all small next to the evaluator's 2,517 recorded gaps: hex and decimal formatting,
+`$returnValue`, `$exception` in `evaluate`, and a `Static members` node — that last one
+entangled with the property gaps at the same paths. A key-based `dict["c"]` wants the real
+evaluator or a deliberate comparer check, not a rendered-key match.
 
 **Phase 3 — Expression evaluator (B3).** Roslyn front half + IL interpreter, func-eval
 fallback. Gate on the lambda / LINQ watch-expression test in §4B.

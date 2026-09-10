@@ -5,8 +5,9 @@ Last session: 2026-09-10, office (Windows). Before that 2026-09-09, Mac (evening
 fetch steps under "Resuming on Windows" reproduces it.**
 
 **Done 2026-09-10 (Windows, office, latest): the two machines' branches merged, the
-Windows archive refreshed and re-packed, and the first three-archive crossdiff and stale
-report this box has ever been able to run.**
+Windows archive refreshed and re-packed, the first three-archive crossdiff and stale
+report this box has ever been able to run, `SortedList<K,V>` in the collections table, and
+the object-level `Raw View` measured off the list.**
 
 **The merge (`f3e8504`).** Both sides had four unpushed commits off `d917351`: the Mac's
 platform-axis half, and the Phase 2 view work, which had never left this box. The three
@@ -50,6 +51,35 @@ pairings each: **win vs osx** is nearly green, the residue being `members` (26) 
 the other two archives, so until the Mac re-dumps from this engine a crossdiff will show
 the collection-view paths as platform differences when they are engine-version differences;
 use `captures-win-2026-09-05` for a same-generation comparison in the meantime.
+
+**Then two Phase 2 items, one of which did not exist.** The object-level `Raw View` was
+measured before it was built, and it would not have given `Shapes.Bag` its children:
+sharpdbg's `Raw View` honours `Never` exactly as its expansion does (`bag`'s holds only
+`Count`, `mixed`'s only `Also`) and is the escape from a `[DebuggerTypeProxy]`, which
+hexdbg does not present. `Bag` is a leaf because `Count` is a property and `Total` lives on
+a proxy, both Phase 3; the item is struck, the two `shapes` notes corrected, verdicts
+unchanged. Its backlog had been counted as 147 entries; 145 were the collection-view
+class, where netcoredbg is the gap — **count the class before building the feature.**
+**`SortedList<K,V>` is in the table** (`Layout::Parallel`): `corpus/Views` gained an
+eighteenth local, declared last so the others keep their indices; netcoredbg's raw
+expansion gave `keys`/`values`/`_size`, and the corpus's removal gave the trap — `values`
+keeps the shifted-out `3` past `_size` against a null key — which
+`collections::parallel_index` and its test refuse to read. Nine divergences under the
+notes `dict` already carries, three more in `nc-evalarraysindexers` whose `slist` the
+ported corpus had all along, the `breakpoints[0].line` entry re-keyed to 124/118,
+`cargo test` 47, 37 scenarios green (netcoredbg's net9.0 arm hung once on `asynciter` in
+the batch run, green solo, the recorded batch-of-eight flake), `captures-win` re-dumped
+and re-packed again.
+**The backlog, counted:** 4,232 gap entries on hexdbg pairings; 2,517 in one class, the
+Phase 1 evaluator's limits; ~1,305 more mention func-eval. Phase 2's remaining items are
+small next to that, and the `Static members` node (~331) is entangled with property gaps
+at the same paths. And a large share of the 4,232 are gaps on **netcoredbg** with nothing
+filed upstream, against sharpdbg's nine: the exception-mutating property func-evals (309),
+empty refusal messages (280), `error: 0xADDR` diagnostics (~185), a throwing expression
+reported as a successful evaluation (52). Two decisions for the next session, in order:
+**open Phase 3**, and **file netcoredbg the way sharpdbg was filed** — one issue per
+cause, corpus shapes as the repro, the mutation bug first. README "The `Raw View` that was
+not the fix, and `SortedList<K,V>`".
 
 **Done 2026-09-09 (Mac, evening): the Mac's half of the platform triage, the
 stale prune, and a DAP transcript switch.** hexdbg rebuilt here from the Sep 5 source
@@ -131,8 +161,8 @@ yet, so it falls back. 174 divergences under the new scenario, all adjudicated
 across nine other scenarios** — the same cause reaching collections already in their corpora
 — recorded under one note. `cargo test` 45.
 README "Collection views, and the `Raw View` node". **Not closed by this, despite the
-name:** `Raw View` appears under a *collection* view, so `Shapes.Bag`'s hidden-only field is
-still unreachable — an object-level `Raw View` is separate work. **And then the evaluator, straight after, because the view
+name:** `Shapes.Bag` is still a leaf — though 2026-09-10 measured that an object-level
+`Raw View` would not have closed it either; it needs the proxy, Phase 3 (top of this file). **And then the evaluator, straight after, because the view
 had made it cheap: `list.Count` and `list[2]` now evaluate without a func-eval.** `Count`
 applies to every layout; **positional indexing applies only to `List<T>`**, and that is the
 whole of the care — `d[0]` on a `Dictionary<int, string>` is C# for *the value under key 0*,
@@ -1111,9 +1141,10 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    crossdiff and `stale`~~ **done 2026-09-10, and the crossdiff was not green: see the
    top of this file. The linux platform axis had never been triaged at all, and the stale
    report over pre-`views` archives was a trap.** Both Mac archives are unzipped here now.
-   **Still owed to the Mac: `captures-win.zip`, re-packed 2026-09-10 13:41** and now the
-   only archive anywhere with `views` and the post-`5c8b029` evaluator. Tell it by content,
-   not by name: 37 scenarios, `views/_meta.json` taken `2026-09-10T08:20:53Z`. The Mac's
+   **Still owed to the Mac: `captures-win.zip`, re-packed twice on 2026-09-10** (the
+   second time after `SortedList<K,V>` landed) and now the only archive anywhere with
+   `views`, the post-`5c8b029` evaluator and the `SortedList` view. Tell it by content,
+   not by name: 37 scenarios, `views/_meta.json` taken `2026-09-10T11:09:03Z`. The Mac's
    remaining prune and crossdiff are still blocked on it, and it should re-dump its own
    suite from this engine once it has the code, so the three archives are one generation
    again.
@@ -1122,8 +1153,9 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
    hit still drives one marker; ~~`VSCodeTestSrcBreakpointResolve`~~ **ported
    2026-09-05**, see the top of this file); or Phase 2 (value presentation: ~~`$exception`~~
    ~~`DebuggerDisplay`~~ and ~~`DebuggerBrowsable`~~ **all done 2026-09-05**; next
-   **collection views and a `Raw View` node** — the same Phase 2 work, and what `Shapes.Bag`
-   now needs to be reachable at all — then `$exception` in `evaluate`. **`DebuggerTypeProxy`
+   ~~**collection views and a `Raw View` node**~~ **done 2026-09-06** (and 2026-09-10
+   measured that `Shapes.Bag` needs the proxy, Phase 3, not a `Raw View`) — then
+   `$exception` in `evaluate`. **`DebuggerTypeProxy`
    moved to Phase 3**: a proxy's members need the proxy constructed, which is a func-eval),
    which is where the largest recorded `gap` classes on hexdbg now sit. File the **eight**
    unfiled sharpdbg reports if they have not been — the State table's "Open" row lists
@@ -1196,7 +1228,7 @@ Two things the port left open:
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
 | Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), **37 scenarios** (`display` and `members` added 2026-09-05, `views` 2026-09-06), all adjudicated, all green on Windows; macOS/arm64 and linux-arm64 re-dumped 2026-09-09 from the Sep 5 engine and green at 36, the `views` scenario not yet dumped there; every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries), the last class of 19 judged from the Mac 2026-09-09; 378 stale entries pruned over three archives the same day, the rest waiting on the Windows zip reaching the Mac. §6.6 (release automation) is the only untouched item. |
 | Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). 2026-09-05: hexdbg resolves a breakpoint's document and binds one method per line as netcoredbg does. **Phase 1 is finished**; everything since is Phase 2. |
-| Phase 2 | **Started 2026-09-05** with `$exception` in `Locals` (56 obsolete gaps pruned; netcoredbg's property func-evals found mutating the exception's lazy fields, `gap` on netcoredbg), then **`DebuggerDisplay`** and **`DebuggerBrowsable`** the same day, each with a corpus program and scenario of its own measured against sharpdbg first. Seven sharpdbg defects and one invisible eighth found; a display fragment needing func-eval falls back to `{Ns.Type}`; netcoredbg's recorded "honours none of the three" corrected to fields only. **`DebuggerTypeProxy` is Phase 3** - a proxy's members need the proxy constructed. **2026-09-06: collection and dictionary views with a `Raw View` node** (`engine/src/collections.rs`, a hardcoded table for the array-backed BCL layouts, falling back to the raw expansion for anything else; paged the DAP way, not bucketed), and off the back of it **`list.Count` and `list[i]` evaluate without a func-eval** - positional indexing only for `List<T>`, since `d[0]` on a dictionary is a key lookup. A ninth sharpdbg defect and one hexdbg bug (an accessor lookup stopping at a generic base) came out of it. **37 scenarios green, `cargo test` 46.** Next: `SortedList<K,V>`, an object-level `Raw View`, hex/decimal formatting, `$returnValue`, `$exception` in `evaluate`. |
+| Phase 2 | **Started 2026-09-05** with `$exception` in `Locals` (56 obsolete gaps pruned; netcoredbg's property func-evals found mutating the exception's lazy fields, `gap` on netcoredbg), then **`DebuggerDisplay`** and **`DebuggerBrowsable`** the same day, each with a corpus program and scenario of its own measured against sharpdbg first. Seven sharpdbg defects and one invisible eighth found; a display fragment needing func-eval falls back to `{Ns.Type}`; netcoredbg's recorded "honours none of the three" corrected to fields only. **`DebuggerTypeProxy` is Phase 3** - a proxy's members need the proxy constructed. **2026-09-06: collection and dictionary views with a `Raw View` node** (`engine/src/collections.rs`, a hardcoded table for the array-backed BCL layouts, falling back to the raw expansion for anything else; paged the DAP way, not bucketed), and off the back of it **`list.Count` and `list[i]` evaluate without a func-eval** - positional indexing only for `List<T>`, since `d[0]` on a dictionary is a key lookup. A ninth sharpdbg defect and one hexdbg bug (an accessor lookup stopping at a generic base) came out of it. **2026-09-10: `SortedList<K,V>` in the table** (`Layout::Parallel`; the slot past `_size` measured stale and left unread), and the object-level `Raw View` measured *out* of the list: sharpdbg's honours `Never` too and is the escape from a proxy, so `Shapes.Bag` waits on Phase 3. **37 scenarios green, `cargo test` 47.** Next: hex/decimal formatting, `$returnValue`, `$exception` in `evaluate`, a `Static members` node (entangled with the property gaps at the same paths) — and Phase 3, where 2,517 of the recorded gaps sit. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); #49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions), both still open. **The nine-finding backlog was filed on 2026-09-07 as sharpdbg#51 to #59**, one issue per cause, corpus shapes as the repro: #51 `DebuggerDisplay` rendering (six defects), #52 `stepIn` entering attributed methods, #53 a nested value going through `ToString()` (the `box of {Value}` fragment and the dictionary view are one root cause, so they went together), #54 a breakpoint condition that fails to evaluate passed silently, #55 `RootHidden` not lifting an object, #56 a throwing `DebuggerTypeProxy` constructor, #57 breakpoints bound by file name, #58 a captured parameter listed twice, #59 the thread list. **Nothing was sent as a PR**, deliberately: the maintainer implements from a precise diagnosis himself (sharpdbg#42, where a posted patch was reimplemented by him within the hour), and writing the oracle's fix ourselves would cost the independence `CLAUDE.md` protects, most of all on the presentation surfaces hexdbg is diffing right now. Nothing is now blocked on a decision. |
 
 ## What difftest has already measured

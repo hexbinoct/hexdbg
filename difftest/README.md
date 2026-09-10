@@ -2262,6 +2262,74 @@ The three scenarios only the Windows archive held (`nc-srcbreakpointresolve`, `d
 and `members` carry no platform-shaped value and the platform report agrees. Controls
 160.
 
+### The `Raw View` that was not the fix, and `SortedList<K,V>` (2026-09-10, Windows)
+
+Two Phase 2 items from the "next" list, one of which turned out not to exist.
+
+**An object-level `Raw View` would not have given `Shapes.Bag` its children, and the note
+that said it would was wrong.** The 2026-09-06 write-up below left `Bag` — a `Never`-hidden
+field, a `Count` property, a `[DebuggerTypeProxy]` — as a leaf on hexdbg "with nothing to
+reach the hidden member through", and sharpdbg's `Raw View` as the model for reaching it.
+Measured before any code was written, sharpdbg's `Raw View` does no such thing:
+
+| | sharpdbg | hexdbg |
+|---|---|---|
+| `bag` (`Hidden` is `Never`) | `Total` (proxy), `Raw View` → `Count` | nothing |
+| `mixed` (`Real` is `Never`) | `Sum` (proxy), `Raw View` → `Also` | `Also` |
+
+`Hidden` and `Real` appear nowhere on sharpdbg, `Raw View` included: it honours `Never`
+exactly as its expansion does, and every variable that has a `Raw View` there (`counted`,
+`fielded`, `mixed`, `lazy`, `bag`) has a proxy. **`Raw View` is the escape from a
+`[DebuggerTypeProxy]`**, not from `Never`. So `Bag` is a leaf on hexdbg for two Phase 3
+reasons — `Count` is a property, `Total` needs the proxy constructed — and for no Phase 2
+one. A `Raw View` that revealed `Hidden` would have diverged from the reference arm on the
+one row where it and hexdbg agree; one that honoured `Never` would have shown, for hexdbg
+today, exactly what the expansion already shows. The item is struck from the list and the
+two `shapes` entries re-noted, verdicts unchanged: a gap on netcoredbg for ignoring the
+attribute, a gap on hexdbg for the property and the proxy, re-opening when either lands.
+How it was caught is the part worth keeping: the item's backlog had been counted as 147
+entries, and 145 of those were the collection-view class, where netcoredbg is the gap.
+**Count the class before building the feature.**
+
+**`SortedList<K,V>`**, the array-backed layout the table lacked. `corpus/Views` gains an
+eighteenth local, declared last so the seventeen before it keep their indices, built out
+of order and with one entry removed. netcoredbg's raw expansion gave the fields — `keys`,
+`values`, `_size`: the arrays without the underscore the count has — and the removal gave
+the trap the local exists for. After `Remove("b")`, `keys` reads `[a, c, null, null]` but
+`values` reads `[1, 3, 3, 0]`: a removal shifts both arrays down and clears only the
+reference-typed one, so past `_size` a real-looking `3` sits against a null key.
+`Layout::Parallel` reads the first `_size` pairs and nothing past them
+(`collections::parallel_index`, with the test that says why), presents them as the
+dictionary does — `["a"] = 1`, `["c"] = 3`, named by key when the key renders as a scalar,
+`Count = 2`, `Raw View` beneath, `namedVariables 1` and `indexedVariables 2` — and refuses
+`s[0]`, whose indexer is `this[TKey]` over a layout that happens to be positional
+underneath, the most plausible wrong answer in the table. sharpdbg views it as
+`[0] = [a] = 1`, its recorded `Name =` folding. Nine divergences under the new local, every
+one a class `dict` already carries, recorded under the same notes; and the marker's line
+moved, so the `breakpoints[0].line` entry (hexdbg answers the statement's first line,
+netcoredbg echoes the requested one) was re-keyed from 112/107 to 124/118 and its old
+entry pruned. The full run then found the layout already sitting in a ported corpus:
+`nc-evalarraysindexers` has an `slist`, a `SortedList<string, int>` of five, and hexdbg
+now views it (`Count = 5`, five keyed children, `Raw View`), three more divergences under
+the same note. The same run had netcoredbg's net9.0 arm hang on `asynciter`'s evaluates
+(`no response within 30.0s`, on the netcoredbg-vs-netcoredbg pairing, hexdbg not
+involved), which the record already names as what a batch of eight provokes; solo it was
+green with an empty error list, and that is the capture in the archive. `cargo test` 47.
+
+**Where the backlog actually is, counted.** 4,232 `gap` entries sit on a hexdbg pairing,
+in 67 classes. One class holds 2,517 — the Phase 1 evaluator refusing method calls,
+properties, indexers and generic type names — and another ~1,305 mention a func-eval.
+Every remaining Phase 2 item is small next to that: hex and decimal formatting,
+`$returnValue` and `$exception` in `evaluate` have no recorded gaps at all yet, because no
+corpus asks; the `Static members` node touches ~331 entries, but nearly all of them are
+also property gaps at the same paths, so the node would re-open them for re-triage rather
+than close them. And a large share of the 4,232 are gaps on **netcoredbg**, not on hexdbg —
+309 for its property func-evals mutating the exception they display, 280 for empty refusal
+messages, ~185 for `error: 0xADDR` as the whole diagnostic, 52 for reporting a throwing
+expression as a successful evaluation — and not one has been filed upstream, against nine
+for sharpdbg. Both conclusions are in NEXT.md: Phase 3 is the lever, and netcoredbg gets
+the treatment sharpdbg got.
+
 ## Collection views, and the `Raw View` node
 
 §4C's "collection & dictionary summaries": the presentation that makes a `List<T>` read as
@@ -2412,13 +2480,15 @@ re-open, but their **note now gives the wrong reason** — it says hexdbg refuse
 as Phase 3, which is no longer why those paths differ. They want re-noting on the next
 triage pass of that scenario.
 
-And one thing this does **not** close, despite the node being named the same: `Raw View`
-appears under a *collection view*, so the cost recorded under `DebuggerBrowsable` stands —
-`Shapes.Bag`, whose only field is a `Never` one, is still a leaf with nothing to reach the
-hidden member through. An object-level `Raw View` is a separate piece of work.
+And one thing this does **not** close, and — measured on 2026-09-10 — could not have:
+`Shapes.Bag` is still a leaf, but not for want of an object-level `Raw View`. Its `Count`
+is a property and its `Total` lives on a proxy, both Phase 3; sharpdbg's `Raw View` honours
+`Never` exactly as its expansion does and exists to escape a `[DebuggerTypeProxy]` ("The
+`Raw View` that was not the fix", below).
 
-Still open on §4C: `DebuggerTypeProxy` (Phase 3), an object-level `Raw View`, a non-public
-members node, hex/decimal formatting, `$returnValue`, and `$exception` in `evaluate`.
+Still open on §4C: `DebuggerTypeProxy` (Phase 3, and the object-level `Raw View` with it,
+since that is what it escapes from), a non-public members node, hex/decimal formatting,
+`$returnValue`, and `$exception` in `evaluate`.
 
 ## Reported upstream
 
