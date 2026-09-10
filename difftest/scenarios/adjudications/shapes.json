@@ -32,14 +32,6 @@
       "right": "\"'Shapes.Person' does not contain a field named 'Full' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
-    "1200317f1086ffdf": {
-      "left": "2 members; only here: Count",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:bag].children",
-      "right": "1 members; Hidden",
-      "verdict": "gap"
-    },
     "1317fa8300ef3b95": {
       "left": "5 members; only here: EqualityContract, Full",
       "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
@@ -88,14 +80,6 @@
       "right": "2 members; only here: Raw View, Total",
       "verdict": "gap"
     },
-    "748a3685cb748aa2": {
-      "left": "3",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:bag].children[0:Hidden].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "80b7a2bdfde271a7": {
       "left": "'{Shapes.Money}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -142,14 +126,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.bag.Count.result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "a2bc08469da0f9bd": {
-      "left": "2",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:bag].namedVariables",
-      "right": "1",
       "verdict": "gap"
     },
     "a5e4c54b9bd51d14": {

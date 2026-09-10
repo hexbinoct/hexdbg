@@ -16,14 +16,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "04131d94baeb6c6e": {
-      "left": "<absent>",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nested[0][1].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<System.Collections.Generic.List<int>>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "04154239a0bc91b1": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
@@ -48,14 +40,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "08d9afca6e60b4e4": {
-      "left": "'int'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.big[999].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "09fcedd1b780a0f0": {
       "left": "14",
       "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
@@ -70,14 +54,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:words].value",
       "right": "'Count = 2'",
-      "verdict": "gap"
-    },
-    "0c3cab33d41e6e74": {
-      "left": "'string'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words[0].type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "0eae9d4c3aba5fb5": {
@@ -176,14 +152,6 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
-    "21bcf839febf34b6": {
-      "left": "True",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nested[0][1].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "22c62e19f8a083a3": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -230,14 +198,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.stack.result",
       "right": "'Count = 3'",
-      "verdict": "gap"
-    },
-    "28893628017c4da9": {
-      "left": "<absent>",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.points[1].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<Views.Point>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "295f806fdc3154ea": {
@@ -320,28 +280,12 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
-    "3ca05a44f4e6588b": {
-      "left": "True",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.points[1].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "3debf171ed0231b1": {
       "left": "'{System.Collections.Generic.List<Views.Point>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:points].value",
       "right": "'Count = 2'",
-      "verdict": "gap"
-    },
-    "402390e6433ea8ad": {
-      "left": "'int'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nested[0][1].type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "4143516f1981c5ae": {
@@ -520,14 +464,6 @@
       "right": "3 members; only here: Raw View, [\"origin\"], [\"unit\"]",
       "verdict": "gap"
     },
-    "5d17144bdaf5f8e3": {
-      "left": "True",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.big[999].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "5d85c79be57d32bb": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -608,14 +544,6 @@
       "right": "'Count = 1000'",
       "verdict": "gap"
     },
-    "71f9961676dc82cb": {
-      "left": "<absent>",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.big[999].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<int>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "726f7a6f256f94af": {
       "left": "20",
       "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
@@ -646,14 +574,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:wrapped].children",
       "right": "4 members; only here: Raw View, [0], [1], [2]",
-      "verdict": "gap"
-    },
-    "7c1a90df11472d63": {
-      "left": "'3'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.few[2].result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "7d7d688c4b12bb50": {
@@ -800,14 +720,6 @@
       "right": "4",
       "verdict": "gap"
     },
-    "9cf290e95122c1b6": {
-      "left": "'int'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.few[2].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "9d8f8de4f94ff2b1": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -848,22 +760,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "a1a48d0f00411d22": {
-      "left": "<absent>",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.few[2].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<int>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
-    "a42e254b881e5c05": {
-      "left": "'999'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.big[999].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "a4bb79249624d169": {
       "left": "28",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -885,22 +781,6 @@
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:points].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "ac207754c8ae6e97": {
-      "left": "'Views.Point'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.points[1].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "ac7a9012f9fbddba": {
-      "left": "'\"alpha\"'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words[0].result",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -1072,14 +952,6 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
-    "c075da3343fdfc43": {
-      "left": "True",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words[0].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "c1829062e0961c9b": {
       "left": "'{System.Collections.Generic.Dictionary<string, int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -1136,14 +1008,6 @@
       "right": "1",
       "verdict": "gap"
     },
-    "d420dc67330b6fbc": {
-      "left": "<absent>",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words[0].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "d5d39f750719d191": {
       "left": "13",
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
@@ -1158,14 +1022,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:words].namedVariables",
       "right": "1",
-      "verdict": "gap"
-    },
-    "d8bcb5ed3cb89484": {
-      "left": "'{Views.Point}'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.points[1].result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "dae0d314fb089db0": {
@@ -1328,28 +1184,12 @@
       "right": "2",
       "verdict": "gap"
     },
-    "f27bf4c344127a39": {
-      "left": "True",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.few[2].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "f43c84c3fbcbc813": {
       "left": "13",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:points].namedVariables",
       "right": "1",
-      "verdict": "gap"
-    },
-    "f4bbabe147a04eff": {
-      "left": "'2'",
-      "note": "hexdbg's evaluator cannot index a collection: 'few[2]' goes through List<T>'s indexer, a property, which is Phase 3. The refusal says so. Worth doing before the rest of Phase 3, and now cheap: the view already computes the path of element i (values::view_child_source, which setVariable goes through), so the evaluator can reuse it for an integer index without a func-eval. Recorded as a gap rather than fixed here to keep one feature to a change.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nested[0][1].result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "f7d44e78f185505e": {

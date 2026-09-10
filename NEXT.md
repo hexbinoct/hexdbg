@@ -1,10 +1,57 @@
 # Resume here
 
-Last session: 2026-09-09, Mac (evening). Before that 2026-09-06, office (Windows). Read this first, then `WHY-RUST.md`, then
+Last session: 2026-09-10, office (Windows). Before that 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
-**Done 2026-09-09 (Mac, evening, latest): the Mac's half of the platform triage, the
+**Done 2026-09-10 (Windows, office, latest): the two machines' branches merged, the
+Windows archive refreshed and re-packed, and the first three-archive crossdiff and stale
+report this box has ever been able to run.**
+
+**The merge (`f3e8504`).** Both sides had four unpushed commits off `d917351`: the Mac's
+platform-axis half, and the Phase 2 view work, which had never left this box. The three
+conflicted adjudication files merged **three ways per entry, never by taking a side**, and
+the two sides turned out complementary: every entry the Mac pruned sits on a path whose
+fingerprint Phase 2 moved, so the result is Windows' additions plus the Mac's prunes
+(`asynciter` 70 to 71, `basics` 90 to 90, `collections` 89 to 97). No entry was edited on
+both sides. `generics` auto-merged and git's textual result was checked against a computed
+three-way merge and matched exactly. **Adjudication JSON is written with
+`json.dumps(indent=2, sort_keys=True, ensure_ascii=True)` plus a trailing newline**, which
+round-trips all 53 files byte for byte, so a script may safely rewrite one. Post-merge run:
+37 scenarios, four arms, all green, zero untriaged.
+
+**`captures-win` refreshed and re-packed (13:41), and it is the one to carry.** The old
+Sep 5 archive is kept as `captures-win-2026-09-05` so today's crossdiff stays reproducible.
+The new one is 37 scenarios from today's engine, so it is **the first archive anywhere that
+has `views`** and the post-`5c8b029` evaluator. Dumped in **batches of 8**, per the recorded
+OOM kill on a single 34-scenario process; all five batches green.
+
+**The stale report over archives older than the engine is a trap, and it nearly cost the
+Phase 2 judgements.** Run over the three Sep-5-engine archives it said **94 stale**, of
+which about 68 were the 2026-09-06 collection-view entries: live here, and invisible from
+every archive that predates them. `--prune` at that moment would have deleted the
+judgements the merge had just landed. This is the same trap the Mac wrote up on 09-09 from
+the other side. **Rule: never prune against an archive older than the engine that recorded
+the entries.** After the refresh the same report said 26. Pruned: **20 in `views`** (the
+"evaluator cannot index a collection" gap, closed by `5c8b029`, verified against today's
+capture, `few[2]` is 3 and `big[999]` is 999) and **3 in `shapes`** (pre-`DebuggerBrowsable`
+variants; the `bag` divergence is still live at new values and already recorded). **Held
+deliberately: the 3 `threads` entries**, value-unstable sharpdbg race variants, where
+pruning buys a clean report and pays for it in re-triage churn. The report now says 3.
+
+**The linux platform axis has never been triaged, and that is the next platform work.**
+Every recorded platform *entry* is `win32-AMD64 vs darwin-arm64`; not one names a
+linux-aarch64 pairing (the address-noise *rules* do apply). The Mac's 09-09 linux work was
+the arm-vs-arm suite in the container, a different question. The three crossdiffs, 144
+pairings each: **win vs osx** is nearly green, the residue being `members` (26) and
+`nc-srcbreakpointresolve` (2 per arm), both scenarios the Mac first dumped on 09-09;
+**win vs linux** 22 pairings untriaged; **osx vs linux** 10. Per-class work, smallest first
+(`nc-srcbreakpointresolve`), not a bulk accept. Note that `captures-win` is now newer than
+the other two archives, so until the Mac re-dumps from this engine a crossdiff will show
+the collection-view paths as platform differences when they are engine-version differences;
+use `captures-win-2026-09-05` for a same-generation comparison in the meantime.
+
+**Done 2026-09-09 (Mac, evening): the Mac's half of the platform triage, the
 stale prune, and a DAP transcript switch.** hexdbg rebuilt here from the Sep 5 source
 (`cargo test` 37) and the whole suite re-dumped to `captures-osx-arm64` (36 scenarios,
 four arms, 35 green, one untriaged and judged: the `threads` thread-count race caught
@@ -1059,14 +1106,17 @@ rebuild and test, the complete `captures-win` refresh, the eight remaining arms)
 2. ~~If the Mac's `captures-osx-arm64.zip` was carried here, unzip it beside
    `difftest/captures-win` and run the crossdiff~~ **done 2026-09-05; both archives are
    unzipped in `difftest/` here, and `captures-win.zip` is re-packed for the trip back.**
-   **The Mac re-packed `captures-osx-arm64.zip` again on 2026-09-09 (21:03, the whole
-   suite from the Sep 5 engine, so it has `display`, `members`, `nc-srcbreakpointresolve`
-   and every value hexdbg moved)**: carry it here and unzip it over the Sep 5 one, then
-   the crossdiff against the fresh `captures-win` should be green (the Sep 9 platform
-   judgements are pushed: `nc-nojmcasyncstepping` 58 entries, `threads` 10). And carry
-   `captures-win.zip` (Sep 5 10:00) to the Mac at the same time; the Mac's remaining prune
-   and crossdiff are blocked on it. `captures-linux-arm64.zip` (Sep 9) can travel too, so
-   this box can run a three-archive `stale` itself for the first time.
+   ~~The Mac re-packed `captures-osx-arm64.zip` again on 2026-09-09 (21:03) and
+   `captures-linux-arm64.zip` too: carry both here, unzip, and run the three-archive
+   crossdiff and `stale`~~ **done 2026-09-10, and the crossdiff was not green: see the
+   top of this file. The linux platform axis had never been triaged at all, and the stale
+   report over pre-`views` archives was a trap.** Both Mac archives are unzipped here now.
+   **Still owed to the Mac: `captures-win.zip`, re-packed 2026-09-10 13:41** and now the
+   only archive anywhere with `views` and the post-`5c8b029` evaluator. Tell it by content,
+   not by name: 37 scenarios, `views/_meta.json` taken `2026-09-10T08:20:53Z`. The Mac's
+   remaining prune and crossdiff are still blocked on it, and it should re-dump its own
+   suite from this engine once it has the code, so the three archives are one generation
+   again.
 3. Then, with every `--all` surface captured and the stale report built, the next work
    is one of: the porter's one-stop fallback (a breakpoint-only chain asserting a single
    hit still drives one marker; ~~`VSCodeTestSrcBreakpointResolve`~~ **ported
