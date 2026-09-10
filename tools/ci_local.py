@@ -184,13 +184,21 @@ def docker(build_only: bool = False) -> int:
     )
     out = DIFFTEST / f"captures-{rid}"
     out.mkdir(parents=True, exist_ok=True)
+    mounts = ["-v", f"{REPO}:/src:ro", "-v", f"{out}:/out/captures-{rid}"]
+    # `DIFFTEST_DAP_LOG=DIR` on the host writes every arm's raw DAP exchange to DIR, the
+    # way `difftest.run` does natively: the evidence an upstream report about a Linux-only
+    # behaviour needs, and the container is the only place that behaviour happens.
+    dap_log = os.environ.get("DIFFTEST_DAP_LOG")
+    if dap_log:
+        host_log = Path(dap_log).resolve()
+        host_log.mkdir(parents=True, exist_ok=True)
+        mounts += ["-v", f"{host_log}:/out/daplog", "-e", "DIFFTEST_DAP_LOG=/out/daplog"]
     return run(
         ["docker", "run", "--rm",
          # ptrace is how ICorDebug attaches inside a container; ROADMAP §0 calls this out
          # as the number one support question, so the local runner had better model it.
          "--cap-add=SYS_PTRACE",
-         "-v", f"{REPO}:/src:ro",
-         "-v", f"{out}:/out/captures-{rid}",
+         *mounts,
          image, "bash", "-lc", script],
         REPO, f"suite ({rid}, clean clone in container)")
 

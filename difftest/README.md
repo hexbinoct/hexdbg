@@ -29,6 +29,9 @@ python -m difftest.run scenarios/ported/nc-evaluate.json --dump ../caps
 python -m difftest.run scenarios/ported/nc-evaluate.json --from-dump ../caps \
     --accept-only "*.evaluate.*.message" --accept-left "*0xADDR*" --verdict gap --accept "..."
 python -m difftest.run scenarios/ported/nc-evaluate.json      # the live run is the check
+
+# the raw DAP exchange of every arm, one .jsonl per arm, for an upstream report or a race
+DIFFTEST_DAP_LOG=../daplog python -m difftest.run scenarios/ported/nc-stepping.json
 ```
 
 Exit code 0 = no untriaged divergences, 1 = triage needed, 2 = an arm was unavailable.
@@ -1251,6 +1254,8 @@ green from the dump.** What the two runs found:
   shifts every later landing against the script, so 261 markers, reasons and frames in
   `nc-stepping` are one consequence, recorded as one `gap` class on sharpdbg, linux-arm64
   only. Worth an upstream report with a DAP log taken in the container; not filed yet.
+  **Update 2026-09-09: a second full container run, transcripts on, produced none, so the
+  report is not filed and the entries are pruned** ("The platform axis, the Mac's half").
 - **One failure, seen once, explained the next session.** In the full-suite container run
   hexdbg's `nc-variables` arm answered `stackTrace` with "the program is running" at
   stops 2 and 3 after reporting each as `stopped`, and three isolated re-runs were green.
@@ -2151,6 +2156,111 @@ two paths in `shapes` and six in `stepping`, both recorded above.
 
 Still open on §4C: `DebuggerTypeProxy` (Phase 3, it needs the func-eval), a `Raw View`
 node, and collection views.
+
+### The platform axis, the Mac's half (2026-09-09, Mac)
+
+The 2026-09-05 triage left three things for this machine ("Resuming on the Mac"): the
+one class it could not judge without a second run here, the stale prune the Windows box
+could not do without the Linux archive, and the three scenarios only `captures-win` held.
+The re-packed Windows zip of 2026-09-05 10:00 has not been carried over yet, so the
+Windows archive on this box is still the Sep 4 one; everything below that needed it is
+said so, and nothing was pruned or judged that the fresh zip could contradict.
+
+**The Mac archive was behind the engine, and the stale report said so first.** The Sep 5
+morning re-dump was taken from the Sep 4 source, before `$exception`, `DebuggerDisplay`
+and `DebuggerBrowsable` landed, so the first three-archive stale report of the day
+listed 888 entries, not 109: every hexdbg-pairing entry Windows recorded on Sep 5 for
+a value those three moved (`graphs` 24, `shapes` 4, `stepping` 6, `nc-exceptionbreakpoint`
+427, `nc-nojmcexceptionbreakpoint` 316) matched nothing here, current on Windows and
+invisible from this box. A stale report over archives of two ages says "stale" for
+"newer than my archive", which is the reading to be careful of. hexdbg rebuilt from the
+Sep 5 source (`cargo test` 37), the whole suite re-dumped, 36 scenarios and four arms:
+35 green and one untriaged, below. After that the report was the Sep 5 list again plus
+`nc-nojmcexceptionbreakpoint`'s 316 and two in `threads`. The 316 went to zero once the
+Linux archive was refreshed (below): they are `$exception` children lists this Mac does
+not produce but Linux and Windows do, so a two-platform view had them wrong, as the tool's
+own help warns. The two `threads` entries were recorded on Windows on Sep 5 from a shape
+the Sep 4 archive does not hold and wait for the zip. `captures-osx-arm64.zip` re-packed
+from the fresh archive.
+
+**sharpdbg's first `stepIn` in `nc-nojmcasyncstepping` is stable on both sides** (the 19
+entries left open on Sep 5, now `expected` under the platform pairing). Two more runs
+here, dumped to scratch and compared by hand with the archive: all three land in
+`AsyncTaskMethodBuilder.Create()` at `AsyncTaskMethodBuilder.cs:31` with six frames,
+against `Object..ctor()` at `Object.cs:49` with seven on Windows, twice. The landing is
+inside the same `[DebuggerStepThrough]` method either way, one JIT frame apart, so this is
+inlining or prolog shape that differs by architecture or CoreLib patch, not a different
+stop; value-keyed, a patch bump on either box re-opens it. As predicted, the fresh Mac
+capture no longer labels that step `test_attr_func2`, and the marker path stopped
+diverging with it (57 judged of 57).
+
+**The thread-count race, under two more pairings** (`flaky`). The re-dump caught
+netcoredbg/net10.0 on the four-thread side of `threads.json`'s known race at
+`both_waiting` (a second unnamed managed thread alive, the sorted names shifted) while
+sharpdbg and hexdbg listed three, a combination the arm-vs-arm file had never held, so
+the sharpdbg pairing was the suite's one untriaged item. Recorded `flaky` with the
+existing note, and, because the Windows archive holds the three-thread shape, under the
+netcoredbg/net10.0 platform pairing too, `flaky` rather than `expected` as the Sep 5
+async-void step-over was: neither shape blessed. A live re-run of `threads.json` the same
+hour put netcoredbg/net10.0 on four again, so it has been on the losing side three of
+four times on this box today, with Docker Desktop's VM up beside it; still recorded as
+the race the note describes, not re-judged, and worth a look if it keeps that ratio
+without the load.
+
+**The stale prune, 108 entries over three archives.** `stale` with `--only`, scenario by
+scenario, for exactly the seven the Sep 5 report listed and whose counts the fresh report
+reproduced: `stepping` 80 (the 72 `(path gone)` runtime-axis entries from before frame
+keys gained the `Module.dll!` prefix, now judged by the two `flaky` rules and 30 entries;
+the 8 async-composition entries under sharpdbg), `basics` 6, `collections` 4,
+`asynciter` 2, `generics` 1, `nc-evaluate` 11, `nc-asynclambdaevaluate` 4, all of them
+hexdbg Phase 1 values Phase 2 replaced. Checked by re-diffing each of the seven from
+every archive (`--from-dump`, 21 runs, all green; the per-archive stale counts that remain
+are the other platforms' entries, as designed) and a live run of `stepping`. Not pruned:
+`threads` and `nc-nojmcexceptionbreakpoint`, above, and the rules the report lists as
+unmatched, which are for their author.
+
+**`DIFFTEST_DAP_LOG=DIR`** writes every arm's raw DAP exchange to `DIR`, one JSON line per
+message, one file per arm and scenario, natively and through `ci_local.py --docker`
+(which mounts the directory into the container). The capture's `log_tail` was the only
+transcript the harness kept, and the Linux report below needed the whole of it; the
+2026-09-03 race was read from an ad-hoc one. Un-normalised on purpose: it is evidence,
+not something the differ sees.
+
+**The linux-arm64 row, refreshed, and sharpdbg's stack-less stops did not come back.**
+`ci_local.py --docker` with the transcript switch on: image rebuilt from scratch (the SDK
+base image had to be pulled again, slowly), oracles fetched and hexdbg built from a bare
+clone, controls, then all 36 scenarios with four arms, 35 green from the container and one
+untriaged, judged from the dump: at the two `stepping` stops after `await DelayedAsync`,
+netcoredbg's .NET 9 arm showed the continuation dispatched to the pool (5 frames, a fresh
+stack from `RunFromThreadPoolDispatchLoop`) where its .NET 10 arm, sharpdbg and hexdbg all
+ran it inline on the thread that completed `DelayedAsync` (13, `TrySetResult` and
+`RunContinuations` above the user's frame); the Sep 2 container run had every arm inline.
+Debuggee scheduling, not a debugger's answer, and the class the two `flaky` rules over
+CoreLib frame names already describe, so the six counts are `flaky` entries under the
+runtime pairing. Under the sharpdbg pairing the same six paths are one frame apart for a
+different reason: sharpdbg renders a `[Native to Managed Transition]` entry at the bottom
+of the pool thread's stack on Linux, which the other two do not render as a frame,
+recorded `gap` with the rest of the composition class. Then the finding this run was for:
+**sharpdbg produced no stack-less `stopped` event anywhere** — `nc-stepping` 100 steps
+with every `stackTrace` answered (the transcript has 100 `stopped` events and zero empty
+responses), `stepping` and `nc-evaluate` both `stops_without_stack: 0` — against 92 of
+131 in `nc-stepping` and the capture giving up in the other two on 2026-09-02. Same pin
+(`293d77f`, the 0.1.17 build), same image recipe, same host; what differed is that the
+Sep 2 run was under host load. The upstream report is therefore not filed: its evidence
+is one run that a second, logged run does not reproduce, and a maintainer would be right
+to ask for the transcript, which now exists for the next occurrence and not for that one.
+The 270 entries that class had (`nc-stepping` 261, `stepping` 7, `nc-evaluate` 2) were the
+only ones left stale over three fresh-enough archives and are pruned, so a recurrence
+turns the row red instead of matching a note quietly; `captures-linux-arm64-2026-09-02.zip`
+keeps the run that saw it, and the fresh archive is packed under the usual name. Worth
+noting, also the same as Sep 2: netcoredbg listed `ThreadPoolWorkQueue.Dispatch()` on
+linux-arm64 with .NET 10 this time, where the Sep 2 run had it omitted, so that walker
+difference is not stable either.
+
+The three scenarios only the Windows archive held (`nc-srcbreakpointresolve`, `display`,
+`members`) ran here into the archive, four arms each, green with nothing new; `display`
+and `members` carry no platform-shaped value and the platform report agrees. Controls
+160.
 
 ## Collection views, and the `Raw View` node
 

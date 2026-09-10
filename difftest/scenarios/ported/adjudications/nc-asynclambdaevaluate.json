@@ -128,14 +128,6 @@
       "right": "\"The name 'scope_i' does not exist in the current context\"",
       "verdict": "expected"
     },
-    "150a8259e5c443df": {
-      "left": "9 members; only here: localVar, mainVar2",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[5].scopes[0:Locals].variables",
-      "right": "8 members; only here: CS$<>8__locals0",
-      "verdict": "gap"
-    },
     "163304be3f2b60c6": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -504,14 +496,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "57a3fc2d530f08de": {
-      "left": "5 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables",
-      "right": "5 members; only here: CS$<>8__locals0",
-      "verdict": "gap"
-    },
     "5884d28accf8e3c6": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -798,14 +782,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[3].evaluate.argVar.message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "84147deacbc17acb": {
-      "left": "7 members; only here: localVar, mainVar2",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[2].scopes[0:Locals].variables",
-      "right": "6 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
     "86b4033176bb4d7a": {
@@ -1254,14 +1230,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.scope_i.result",
       "right": "\"error: The name 'scope_i' does not exist in the current context\"",
-      "verdict": "gap"
-    },
-    "cf2b11d1f9a6a88a": {
-      "left": "7 members; only here: mainVar",
-      "note": "Locals of a lambda / async closure, and the two arms are each better in one direction. netcoredbg hoists a captured variable back to the name the user wrote -- `mainVar`, `localVar`, `mainVar2` -- where sharpdbg exposes the compiler-generated display class itself as `CS$<>8__locals0`, which is the closure's storage and not a variable in the user's program. In the other direction sharpdbg lists `scope_i`, a variable of the enclosing scope that is in scope at the stop and that netcoredbg omits entirely. So neither locals set is the right one: our engine should show the user's names, and show all of them.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[3].scopes[0:Locals].variables",
-      "right": "7 members; only here: CS$<>8__locals0",
       "verdict": "gap"
     },
     "d697121b8b7347eb": {
