@@ -2506,6 +2506,28 @@ Two findings were combined because the measurement said they share a root cause.
 `ToString()` rather than its own display, and a list element in the same run renders
 correctly, which is what makes it one bug in two places rather than two bugs.
 
+**netcoredbg's findings were filed on 2026-09-10 as netcoredbg#238 to #250**, thirteen
+issues, one per cause, after a survey of every recorded class where the verdict names
+netcoredbg as the arm at fault (50 classes; the rest are design differences such as the
+collection view, or too small to stand alone). Repros are netcoredbg's own test-suite
+programs wherever the class was found in a ported scenario, with the wire text quoted and
+the three platforms' archives checked for the ones that matter. In the order filed:
+#238 expanding an exception runs its lazy getters and mutates it (the 309-entry class);
+#239 a throwing `evaluate` answered `success: true` with the exception object as the value;
+#240 no diagnostic on failure, `error: 0x80070057` on 28 of 30 failed evaluates and an
+empty message on 280 of 286 refused sets (the 207 + 280 classes); #241 expansion calling
+the `Item` indexer with no argument; #242 `DebuggerBrowsable(Never)` ignored on fields and
+statics and `RootHidden` ignored, linked to their open #226; #243 `setFunctionBreakpoints`
+answering `line: 0`; #244 floats rendered `9.8999996`; #245 the unwound try frame listed as
+live in a catch; #246 `.Length` on an array and `.HasValue` on a `Nullable<T>` not resolving;
+#247 `setExpression` answering the pre-assignment value and the stale tree after a struct
+set; #248 `308L` refused for a `ulong`; #249 "Innermost exception" naming the direct inner
+one; #250 the just-my-code skip reported as "No symbols have been loaded". Not filed: the
+async `stepOver` that runs past its target (16 entries), for want of a crisp repro. The
+tracker is effectively one maintainer who answers nearly everything and fixes slowly
+(median close 19 days, p90 198, seven closes in the last 180 days), so the value of filing
+is attribution first: a `gap` on netcoredbg is now citable rather than our opinion.
+
 **Nothing was sent as a pull request, and that is a rule rather than a preference.** Writing
 the oracle's fix ourselves costs exactly what patching it locally would: "an oracle we have
 fixed is no longer independent evidence" (`CLAUDE.md`). It matters most on the surfaces
