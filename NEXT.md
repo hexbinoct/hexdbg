@@ -1,8 +1,14 @@
 # Resume here
 
-Last session: 2026-09-10, office (Windows). Before that 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
-`ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
-fetch steps under "Resuming on Windows" reproduces it.**
+Last session: 2026-09-12, office (Windows). Before that 2026-09-10 (Windows) and 2026-09-09,
+Mac (evening). Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+
+> ⚠ **The 2026-09-12 work is committed but NOT pushed** — six commits sit on local `main`
+> here: `276a846`, `296c900`, `ffb4905`, `7774999`, `31c439b`, `6ea938d` (the backlog survey,
+> Phase 3 M0, the wire check, the no-reply decision, and M1 in two halves). **The Mac cannot
+> see any of it.** Push before resuming there, or that side will branch from `b64db88` and
+> the merge will be the expensive kind. Everything older than those six is on `origin/main`,
+> and a fresh clone plus the two fetch steps under "Resuming on Windows" reproduces it.
 
 **Done 2026-09-12 (Windows, office, latest): Phase 3's M1 — the parser, and the engine
 switched onto it. 37 of 37 scenarios green, zero untriaged; `cargo test` 121, from 96.**
@@ -45,11 +51,33 @@ messages quote them (`i + 1 == 2` says "'i + 1' is not evaluated ...", not somet
 `+`); and **`=`, `&`, `|` and a `!` after a value are still refused before parsing**, now off
 the lexer's tokens rather than a character scan that had to know about quotes.
 
-**Next: M2, properties.** The first debuggee IL the interpreter runs is a getter, and with it
-the `Memory` implementation over ICorDebug. Two things M1 left for it, both recorded above:
-the primitive evaluation the 1,000-entry parser slice actually needs (including a small
-`decimal`, which Rust has no primitive for), and an `eval` entry point taking an `&Expr`, so
-a condition stops re-parsing each operand's text. Fan-out per §6 is allowed from here.
+**Next, in this order — this is the resume list.**
+
+1. **Re-run the survey first**: `python difftest/tools/survey_evaluator_gaps.py`. It reads
+   the engine's live answers out of `captures-win`, so its numbers are the next milestone's
+   brief, and its `stale` row is the re-triage list the last milestone created. M1 answered
+   nothing new, so it should still say M1 1,000 / M2 436 / M3 767 / M4 697 — if it does not,
+   read why before building anything.
+2. **The primitive evaluation M1 left behind**, which is the larger half of that 1,000:
+   literals and operators evaluated without a debuggee call (`true && false`, `"test" + ""`,
+   `+10.5m`, casts between primitives). It needs a small `decimal` type — Rust has no
+   primitive for it and `10.5m` through `f64` is no longer the number that was written.
+   **This is the one that re-opens entries**, so it is per-class triage, not a bulk accept.
+3. **An `eval` entry point taking an `&Expr`**, so `condition.rs` stops handing operands
+   back as text to be re-parsed. Small, and M2 needs it anyway.
+4. **M2 proper, properties**: the `Memory` implementation over ICorDebug in
+   `crates/engine/src/eval/`, and the first debuggee IL the interpreter runs, which is a
+   getter. `EVALUATOR.md` §3 has the trait and §8 the seven answers it must honour — the
+   struct-copy rule and the unrun-`.cctor` rule both bite here.
+
+Fan-out per §6 is allowed from here: M0 exists, so parser work, interpreter work and binder
+work no longer collide.
+
+**Still open, unchanged, and not Phase 3's**: the linux platform axis has never been triaged
+(win vs linux 22 pairings, osx vs linux 10, and win vs osx's `members` 26 and
+`nc-srcbreakpointresolve` 2); `captures-win.zip` is still owed to the Mac; and the 56 stale
+`List<T>` index entries in `nc-evalarraysindexers` are still waiting for an archive no older
+than the engine on the other two platforms.
 
 **Done 2026-09-12 (Windows, office, latest, second half): Phase 3's M0 — the skeleton — and
 §8's seven design questions answered in writing. `cargo test` 96, from 47; difftest
