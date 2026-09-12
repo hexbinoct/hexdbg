@@ -1,9 +1,18 @@
 //! The Phase 1 expression evaluator: identifiers, field access, array `Length` and
 //! indexing by an integer literal. Nothing else — Phase 3 owns the real evaluator
-//! (`ROADMAP.md` §4B, B3) — and anything else is refused with a message that says so,
+//! (`hexdbg/EVALUATOR.md`) — and anything else is refused with a message that says so,
 //! because `error: 0xADDR` is the failure `difftest/README.md` records as the worst one a
 //! debugger can hand an agent.
+//!
+//! **Since M1 the parsing is `csharp-expr`'s**, the same parser breakpoint conditions use
+//! and the one Phase 3 is being built on; a hand-written tokenizer that understood five
+//! token kinds used to live here. Parsing and evaluating are now visibly different
+//! questions, which is the point: the parser accepts the whole C# expression grammar, and
+//! what it hands back that is not a chain of member accesses and integer indexes is
+//! refused here, by name, as unfinished evaluator work rather than as a syntax error.
 
+use csharp_expr::ast::{Expr, ExprKind, Literal};
+use csharp_expr::parse;
 use icordebug::*;
 
 use crate::frames::{self, FrameInfo};
@@ -11,54 +20,68 @@ use crate::module::Modules;
 use crate::values;
 use crate::{Error, Result};
 
-#[derive(Debug, PartialEq, Clone)]
-enum Tok {
-    Ident(String),
-    Dot,
-    LBracket,
-    RBracket,
-    Comma,
-    Int(u32),
+/// One link of the chain Phase 1 can walk.
+#[derive(Debug, Clone, PartialEq)]
+enum Step {
+    Member(String),
+    /// `a[0]`, `g[1, 2]` — integer literals only. An identifier index needs the evaluator
+    /// to evaluate it, which is Phase 3.
+    Index(Vec<u32>),
 }
 
-fn tokenize(expr: &str) -> Result<Vec<Tok>> {
-    let mut out = Vec::new();
-    let chars: Vec<char> = expr.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        if c.is_whitespace() {
-            i += 1;
-        } else if c == '.' {
-            out.push(Tok::Dot);
-            i += 1;
-        } else if c == '[' {
-            out.push(Tok::LBracket);
-            i += 1;
-        } else if c == ']' {
-            out.push(Tok::RBracket);
-            i += 1;
-        } else if c == ',' {
-            out.push(Tok::Comma);
-            i += 1;
-        } else if c.is_ascii_digit() {
-            let start = i;
-            while i < chars.len() && chars[i].is_ascii_digit() {
-                i += 1;
-            }
-            let text: String = chars[start..i].iter().collect();
-            out.push(Tok::Int(text.parse().map_err(|_| Error::Message(format!("'{text}' is not a valid index")))?));
-        } else if c.is_alphabetic() || c == '_' || c == '@' {
-            let start = i;
-            while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_') {
-                i += 1;
-            }
-            out.push(Tok::Ident(chars[start..i].iter().collect::<String>().trim_start_matches('@').to_string()));
-        } else {
-            return Err(unsupported(expr));
+/// The Phase 1 subset, pulled out of a parsed expression: an identifier at the root and a
+/// chain of member accesses and integer indexes hanging off it.
+///
+/// Everything else the grammar can express — an operator, a call, a cast, a null-conditional
+/// access, a generic name — is refused here rather than half-evaluated, with the message
+/// Phase 1 has always given. The parser understands all of it; the *evaluator* is what has
+/// not caught up, and saying which is the difference between a refusal and a bug.
+fn phase1_chain(expr: &Expr, text: &str) -> Result<(String, Vec<Step>)> {
+    let mut steps = Vec::new();
+    let root = walk(expr, text, &mut steps)?;
+    steps.reverse();
+    Ok((root, steps))
+}
+
+/// Walks from the outside in, so the steps come out in reverse and are flipped above.
+fn walk(expr: &Expr, text: &str, steps: &mut Vec<Step>) -> Result<String> {
+    match &expr.kind {
+        ExprKind::Ident { name, type_args } if type_args.is_empty() => Ok(name.clone()),
+        // `this` is a keyword to the parser and a local to the engine: `frames::locals`
+        // presents it by name, which is what makes `this.field` work here. The corpus asks
+        // for `this` and `this.int_i`, so this arm is load-bearing rather than tidy.
+        ExprKind::This => Ok("this".to_string()),
+        // `int.MaxValue`: a predefined type name is a keyword to the parser, where the old
+        // tokenizer saw a plain identifier and let the static-member lookup fail by name.
+        // Keeping that path gives "The name 'int' does not exist in the current context"
+        // rather than the Phase 1 sentence, which is what was recorded.
+        ExprKind::PredefinedType(keyword) => Ok(keyword.text().to_string()),
+        ExprKind::Member { receiver, name, type_args, null_conditional: false }
+            if type_args.is_empty() =>
+        {
+            steps.push(Step::Member(name.clone()));
+            walk(receiver, text, steps)
         }
+        ExprKind::Index { receiver, args, null_conditional: false } if !args.is_empty() => {
+            let mut indices = Vec::with_capacity(args.len());
+            for arg in args {
+                indices.push(index_literal(arg, text)?);
+            }
+            steps.push(Step::Index(indices));
+            walk(receiver, text, steps)
+        }
+        _ => Err(unsupported(text)),
     }
-    Ok(out)
+}
+
+fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
+    let ExprKind::Literal(Literal::Int { value, .. }) = &arg.kind else {
+        return Err(unsupported(text));
+    };
+    u32::try_from(*value).map_err(|_| {
+        let written = arg.span.slice(text).unwrap_or_default();
+        Error::Message(format!("'{written}' is not a valid index"))
+    })
 }
 
 fn unsupported(expr: &str) -> Error {
@@ -71,11 +94,20 @@ fn unsupported(expr: &str) -> Error {
 /// Evaluate `expr` in the frame. The result is a live value handle, stop-scoped like every
 /// other.
 pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
-    let toks = tokenize(expr)?;
-    let mut it = toks.into_iter().peekable();
-    let Some(Tok::Ident(name)) = it.next() else { return Err(unsupported(expr)) };
+    // A parse failure and an expression outside Phase 1 get the same answer, deliberately:
+    // both mean "not evaluated", and the parser's own diagnostic ("expected an expression,
+    // found ')'") would be a worse thing to tell a user than the sentence that says what
+    // this evaluator does support. The diagnostics become useful at M2, when the evaluator
+    // can act on most of what the parser accepts.
+    let parsed = parse(expr);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else {
+        return Err(unsupported(expr));
+    };
+    let (name, steps) = phase1_chain(tree, expr)?;
+
     let locals = frames::locals(frame, modules)?;
     let raw_frame = Some(&frame.frame);
+    let mut skip = 0usize;
     let mut current = match locals.iter().find(|(n, _)| *n == name) {
         Some((_, v)) => v.clone(),
         None => match resolve_bare_identifier(&name, &locals, frame, modules) {
@@ -85,20 +117,20 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                 // name, relative to the frame's namespace, nested in the frame's class or
                 // one enclosing it, or fully qualified) and the segment after it a static.
                 let mut chain = vec![name.clone()];
-                let mut ahead = it.clone();
-                while let (Some(Tok::Dot), Some(Tok::Ident(next))) = (ahead.next(), ahead.next()) {
-                    chain.push(next);
+                for step in &steps {
+                    match step {
+                        Step::Member(member) => chain.push(member.clone()),
+                        Step::Index(_) => break,
+                    }
                 }
                 if chain.len() < 2 {
                     return Err(not_found);
                 }
                 match type_static(&chain, frame, modules)? {
                     Some((v, used)) => {
-                        // `used` chain segments were the type and its member; the rest
-                        // are ordinary member accesses, left in the token stream.
-                        for _ in 0..(used - 1) * 2 {
-                            it.next();
-                        }
+                        // `used` chain segments were the type and its member; the rest are
+                        // ordinary member accesses and are walked below.
+                        skip = used - 1;
                         v
                     }
                     None => return Err(not_found),
@@ -107,10 +139,9 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
         },
     };
 
-    while let Some(tok) = it.next() {
-        match tok {
-            Tok::Dot => {
-                let Some(Tok::Ident(member)) = it.next() else { return Err(unsupported(expr)) };
+    for step in steps.into_iter().skip(skip) {
+        match step {
+            Step::Member(member) => {
                 if member == "Length" {
                     if let Some(n) = values::array_length(&current)? {
                         return synthesize_int(n as i32, frame, modules, &current);
@@ -126,31 +157,20 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
                 }
                 current = values::member(&current, &member, modules, raw_frame)?;
             }
-            Tok::LBracket => {
-                let mut indices = Vec::new();
-                loop {
-                    let Some(Tok::Int(index)) = it.next() else { return Err(unsupported(expr)) };
-                    indices.push(index);
-                    match it.next() {
-                        Some(Tok::RBracket) => break,
-                        Some(Tok::Comma) => continue,
-                        _ => return Err(unsupported(expr)),
-                    }
-                }
-                current = if indices.len() == 1 {
+            Step::Index(indices) => {
+                current = if let [index] = indices[..] {
                     // A `List<T>` indexes by position, and the view knows where element i
                     // lives, so this needs no func-eval either. Only `List<T>`: a
                     // dictionary's `d[0]` is a lookup of the key 0 and the rest have no
                     // indexer, so those still refuse (`collections::indexes_by_position`).
-                    match values::view_element(&current, indices[0], modules)? {
+                    match values::view_element(&current, index, modules)? {
                         Some(v) => v,
-                        None => values::array_element(&current, indices[0], modules)?,
+                        None => values::array_element(&current, index, modules)?,
                     }
                 } else {
                     values::array_element_at(&current, &indices, modules)?
                 };
             }
-            _ => return Err(unsupported(expr)),
         }
     }
     Ok(current)
@@ -278,4 +298,88 @@ fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>
         }
     }
     Err(not_found())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The shape Phase 1 will walk, or the error it refuses with. No debuggee involved:
+    /// this is the half of `evaluate` that decides *whether* an expression is answerable,
+    /// and it is the half the M1 switch to `csharp-expr` could have changed silently.
+    fn chain(text: &str) -> std::result::Result<(String, Vec<Step>), String> {
+        let parsed = parse(text);
+        match (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) {
+            (Some(tree), true) => phase1_chain(tree, text).map_err(|e| e.to_string()),
+            _ => Err(unsupported(text).to_string()),
+        }
+    }
+
+    fn member(name: &str) -> Step {
+        Step::Member(name.to_string())
+    }
+
+    #[test]
+    fn a_chain_flattens_in_the_order_it_was_written() {
+        assert_eq!(chain("a").unwrap(), ("a".into(), vec![]));
+        assert_eq!(chain("a.b.c").unwrap(), ("a".into(), vec![member("b"), member("c")]));
+        assert_eq!(
+            chain("a.b[0].c").unwrap(),
+            ("a".into(), vec![member("b"), Step::Index(vec![0]), member("c")])
+        );
+        assert_eq!(chain("g[1, 2]").unwrap(), ("g".into(), vec![Step::Index(vec![1, 2])]));
+        assert_eq!(
+            chain("a[0][1]").unwrap(),
+            ("a".into(), vec![Step::Index(vec![0]), Step::Index(vec![1])])
+        );
+    }
+
+    #[test]
+    fn whitespace_and_a_verbatim_name_read_the_same_as_without() {
+        assert_eq!(chain("a . b [ 0 ]").unwrap(), chain("a.b[0]").unwrap());
+        assert_eq!(chain("@a.@b").unwrap(), ("a".into(), vec![member("b")]));
+    }
+
+    /// `this` and `int` are keywords to the parser where the old hand-written tokenizer
+    /// saw plain identifiers. Both have to keep reading as a root name: the corpus asks
+    /// for `this` and `this.int_i`, and `int.MaxValue` has to fail by *name* the way it
+    /// used to rather than as a Phase 1 refusal.
+    #[test]
+    fn a_keyword_that_used_to_be_an_identifier_still_roots_a_chain() {
+        assert_eq!(chain("this").unwrap(), ("this".into(), vec![]));
+        assert_eq!(chain("this.int_i").unwrap(), ("this".into(), vec![member("int_i")]));
+        assert_eq!(chain("int.MaxValue").unwrap(), ("int".into(), vec![member("MaxValue")]));
+    }
+
+    #[test]
+    fn everything_outside_phase_1_is_refused_with_the_one_sentence() {
+        for text in [
+            "a + 1",          // an operator
+            "a.b()",          // a call
+            "(int)a",         // a cast
+            "a?.b",           // a null-conditional access
+            "a?[0]",          // and its indexing form
+            "a<int>.b",       // a generic name
+            "a[i]",           // an index that is not a literal
+            "a[-1]",          // nor a signed one
+            "1",              // a bare literal is not a chain
+            "\"text\"",
+            "a = 1",          // an assignment
+            "a.",             // and anything that does not parse at all
+            "a[",
+            "",
+        ] {
+            let error = chain(text).unwrap_err();
+            assert!(
+                error.contains("Phase 1 supports identifiers"),
+                "{text:?} was refused with {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_index_too_large_for_an_array_says_so_in_its_own_words() {
+        let error = chain("a[99999999999999999999]").unwrap_err();
+        assert_eq!(error, "'99999999999999999999' is not a valid index");
+    }
 }

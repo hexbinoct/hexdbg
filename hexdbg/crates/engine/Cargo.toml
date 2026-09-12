@@ -5,5 +5,6 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+csharp-expr = { path = "../csharp-expr" }
 icordebug = { path = "../icordebug" }
 ppdb = { path = "../ppdb" }

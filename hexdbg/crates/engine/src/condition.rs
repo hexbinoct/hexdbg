@@ -12,163 +12,91 @@
 //! against a reference by nullness. An object against anything but `null` is refused,
 //! since equality of two references is a Phase 3 question.
 
+use csharp_expr::ast::{BinaryOp, Expr, ExprKind, Literal, UnaryOp};
+use csharp_expr::token::TokenKind;
+use csharp_expr::{lex, parse};
 use icordebug::*;
 
 use crate::frames::FrameInfo;
 use crate::module::Modules;
 use crate::{eval, values, Error, Result};
 
-#[derive(Debug, Clone, PartialEq)]
-enum Tok {
-    Operand(String),
-    Not,
-    And,
-    Or,
+/// The comparisons a condition may use. The rest of C#'s operators are either the boolean
+/// joins below, or not a condition's business and left to the evaluator to refuse by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cmp {
     Eq,
     Ne,
     Lt,
     Le,
     Gt,
     Ge,
-    Open,
-    Close,
 }
 
-/// Split a condition into operands and operators. Quotes and brackets are respected, so a
-/// string literal may hold an operator and an indexer a comma; a `(` that follows operand
-/// text belongs to that operand (a call, which the evaluator will refuse by name).
-fn tokenize(text: &str) -> Result<Vec<Tok>> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = Vec::new();
-    let mut buf = String::new();
-    let mut i = 0;
-    let flush = |buf: &mut String, out: &mut Vec<Tok>| {
-        let t = buf.trim();
-        if !t.is_empty() {
-            out.push(Tok::Operand(t.to_string()));
-        }
-        buf.clear();
-    };
-    while i < chars.len() {
-        let c = chars[i];
-        let next = chars.get(i + 1).copied();
-        match c {
-            '"' | '\'' => {
-                // A literal, verbatim, through to its closing quote.
-                let quote = c;
-                buf.push(c);
-                i += 1;
-                while i < chars.len() {
-                    buf.push(chars[i]);
-                    if chars[i] == '\\' && i + 1 < chars.len() {
-                        buf.push(chars[i + 1]);
-                        i += 2;
-                        continue;
-                    }
-                    if chars[i] == quote {
-                        break;
-                    }
-                    i += 1;
-                }
-                i += 1;
-            }
-            '[' => {
-                // An indexer, through to its closing bracket.
-                let mut depth = 0;
-                while i < chars.len() {
-                    buf.push(chars[i]);
-                    depth += match chars[i] {
-                        '[' => 1,
-                        ']' => -1,
-                        _ => 0,
-                    };
-                    i += 1;
-                    if depth == 0 {
-                        break;
-                    }
-                }
-            }
-            '(' if buf.trim().is_empty() => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Open);
-                i += 1;
-            }
-            '(' => {
-                // A call's argument list: part of the operand, and the evaluator's to refuse.
-                let mut depth = 0;
-                while i < chars.len() {
-                    buf.push(chars[i]);
-                    depth += match chars[i] {
-                        '(' => 1,
-                        ')' => -1,
-                        _ => 0,
-                    };
-                    i += 1;
-                    if depth == 0 {
-                        break;
-                    }
-                }
-            }
-            ')' => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Close);
-                i += 1;
-            }
-            '&' if next == Some('&') => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::And);
-                i += 2;
-            }
-            '|' if next == Some('|') => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Or);
-                i += 2;
-            }
-            '=' if next == Some('=') => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Eq);
-                i += 2;
-            }
-            '!' if next == Some('=') => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Ne);
-                i += 2;
-            }
-            '<' if next == Some('=') => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Le);
-                i += 2;
-            }
-            '>' if next == Some('=') => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Ge);
-                i += 2;
-            }
-            '<' => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Lt);
-                i += 1;
-            }
-            '>' => {
-                flush(&mut buf, &mut out);
-                out.push(Tok::Gt);
-                i += 1;
-            }
-            '!' if buf.trim().is_empty() => {
-                out.push(Tok::Not);
-                i += 1;
-            }
-            '=' | '&' | '|' | '!' => {
-                return Err(Error::Message(format!("'{text}': '{c}' is not an operator a breakpoint condition supports (==, !=, <, <=, >, >=, !, &&, ||)")));
-            }
-            _ => {
-                buf.push(c);
-                i += 1;
-            }
+impl Cmp {
+    fn of(op: BinaryOp) -> Option<Cmp> {
+        Some(match op {
+            BinaryOp::Equal => Cmp::Eq,
+            BinaryOp::NotEqual => Cmp::Ne,
+            BinaryOp::Less => Cmp::Lt,
+            BinaryOp::LessOrEqual => Cmp::Le,
+            BinaryOp::Greater => Cmp::Gt,
+            BinaryOp::GreaterOrEqual => Cmp::Ge,
+            _ => return None,
+        })
+    }
+
+    fn text(self) -> &'static str {
+        match self {
+            Cmp::Eq => "==",
+            Cmp::Ne => "!=",
+            Cmp::Lt => "<",
+            Cmp::Le => "<=",
+            Cmp::Gt => ">",
+            Cmp::Ge => ">=",
         }
     }
-    flush(&mut buf, &mut out);
-    Ok(out)
+}
+
+/// The operators a condition refuses outright, before parsing.
+///
+/// `=`, `&` and `|` are single characters that almost always mean the doubled form was
+/// meant, and `i = 5` in a breakpoint condition is a typo for `i == 5` often enough that
+/// naming the character is worth more than parsing the assignment and refusing it later.
+/// Arithmetic is deliberately *not* here: `i + 1 == 2` lets the evaluator refuse `i + 1`
+/// by name, which is the more useful message and the one that was recorded.
+///
+/// Checked on the lexer's tokens rather than the raw text, so that an operator inside a
+/// string literal (`text == "a || b"`) is a string and not an operator.
+fn rejected_operator(text: &str) -> Option<char> {
+    let tokens = lex(text).tokens;
+    tokens.iter().enumerate().find_map(|(i, token)| {
+        let previous = i.checked_sub(1).map(|p| &tokens[p].kind);
+        match token.kind {
+            TokenKind::Eq | TokenKind::CompoundAssign(_) => Some('='),
+            TokenKind::Amp => Some('&'),
+            TokenKind::Pipe => Some('|'),
+            // `!x` is the negation and is fine; a `!` after a value is not an operator at
+            // all, and saying so beats a parse error about the token that follows it.
+            TokenKind::Bang if previous.is_some_and(ends_a_value) => Some('!'),
+            _ => None,
+        }
+    })
+}
+
+fn ends_a_value(kind: &TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Ident(_)
+            | TokenKind::PseudoVar(_)
+            | TokenKind::Int { .. }
+            | TokenKind::Real { .. }
+            | TokenKind::Decimal(_)
+            | TokenKind::Char(_)
+            | TokenKind::Str(_)
+            | TokenKind::RParen
+            | TokenKind::RBracket
+    )
 }
 
 /// A value read for comparison.
@@ -198,70 +126,46 @@ impl Val {
     }
 }
 
-/// A literal, when the operand is one.
-fn literal(text: &str) -> Option<Val> {
-    match text {
-        "true" => return Some(Val::Bool(true)),
-        "false" => return Some(Val::Bool(false)),
-        "null" => return Some(Val::Null),
-        _ => {}
-    }
-    if let Some(inner) = text.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
-        return Some(Val::Str(unescape(inner)));
-    }
-    if let Some(inner) = text.strip_prefix('\'').and_then(|t| t.strip_suffix('\'')) {
-        let s = unescape(inner);
-        let mut it = s.chars();
-        return match (it.next(), it.next()) {
-            (Some(c), None) => Some(Val::Char(c as u32)),
-            _ => None,
-        };
-    }
-    let lower = text.to_ascii_lowercase();
-    let (negative, body) = match lower.strip_prefix('-') {
-        Some(rest) => (true, rest.to_string()),
-        None => (false, lower.clone()),
-    };
-    if let Some(hex) = body.strip_prefix("0x") {
-        let digits = hex.trim_end_matches(['u', 'l']);
-        return i128::from_str_radix(digits, 16).ok().map(|v| Val::Int(if negative { -v } else { v }));
-    }
-    let numeric = body.trim_end_matches(['u', 'l', 'f', 'd', 'm']);
-    if numeric.is_empty() || !numeric.chars().next().map_or(false, |c| c.is_ascii_digit() || c == '.') {
-        return None;
-    }
-    if let Ok(v) = numeric.parse::<i128>() {
-        if !body.ends_with('f') && !body.ends_with('d') && !body.ends_with('m') {
-            return Some(Val::Int(if negative { -v } else { v }));
-        }
-    }
-    numeric.parse::<f64>().ok().map(|v| Val::Float(if negative { -v } else { v }))
+/// A literal operand, read straight from the parsed tree.
+///
+/// The lexer has already done the hard parts — suffixes, hex, escapes, `10.5m` kept as
+/// text — so this is a mapping rather than a parser. `decimal` is read as a float here,
+/// which is what the old text-based reader did too and is wrong in the last digits; a
+/// condition comparing decimals exactly is a Phase 3 question and no scenario asks one.
+fn literal_value(literal: &Literal) -> Option<Val> {
+    Some(match literal {
+        Literal::Bool(b) => Val::Bool(*b),
+        Literal::Null => Val::Null,
+        Literal::Int { value, .. } => Val::Int(i128::try_from(*value).ok()?),
+        Literal::Real { value, .. } => Val::Float(*value),
+        Literal::Decimal(text) => Val::Float(text.parse::<f64>().ok()?),
+        Literal::Char(c) => Val::Char(*c as u32),
+        Literal::String(s) => Val::Str(s.clone()),
+    })
 }
 
-fn unescape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut it = s.chars();
-    while let Some(c) = it.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
-        }
-        match it.next() {
-            Some('n') => out.push('\n'),
-            Some('t') => out.push('\t'),
-            Some('r') => out.push('\r'),
-            Some('0') => out.push('\0'),
-            Some('\\') => out.push('\\'),
-            Some('"') => out.push('"'),
-            Some('\'') => out.push('\''),
-            Some(other) => {
-                out.push('\\');
-                out.push(other);
-            }
-            None => out.push('\\'),
-        }
+/// A literal with an optional sign: `5`, `-5`, `'a'`, `"text"`, `null`. The minus belongs
+/// to the literal here, which is the reading the old text-based operand reader had and the
+/// one a condition wants -- `i > -1` compares against minus one, it does not negate an
+/// operand the evaluator would have to resolve.
+fn literal_of(expr: &Expr) -> Option<Val> {
+    match &expr.kind {
+        ExprKind::Literal(literal) => literal_value(literal),
+        ExprKind::Unary { op: UnaryOp::Minus, operand } => match literal_of(operand)? {
+            Val::Int(v) => Some(Val::Int(-v)),
+            Val::Float(v) => Some(Val::Float(-v)),
+            _ => None,
+        },
+        _ => None,
     }
-    out
+}
+
+/// The same, for the paths where an operand arrives as source text rather than as a tree:
+/// the evaluator's fallback below, and the unit tests' stand-in for a frame.
+fn literal(text: &str) -> Option<Val> {
+    let parsed = parse(text);
+    let expr = parsed.expr.filter(|_| parsed.diagnostics.is_empty())?;
+    literal_of(&expr)
 }
 
 /// What the value layer shows for an evaluated operand, read as a comparable value.
@@ -303,7 +207,7 @@ fn operand(text: &str, frame: &FrameInfo, modules: &Modules) -> Result<Val> {
     }
 }
 
-fn compare(op: &Tok, a: Val, b: Val) -> Result<bool> {
+fn compare(op: Cmp, a: Val, b: Val) -> Result<bool> {
     use std::cmp::Ordering;
     let ordering: Option<Ordering> = match (&a, &b) {
         (Val::Int(x), Val::Int(y)) => Some(x.cmp(y)),
@@ -313,149 +217,146 @@ fn compare(op: &Tok, a: Val, b: Val) -> Result<bool> {
         (Val::Char(x), Val::Char(y)) => Some(x.cmp(y)),
         (Val::Char(x), Val::Int(y)) => Some((*x as i128).cmp(y)),
         (Val::Int(x), Val::Char(y)) => Some(x.cmp(&(*y as i128))),
-        (Val::Bool(x), Val::Bool(y)) if matches!(op, Tok::Eq | Tok::Ne) => Some(x.cmp(y)),
-        (Val::Str(x), Val::Str(y)) if matches!(op, Tok::Eq | Tok::Ne) => Some(x.cmp(y)),
-        (Val::Null, Val::Null) if matches!(op, Tok::Eq | Tok::Ne) => Some(Ordering::Equal),
-        (Val::Null, Val::Str(_)) | (Val::Str(_), Val::Null) | (Val::Null, Val::Other { .. }) | (Val::Other { .. }, Val::Null) if matches!(op, Tok::Eq | Tok::Ne) => Some(Ordering::Less),
+        (Val::Bool(x), Val::Bool(y)) if matches!(op, Cmp::Eq | Cmp::Ne) => Some(x.cmp(y)),
+        (Val::Str(x), Val::Str(y)) if matches!(op, Cmp::Eq | Cmp::Ne) => Some(x.cmp(y)),
+        (Val::Null, Val::Null) if matches!(op, Cmp::Eq | Cmp::Ne) => Some(Ordering::Equal),
+        (Val::Null, Val::Str(_))
+        | (Val::Str(_), Val::Null)
+        | (Val::Null, Val::Other { .. })
+        | (Val::Other { .. }, Val::Null)
+            if matches!(op, Cmp::Eq | Cmp::Ne) =>
+        {
+            Some(Ordering::Less)
+        }
         _ => {
             return Err(Error::Message(format!(
                 "Operator '{}' cannot be applied to operands of type '{}' and '{}'",
-                op_text(op),
+                op.text(),
                 a.kind(),
                 b.kind()
             )))
         }
     };
     // Unordered floats (NaN) compare false on everything but `!=`, as in C#.
-    let Some(ordering) = ordering else { return Ok(matches!(op, Tok::Ne)) };
+    let Some(ordering) = ordering else { return Ok(matches!(op, Cmp::Ne)) };
     Ok(match op {
-        Tok::Eq => ordering == Ordering::Equal,
-        Tok::Ne => ordering != Ordering::Equal,
-        Tok::Lt => ordering == Ordering::Less,
-        Tok::Le => ordering != Ordering::Greater,
-        Tok::Gt => ordering == Ordering::Greater,
-        Tok::Ge => ordering != Ordering::Less,
-        _ => unreachable!(),
+        Cmp::Eq => ordering == Ordering::Equal,
+        Cmp::Ne => ordering != Ordering::Equal,
+        Cmp::Lt => ordering == Ordering::Less,
+        Cmp::Le => ordering != Ordering::Greater,
+        Cmp::Gt => ordering == Ordering::Greater,
+        Cmp::Ge => ordering != Ordering::Less,
     })
-}
-
-fn op_text(op: &Tok) -> &'static str {
-    match op {
-        Tok::Eq => "==",
-        Tok::Ne => "!=",
-        Tok::Lt => "<",
-        Tok::Le => "<=",
-        Tok::Gt => ">",
-        Tok::Ge => ">=",
-        Tok::And => "&&",
-        Tok::Or => "||",
-        Tok::Not => "!",
-        _ => "?",
-    }
-}
-
-/// Recursive descent over the tokens: `or := and ('||' and)*`, `and := not ('&&' not)*`,
-/// `not := '!' not | cmp`, `cmp := primary (op primary)?`, `primary := '(' or ')' | operand`.
-/// Every operand is read through `read`, so the parser can be tested on literals alone.
-struct Parser<'a, F: FnMut(&str) -> Result<Val>> {
-    toks: &'a [Tok],
-    pos: usize,
-    read: F,
-    text: &'a str,
-}
-
-impl<'a, F: FnMut(&str) -> Result<Val>> Parser<'a, F> {
-    fn peek(&self) -> Option<&Tok> {
-        self.toks.get(self.pos)
-    }
-
-    fn bump(&mut self) -> Option<Tok> {
-        let t = self.toks.get(self.pos).cloned();
-        self.pos += 1;
-        t
-    }
-
-    fn malformed(&self) -> Error {
-        Error::Message(format!("'{}' is not a condition this debugger can evaluate: expected `operand [op operand]`, joined by && and ||", self.text))
-    }
-
-    fn or(&mut self) -> Result<Val> {
-        let mut left = self.and()?;
-        while self.peek() == Some(&Tok::Or) {
-            self.bump();
-            let right = self.and()?;
-            left = Val::Bool(as_bool(&left, "||")? || as_bool(&right, "||")?);
-        }
-        Ok(left)
-    }
-
-    fn and(&mut self) -> Result<Val> {
-        let mut left = self.not()?;
-        while self.peek() == Some(&Tok::And) {
-            self.bump();
-            let right = self.not()?;
-            left = Val::Bool(as_bool(&left, "&&")? && as_bool(&right, "&&")?);
-        }
-        Ok(left)
-    }
-
-    fn not(&mut self) -> Result<Val> {
-        if self.peek() == Some(&Tok::Not) {
-            self.bump();
-            let v = self.not()?;
-            return Ok(Val::Bool(!as_bool(&v, "!")?));
-        }
-        self.cmp()
-    }
-
-    fn cmp(&mut self) -> Result<Val> {
-        let left = self.primary()?;
-        match self.peek() {
-            Some(op @ (Tok::Eq | Tok::Ne | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge)) => {
-                let op = op.clone();
-                self.bump();
-                let right = self.primary()?;
-                Ok(Val::Bool(compare(&op, left, right)?))
-            }
-            _ => Ok(left),
-        }
-    }
-
-    fn primary(&mut self) -> Result<Val> {
-        match self.bump() {
-            Some(Tok::Open) => {
-                let v = self.or()?;
-                if self.bump() != Some(Tok::Close) {
-                    return Err(self.malformed());
-                }
-                Ok(v)
-            }
-            Some(Tok::Operand(text)) => (self.read)(&text),
-            _ => Err(self.malformed()),
-        }
-    }
 }
 
 fn as_bool(v: &Val, op: &str) -> Result<bool> {
     match v {
         Val::Bool(b) => Ok(*b),
-        other => Err(Error::Message(format!("Operator '{op}' cannot be applied to an operand of type '{}'", other.kind()))),
+        other => Err(Error::Message(format!(
+            "Operator '{op}' cannot be applied to an operand of type '{}'",
+            other.kind()
+        ))),
+    }
+}
+
+/// Walk the condition's tree, evaluating the boolean structure and handing everything else
+/// to `read` as source text.
+///
+/// The split is the whole design: a condition understands comparisons, `!`, `&&`, `||` and
+/// parentheses, and *nothing else*. A node that is not one of those — `i + 1`, `a.b()`,
+/// `list[0]` — is not decomposed here at all; its own source text goes to the evaluator,
+/// which answers it or refuses it by name. That is why `i + 1 == 2` reports "'i + 1' is
+/// not evaluated: Phase 1 supports ..." rather than something about `+`.
+struct Walk<'a, F: FnMut(&str) -> Result<Val>> {
+    text: &'a str,
+    read: F,
+}
+
+impl<F: FnMut(&str) -> Result<Val>> Walk<'_, F> {
+    fn malformed(&self) -> Error {
+        Error::Message(format!(
+            "'{}' is not a condition this debugger can evaluate: expected `operand [op operand]`, joined by && and ||",
+            self.text
+        ))
+    }
+
+    fn eval(&mut self, expr: &Expr) -> Result<Val> {
+        if let Some(value) = literal_of(expr) {
+            return Ok(value);
+        }
+        match &expr.kind {
+            ExprKind::Paren(inner) => self.eval(inner),
+
+            ExprKind::Unary { op: UnaryOp::Not, operand } => {
+                let v = self.eval(operand)?;
+                Ok(Val::Bool(!as_bool(&v, "!")?))
+            }
+
+            ExprKind::Binary { op, left, right } => {
+                if let Some(cmp) = Cmp::of(*op) {
+                    let a = self.eval(left)?;
+                    let b = self.eval(right)?;
+                    return Ok(Val::Bool(compare(cmp, a, b)?));
+                }
+                match op {
+                    // Both sides are evaluated before joining, deliberately: a condition
+                    // that cannot be read should say so whichever side the fault is on,
+                    // and a breakpoint that silently skips because the right-hand side was
+                    // never looked at is the failure this whole layer exists to avoid.
+                    BinaryOp::LogicalAnd => {
+                        let a = self.eval(left)?;
+                        let b = self.eval(right)?;
+                        Ok(Val::Bool(as_bool(&a, "&&")? && as_bool(&b, "&&")?))
+                    }
+                    BinaryOp::LogicalOr => {
+                        let a = self.eval(left)?;
+                        let b = self.eval(right)?;
+                        Ok(Val::Bool(as_bool(&a, "||")? || as_bool(&b, "||")?))
+                    }
+                    // arithmetic and the rest: the evaluator's to answer or refuse
+                    _ => self.operand(expr),
+                }
+            }
+
+            _ => self.operand(expr),
+        }
+    }
+
+    /// Hand a subtree to the evaluator as the text the user wrote.
+    ///
+    /// The evaluator then parses that text again, which is one parse per operand per hit of
+    /// a conditional breakpoint. It is deliberate for now and it is what keeps every recorded
+    /// message identical, since those messages quote the operand's own text. When `eval`
+    /// grows an entry point that takes an `&Expr` — M2, where it will need one anyway — this
+    /// becomes a call with the subtree and the re-parse goes away.
+    fn operand(&mut self, expr: &Expr) -> Result<Val> {
+        let Some(text) = expr.span.slice(self.text) else { return Err(self.malformed()) };
+        (self.read)(text)
     }
 }
 
 fn evaluate_with(text: &str, read: impl FnMut(&str) -> Result<Val>) -> Result<bool> {
-    let toks = tokenize(text)?;
-    if toks.is_empty() {
+    if text.trim().is_empty() {
         return Err(Error::Message("the condition is empty".into()));
     }
-    let mut parser = Parser { toks: &toks, pos: 0, read, text };
-    let v = parser.or()?;
-    if parser.pos != toks.len() {
-        return Err(parser.malformed());
+    if let Some(c) = rejected_operator(text) {
+        return Err(Error::Message(format!(
+            "'{text}': '{c}' is not an operator a breakpoint condition supports (==, !=, <, <=, >, >=, !, &&, ||)"
+        )));
     }
-    match v {
+
+    let mut walk = Walk { text, read };
+    let parsed = parse(text);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else {
+        return Err(walk.malformed());
+    };
+
+    match walk.eval(tree)? {
         Val::Bool(b) => Ok(b),
-        other => Err(Error::Message(format!("The breakpoint condition must evaluate to a boolean operation, result type is {}", other.kind()))),
+        other => Err(Error::Message(format!(
+            "The breakpoint condition must evaluate to a boolean operation, result type is {}",
+            other.kind()
+        ))),
     }
 }
 

@@ -169,13 +169,36 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   a dozen opcodes, exception regions stubbed); the arena `Memory` for tests; the Roslyn
   oracle tool and the parser corpus. `cargo test` green, difftest untouched.
 - **M1 — the parser, complete to the expression grammar**, oracle-green over the corpus.
-  **The parser half is done, 2026-09-12**: recursive descent with precedence climbing,
-  speculation with rewind for the three ambiguities (`(` as paren/cast/tuple/lambda, `<` as
-  less-than or type arguments, `x` as identifier or lambda parameter), and **1,393
-  expressions rendering identically to Roslyn's parse**. What is left of M1: switching
-  `condition.rs` and `eval.rs` over, with Phase 1 behaviour unchanged (the suite says so),
-  and the primitive evaluation the 1,000-entry slice actually needs — including a small
-  `decimal`, which Rust has no primitive for.
+  **Done, 2026-09-12.** The parser: recursive descent with precedence climbing, speculation
+  with rewind for the three ambiguities (`(` as paren/cast/tuple/lambda, `<` as less-than or
+  type arguments, `x` as identifier or lambda parameter), **1,393 expressions rendering
+  identically to Roslyn's parse**. Then the engine: `eval.rs` and `condition.rs` both parse
+  with it, **37 of 37 scenarios green, zero untriaged**, which is the suite saying Phase 1
+  behaviour is unchanged rather than the author saying it. Two hand-written tokenizers are
+  gone (five token kinds in `eval.rs`; a character scanner in `condition.rs` that needed its
+  own quote and bracket handling so `text == "a || b"` would not split on the `||` inside the
+  string), and `condition.rs`'s hand-written `unescape` with them.
+
+  **The work was in *not* changing anything a client sees**, because difftest's entries are
+  fingerprinted on the engine's exact refusal text and a reworded sentence re-opens hundreds
+  of judgements. Three traps:
+
+  * **`this` and `int` are keywords to a real parser** and were plain identifiers to the old
+    tokenizer. `this.int_i` is in the corpus and had to keep working; `int.MaxValue` had to
+    keep failing by name ("The name 'int' does not exist in the current context") rather than
+    as a Phase 1 refusal.
+  * **A condition hands each operand to the evaluator as the text the user wrote**, sliced
+    from the source by span, because the recorded messages quote it: `i + 1 == 2` still says
+    "'i + 1' is not evaluated: Phase 1 supports ...", not something about `+`. It costs a
+    re-parse per operand per hit, which M2 removes by giving `eval` an entry point that takes
+    an `&Expr` — it needs one anyway.
+  * **`=`, `&`, `|` and a `!` after a value are still refused before parsing**, by name,
+    because "'i = 5': '=' is not an operator a breakpoint condition supports" beats a parse
+    error about the token after it. That check reads the lexer's tokens now, which is exactly
+    what let the quote handling go.
+
+  What M1 does not include, and M2 owes: the primitive evaluation those 1,000 entries need,
+  including a small `decimal`, which Rust has no primitive for.
 
   **A negative control is what made this real.** Giving `*` the same precedence as `+`
   passed the entire 1,222-expression suite corpus, because nothing in it mixes two

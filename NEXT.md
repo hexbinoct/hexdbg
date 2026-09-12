@@ -4,6 +4,53 @@ Last session: 2026-09-10, office (Windows). Before that 2026-09-09, Mac (evening
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-12 (Windows, office, latest): Phase 3's M1 — the parser, and the engine
+switched onto it. 37 of 37 scenarios green, zero untriaged; `cargo test` 121, from 96.**
+
+**The parser** (`crates/csharp-expr/src/parser.rs`) is recursive descent with precedence
+climbing, and speculation with rewind for the three places C# cannot be read one token at a
+time: `(` as a parenthesised expression, a cast, a tuple or a lambda's parameter list; `<`
+as less-than or a type argument list; `x` as an identifier or a lambda's parameter.
+Speculation is cheap because the lexer produced a `Vec`, so a checkpoint is an index and a
+rewind is an assignment (and it truncates diagnostics, so an abandoned reading leaves no
+trace). **1,393 expressions render identically to Roslyn's parse.** The two trees cannot be
+compared node for node — Roslyn models `a?.b.c` as a conditional access over a *binding* and
+we model it as a member access with a flag, and both are right — so each side renders into
+the same small s-expression language and the strings are compared; `canonical.rs` carries
+the rules and the two deliberate weakenings.
+
+**A negative control is what made that test real, and it is the finding worth keeping.**
+Giving `*` the same precedence as `+` **passed the entire 1,222-expression suite corpus**:
+nothing in it mixes two arithmetic levels without parentheses. A corpus that cannot fail
+measures nothing. `tests/corpus/grammar.txt` (177 expressions: every adjacent precedence pair
+in both orders, both associativities, each ambiguity) was written to fix that and found four
+bugs immediately, three of them one cause: **`>>` must not be a token**, or `List<List<int>>`
+cannot close its type arguments — the lexer emits two `Gt` and the parser rejoins them when
+adjacent, which is C#'s own rule from the other side; **a `<` in type position is never
+less-than**, so the expression-level disambiguation must not run there (it was refusing
+`x as List<int>[]`, whose next token is `[`); and **`{{` in an interpolated string**, where
+Roslyn's `ValueText` leaves the braces doubled and we decode them. Also: `array1[]` now
+reports CS0443 instead of parsing as an empty index, and `$exception` is recorded as a
+deliberate divergence from C# with a test that fails if we ever start refusing it.
+
+**Then the engine switched onto it.** `eval.rs` and `condition.rs` both parse with
+`csharp-expr`; two hand-written tokenizers are gone, and `condition.rs`'s own `unescape`
+with them. **Phase 1 behaviour is unchanged and the suite is what says so**, not the author.
+The whole difficulty was in *not* changing anything a client sees, because difftest's
+entries are fingerprinted on the engine's exact refusal text: **`this` and `int` are keywords
+to a real parser** and had to be given back their old reading as root names (`this.int_i` is
+in the corpus; `int.MaxValue` has to keep failing by name); **a condition's operands are
+sliced from the source and handed to the evaluator as written**, because the recorded
+messages quote them (`i + 1 == 2` says "'i + 1' is not evaluated ...", not something about
+`+`); and **`=`, `&`, `|` and a `!` after a value are still refused before parsing**, now off
+the lexer's tokens rather than a character scan that had to know about quotes.
+
+**Next: M2, properties.** The first debuggee IL the interpreter runs is a getter, and with it
+the `Memory` implementation over ICorDebug. Two things M1 left for it, both recorded above:
+the primitive evaluation the 1,000-entry parser slice actually needs (including a small
+`decimal`, which Rust has no primitive for), and an `eval` entry point taking an `&Expr`, so
+a condition stops re-parsing each operand's text. Fan-out per §6 is allowed from here.
+
 **Done 2026-09-12 (Windows, office, latest, second half): Phase 3's M0 — the skeleton — and
 §8's seven design questions answered in writing. `cargo test` 96, from 47; difftest
 untouched and unrun (nothing it measures changed).**
