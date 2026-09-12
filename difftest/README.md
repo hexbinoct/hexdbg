@@ -2537,6 +2537,66 @@ near zero is behaviour fixed by an external specification rather than by our jud
 even there the maintainer's own pattern is to implement from a precise diagnosis himself
 (sharpdbg#42, where a posted patch was reimplemented by him inside an hour).
 
+## The evaluator backlog, counted by expression kind
+
+`tools/survey_evaluator_gaps.py` answers the question Phase 3's kick-off asked: of the
+2,517 recorded `gap` entries that are the Phase 1 evaluator refusing what it does not do,
+which milestone closes which, so `hexdbg/EVALUATOR.md` §5 orders M2-M4 by count instead of
+by expectation.
+
+```
+python tools/survey_evaluator_gaps.py                      # the tables
+python tools/survey_evaluator_gaps.py --samples            # examples per bucket
+python tools/survey_evaluator_gaps.py --list M4            # one bucket in full
+python tools/survey_evaluator_gaps.py --self-test          # 17 controls on the classifier
+```
+
+**It classifies from the captures, not from the notes**, and that distinction is the whole
+reason it is a tool rather than a `grep`. A note is a judgement written on the day it was
+recorded; the entry it sits on can go on matching by value while the note's *reason* stops
+being true. The recorded example is `nc-evalarraysindexers`'s `List<T>` index paths, whose
+note still says hexdbg refuses the indexer months after `5c8b029` taught it to answer one.
+So the survey reads `captures-win/<scenario>/hexdbg_net10.0.json` and uses the engine's own
+refusal message, which names the missing feature exactly: an indexer message is M4, a
+property message is M2, and the catch-all "Phase 1 supports identifiers, field access ..."
+means the expression was refused on its *shape*, which a syntax pass then breaks down. An
+expression the archive shows succeeding is reported as `stale`, not counted as a gap. Use
+an archive no older than the engine, for the reason `--prune` has the same rule.
+
+Two readings in it are easy to get wrong and are pinned by the controls. An index whose
+receiver is an **array or a `List<T>`** is not waiting on M4 — Phase 1 indexes both, so
+`array1[ 1 ]` is waiting on the parser and nothing else; the receiver's declared type comes
+from the capture's own variables rather than from the corpus source. And `<` is a comparison
+in `i1 < i2` and a generic argument list in `schofmy.retu<string>("abc")`.
+
+**What it measured, 2026-09-12.** Phase 3's whole backlog, the evaluator class plus the
+property and func-eval classes recorded under ten other notes:
+
+| closes | entries | |
+|---|---|---|
+| M1 parser | 1,000 | the largest single slice, and nothing in it needs a debuggee call |
+| M2 properties | 436 | 32 in the evaluator class, 404 at object-expansion paths |
+| M3 method calls | 767 | the widest spread: five scenarios; 261 carry generic arguments |
+| M4 indexers | 697 | 688 of them in `nc-evalarraysindexers` alone |
+| M6 the rest | 98 | string assignment 77, the tree-backed views 21 |
+
+A further 35 are the unrun-`.cctor` class, which is an open design question rather than a
+milestone, and 1,127 entries in 43 classes are not Phase 3's to close at all - gaps on the
+oracle, or Phase 2 presentation - and are listed by the tool rather than dropped, so a new
+class shows up the next time someone runs it.
+
+Two of those numbers overturned an expectation, and both are recorded in `EVALUATOR.md` §5:
+properties were expected to be the largest slice and are the smallest of the three, and
+indexers look larger than they are because one ported test asks the same handful of
+indexers under a dozen spacings each. The order stays M2 -> M3 -> M4 anyway, now with a
+reason: an indexer is a property getter that takes arguments, so M4 is M2's getter
+interpretation plus M3's overload resolution, and building it first builds both out of order.
+
+**It also found 56 stale entries** (14 expressions) that the harness's own report confirms:
+`python -m difftest.stale captures-win --only nc-evalarraysindexers` counts 84 stale in that
+file. They are not pruned - only the Windows archive is current, and pruning against an
+archive older than the engine is the recorded trap that nearly cost the Phase 2 judgements.
+
 ## Known limits
 
 - Two adapters exist. That is enough to make a divergence informative but not enough to

@@ -4,6 +4,45 @@ Last session: 2026-09-10, office (Windows). Before that 2026-09-09, Mac (evening
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
+**Done 2026-09-12 (Windows, office, latest): Phase 3's kick-off item 1, the backlog counted
+by expression kind, and it moved one number that had been an assumption.**
+`difftest/tools/survey_evaluator_gaps.py` (new, read-only, 17 controls of its own under
+`--self-test`) breaks the 2,517-entry evaluator class down and adds the property and
+func-eval classes recorded under ten other notes, so the table is Phase 3's whole backlog:
+**M1 parser 1,000 / M2 properties 436 / M3 methods 767 / M4 indexers 697 / M6 98**, plus 35
+in the unrun-`.cctor` question and 1,127 in 43 classes that are not Phase 3's to close.
+Written into `hexdbg/EVALUATOR.md` §5 and `difftest/README.md` "The evaluator backlog,
+counted by expression kind".
+
+**Three things it says, none of them obvious before the count.** (1) **The parser alone is
+the largest slice** -- 1,000 entries, 251 expressions, refused on their *shape* before any
+member lookup, and not one of them needs a debuggee call: `true && false`, `-decimalUnary`,
+`sizeof(int)`, `a?.b`, and every whitespace variant of an index the engine already answers.
+M1 is a quarter of the recorded work, not a prelude to it. (2) **M4's lead over M2 is one
+test's spacing variants**: 688 of its 697 are `nc-evalarraysindexers` asking the same
+handful of indexers under a dozen spellings each. (3) **`EVALUATOR.md` said properties would
+be the largest slice; they are the smallest of the three.** The order stays M2 -> M3 -> M4,
+now for a stated reason rather than a guess: an indexer *is* a property getter that takes
+arguments, so M4 is M2's getter interpretation plus M3's overload resolution.
+
+**The survey classifies from the captures, never from the notes, and that is what makes it
+worth keeping.** A note is a judgement from the day it was written and can go stale while
+its entry still matches; the engine's own refusal message names the missing feature exactly.
+Running it that way found **56 stale entries (14 expressions)**: `List<T>` indexing has been
+answered since `5c8b029` and those entries still carry the refusal -- the record-quality item
+2026-09-06 left behind, now measured. `python -m difftest.stale captures-win --only
+nc-evalarraysindexers` agrees and counts 84 stale in that file. **Not pruned**: only the
+Windows archive is current, and pruning against an archive older than the engine is the
+recorded trap. Re-triage that scenario, or prune after the Mac re-dumps.
+
+**Next, in order:** kick-off item 2, answer `EVALUATOR.md` §8's seven questions in writing
+(question 3, the unrun `.cctor`, already has its 35 entries measured); then item 3, M0 -- the
+`csharp-expr` and `cil` crates with their public types, the `Memory` trait, the arena
+`Memory`, `tools/roslyn-oracle/` and the parser corpus, suite untouched and green. Fan-out
+only after M0. Still open from before and unchanged: the linux platform axis has never been
+triaged (win vs linux 22 pairings, osx vs linux 10, win vs osx's `members` 26 and
+`nc-srcbreakpointresolve` 2), and `captures-win.zip` is still owed to the Mac.
+
 **Done 2026-09-10 (Windows, office, latest): the two machines' branches merged, the
 Windows archive refreshed and re-packed, the first three-archive crossdiff and stale
 report this box has ever been able to run, `SortedList<K,V>` in the collections table, and

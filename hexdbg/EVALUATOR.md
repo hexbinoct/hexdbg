@@ -121,9 +121,45 @@ green on the hexdbg arm, before Phase 3 is called done.
 
 ## 5. Milestones, in order, chosen by count
 
-The order of M2–M4 is provisional until the 2,517 are broken down by expression kind
-(property vs method vs indexer vs operator vs cast vs generic name), which is the first
-task of the kick-off. Whatever kind holds the most entries goes first.
+**The breakdown is done (2026-09-12, Windows), and it is `difftest/tools/survey_evaluator_gaps.py`,
+not a one-off count** — re-run it after every milestone and the numbers move under you as
+the class re-opens. The order below is unchanged, but it is now measured rather than
+assumed, and one sentence in it was measured **wrong**: properties were "expected to be
+the largest slice" and are the *smallest* of the three.
+
+| closes | entries | where they are |
+|---|---|---|
+| **M1** parser | **1,000** | 251 expressions, `nc-evaluate` 199 / `nc-evalarraysindexers` 28 / `nc-sizeof` 24 |
+| M2 properties | 436 | 32 in the evaluator class, 404 at *expansion* paths under ten other notes |
+| M3 method calls | 767 | 157 expressions over five scenarios, `nc-generic` 78 and `nc-evaluate` 59 |
+| M4 indexers | 697 | 181 expressions, **all but nine in `nc-evalarraysindexers`** |
+| M5 lambdas | 0 | nothing recorded; the gate is a new scenario, not a backlog item |
+| M6 the rest | 98 | string assignment (77) and the tree-backed views (21) |
+
+Three things the counts say, none of which were obvious:
+
+1. **The parser alone is the largest single slice** — bigger than any of M2–M4. A thousand
+   entries are refused on their *shape*, before any member lookup: `true && false`,
+   `-decimalUnary`, `sizeof(int)`, `"test" + ""`, `a?.b`, and every whitespace variant of
+   an index the engine already answers (`array1[ 1 ]`). M1 is not a prelude to the real
+   work, it *is* a quarter of the recorded work.
+2. **M4's lead over M2 is one test's spacing variants.** 688 of its 697 come from
+   `nc-evalarraysindexers`, which asks the same handful of indexers under a dozen spellings
+   each (`twoDimInt[1,1]`, `twoDimInt[ 1, 1 ]`, `twoDimInt[1, 1]`, …). Count entries and
+   indexers look urgent; count *what has to be built* and they are one type's `get_Item`.
+3. **The order stays M2 → M3 → M4, and now for a stated reason rather than a guess.** An
+   indexer *is* a property getter that takes arguments, so M4 is M2's getter interpretation
+   plus M3's argument binding and overload resolution; building it first would mean building
+   both anyway, out of order. M2 is also the only one of the three that closes gaps at
+   expansion paths, which every scenario walks — 436 entries under ten notes across the
+   suite, against M4's one scenario.
+
+**The survey also found 56 entries (14 expressions) that are stale**, and the harness's own
+`python -m difftest.stale captures-win --only nc-evalarraysindexers` agrees and counts 84
+in that file: `List<T>` indexing has been answered since `5c8b029` and those entries still
+carry the refusal. They are **not** pruned, because only the Windows archive is current
+(NEXT.md: never prune against an archive older than the engine that recorded the entries).
+Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
 
 - **M0 — the skeleton. One pair of hands, no fan-out.** The two crates with their public
   types: tokens, AST, spans, diagnostics; the `Memory` trait and the VM core (stack, frames,
@@ -132,19 +168,26 @@ task of the kick-off. Whatever kind holds the most entries goes first.
 - **M1 — the parser, complete to the expression grammar**, oracle-green over the corpus.
   `condition.rs` and `eval.rs` switch to it; Phase 1 behaviour unchanged (the suite says so).
 - **M2 — properties.** Getters interpreted; `x.Message`, `set.Count` on every layout,
-  `Nullable<T>.HasValue`, `Span<T>.Length`. Expected to be the largest slice.
+  `Nullable<T>.HasValue`, `Span<T>.Length`. 436 entries, and the only one of M2–M4 that
+  reaches *expansion* paths: an object that lists its properties next to its fields is
+  210 entries on `System.Exception` alone.
 - **M3 — method calls.** `ToString()`, overload resolution, implicit conversions, `static`
-  methods through a type name including generic type names.
+  methods through a type name including generic type names. 767 entries, the widest spread:
+  five scenarios, and 261 of them carry generic arguments (`schofmy.retu<string>("abc")`),
+  so the binder's generic inference is not a late refinement here.
 - **M4 — indexers.** `dict["c"]` through the real indexer with the real comparer (the
   reason `collections.rs` refuses a rendered-key match), `Span<T>` indexing, `this[int]` on
-  user types.
+  user types. 697 entries but concentrated: `IndexAsString` 168, `TwoDimInt` 140,
+  `SimpleInt` 100, the four `Dictionary<K,V>` instantiations 200, `SortedList` 80.
 - **M5 — lambdas and LINQ.** The gate. Delegates as AST closures; `invoke_delegate`.
 - **M6 — what was waiting on this.** `[DebuggerTypeProxy]` (construct the proxy by
   interpreting its constructor, `call_out` if it allocates); string assignment via
   `NewString` in the fallback; `$exception` in `evaluate`; the property half of a
   `Static members` node; `DebuggerDisplay` fragments that needed a call.
 
-Each milestone ends the same way: full suite, triage per class, README, commit.
+Each milestone ends the same way: full suite, triage per class, README, commit — and
+`python difftest/tools/survey_evaluator_gaps.py`, whose numbers are the next milestone's
+brief and whose `stale` row is the re-triage list the milestone just created.
 
 ## 6. The fan-out rule
 
@@ -196,9 +239,12 @@ Settle these in M0, in writing, before code that depends on them:
 
 ## 9. Kick-off checklist, 2026-09-11
 
-1. Break the 2,517 down by expression kind (a read-only pass over
-   `scenarios/ported/adjudications/*.json`, like the surveys of 2026-09-10); pick M2–M4's
-   order from the counts and write it into §5.
+1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
+   it into §5.~~ **Done 2026-09-12** (Windows), as `difftest/tools/survey_evaluator_gaps.py`
+   rather than a one-off pass, because the numbers move after every milestone. §5 carries
+   the table; the order is unchanged and one of its sentences was measured wrong. It reads
+   the engine's live answers out of `captures-win`, not the notes, which is also how it
+   found 56 stale entries.
 2. Answer §8 in this file.
 3. M0: create `crates/csharp-expr` and `crates/cil` with their public types and the trait;
    the arena `Memory`; `tools/roslyn-oracle/` and the parser corpus. Suite untouched, green.

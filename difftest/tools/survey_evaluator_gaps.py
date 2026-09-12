@@ -1,0 +1,649 @@
+"""Break the Phase 1 evaluator's recorded gap class down by expression kind.
+
+Read-only. It keeps the adjudication entries that are (a) on a hexdbg pairing,
+(b) `gap`, and (c) carry the Phase 1 evaluator note, pulls the expression out of
+each path, and asks what that expression needs before the engine can answer it.
+The point is to order EVALUATOR.md's M2-M4 by count rather than by guess.
+
+**The engine's own answer is the evidence, not the note.** A note is a judgement
+written on the day it was recorded and it can go out of date while the entry
+still matches by value -- `nc-evalarraysindexers`'s `List<T>` index paths are the
+recorded example (NEXT.md, 2026-09-06). So the classifier reads an archive of
+real captures and uses hexdbg's live refusal message, which names the missing
+feature exactly:
+
+  * "... goes through its indexer, a property (get_Item) ..."  -> M4
+  * "... it is a property or method, and those are Phase 3"    -> M2
+  * "... Phase 1 supports identifiers, field access ..."       -> the catch-all,
+    which means the expression was refused on its shape before any member lookup
+    happened; a syntax pass then says which constructs it uses.
+
+An expression the archive shows **succeeding** is counted as stale, not as a gap,
+and listed so it can be re-triaged.
+
+    python tools/survey_evaluator_gaps.py
+    python tools/survey_evaluator_gaps.py --samples
+    python tools/survey_evaluator_gaps.py --list M4
+    python tools/survey_evaluator_gaps.py --captures captures-osx-arm64
+
+Use an archive no older than the engine (NEXT.md's rule for `--prune` applies
+here for the same reason).
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import glob
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+NOTE_PREFIX = "hexdbg's Phase 1 evaluator does identifiers"
+PATH_RE = re.compile(r"^\.stops\[(\d+)\]\.evaluate\.(.*)\.([A-Za-z_]+)$")
+
+CATCH_ALL = "Phase 1 supports identifiers"
+INDEXER_RE = re.compile(r"indexing a '([^']+)' goes through its indexer")
+PROPERTY_MSG = "it is a property or method"
+
+TOKEN_RE = re.compile(
+    r"""
+      (?P<ws>\s+)
+    | (?P<str>@?"(?:[^"\\]|\\.|"")*")
+    | (?P<char>'(?:[^'\\]|\\.)*')
+    | (?P<num>\.?\d[\dA-Fa-fxX._]*(?:[uUlLfFdDmM]{0,2})?)
+    | (?P<ident>[A-Za-z_@][A-Za-z0-9_]*)
+    | (?P<punct>\?\.|\?\[|=>|\?\?|==|!=|<=|>=|&&|\|\||<<|>>|[-+*/%&|^!~<>=?:.,()\[\]{}])
+    """,
+    re.VERBOSE,
+)
+
+KEYWORD_OPS = {"sizeof", "typeof", "nameof", "default", "checked", "unchecked", "new", "as", "is"}
+KEYWORD_LITERALS = {"true", "false", "null"}
+
+
+def tokenize(expr):
+    out, i = [], 0
+    while i < len(expr):
+        m = TOKEN_RE.match(expr, i)
+        if not m:
+            raise ValueError("cannot tokenize at %d: %r" % (i, expr[i:]))
+        i = m.end()
+        if m.lastgroup != "ws":
+            out.append((m.lastgroup, m.group()))
+    return out
+
+
+def constructs(expr):
+    """The C# constructs the expression uses, beyond a bare identifier."""
+    toks = tokenize(expr)
+    feats = set()
+    if any(t == "=>" for _, t in toks):
+        feats.add("lambda")
+    if any(k in ("str", "char", "num") for k, _ in toks):
+        feats.add("literal")
+    if any(k == "ident" and t in KEYWORD_LITERALS for k, t in toks):
+        feats.add("literal")
+
+    for idx, (kind, text) in enumerate(toks):
+        prev = toks[idx - 1] if idx else None
+        if kind == "ident":
+            if text in KEYWORD_OPS:
+                feats.add("keyword:" + text)
+            continue
+        if kind != "punct":
+            continue
+        if text == "(":
+            if prev and ((prev[0] == "ident" and prev[1] not in KEYWORD_OPS)
+                         or (prev[0] == "punct" and prev[1] in (">", "]", ")"))):
+                feats.add("call")
+            else:
+                feats.add("paren")
+        elif text in ("[", "?["):
+            feats.add("index")
+            if text == "?[":
+                feats.add("null-conditional")
+        elif text == "?.":
+            feats.update(("null-conditional", "member"))
+        elif text == ".":
+            if prev and prev[0] in ("num", "str", "char"):
+                feats.add("literal-receiver")
+            feats.add("member")
+        elif text in ("+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "<<", ">>",
+                      "==", "!=", "<=", ">=", "&&", "||", "??"):
+            feats.add("operator")
+        elif text in ("<", ">"):
+            feats.add("angle")
+        elif text in ("?", ":"):
+            feats.add("conditional")
+
+    if "angle" in feats:
+        feats.discard("angle")
+        if re.search(r"[A-Za-z_][A-Za-z0-9_]*\s*<[^<>()]*>\s*[(.\[]", expr):
+            feats.add("generic-args")
+        else:
+            feats.add("operator")
+    return feats
+
+
+# ---------------------------------------------------------------------------
+# milestones (EVALUATOR.md §5)
+
+MILESTONES = [
+    ("M1", "parser: literals, operators, casts, ?:, ??, ?. and ?[ ]"),
+    ("M2", "properties"),
+    ("M3", "method calls"),
+    ("M4", "indexers"),
+    ("M5", "lambdas and LINQ"),
+    ("M6", "typeof / new / the rest"),
+]
+ORDER = {name: i for i, (name, _) in enumerate(MILESTONES)}
+
+CONSTRUCT_MILESTONE = {
+    "literal": "M1",
+    "operator": "M1",
+    "conditional": "M1",
+    "paren": "M1",
+    "member": "M1",
+    "null-conditional": "M1",
+    "keyword:sizeof": "M1",
+    "keyword:is": "M1",
+    "keyword:as": "M1",
+    "keyword:checked": "M1",
+    "keyword:unchecked": "M1",
+    "keyword:default": "M1",
+    "keyword:nameof": "M1",
+    "property": "M2",
+    "call": "M3",
+    "generic-args": "M3",
+    "literal-receiver": "M3",
+    "index": "M4",
+    "lambda": "M5",
+    "keyword:typeof": "M6",
+    "keyword:new": "M6",
+}
+
+
+def closing_milestone(feats):
+    """The last milestone the expression waits on."""
+    best = "M1"
+    for f in feats:
+        m = CONSTRUCT_MILESTONE.get(f)
+        if m is None:
+            return None
+        if ORDER[m] > ORDER[best]:
+            best = m
+    return best
+
+
+# ---------------------------------------------------------------------------
+
+
+def collect_entries():
+    """expression -> {'entries': n, 'scenarios': set, 'stops': set}"""
+    files = sorted(
+        glob.glob(os.path.join(ROOT, "scenarios", "adjudications", "*.json"))
+        + glob.glob(os.path.join(ROOT, "scenarios", "ported", "adjudications", "*.json"))
+    )
+    exprs = {}
+    off_path = collections.Counter()
+    total = 0
+    for path in files:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        scenario = os.path.basename(path)[:-5]
+        for entry in doc.get("entries", {}).values():
+            if ("hexdbg" not in entry.get("pair", "")
+                    or entry.get("verdict") != "gap"
+                    or not entry.get("note", "").startswith(NOTE_PREFIX)):
+                continue
+            total += 1
+            m = PATH_RE.match(entry["path"])
+            if not m:
+                off_path[entry["path"].split(".")[2].split("[")[0]] += 1
+                continue
+            stop, expr = int(m.group(1)), m.group(2)
+            rec = exprs.setdefault(expr, {"entries": 0, "scenarios": set(), "stops": set()})
+            rec["entries"] += 1
+            rec["scenarios"].add(scenario)
+            rec["stops"].add((scenario, stop))
+    return total, exprs, off_path
+
+
+def live_answer(captures, scenario, stop, expr, cache):
+    """hexdbg's own answer for one expression, from an archive of captures."""
+    key = (scenario, stop)
+    if scenario not in cache:
+        path = os.path.join(captures, scenario, "hexdbg_net10.0.json")
+        if not os.path.exists(path):
+            cache[scenario] = None
+        else:
+            with open(path, encoding="utf-8") as fh:
+                cache[scenario] = json.load(fh)
+    doc = cache[scenario]
+    if doc is None:
+        return None
+    stops = doc.get("stops", [])
+    if stop >= len(stops):
+        return None
+    return stops[stop].get("evaluate", {}).get(expr)
+
+
+def reason_of(answer):
+    """('stale'|'renote'|'M2'|'M4'|'catch-all'|'missing', detail) from a live answer."""
+    if answer is None:
+        return ("missing", "")
+    if answer.get("success"):
+        return ("stale", answer.get("result", ""))
+    msg = answer.get("message", "") or ""
+    m = INDEXER_RE.search(msg)
+    if m:
+        return ("M4", m.group(1))
+    if PROPERTY_MSG in msg:
+        return ("M2", "")
+    if CATCH_ALL in msg:
+        return ("catch-all", "")
+    # a refusal the evaluator only reaches by performing the operation -- an
+    # out-of-range index, say. The expression is answered; the note is wrong.
+    return ("renote", msg[:80])
+
+
+# ---------------------------------------------------------------------------
+# receiver types, read from the same capture
+#
+# Phase 1 already indexes arrays (including multi-dimensional) and List<T>, so
+# an indexed expression the engine refuses on its SHAPE is waiting on the
+# parser, not on the indexer -- unless the thing being indexed has a real
+# indexer. The capture's own variables carry the declared type, which is the
+# only evidence here that does not depend on reading the corpus.
+
+SUPPORTED_INDEX_RE = re.compile(r"(\[\s*,*\s*\]$)|(^System\.Collections\.Generic\.List<)")
+
+
+def locals_types(captures, scenario, stop, cache):
+    key = (scenario, stop)
+    if key in cache:
+        return cache[key]
+    types = {}
+    doc = cache.get(("doc", scenario), False)
+    if doc is False:
+        path = os.path.join(captures, scenario, "hexdbg_net10.0.json")
+        doc = None
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                doc = json.load(fh)
+        cache[("doc", scenario)] = doc
+    if doc:
+        stops = doc.get("stops", [])
+        if stop < len(stops):
+            for scope in stops[stop].get("scopes", []):
+                for var in scope.get("variables", []):
+                    if var.get("name") and var.get("type"):
+                        types.setdefault(var["name"], var["type"])
+    cache[key] = types
+    return types
+
+
+# Receivers that are not locals and so are not in the capture's variables. One
+# entry per member, with the corpus line that declares it, because the survey's
+# count depends on whether the thing indexed has a real indexer.
+KNOWN_MEMBER_TYPES = {
+    # corpus/ported/VSCodeTestEvaluate/Program.cs:177 -- public int[] array
+    "object_with_array?.array": "int[]",
+    "object_with_array_null?.array": "int[]",
+}
+
+
+def index_receiver(expr):
+    """The expression text whose value is indexed by the first top-level `[`."""
+    depth = 0
+    toks = tokenize(expr)
+    for i, (kind, text) in enumerate(toks):
+        if kind == "punct":
+            if text == "(":
+                depth += 1
+            elif text == ")":
+                depth -= 1
+            elif text in ("[", "?[") and depth == 0:
+                if i == 0:
+                    return None
+                if toks[i - 1][0] == "ident" and i == 1:
+                    return toks[i - 1][1]
+                # a member chain: rebuild it from the source text up to the `[`
+                cut = expr.index("[" if text == "[" else "?[")
+                return expr[:cut].strip()
+    return None
+
+
+def receiver_type(expr, types):
+    recv = index_receiver(expr)
+    if not recv:
+        return None, None
+    return recv, types.get(recv) or KNOWN_MEMBER_TYPES.get(recv)
+
+
+
+# ---------------------------------------------------------------------------
+# The rest of the hexdbg gap backlog.
+#
+# The note class above is the evaluator's own refusals. Phase 3 also closes gaps
+# recorded under other notes -- most of them property reads at *expansion* paths,
+# which is why the evaluator class alone under-counts M2. One line per class,
+# keyed on a distinctive piece of the note, mapped by hand and meant to be read:
+# a class not named here is counted as "not Phase 3's to close" and printed, so a
+# new class shows up rather than disappearing.
+
+OTHER_CLASSES = [
+    # (milestone, key substring, short label)
+    ("M2", "no properties (Message, Source, Data", "object expansion: System.Exception's properties"),
+    ("M2", "instance fields only and its evaluator does", "object expansion + evaluator, mixed"),
+    ("M2", "prop_i_noset is a get-only property", "set on a get-only property, and its read-back"),
+    ("M2", "netcoredbg lists properties next to fields and evaluates each getter",
+     "object expansion: List/Dictionary properties"),
+    ("M2", "Expanding a delegate", "object expansion: delegate properties"),
+    ("M2", "instance fields only: no properties (Count, Capacity, Item", "object expansion: collection properties"),
+    ("M2", "Static members node lists static properties", "Static members: the property half"),
+    ("M2", "Count is a property, whose getter needs func-eval", "Count through the evaluator"),
+    ("M2", "plus a 'Static members' node); netcoredbg also lists properties",
+     "object expansion: Link.Name and friends"),
+    ("M2", "hexdbg lists an object's instance fields; netcoredbg also lists its properties",
+     "object expansion: Captured.Doubled, Lazy<T>"),
+    ("M2", "Expanding a System.Threading.Thread local", "object expansion: Thread's properties"),
+    ("M3", "TestImplicitCast1 declares user-defined implicit conversion operators",
+     "user-defined implicit conversion in a set"),
+    ("M3", "TestImplicitCast3 is a struct with a user-defined implicit",
+     "user-defined implicit conversion, struct"),
+    ("M3", "so from that point the two debuggees hold different values",
+     "divergent debuggee state after a refused set"),
+    ("M3", "TestTimeOut() never returns", "a call that never returns (the budget question)"),
+    ("M3", "For the condition 'method_with_exc()'", "a breakpoint condition that calls"),
+    ("M4", "A string-keyed indexer", "dict[\"c\"] through the real comparer"),
+    ("M4", "Both arms fail to index a Span<T>", "Span<T> indexing"),
+    ("M6", "Assigning a string needs a new string object", "string assignment (NewString)"),
+    ("M6", "node- and tree-backed, so hexdbg has no view", "tree-backed views ([DebuggerTypeProxy])"),
+    ("Q3", "A static of a type whose initializer has not run",
+     "EVALUATOR.md section 8, question 3: an unrun .cctor"),
+]
+
+
+def other_classes():
+    """milestone -> [(entries, label)], plus the classes not mapped."""
+    files = sorted(
+        glob.glob(os.path.join(ROOT, "scenarios", "adjudications", "*.json"))
+        + glob.glob(os.path.join(ROOT, "scenarios", "adjudications", "platform", "*.json"))
+        + glob.glob(os.path.join(ROOT, "scenarios", "ported", "adjudications", "*.json"))
+    )
+    per_note = collections.Counter()
+    note_scenarios = collections.defaultdict(set)
+    for path in files:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        scenario = os.path.basename(path)[:-5]
+        for entry in doc.get("entries", {}).values():
+            if "hexdbg" not in entry.get("pair", "") or entry.get("verdict") != "gap":
+                continue
+            note = entry.get("note", "")
+            if note.startswith(NOTE_PREFIX):
+                continue
+            per_note[note] += 1
+            note_scenarios[note].add(scenario)
+
+    mapped = collections.defaultdict(list)
+    claimed = collections.Counter()
+    for milestone, key, label in OTHER_CLASSES:
+        total, spread = 0, set()
+        for note, count in per_note.items():
+            if key in note:
+                total += count
+                spread |= note_scenarios[note]
+                claimed[note] += 1
+        if total:
+            mapped[milestone].append((total, label, len(spread)))
+    # a note matching two keys would be counted twice; say so rather than lie
+    doubled = [(per_note[n], n) for n, hits in claimed.items() if hits > 1]
+    unmapped = [(c, n) for n, c in per_note.items() if n not in claimed]
+    return mapped, sorted(unmapped, reverse=True), sorted(doubled, reverse=True)
+
+# ---------------------------------------------------------------------------
+# controls. The classifier decides which milestone gets built first, so the
+# readings it is easy to get wrong are pinned here: a cast against a
+# parenthesised operand, `<` as a comparison against `<` as a generic argument
+# list, a call on a literal, an index whose receiver is an array.
+
+SELF_TEST = [
+    ("true && false", {"literal", "operator"}, "M1"),
+    ("-decimalUnary", {"operator"}, "M1"),
+    ("+(-7)", {"literal", "operator", "paren"}, "M1"),
+    ("sizeof(int)", {"keyword:sizeof", "paren"}, "M1"),
+    ("i1 < i2", {"operator"}, "M1"),
+    ("a?.b", {"member", "null-conditional"}, "M1"),
+    ("array1[ 1 ]", {"literal", "index"}, "M4"),          # M1 once the receiver is known
+    ('"test" + ""', {"literal", "operator"}, "M1"),
+    ("test_funct1()", {"call"}, "M3"),
+    ('schofmy.retu<string>("abc")', {"call", "member", "literal", "generic-args"}, "M3"),
+    ('"string".ToString()', {"call", "member", "literal", "literal-receiver"}, "M3"),
+    ("dictis[ i1 + i2]", {"index", "operator"}, "M4"),
+    ("listms[3].s", {"index", "member", "literal"}, "M4"),
+    ("list.Where(x => x.Id > 5)", {"call", "member", "lambda", "literal", "operator"}, "M5"),
+]
+
+
+def self_test():
+    failures = 0
+    for expr, want_feats, want_ms in SELF_TEST:
+        got = constructs(expr)
+        ms = closing_milestone(got)
+        if got != want_feats or ms != want_ms:
+            failures += 1
+            print("FAIL %-32s constructs %s (want %s), %s (want %s)"
+                  % (expr, sorted(got), sorted(want_feats), ms, want_ms))
+    # the receiver rule, which is what keeps arrays out of M4
+    for expr, recv in (("array1[ 1 ]", "array1"), ("slist[str[2]]", "slist"),
+                       ("object_with_array?.array[1]", "object_with_array?.array")):
+        got, _ = receiver_type(expr, {})
+        if got != recv:
+            failures += 1
+            print("FAIL %-32s receiver %r (want %r)" % (expr, got, recv))
+    print("%d controls, %d failed" % (len(SELF_TEST) + 3, failures))
+    return 1 if failures else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--self-test", action="store_true",
+                    help="check the classifier against known readings and exit")
+    ap.add_argument("--captures", default="captures-win",
+                    help="archive of captures to read hexdbg's live answers from")
+    ap.add_argument("--samples", action="store_true")
+    ap.add_argument("--list", metavar="BUCKET", help="every expression in one bucket (M1..M6, stale)")
+    args = ap.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
+
+    captures = args.captures
+    if not os.path.isabs(captures):
+        captures = os.path.join(ROOT, captures)
+
+    total, exprs, off_path = collect_entries()
+
+    cache = {}
+    type_cache = {}
+    unknown_receivers = {}
+    by_ms_entries = collections.Counter()
+    by_ms_exprs = collections.Counter()
+    by_construct_entries = collections.Counter()
+    by_construct_exprs = collections.Counter()
+    by_indexer_type = collections.Counter()
+    members = collections.defaultdict(list)
+    unclassified, no_capture = [], []
+
+    for expr, rec in sorted(exprs.items()):
+        scenario, stop = sorted(rec["stops"])[0]
+        answer = live_answer(captures, scenario, stop, expr, cache)
+        kind, detail = reason_of(answer)
+
+        if kind == "missing":
+            no_capture.append((expr, scenario, stop))
+            bucket = None
+        elif kind in ("stale", "renote"):
+            bucket = kind
+        elif kind in ("M2", "M4"):
+            bucket = kind
+            if kind == "M4":
+                by_indexer_type[detail] += rec["entries"]
+        elif kind == "catch-all":
+            try:
+                feats = constructs(expr)
+            except ValueError as exc:
+                unclassified.append((expr, str(exc)))
+                bucket = None
+            else:
+                if "index" in feats:
+                    types = locals_types(captures, scenario, stop, type_cache)
+                    recv, rtype = receiver_type(expr, types)
+                    if rtype and SUPPORTED_INDEX_RE.search(rtype):
+                        # Phase 1 indexes this already; the shape is what stops it
+                        feats.discard("index")
+                    elif rtype:
+                        by_indexer_type[rtype] += rec["entries"]
+                    else:
+                        unknown_receivers[expr] = recv
+                bucket = closing_milestone(feats)
+                if bucket is None:
+                    unclassified.append((expr, "unmapped construct in %s" % sorted(feats)))
+                for f in feats:
+                    by_construct_entries[f] += rec["entries"]
+                    by_construct_exprs[f] += 1
+        else:
+            unclassified.append((expr, "unrecognised refusal: %s" % detail))
+            bucket = None
+
+        if bucket:
+            by_ms_entries[bucket] += rec["entries"]
+            by_ms_exprs[bucket] += 1
+            members[bucket].append((rec["entries"], expr, ",".join(sorted(rec["scenarios"]))))
+
+    counted = sum(by_ms_entries.values())
+    print("The Phase 1 evaluator's gap class, by expression kind")
+    print("=====================================================")
+    print("%d entries carry the note; %d distinct expressions; classified from %s"
+          % (total, len(exprs), os.path.basename(captures)))
+    if off_path:
+        print("%d entries are not on an .evaluate path (%s) and are not classified"
+              % (sum(off_path.values()), ", ".join("%s: %d" % kv for kv in off_path.items())))
+    print()
+
+    print("%-6s %8s %7s   %s" % ("", "entries", "exprs", "what it waits on"))
+    for name, what in MILESTONES:
+        print("%-6s %8d %7d   %s" % (name, by_ms_entries[name], by_ms_exprs[name], what))
+    print("%-6s %8d %7d   %s" % ("stale", by_ms_entries["stale"], by_ms_exprs["stale"],
+                                 "the engine answers these now; re-triage, do not count"))
+    print("%-6s %8d %7d   %s" % ("renote", by_ms_entries["renote"], by_ms_exprs["renote"],
+                                 "answered, still divergent for another reason; re-note"))
+    print("%-6s %8d %7d" % ("total", counted, sum(by_ms_exprs.values())))
+    print()
+
+    real = counted - by_ms_entries["stale"] - by_ms_entries["renote"]
+    print("Entries still refused after each milestone (stale excluded, %d real)" % real)
+    print("--------------------------------------------------------------------")
+    left = real
+    for name, _ in MILESTONES:
+        left -= by_ms_entries[name]
+        print("  after %-3s %6d left" % (name, left))
+    print()
+
+    if by_indexer_type:
+        print("M4, by the type being indexed")
+        print("-----------------------------")
+        for t, c in by_indexer_type.most_common():
+            print("  %6d  %s" % (c, t))
+        print()
+
+    print("Constructs used by the expressions the engine refuses on their shape")
+    print("--------------------------------------------------------------------")
+    for feat, c in by_construct_entries.most_common():
+        print("  %-18s %6d entries  %5d exprs  -> %s"
+              % (feat, c, by_construct_exprs[feat], CONSTRUCT_MILESTONE.get(feat, "?")))
+    print()
+
+    if unknown_receivers:
+        print("index receiver not resolved for %d expressions (counted as M4):" % len(unknown_receivers))
+        for expr, recv in sorted(unknown_receivers.items())[:20]:
+            print("   %-45s receiver %r" % (expr, recv))
+        print()
+
+    if no_capture:
+        print("NO CAPTURE for %d expressions (archive older than the corpus?)" % len(no_capture))
+        for expr, scenario, stop in no_capture[:20]:
+            print("   %-40s %s stop %d" % (expr, scenario, stop))
+        print()
+
+    if unclassified:
+        print("UNCLASSIFIED (%d) -- the classifier is behind the engine" % len(unclassified))
+        for expr, why in unclassified[:40]:
+            print("   %-45s %s" % (expr, why))
+        print()
+
+    mapped, unmapped, doubled = other_classes()
+    print("The rest of the hexdbg gap backlog, by the milestone that closes it")
+    print("------------------------------------------------------------------")
+    grand = dict(by_ms_entries)
+    for milestone in ("M1", "M2", "M3", "M4", "M5", "M6", "Q3"):
+        rows = sorted(mapped.get(milestone, []), reverse=True)
+        if not rows:
+            continue
+        print("  %s" % milestone)
+        for count, label, spread in rows:
+            print("     %6d  in %2d scenarios  %s" % (count, spread, label))
+            grand[milestone] = grand.get(milestone, 0) + count
+    print()
+    print("Phase 3's whole backlog: the evaluator class plus the above")
+    print("-----------------------------------------------------------")
+    for name, what in MILESTONES:
+        print("  %-3s %6d   %s" % (name, grand.get(name, 0), what))
+    print("  %-3s %6d   %s" % ("Q3", grand.get("Q3", 0), "an open question, not a milestone"))
+    print()
+    if doubled:
+        print("DOUBLE-COUNTED: %d classes match more than one key above; fix OTHER_CLASSES"
+              % len(doubled))
+        for count, note in doubled:
+            print("   %5d  %s" % (count, " ".join(note[:96].split())))
+        print()
+
+    if unmapped:
+        kept = sum(c for c, _ in unmapped)
+        print("Not mapped to a milestone (%d entries in %d classes): most are gaps on the"
+              % (kept, len(unmapped)))
+        print("oracle, or Phase 2 presentation. Listed so a new class is not swallowed.")
+        for count, note in unmapped[:12]:
+            print("   %5d  %s" % (count, " ".join(note[:96].split())))
+        if len(unmapped) > 12:
+            print("   ... %d more classes, %d entries"
+                  % (len(unmapped) - 12, sum(c for c, _ in unmapped[12:])))
+        print()
+
+    if args.samples:
+        for name in [m for m, _ in MILESTONES] + ["stale", "renote"]:
+            rows = sorted(members[name], reverse=True)
+            if not rows:
+                continue
+            print("%s (%d expressions)" % (name, len(rows)))
+            for count, expr, scen in rows[:14]:
+                print("   %3d  %-45s %s" % (count, expr, scen))
+            print()
+
+    if args.list:
+        for count, expr, scen in sorted(members[args.list], reverse=True):
+            print("%3d  %-50s %s" % (count, expr, scen))
+
+    return 1 if (unclassified or no_capture) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
