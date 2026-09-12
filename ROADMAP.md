@@ -187,7 +187,10 @@ emitting IL** (`hexdbg/EVALUATOR.md`). The user's expression is walked as our ow
 Rust CIL interpreter runs only the methods that already exist in the debuggee (getters,
 `ToString()`, proxy constructors, `Where`) over a `Memory` trait the engine implements on
 ICorDebug; `ICorDebugEval` is the fallback for the calls it cannot make. Roslyn is used
-once, offline, as the parser's oracle. The lambda gate above stays, and is the case where
+offline as **two** oracles: `tools/roslyn-oracle` for what an expression *parses to*, and
+`--constants` for what it *means* — the type C# gives it, the value C# folds it to, and the
+diagnostic C# reports. Neither runs inside the debugger, and both have their output
+committed so the tests need no .NET SDK. The lambda gate above stays, and is the case where
 the interpreter calls back into the AST evaluator for the delegate. Two new workspace
 crates, `csharp-expr` and `cil`, meant to be published on their own once the trait stops
 moving.
@@ -704,7 +707,11 @@ parser with Roslyn as an offline oracle, a binder over the engine's metadata, a 
 interpreter over debuggee memory for methods that already exist in the debuggee, func-eval
 as the fallback; the user's expression walked as our own AST, nothing compiled. Plan,
 milestones and the fan-out rule in `hexdbg/EVALUATOR.md`. Gate on the lambda / LINQ
-watch-expression test in §4B. **Kick-off 2026-09-11.**
+watch-expression test in §4B. **Kick-off 2026-09-11. M0, M1 (parser) and M1b (primitive
+evaluation) done 2026-09-12**; the two crates exist, the parser agrees with Roslyn over
+1,393 expressions, the primitive evaluator agrees with it over 5,110, and the engine
+answers literals, operators, casts and `sizeof` without a func-eval. M2 (properties) is
+next and is where the CIL interpreter first runs debuggee IL.
 
 **Phase 4 — Agent surface.** §5. In-process host, token-budgeted rendering,
 trace-collect. Only meaningful after Phases 2–3; shipping it earlier means shipping

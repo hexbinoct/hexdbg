@@ -46,10 +46,17 @@ both are load-bearing:
 Run it, and its own negative controls, with:
 
 ```
-cd difftest
+cd hexdbg && cargo build --release     # NOT just `cargo build` -- see below
+cd ../difftest
 python -m difftest.run scenarios/*.json scenarios/ported/*.json
 python tests/test_diffing.py
 ```
+
+**Build `--release` first, every time.** The hexdbg arm prefers `target/release/hexdbg.exe`
+over `target/debug/`, so a plain `cargo build` leaves an older release binary in place and
+the whole suite diffs code that is no longer there. That is the one failure mode this
+harness cannot catch by itself, because it comes back **green**. The adapter warns when the
+binary is older than the sources; do not rely on reading the warning.
 
 ## Oracles are evidence, not dependencies
 
