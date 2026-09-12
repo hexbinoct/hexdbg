@@ -2557,6 +2557,14 @@ expansions of the same object disagree. Recorded as disputed. It changes nothing
 side except to make the M2 rule explicit: hexdbg reads fields without calling anything, and
 a property that must run a getter is an evaluation the user asked for.
 
+**Neither reply is answered, by decision (2026-09-12).** A follow-up on #239 was written and
+not sent. The reports stand on their evidence, and filing was for attribution rather than
+persuasion — a `gap` on netcoredbg is citable now instead of being our opinion. Talking a
+maintainer out of a stated design position is not what this harness is for, and no work of
+ours waits on his answer. If either behaviour changes upstream, the value-keyed
+adjudications re-open by themselves; that mechanism is the one that is meant to notice, not
+a person re-reading a thread.
+
 **Nothing was sent as a pull request, and that is a rule rather than a preference.** Writing
 the oracle's fix ourselves costs exactly what patching it locally would: "an oracle we have
 fixed is no longer independent evidence" (`CLAUDE.md`). It matters most on the surfaces

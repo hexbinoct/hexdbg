@@ -66,7 +66,15 @@ runs its lazy getters and mutates it) the reply is "This is proper behaviour in 
 manually inspect `$exception` object" — a design position, not a correction, and it does not
 reach the measured part: the mutation happens on a plain `variables` expansion, it persists
 in the debuggee, and two consecutive expansions of the same object disagree. Recorded as
-disputed; a follow-up on #239 is drafted and not yet posted.
+disputed. **Neither issue gets a reply: decided 2026-09-12, and it is a standing decision,
+not an oversight.** A follow-up on #239 was drafted (netcoredbg sends no `presentationHint`
+at all, so it is one field from vsdbg's behaviour) and deliberately not posted. The reports
+are filed, the evidence is in this repo, and the value of filing was attribution rather than
+persuasion: a `gap` on netcoredbg is citable now. Arguing a maintainer out of a design
+position he has stated is not what the harness is for, and nothing downstream of ours waits
+on his answer. **Do not re-open this in a later session** — if the behaviour changes upstream,
+the value-keyed adjudications re-open by themselves, which is the mechanism that is supposed
+to notice.
 
 **Next:** M1, the parser, complete to the expression grammar and oracle-green over the
 corpus, then `condition.rs` and `eval.rs` switch to it with Phase 1 behaviour unchanged. Note
