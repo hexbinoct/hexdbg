@@ -4,9 +4,9 @@ Last session: 2026-09-12, office (Windows), second sitting. Before that 2026-09-
 (Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`.
 
-**The 2026-09-12 morning work (M0 and M1) is pushed through `8f2a2ec`. The afternoon's M1b
-is NOT pushed** — see the numbered list below; the Mac cannot see the primitive evaluator
-until it is.
+**Everything below is pushed to `origin/main`** (2026-09-12 in two sittings, through
+`dee11d8`). A fresh clone plus the fetch steps under "Resuming on Windows" reproduces it,
+and the Mac can pull Phase 3's M0, M1 and M1b whenever it next runs.
 
 **Done 2026-09-12 (Windows, office, LATEST): Phase 3's M1b — the primitive evaluation M1
 left behind. 37 of 37 scenarios green, zero untriaged after 83 re-openings triaged into
@@ -140,25 +140,21 @@ the lexer's tokens rather than a character scan that had to know about quotes.
 
 **Next, in this order — this is the resume list.**
 
-1. **Push. Nothing from the 2026-09-12 afternoon is on `origin/main`**, so the Mac cannot
-   see the primitive evaluator, the second oracle or the two netcoredbg findings. Run the
-   local gates first (`cd hexdbg && cargo test`, then `cd difftest && python -m difftest.run
-   scenarios/*.json scenarios/ported/*.json` and `python tests/test_diffing.py`) — this repo
-   is private and has no CI by standing rule.
-2. **Re-run the survey**: `python difftest/tools/survey_evaluator_gaps.py`. It reads the
-   engine's live answers out of `captures-win`, which is **now older than the engine**, so
-   its numbers are stale until the suite is re-dumped. Re-dump first
-   (`python -m difftest.run --dump ...`), then read it: M1's 1,000 should have fallen by
-   roughly the 700 that M1b answered, and the `stale` row is the re-triage list M1b created.
-   Remember the tool overstates M1 by 168 entries (user-defined operators are M3's).
-3. **The rest of M1, which is chain work rather than fold work**: `?.` and `?[ ]` (125
+1. **Re-dump the captures, then re-run the survey.**
+   `python difftest/tools/survey_evaluator_gaps.py` reads the engine's live answers out of
+   `captures-win`, which is **now older than the engine**, so its numbers are stale until
+   the suite is re-dumped (`python -m difftest.run --dump ...`). Then read it: M1's 1,000
+   should have fallen by roughly the 700 that M1b answered, and the `stale` row is the
+   re-triage list M1b created. Remember the tool overstates M1 by 168 entries (user-defined
+   operators are M3's, and it classifies on syntax).
+2. **The rest of M1, which is chain work rather than fold work**: `?.` and `?[ ]` (125
    entries) and indexes that are not integer literals (`array1[i1]`, `lists[i1 + i2]`,
    `multiArray[i0,i1]`, ~136 entries). Both have a live debuggee value as the receiver, so
    they extend `phase1_chain`'s walk — `Step::Index` carrying an expression to be folded
    instead of a `u32` literal is most of it, and the fold already computes the integer.
    Watch the refusal messages: `a[-1]` currently says "'a[-1]' is not evaluated ...", and
    turning it into "'-1' is not a valid index" re-opens entries.
-4. **M2 proper, properties**: the `Memory` implementation over ICorDebug in
+3. **M2 proper, properties**: the `Memory` implementation over ICorDebug in
    `crates/engine/src/eval/`, and the first debuggee IL the interpreter runs, which is a
    getter. `EVALUATOR.md` §3 has the trait and §8 the seven answers it must honour — the
    struct-copy rule and the unrun-`.cctor` rule both bite here. `eval::evaluate_tree` exists
