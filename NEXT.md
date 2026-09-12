@@ -3,12 +3,9 @@
 Last session: 2026-09-12, office (Windows). Before that 2026-09-10 (Windows) and 2026-09-09,
 Mac (evening). Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
-> ⚠ **The 2026-09-12 work is committed but NOT pushed** — six commits sit on local `main`
-> here: `276a846`, `296c900`, `ffb4905`, `7774999`, `31c439b`, `6ea938d` (the backlog survey,
-> Phase 3 M0, the wire check, the no-reply decision, and M1 in two halves). **The Mac cannot
-> see any of it.** Push before resuming there, or that side will branch from `b64db88` and
-> the merge will be the expensive kind. Everything older than those six is on `origin/main`,
-> and a fresh clone plus the two fetch steps under "Resuming on Windows" reproduces it.
+**Everything below is pushed to `origin/main`** (the 2026-09-12 work through `0a85fcd`); a
+fresh clone plus the two fetch steps under "Resuming on Windows" reproduces it, and the Mac
+can pull Phase 3's M0 and M1 whenever it next runs.
 
 **Done 2026-09-12 (Windows, office, latest): Phase 3's M1 — the parser, and the engine
 switched onto it. 37 of 37 scenarios green, zero untriaged; `cargo test` 121, from 96.**
