@@ -1,13 +1,103 @@
 # Resume here
 
-Last session: 2026-09-12, office (Windows). Before that 2026-09-10 (Windows) and 2026-09-09,
-Mac (evening). Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+Last session: 2026-09-12, office (Windows), second sitting. Before that 2026-09-10
+(Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
+`ROADMAP.md`.
 
-**Everything below is pushed to `origin/main`** (the 2026-09-12 work through `0a85fcd`); a
-fresh clone plus the two fetch steps under "Resuming on Windows" reproduces it, and the Mac
-can pull Phase 3's M0 and M1 whenever it next runs.
+**The 2026-09-12 morning work (M0 and M1) is pushed through `8f2a2ec`. The afternoon's M1b
+is NOT pushed** — see the numbered list below; the Mac cannot see the primitive evaluator
+until it is.
 
-**Done 2026-09-12 (Windows, office, latest): Phase 3's M1 — the parser, and the engine
+**Done 2026-09-12 (Windows, office, LATEST): Phase 3's M1b — the primitive evaluation M1
+left behind. 37 of 37 scenarios green, zero untriaged after 83 re-openings triaged into
+four classes; `cargo test` 145, from 121. Two netcoredbg bugs found, and one of our own.**
+
+**What it answers.** `1u + 1`, `-(byte)3`, `sizeof(decimal)`, `"test" + ""`, `+10.5m`,
+`-intUnary`, `true && false`, `1 / 0` — the half of M1's thousand entries that is about
+what an expression *means* rather than what it parses to. Three modules under
+`crates/engine/src/eval/`: `primitive.rs` (C#'s operator rules), `decimal.rs`
+(`System.Decimal`, which Rust has no primitive for and which `10.5m` through an `f64` is
+not), `fold.rs` (the tree walk).
+
+**A second Roslyn oracle is the milestone, not the modules.** `tools/roslyn-oracle
+--constants` binds each expression in a real `CSharpCompilation` and reports the type C#
+gives it, the value C# folds it to, and the diagnostic C# reports — the whole specification
+of primitive evaluation, taken from Roslyn rather than transcribed from the standard.
+**5,110 cases: 4,713 agree, 77 correctly outside the subset, 320 deliberate divergences the
+test requires to still be there.** `EVALUATOR.md` §5's M1b entry lists the six rules it got
+wrong first and the four divergences, and is the thing to read before touching any of it.
+The short version of the six: `1u + 1` is `uint` and not `long`; `sbyte + ulong` is CS0034
+where `sbyte & ulong` is CS0019; a shift count must be *implicitly convertible* to `int`,
+not merely fit in one; `(byte)300` is 44 but `(byte)-3.9m` throws; `(decimal)3.9f` is `3.9`
+and not `3.900000`; and `true || 2` is an error even though the right operand is never
+needed.
+
+**The corpus is a full operand-type grid on purpose, and it still was not enough.**
+`tools/gen_primitive_corpus.py` writes every primitive type against every primitive type
+for every operator in both orders, because `1 + 1` and `2 * 2` — nearly everything the
+suite asks — are both `int op int`, and promoting everything to `long` would have passed
+them all. **Then difftest found a bug the grid could not**: `??` was answered by returning
+the left operand whenever it was not null, which is right on every example, because a value
+type is never null — which is exactly why C# reports CS0019 for `test_int ?? x`. The grid
+had only ever asked `??` with a `null` or a `string` on the left. It asks every type now.
+**Do not read that as the grid failing; read it as the two instruments catching different
+things, which is the argument for having both.**
+
+**Two netcoredbg bugs, both `gap`, both found by the diff.**
+
+* **`sizeof(T)` is an `int` and netcoredbg reports a `uint`** — all 24 of `nc-sizeof`, both
+  spellings. ECMA-334 12.8.19 says so and Roslyn folds every one to an `int`. The *values*
+  agree; only the DAP `type` field differs.
+* **netcoredbg misses the implicit constant expression conversion (standard 10.2.11)** —
+  `1u + 1` answered `long` where C# says `uint`, and `1UL + 1` refused outright. The same
+  rule hexdbg got wrong first; Roslyn settled it.
+
+**Neither is filed upstream.** They are clear-cut and reproducible, unlike #238 and #239,
+but filing is outward-facing and is yours to decide — see "the upstream replies" below for
+why the last round is worth remembering first.
+
+**50 of the 83 re-openings are hexdbg and netcoredbg giving the *same C# diagnostic, word
+for word*,** with netcoredbg carrying the compiler's `error: ` prefix into DAP's `message`.
+Recorded `expected`. The wording came from matching Roslyn, not from copying netcoredbg,
+which is what makes the agreement worth something.
+
+**Wired so that nothing a client already sees changed.** The Phase 1 chain walk runs first
+and still returns live `ICorDebugValue`s; the fold gets a turn only when the chain refuses
+on shape. Reversing the two would turn every `int` local into a synthetic and lose its
+expansion. And the decision to fall through is made on *shape*, never on the error kind — a
+well-formed chain that fails for its own reason ("The name 'x' does not exist in the current
+context") is an `Error::Unsupported` too, and falling through on the error would have
+replaced every one of those messages with the generic Phase 1 sentence.
+
+**Also done, and it is the resume list's item 3: `eval::evaluate_tree` takes an `&Expr`.**
+`condition.rs` was slicing each operand back out to source so the evaluator could parse it
+again — one extra parse per operand per hit of a conditional breakpoint, on the controller
+thread, in whatever loop the breakpoint sits in. It hands the subtree over now. **One trap
+in it, paid for with a re-triage:** the refusal must quote the expression *as typed*,
+trailing space and all, and a span trims it — `dictmims[myInts[4]].s ` is a real corpus
+entry.
+
+**One harness fix, and it matters more than it sounds.** `difftest`'s hexdbg adapter prefers
+`target/release/` over `target/debug/`, so `cargo build` alone leaves a stale release binary
+and the suite diffs code that is no longer there — a **green** run that measures nothing,
+which is the one failure mode difftest cannot otherwise catch. It cost a 15-minute run. The
+adapter now compares the binary's mtime against every `.rs` under `hexdbg/crates` and warns.
+
+**What M1 still owes, measured and not guessed.** `?.`/`?[ ]` (125 entries) and indexes that
+are not integer literals (`array1[i1]`, `lists[i1 + i2]`, `multiArray[i0,i1]`, ~136 entries)
+are still refused: both need the *chain walk* extended rather than the fold, since their
+receiver is a live debuggee value. `Step::Index` taking a computed integer instead of only a
+literal is most of it.
+
+**And the survey's M1 number is overstated by 168 entries (42 expressions), measured.** A
+user-defined `operator +` is a *method call*, so it is M3's work — `TestOperators1..3` in
+`nc-evaluate` define every operator as a static method — and
+`difftest/tools/survey_evaluator_gaps.py` classifies on syntax and cannot see that. M1 is
+really about 832 and M3 about 935. The tool now says so in its own output and in
+`CONSTRUCT_MILESTONE`; teaching it to read the operand's type out of the capture is a
+small, separate change worth its own before-and-after.
+
+**Done 2026-09-12 (Windows, office): Phase 3's M1 — the parser, and the engine
 switched onto it. 37 of 37 scenarios green, zero untriaged; `cargo test` 121, from 96.**
 
 **The parser** (`crates/csharp-expr/src/parser.rs`) is recursive descent with precedence
@@ -50,22 +140,35 @@ the lexer's tokens rather than a character scan that had to know about quotes.
 
 **Next, in this order — this is the resume list.**
 
-1. **Re-run the survey first**: `python difftest/tools/survey_evaluator_gaps.py`. It reads
-   the engine's live answers out of `captures-win`, so its numbers are the next milestone's
-   brief, and its `stale` row is the re-triage list the last milestone created. M1 answered
-   nothing new, so it should still say M1 1,000 / M2 436 / M3 767 / M4 697 — if it does not,
-   read why before building anything.
-2. **The primitive evaluation M1 left behind**, which is the larger half of that 1,000:
-   literals and operators evaluated without a debuggee call (`true && false`, `"test" + ""`,
-   `+10.5m`, casts between primitives). It needs a small `decimal` type — Rust has no
-   primitive for it and `10.5m` through `f64` is no longer the number that was written.
-   **This is the one that re-opens entries**, so it is per-class triage, not a bulk accept.
-3. **An `eval` entry point taking an `&Expr`**, so `condition.rs` stops handing operands
-   back as text to be re-parsed. Small, and M2 needs it anyway.
+1. **Push. Nothing from the 2026-09-12 afternoon is on `origin/main`**, so the Mac cannot
+   see the primitive evaluator, the second oracle or the two netcoredbg findings. Run the
+   local gates first (`cd hexdbg && cargo test`, then `cd difftest && python -m difftest.run
+   scenarios/*.json scenarios/ported/*.json` and `python tests/test_diffing.py`) — this repo
+   is private and has no CI by standing rule.
+2. **Re-run the survey**: `python difftest/tools/survey_evaluator_gaps.py`. It reads the
+   engine's live answers out of `captures-win`, which is **now older than the engine**, so
+   its numbers are stale until the suite is re-dumped. Re-dump first
+   (`python -m difftest.run --dump ...`), then read it: M1's 1,000 should have fallen by
+   roughly the 700 that M1b answered, and the `stale` row is the re-triage list M1b created.
+   Remember the tool overstates M1 by 168 entries (user-defined operators are M3's).
+3. **The rest of M1, which is chain work rather than fold work**: `?.` and `?[ ]` (125
+   entries) and indexes that are not integer literals (`array1[i1]`, `lists[i1 + i2]`,
+   `multiArray[i0,i1]`, ~136 entries). Both have a live debuggee value as the receiver, so
+   they extend `phase1_chain`'s walk — `Step::Index` carrying an expression to be folded
+   instead of a `u32` literal is most of it, and the fold already computes the integer.
+   Watch the refusal messages: `a[-1]` currently says "'a[-1]' is not evaluated ...", and
+   turning it into "'-1' is not a valid index" re-opens entries.
 4. **M2 proper, properties**: the `Memory` implementation over ICorDebug in
    `crates/engine/src/eval/`, and the first debuggee IL the interpreter runs, which is a
    getter. `EVALUATOR.md` §3 has the trait and §8 the seven answers it must honour — the
-   struct-copy rule and the unrun-`.cctor` rule both bite here.
+   struct-copy rule and the unrun-`.cctor` rule both bite here. `eval::evaluate_tree` exists
+   now, which M2 was going to need.
+
+**Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
+"properties, method calls, operators and literals are Phase 3", and operators and literals
+are no longer Phase 3. Re-wording it is right and re-opens roughly 1,400 still-refused
+entries that are fingerprinted on it, so it wants a session where that re-triage *is* the
+task, not one where it rides along with something else.
 
 Fan-out per §6 is allowed from here: M0 exists, so parser work, interpreter work and binder
 work no longer collide.

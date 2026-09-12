@@ -24,6 +24,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "06d299f44d3ed099": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt64).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "0a8a48185a5cd990": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -96,6 +104,30 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "103cfce0aabcd66b": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Boolean).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "116c6198e9990b21": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(sbyte).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "136f471432b30976": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(long).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "14277bc952f75e7c": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -141,6 +173,14 @@
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.UInt32).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "21f760d205e286d0": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(float).type",
       "right": "'int'",
       "verdict": "gap"
     },
@@ -190,6 +230,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.Int16).type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "333009e3e8762249": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(int).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "348bf68d7d6c8e27": {
@@ -246,6 +294,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.UInt16).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "400202e73275238f": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Byte).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "4300e904b14e7ec0": {
@@ -352,6 +408,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "5d1927e4d9511e01": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int32).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "5d24291ccd21e24d": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -424,6 +488,14 @@
       "right": "\"'sizeof(System.Byte)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "6fdbaebccbf8d84b": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt32).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "7043701547314435": {
       "left": "'uint'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -454,6 +526,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(str1).result",
       "right": "\"error: 'str1' is a variable but is used like a type\"",
+      "verdict": "gap"
+    },
+    "768600c905b5a96f": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.SByte).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "77c9e9953c681eff": {
@@ -510,6 +590,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(double).type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "877e993d5c835722": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(uint).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "87b68cf830a7135e": {
@@ -632,12 +720,28 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "93bc52599d3a5294": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int16).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "9563755da9584b7c": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.UInt64).message",
       "right": "\"'sizeof(System.UInt64)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "976b52ebad2d83c3": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Int64).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "97fc84a68290100e": {
@@ -768,6 +872,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b542474ccfea3b44": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.UInt16).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "b5d24e4c34607977": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -814,6 +926,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.Int16).message",
       "right": "\"'sizeof(System.Int16)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "bafa52271c8590b9": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Decimal).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "bc19b9b9d1755110": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(double).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "bc20c8151ef64f52": {
@@ -904,6 +1032,14 @@
       "right": "\"'sizeof(Program)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "c5c75f25094e43d6": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(byte).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "c9d8ed90584aa3f0": {
       "left": "'uint'",
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
@@ -926,6 +1062,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.UInt64).result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cc2f5c2c2d03064f": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(bool).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "cc6e148e9d7426ba": {
@@ -1005,6 +1149,14 @@
       "note": "netcoredbg types `sizeof(T)` as `uint`; sharpdbg types it `int`. The C# language specification is explicit that a sizeof expression has type int, so sharpdbg is right and netcoredbg is wrong -- on all 24 primitive types the ported test asks about. Both agree on the VALUE, which is why this only surfaces as a `type` divergence: an arm can be right about every number and still mislabel them. Worth keeping as evidence that diffing types, not just values, earns its place.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.UInt16).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "dfa4e9683087df6f": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Single).type",
       "right": "'int'",
       "verdict": "gap"
     },
@@ -1104,12 +1256,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "f07088b21bcd4cd0": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Char).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "f0a1a68fbff81ee8": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(System.Decimal).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "f0d22afa5745ef1c": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(ulong).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "f1480f3e87da83e8": {
@@ -1160,12 +1328,36 @@
       "right": "False",
       "verdict": "gap"
     },
+    "f78d972828571c25": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(char).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "f8152858f92705c0": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sizeof(sbyte).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "f9459f372ce9cc2c": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(decimal).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "fad1fef68fe85fdd": {
+      "left": "'uint'",
+      "note": "sizeof is an int, and netcoredbg reports it as a uint. ECMA-334 12.8.19: 'The result of sizeof is of type int'; Roslyn agrees (tools/roslyn-oracle --constants over hexdbg/crates/engine/tests/corpus/primitives.txt folds every sizeof in the corpus to a constant of type int). The VALUES agree on all 24 - it is only the DAP 'type' field that differs - so this is netcoredbg naming the type wrongly rather than either arm computing a wrong size. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.sizeof(System.Double).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "fe5af86b64ba9d24": {

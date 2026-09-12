@@ -511,7 +511,17 @@ impl Stopped {
         }
         let rhs = match self.resolve(&Source::Expression { frame: source.frame(), expression: text.to_string() }) {
             Ok(v) => v,
-            Err(Error::Synthetic { value, .. }) => return values::assign(target, &value, &self.process.modules),
+            Err(Error::Synthetic { value, type_name }) => {
+                // A computed value arrives *rendered*, and one rendering is not a literal:
+                // the value layer shows a char as `98 'b'`, and an assignment wants the
+                // code point on its own. Everything else reads back as written.
+                let literal = if type_name == "char" {
+                    value.split(' ').next().unwrap_or(&value).to_string()
+                } else {
+                    value
+                };
+                return values::assign(target, &literal, &self.process.modules);
+            }
             Err(Error::Unsupported(_)) | Err(Error::Message(_)) => {
                 return Err(Error::Message(format!("'{text}' is neither a literal nor an expression the Phase 1 evaluator resolves (identifiers, fields, array elements)")));
             }

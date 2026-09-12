@@ -2436,6 +2436,51 @@ note. **`SortedList<K,V>` is a deliberate omission**: it is array-backed like th
 as *parallel* `keys` and `values` arrays, a shape the table does not have a variant for yet,
 so it falls back. Adding it is small and is the obvious companion to the item below.
 
+### Primitive evaluation, and two netcoredbg bugs it found (2026-09-12, Windows)
+
+Phase 3's M1b gave hexdbg C#'s primitive operator semantics — literals, the operators,
+casts, `sizeof`, a real `decimal` — so a thousand backlog entries refused on their *shape*
+became answers. **83 divergences re-opened across four scenarios and were triaged into four
+classes.** Two of them are gaps on netcoredbg, and both are the kind only a differential
+test finds, because both look right until something independent disagrees.
+
+- **`sizeof(T)` is an `int`, and netcoredbg calls it a `uint`.** All 24 of `nc-sizeof`'s
+  expressions, under both spellings. ECMA-334 12.8.19 is explicit — "the result of sizeof
+  is of type int" — and Roslyn folds every one of them to an `int` constant. The *values*
+  agree on all 24; only the DAP `type` field differs, so this is netcoredbg naming the type
+  wrongly rather than either arm computing a wrong size. `gap`.
+- **netcoredbg misses C#'s implicit constant expression conversion (standard 10.2.11).**
+  `1u + 1` is `uint`, not `long`: ordinary binary numeric promotion would widen `uint` and
+  `int` to `long`, but `1` is a *constant* that fits in `uint`, so C# converts it and the
+  pair stays `uint`. netcoredbg answers `long`. `1UL + 1` is `ulong` for the same reason and
+  netcoredbg refuses it outright with CS0019. `gap`. The rule is subtle enough that hexdbg
+  got it wrong first too, and what settled it was asking Roslyn rather than arguing from the
+  standard: `tools/roslyn-oracle --constants` binds the expression in a real
+  `CSharpCompilation` and reports the type it gave it.
+
+The other two classes are `expected`. **50 of the 83 are the same C# diagnostic word for
+word**, with netcoredbg carrying the compiler's `error: ` / `error CSxxxx: ` prefix into the
+DAP `message` field — hexdbg's wording comes from matching Roslyn over 5,110 corpus
+expressions, not from copying netcoredbg, and the two arriving at the same sentence
+independently is the result worth noting. The last two are `1 && 1`, where netcoredbg says
+"Cannot implicitly convert type 'int' to 'bool'" and hexdbg reports CS0019; both name a
+real fault, and only `int` takes that shape.
+
+**The harness caught a bug in the new evaluator that its own corpus could not.** `??` was
+answered by returning the left operand whenever it was not null — which is right on every
+example, because a value type is never null, and that is exactly why C# reports CS0019 for
+`test_int ?? x`. The 5,110-expression corpus missed it because `??` was only ever asked with
+a `null` or a `string` on the left. netcoredbg refused those expressions, hexdbg answered
+them, and the differ made the disagreement unavoidable. `??` is now in the operand-type grid
+for every type on both sides.
+
+**One harness fix went in with it: a stale-binary warning.** `HexDbg._discover` prefers
+`target/release/hexdbg.exe` over `target/debug/`, so `cargo build` alone leaves an older
+release binary in place and the whole suite diffs code that is no longer there — a *green*
+run that measures nothing, which is the one failure mode this harness cannot otherwise
+catch. It cost a 15-minute run on the day. The adapter now compares the binary's mtime
+against every `.rs` under `hexdbg/crates` and says so.
+
 ### Evaluating through a view
 
 Done straight after, because the view had already made it cheap: **`list.Count` and

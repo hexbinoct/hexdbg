@@ -24,6 +24,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "00755f5b6459d463": {
+      "left": "\"error CS0019: Operator '||' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1m || 1m.message",
+      "right": "\"Operator '||' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
+    },
     "009e3063fa388d0b": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -47,6 +55,14 @@
       "path": ".stops[1].evaluate.true + 1.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "00ca7f2ea4bd5a68": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.!not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "0114bcd7d3193f90": {
       "left": "<absent>",
@@ -119,6 +135,14 @@
       "path": ".stops[10].evaluate.methodCallTest1Null.Calc2().result",
       "right": "'error: CIL execution failed at IL_0002 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'",
       "verdict": "gap"
+    },
+    "01e6b482c58813e5": {
+      "left": "\"error: Operator '>>' cannot be applied to operands of type 'bool' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true >> 2.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'bool' and 'int'\"",
+      "verdict": "expected"
     },
     "02268b749be097c4": {
       "left": "\"error: The name 'not_var' does not exist in the current context\"",
@@ -544,6 +568,14 @@
       "right": "\"0 '\\x00'\"",
       "verdict": "gap"
     },
+    "069781d96fb42d5b": {
+      "left": "\"error: Operator '+' cannot be applied to operands of type 'bool' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true + 1.message",
+      "right": "\"Operator '+' cannot be applied to operands of type 'bool' and 'int'\"",
+      "verdict": "expected"
+    },
     "06a1b7a9908446eb": {
       "left": "\"error: Operator '>' cannot be applied to operands of type 'bool' and 'bool'\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -551,6 +583,22 @@
       "path": ".stops[1].evaluate.true > false.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "06b1855a894b9edf": {
+      "left": "\"error: Operator '<<' cannot be applied to operands of type 'float' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1f << 1.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'float' and 'int'\"",
+      "verdict": "expected"
+    },
+    "07043b5f9ea591af": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 * not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "07130a4cacd62e7b": {
       "left": "True",
@@ -616,12 +664,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "090dbf2220956441": {
+      "left": "\"error: Operator '~' cannot be applied to operand of type 'bool'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.~true.message",
+      "right": "\"Operator '~' cannot be applied to operand of type 'bool'\"",
+      "verdict": "expected"
+    },
     "0937b924e29bf13e": {
       "left": "'IntPtr'",
       "note": "System.IntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint (identical to IntPtr since C# 11), the way both render Int32 as int. Both defensible.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[1:_invocationCount].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "0938deb71d283e09": {
+      "left": "\"error: Operator '<=' cannot be applied to operands of type 'bool' and 'bool'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true <= false.message",
+      "right": "\"Operator '<=' cannot be applied to operands of type 'bool' and 'bool'\"",
       "verdict": "expected"
     },
     "096c99fad2be3c91": {
@@ -1088,6 +1152,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "10d2ff67ebccc88a": {
+      "left": "\"error: Operator '-' cannot be applied to operand of type 'ulong'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].evaluate.-8UL.message",
+      "right": "\"Operator '-' cannot be applied to operand of type 'ulong'\"",
+      "verdict": "expected"
+    },
     "10e1ac7c068300de": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1295,6 +1367,14 @@
       "path": ".stops[11].evaluate.-shortUnary.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "13c6bf18b7ee43ce": {
+      "left": "\"error CS0023: Operator '!' cannot be applied to operand of type 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.!1m.message",
+      "right": "\"Operator '!' cannot be applied to operand of type 'decimal'\"",
+      "verdict": "expected"
     },
     "13cee7cfd91f09fb": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
@@ -1584,6 +1664,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "182c1a9b5967644d": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 == not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "18386c952f3221f6": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1760,6 +1848,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "1b179eb06a57cc0b": {
+      "left": "'long'",
+      "note": "netcoredbg does not apply C#'s implicit CONSTANT expression conversion (standard 10.2.11), so it gets the type of a constant mixed with an unsigned operand wrong. '1u + 1' is uint, not long: ordinary binary numeric promotion would widen uint and int to long, but 1 is a constant that fits in uint, so C# converts it and the pair stays uint. netcoredbg answers long. '1UL + 1' is ulong for the same reason and netcoredbg refuses it outright with CS0019 'ulong' and 'int'. Roslyn is the oracle for both: tools/roslyn-oracle --constants binds them in a real CSharpCompilation and answers uint and ulong, and the rule is pinned by the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt. Gap on netcoredbg. Note '1u + intLocal' really is long - the rule needs a constant - and hexdbg answers that correctly too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1u + 1.type",
+      "right": "'uint'",
+      "verdict": "gap"
+    },
     "1b32fab991295489": {
       "left": "10",
       "note": "Expanding a delegate (VSCodeTestEvaluate.Lambda): hexdbg shows System.Delegate's six fields; netcoredbg shows those plus four properties it func-evals: Method, Target, HasSingleTarget, and HasSingleTarget again as 'HasSingleTarget (System.Delegate)', the base declaration listed twice. Properties are Phase 3 for hexdbg: gap. One consequence worth recording: in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.",
@@ -1840,6 +1936,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "1c978978f3608c54": {
+      "left": "\"error: Operator '<<' cannot be applied to operands of type 'float' and 'float'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1f << 1f.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'float' and 'float'\"",
+      "verdict": "expected"
+    },
     "1c9f66c8fe394ec8": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -1879,6 +1983,14 @@
       "path": ".stops[11].evaluate.+decimalUnary.message",
       "right": "\"'+decimalUnary' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "1d7cd6f3eb79c380": {
+      "left": "\"error CS0019: Operator '&&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1m && 1m.message",
+      "right": "\"Operator '&&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
     },
     "1dcbbc5fbaebfd99": {
       "left": "<absent>",
@@ -1927,6 +2039,14 @@
       "path": ".stops[1].evaluate.1m & 1m.result",
       "right": "\"error: Operator '&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "verdict": "gap"
+    },
+    "1eabec867f97325a": {
+      "left": "\"error: Operator '>>' cannot be applied to operands of type 'float' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1f >> 1.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'float' and 'int'\"",
+      "verdict": "expected"
     },
     "1ec8520f7addb207": {
       "left": "3",
@@ -2032,6 +2152,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "20ca21c6c380db26": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 - not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "20de7087d87d8648": {
       "left": "'decimal'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2119,6 +2247,14 @@
       "path": ".stops[1].evaluate.1f >> 1f.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "2283817449390f23": {
+      "left": "\"error CS0019: Operator '^' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1m ^ 1m.message",
+      "right": "\"Operator '^' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
     },
     "22b625017621aa41": {
       "left": "<absent>",
@@ -3560,6 +3696,14 @@
       "right": "\"'MethodCallTest?.Calc2()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "39634e78e15ce812": {
+      "left": "False",
+      "note": "netcoredbg does not apply C#'s implicit CONSTANT expression conversion (standard 10.2.11), so it gets the type of a constant mixed with an unsigned operand wrong. '1u + 1' is uint, not long: ordinary binary numeric promotion would widen uint and int to long, but 1 is a constant that fits in uint, so C# converts it and the pair stays uint. netcoredbg answers long. '1UL + 1' is ulong for the same reason and netcoredbg refuses it outright with CS0019 'ulong' and 'int'. Roslyn is the oracle for both: tools/roslyn-oracle --constants binds them in a real CSharpCompilation and answers uint and ulong, and the rule is pinned by the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt. Gap on netcoredbg. Note '1u + intLocal' really is long - the rule needs a constant - and hexdbg answers that correctly too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1UL + 1.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "39680eb9754ee4ab": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'VSCodeTestEvaluate.coalesce_test_A' and 'int'\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -3790,6 +3934,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[10].evaluate.methodCallTest2Null?.member.Calc2().result",
       "right": "\"error: 'MethodCallTest2' does not contain a definition for 'member' and no accessible extension method 'member' accepting a first argument of type 'MethodCallTest2' could be found (are you missing a using directive or an assembly reference?)\"",
+      "verdict": "gap"
+    },
+    "3dc7b7b2d7a64cc0": {
+      "left": "\"error: Operator '+' cannot be applied to operands of type 'ulong' and 'int'\"",
+      "note": "netcoredbg does not apply C#'s implicit CONSTANT expression conversion (standard 10.2.11), so it gets the type of a constant mixed with an unsigned operand wrong. '1u + 1' is uint, not long: ordinary binary numeric promotion would widen uint and int to long, but 1 is a constant that fits in uint, so C# converts it and the pair stays uint. netcoredbg answers long. '1UL + 1' is ulong for the same reason and netcoredbg refuses it outright with CS0019 'ulong' and 'int'. Roslyn is the oracle for both: tools/roslyn-oracle --constants binds them in a real CSharpCompilation and answers uint and ulong, and the rule is pinned by the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt. Gap on netcoredbg. Note '1u + intLocal' really is long - the rule needs a constant - and hexdbg answers that correctly too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1UL + 1.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "3dd0c1251d9c0fbb": {
@@ -4584,6 +4736,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "4a73e08bf9894705": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 % not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "4aac7bcd75070542": {
       "left": "'bool'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5208,6 +5368,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "53b1c7490406ea63": {
+      "left": "\"error: Operator '-' cannot be applied to operands of type 'bool' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true - 1.message",
+      "right": "\"Operator '-' cannot be applied to operands of type 'bool' and 'int'\"",
+      "verdict": "expected"
+    },
     "53da8c5cd611ae97": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5392,6 +5560,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "565226558974018b": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 <= not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "56775b5ebec941b5": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5446,6 +5622,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".breakpoints[10].verified",
       "right": "True",
+      "verdict": "expected"
+    },
+    "5734a31f1bbe5126": {
+      "left": "\"error CS0019: Operator '>>' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1m >> 2m.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "verdict": "expected"
     },
     "574b197ca75ae2ff": {
@@ -5663,6 +5847,14 @@
       "path": ".stops[13].evaluate.A_class??B_class.result",
       "right": "\"error: Operator '??' cannot be applied to operands of type 'coalesce_test_A' and 'coalesce_test_B'\"",
       "verdict": "gap"
+    },
+    "5c269fa20a334ae4": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 < not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "5c4411b3472f0c6f": {
       "left": "'123'",
@@ -6007,6 +6199,14 @@
       "path": ".stops[1].evaluate.true << 2.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "6315822f665321d0": {
+      "left": "\"error: Operator '%' cannot be applied to operands of type 'bool' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true % 2.message",
+      "right": "\"Operator '%' cannot be applied to operands of type 'bool' and 'int'\"",
+      "verdict": "expected"
     },
     "63260b8baab10450": {
       "left": "'int'",
@@ -6664,6 +6864,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "6cc6e14e94c83dce": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 << not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "6d18ce58263763cd": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -6904,6 +7112,14 @@
       "right": "\"'true > false' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "701cee808b4adf21": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.test_decimal??test_decimal.message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
+    },
     "70528291fe061874": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6959,6 +7175,14 @@
       "path": ".stops[1].evaluate.0 >= 1.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "710191c091064aa4": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 != not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "7116def420b9b6e0": {
       "left": "'VSCodeTestEvaluate.conditional_access1'",
@@ -7248,6 +7472,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "76f3dfc9f2153e12": {
+      "left": "\"error CS0019: Operator '|' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1m | 1m.message",
+      "right": "\"Operator '|' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
+    },
     "7710e77eb7364817": {
       "left": "'-6'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7311,6 +7543,14 @@
       "path": ".stops[1].evaluate.testClass >> testClass.result",
       "right": "\"error: Operator '>>' cannot be applied to operands of type 'TestOperators1' and 'TestOperators1'\"",
       "verdict": "gap"
+    },
+    "78680c0691c71903": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 > not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "78755947a0dfe78e": {
       "left": "'4'",
@@ -7576,6 +7816,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "7caa3c0b68e3d035": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 ^ not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "7cd1431f8e435e8d": {
       "left": "'10'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7623,6 +7871,14 @@
       "path": ".stops[1].evaluate.testStruct2 - 1.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "7d8a6c6b5cb6c153": {
+      "left": "\"error: Cannot implicitly convert type 'int' to 'bool'\"",
+      "note": "Both arms refuse 'int && int' and each names a real fault, in different words. netcoredbg: \"Cannot implicitly convert type 'int' to 'bool'\", describing why the operand does not fit. hexdbg: \"Operator '&&' cannot be applied to operands of type 'int' and 'int'\", which is CS0019 and is what Roslyn itself reports for this expression (checked against tools/roslyn-oracle --constants; the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt has the cell). Neither is wrong and both leave a client knowing the same thing. Only 'int' takes this shape: for decimal and the rest netcoredbg reports CS0019 too, and those cases are recorded under the shared-diagnostic note.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 || 1.message",
+      "right": "\"Operator '||' cannot be applied to operands of type 'int' and 'int'\"",
+      "verdict": "expected"
     },
     "7d8d24b9cf74b68f": {
       "left": "<absent>",
@@ -8464,6 +8720,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "878d5feaa9e596da": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'int' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.test_int??test_int.message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'int' and 'int'\"",
+      "verdict": "expected"
+    },
     "87be580b5cb0a8a1": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8551,6 +8815,14 @@
       "path": ".stops[1].evaluate.\"\" + \"test\".message",
       "right": "'\\'\"\" + \"test\"\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
       "verdict": "gap"
+    },
+    "888998476cb4db2c": {
+      "left": "\"error: Operator '>=' cannot be applied to operands of type 'bool' and 'bool'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true >= false.message",
+      "right": "\"Operator '>=' cannot be applied to operands of type 'bool' and 'bool'\"",
+      "verdict": "expected"
     },
     "8897ef673710da0d": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'VSCodeTestEvaluate.coalesce_test_B' and 'string'\"",
@@ -8744,6 +9016,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8c8c169963be8a90": {
+      "left": "\"error: Operator '*' cannot be applied to operands of type 'bool' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true * 2.message",
+      "right": "\"Operator '*' cannot be applied to operands of type 'bool' and 'int'\"",
+      "verdict": "expected"
+    },
     "8cacd794c5c5ab67": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8871,6 +9151,14 @@
       "path": ".stops[11].evaluate.+10.5m.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "8e74a22691dd241b": {
+      "left": "\"error: Operator '>>' cannot be applied to operands of type 'float' and 'float'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1f >> 1f.message",
+      "right": "\"Operator '>>' cannot be applied to operands of type 'float' and 'float'\"",
+      "verdict": "expected"
     },
     "8ea214ba927c7ea1": {
       "left": "False",
@@ -9904,6 +10192,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9f591919c6cd3ee5": {
+      "left": "\"error: Operator '<<' cannot be applied to operands of type 'bool' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true << 2.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'bool' and 'int'\"",
+      "verdict": "expected"
+    },
+    "9f845e8c82da450d": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 | not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "9f94fcfc0a1a747e": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -10151,6 +10455,14 @@
       "path": ".stops[1].evaluate.4 >> 1.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "a2bea27d08134798": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 >> not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "a2d400b15050a096": {
       "left": "<absent>",
@@ -10568,6 +10880,14 @@
       "right": "\"'doubleToString.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "aaa8531b06d61409": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true || not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "aaaeedb7c16f412c": {
       "left": "'error: 0xADDR'",
       "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
@@ -10687,6 +11007,14 @@
       "path": ".stops[9].evaluate.child?.i_child.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "ad845018ce42b5ec": {
+      "left": "\"error: Operator '<' cannot be applied to operands of type 'bool' and 'bool'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true < false.message",
+      "right": "\"Operator '<' cannot be applied to operands of type 'bool' and 'bool'\"",
+      "verdict": "expected"
     },
     "ad8a7841aa88bd10": {
       "left": "<absent>",
@@ -11472,6 +11800,14 @@
       "right": "\"error: Operator '<<' cannot be applied to operands of type 'TestOperators2' and 'TestOperators2'\"",
       "verdict": "gap"
     },
+    "b85fcdf6c04aada9": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 & not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "b8b1af2e68c1f0a3": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -11856,6 +12192,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "bf0cac5a3dd00f5f": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 >= not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "bf23c6004f733c5c": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -12216,6 +12560,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "c51621c5532ea4b2": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true && not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
     "c54db62e6f199d70": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -12560,6 +12912,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ccac260a21a013f8": {
+      "left": "\"error CS0019: Operator '&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1m & 1m.message",
+      "right": "\"Operator '&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
+    },
     "ccc9f942c39dce4d": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -12623,6 +12983,14 @@
       "path": ".stops[1].evaluate.testStruct2 | testStruct2.message",
       "right": "\"'testStruct2 | testStruct2' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "cdff8a37504dae91": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.~not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "ce0236c87f6e5ba8": {
       "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
@@ -12759,6 +13127,14 @@
       "path": ".stops[9].evaluate.conditional_array_null?[0].success",
       "right": "False",
       "verdict": "gap"
+    },
+    "d05e20ad016d65b3": {
+      "left": "\"error: Operator '>' cannot be applied to operands of type 'bool' and 'bool'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true > false.message",
+      "right": "\"Operator '>' cannot be applied to operands of type 'bool' and 'bool'\"",
+      "verdict": "expected"
     },
     "d08ce4308d9af711": {
       "left": "'null'",
@@ -13008,6 +13384,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d500cef473be2521": {
+      "left": "\"error: Operator '-' cannot be applied to operand of type 'ulong'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].evaluate.-ulongUnary.message",
+      "right": "\"Operator '-' cannot be applied to operand of type 'ulong'\"",
+      "verdict": "expected"
+    },
     "d50b232de177c69d": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -13102,6 +13486,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testClass + 1.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d63987740d70d646": {
+      "left": "<absent>",
+      "note": "netcoredbg does not apply C#'s implicit CONSTANT expression conversion (standard 10.2.11), so it gets the type of a constant mixed with an unsigned operand wrong. '1u + 1' is uint, not long: ordinary binary numeric promotion would widen uint and int to long, but 1 is a constant that fits in uint, so C# converts it and the pair stays uint. netcoredbg answers long. '1UL + 1' is ulong for the same reason and netcoredbg refuses it outright with CS0019 'ulong' and 'int'. Roslyn is the oracle for both: tools/roslyn-oracle --constants binds them in a real CSharpCompilation and answers uint and ulong, and the rule is pinned by the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt. Gap on netcoredbg. Note '1u + intLocal' really is long - the rule needs a constant - and hexdbg answers that correctly too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1UL + 1.type",
+      "right": "'ulong'",
       "verdict": "gap"
     },
     "d63b4eb08cad820c": {
@@ -13400,6 +13792,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "da7224c7487994fa": {
+      "left": "\"error CS0019: Operator '<<' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1m << 2m.message",
+      "right": "\"Operator '<<' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "expected"
+    },
     "daaba1f577a7266c": {
       "left": "'401'",
       "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is.",
@@ -13455,6 +13855,14 @@
       "path": ".stops[1].evaluate.testStruct >> 1.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "db87ebd214cdb136": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 + not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "dba85b40fd75a386": {
       "left": "6",
@@ -14112,6 +14520,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "e5ccb18d77a60012": {
+      "left": "\"error: Cannot implicitly convert type 'int' to 'bool'\"",
+      "note": "Both arms refuse 'int && int' and each names a real fault, in different words. netcoredbg: \"Cannot implicitly convert type 'int' to 'bool'\", describing why the operand does not fit. hexdbg: \"Operator '&&' cannot be applied to operands of type 'int' and 'int'\", which is CS0019 and is what Roslyn itself reports for this expression (checked against tools/roslyn-oracle --constants; the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt has the cell). Neither is wrong and both leave a client knowing the same thing. Only 'int' takes this shape: for decimal and the rest netcoredbg reports CS0019 too, and those cases are recorded under the shared-diagnostic note.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 && 1.message",
+      "right": "\"Operator '&&' cannot be applied to operands of type 'int' and 'int'\"",
+      "verdict": "expected"
+    },
     "e5d31c56500cb741": {
       "left": "'{int[3]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -14183,6 +14599,14 @@
       "path": ".stops[0].evaluate.array2[i1].i.message",
       "right": "\"'array2[i1].i' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "e72381e13876044c": {
+      "left": "\"error: The name 'not_var' does not exist in the current context\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1 / not_var.message",
+      "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
     },
     "e731274d33f71968": {
       "left": "'int'",
@@ -14736,6 +15160,22 @@
       "right": "\"'2m != 1m' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "f091d1fe96467db8": {
+      "left": "<absent>",
+      "note": "netcoredbg does not apply C#'s implicit CONSTANT expression conversion (standard 10.2.11), so it gets the type of a constant mixed with an unsigned operand wrong. '1u + 1' is uint, not long: ordinary binary numeric promotion would widen uint and int to long, but 1 is a constant that fits in uint, so C# converts it and the pair stays uint. netcoredbg answers long. '1UL + 1' is ulong for the same reason and netcoredbg refuses it outright with CS0019 'ulong' and 'int'. Roslyn is the oracle for both: tools/roslyn-oracle --constants binds them in a real CSharpCompilation and answers uint and ulong, and the rule is pinned by the operand-type grid in hexdbg/crates/engine/tests/corpus/primitives.txt. Gap on netcoredbg. Note '1u + intLocal' really is long - the rule needs a constant - and hexdbg answers that correctly too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.1UL + 1.result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
+    "f0d5885dad2f6e58": {
+      "left": "\"error: Operator '/' cannot be applied to operands of type 'bool' and 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.true / 2.message",
+      "right": "\"Operator '/' cannot be applied to operands of type 'bool' and 'int'\"",
+      "verdict": "expected"
+    },
     "f0e85eec3fda497e": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -15063,6 +15503,14 @@
       "path": ".stops[13].evaluate.A_string.ToString()??str_null??str_null.message",
       "right": "\"'A_string.ToString()??str_null??str_null' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "f5b28836b1465908": {
+      "left": "\"error: Operator '!' cannot be applied to operand of type 'int'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.!1.message",
+      "right": "\"Operator '!' cannot be applied to operand of type 'int'\"",
+      "verdict": "expected"
     },
     "f5cdb493ee8ec673": {
       "left": "'string'",
@@ -15703,6 +16151,14 @@
       "path": ".stops[1].evaluate.testStruct >> 1.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "ffe111bd2674b986": {
+      "left": "\"error CS0023: Operator '~' cannot be applied to operand of type 'decimal'\"",
+      "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.~1m.message",
+      "right": "\"Operator '~' cannot be applied to operand of type 'decimal'\"",
+      "verdict": "expected"
     },
     "ffe5f4325beeb9a3": {
       "left": "<absent>",

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -170,12 +171,21 @@ class HexDbg(Adapter):
     because every judgement recorded about netcoredbg and sharpdbg already says which
     behaviour is a gap and which is the reference. Built with `cargo build --release`
     in `hexdbg/`; the debug build is picked up too, release preferred.
+
+    **Release is preferred, which is a trap worth knowing about.** `cargo build` alone
+    writes `target/debug/` and leaves an older `target/release/hexdbg.exe` in place, and
+    this arm would then run the stale one -- a whole suite that passes while measuring code
+    that is no longer there. It happened on 2026-09-12 and cost a 15-minute run that came
+    back green because nothing under test had changed. `_stale_warning` now says so.
     """
 
     name = "hexdbg"
 
     def __init__(self, path: str | None = None):
         self.path = path or self._discover()
+        warning = self._stale_warning()
+        if warning:
+            print(warning, file=sys.stderr)
 
     @staticmethod
     def _discover() -> str | None:
@@ -185,6 +195,36 @@ class HexDbg(Adapter):
                 if candidate.is_file():
                     return str(candidate)
         return shutil.which("hexdbg")
+
+    def _stale_warning(self) -> str | None:
+        """Say so when the binary about to be diffed is older than the source it came from.
+
+        A stale binary is the one failure mode of this harness that produces a *green* run
+        rather than a red one, so it has to be loud. Compared against every `.rs` under
+        `hexdbg/crates`, which is where a change that would move a judgement lives.
+        """
+        if not self.path or not os.path.isfile(self.path):
+            return None
+        crates = REPO_ROOT / "hexdbg" / "crates"
+        if not crates.is_dir():
+            return None
+        newest = 0.0
+        newest_file = None
+        for source in crates.rglob("*.rs"):
+            stamp = source.stat().st_mtime
+            if stamp > newest:
+                newest, newest_file = stamp, source
+        built = os.path.getmtime(self.path)
+        if newest <= built:
+            return None
+        return (
+            "\nWARNING: %s is OLDER than %s.\n"
+            "         This run would diff a stale binary and could come back green while\n"
+            "         measuring code that is no longer there. Rebuild before trusting it:\n"
+            "             cd hexdbg && cargo build --release\n"
+            "         (release is preferred over debug, so `cargo build` alone is not enough.)\n"
+            % (os.path.relpath(self.path, REPO_ROOT), os.path.relpath(newest_file, REPO_ROOT))
+        )
 
     def argv(self) -> list[str]:
         return [self.path, "--interpreter=vscode"]

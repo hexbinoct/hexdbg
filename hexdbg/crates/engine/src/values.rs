@@ -967,11 +967,7 @@ fn primitive_text(v: &ComPtr<ICorDebugValue>, et: u32) -> Result<String> {
     let b = read_generic(v)?;
     Ok(match et {
         ELEMENT_TYPE_BOOLEAN => if b.first().copied().unwrap_or(0) != 0 { "true".into() } else { "false".into() },
-        ELEMENT_TYPE_CHAR => {
-            let c = le_u64(&b) as u32;
-            let ch = char::from_u32(c).unwrap_or('\u{FFFD}');
-            format!("{c} '{}'", escape_char(ch, '\''))
-        }
+        ELEMENT_TYPE_CHAR => char_text(le_u64(&b) as u16),
         ELEMENT_TYPE_I1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_I4 | ELEMENT_TYPE_I8 | ELEMENT_TYPE_I => le_i64(&b).to_string(),
         ELEMENT_TYPE_U1 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_U => le_u64(&b).to_string(),
         ELEMENT_TYPE_R4 => float_text(f32::from_le_bytes(b[..4].try_into().unwrap()) as f64, true),
@@ -980,10 +976,18 @@ fn primitive_text(v: &ComPtr<ICorDebugValue>, et: u32) -> Result<String> {
     })
 }
 
+/// A `char`, as the value layer shows one: the code point, then the character quoted.
+/// Shared with the evaluator so a computed char and a read one are rendered by the same
+/// code rather than by two that agree until one of them is edited.
+pub(crate) fn char_text(code: u16) -> String {
+    let ch = char::from_u32(u32::from(code)).unwrap_or('\u{FFFD}');
+    format!("{code} '{}'", escape_char(ch, '\''))
+}
+
 /// C#'s default `ToString()` since .NET Core 3.0: the shortest string that round-trips.
 /// Rust's `{}` is that for both widths; the float is formatted at its own width so `9.9f`
 /// prints `9.9`, not the double expansion `9.899999618530273`.
-fn float_text(x: f64, single: bool) -> String {
+pub(crate) fn float_text(x: f64, single: bool) -> String {
     if x.is_nan() {
         return "NaN".into();
     }

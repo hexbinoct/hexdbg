@@ -1,8 +1,17 @@
-//! The Phase 1 expression evaluator: identifiers, field access, array `Length` and
-//! indexing by an integer literal. Nothing else — Phase 3 owns the real evaluator
-//! (`hexdbg/EVALUATOR.md`) — and anything else is refused with a message that says so,
-//! because `error: 0xADDR` is the failure `difftest/README.md` records as the worst one a
-//! debugger can hand an agent.
+//! The expression evaluator's front door: the Phase 1 chain walk, and behind it the
+//! primitive evaluation Phase 3's M1 added.
+//!
+//! **The order matters and is the whole of why nothing a client already sees changes.**
+//! A chain — `a`, `this.b.c`, `g[1, 2]`, `array.Length` — is walked exactly as it always
+//! was, and comes back as a live `ICorDebugValue` that the session can expand. Only when
+//! the chain walk refuses does [`fold`](fold::fold) get a turn, and it answers the things
+//! Phase 1 refused on their *shape*: `true && false`, `"test" + ""`, `sizeof(int)`,
+//! `+10.5m`, `-intUnary`. Reversing the two would turn every `int` local into a synthetic
+//! and lose its expansion, which is a large change dressed as a small one.
+//!
+//! What is still refused is refused with a message that says so, because `error: 0xADDR`
+//! is the failure `difftest/README.md` records as the worst one a debugger can hand an
+//! agent.
 //!
 //! **Since M1 the parsing is `csharp-expr`'s**, the same parser breakpoint conditions use
 //! and the one Phase 3 is being built on; a hand-written tokenizer that understood five
@@ -11,9 +20,16 @@
 //! what it hands back that is not a chain of member accesses and integer indexes is
 //! refused here, by name, as unfinished evaluator work rather than as a syntax error.
 
+pub mod decimal;
+pub mod fold;
+pub mod primitive;
+
 use csharp_expr::ast::{Expr, ExprKind, Literal};
 use csharp_expr::parse;
 use icordebug::*;
+
+use fold::{FoldError, FoldResult, Leaves};
+use primitive::{CsValue, Operand};
 
 use crate::frames::{self, FrameInfo};
 use crate::module::Modules;
@@ -94,15 +110,74 @@ fn unsupported(expr: &str) -> Error {
 /// Evaluate `expr` in the frame. The result is a live value handle, stop-scoped like every
 /// other.
 pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
-    // A parse failure and an expression outside Phase 1 get the same answer, deliberately:
-    // both mean "not evaluated", and the parser's own diagnostic ("expected an expression,
-    // found ')'") would be a worse thing to tell a user than the sentence that says what
-    // this evaluator does support. The diagnostics become useful at M2, when the evaluator
-    // can act on most of what the parser accepts.
+    // A parse failure and an expression outside the evaluator get the same answer,
+    // deliberately: both mean "not evaluated", and the parser's own diagnostic ("expected
+    // an expression, found ')'") would be a worse thing to tell a user than the sentence
+    // that says what this evaluator does support.
     let parsed = parse(expr);
     let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else {
         return Err(unsupported(expr));
     };
+    // `expr` is quoted back verbatim, trailing space and all. A span would trim it, and
+    // `dictmims[myInts[4]].s ` — with the space — is a real corpus entry whose recorded
+    // refusal quotes what the user typed. Cost one re-triage to learn.
+    evaluate_in(tree, expr, expr, frame, modules)
+}
+
+/// The same, for a caller that has already parsed.
+///
+/// `source` is the text the *whole* tree was parsed from, not `tree`'s own slice: every
+/// span in the subtree indexes into it, and a message that quotes an operand gets that
+/// operand by slicing rather than by being handed a separate string that might not line up.
+///
+/// This exists because `condition.rs` had no way to hand a subtree over and was slicing
+/// each operand back out to source so `evaluate` could parse it again — one extra parse per
+/// operand per hit of a conditional breakpoint, in a loop, on the controller thread. The
+/// binder will want the same entry point at M2 for its own reasons.
+pub fn evaluate_tree(
+    tree: &Expr,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<ComPtr<ICorDebugValue>> {
+    let quoted = tree.span.slice(source).unwrap_or(source);
+    evaluate_in(tree, source, quoted, frame, modules)
+}
+
+/// `source` is what every span in `tree` indexes into; `quoted` is what a refusal names.
+/// They are the same string for a whole expression and differ for a subtree of one.
+fn evaluate_in(
+    tree: &Expr,
+    source: &str,
+    quoted: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<ComPtr<ICorDebugValue>> {
+    // The chain first, so a live value stays a live value.
+    //
+    // **Whether to fall through to the fold is decided by shape, never by the error.** A
+    // chain that is well formed and fails for its own reason — "The name 'x' does not
+    // exist in the current context", "'T.P' is not evaluated: it is a property or method"
+    // — must report *that*, and those are `Error::Unsupported` too. Falling through on the
+    // error kind would quietly replace every one of them with the generic Phase 1
+    // sentence, which is a large change to recorded behaviour disguised as a small one.
+    if phase1_chain(tree, source).is_ok() {
+        return evaluate_chain(tree, source, frame, modules);
+    }
+
+    // Not a chain: a primitive expression, or nothing this evaluator can do.
+    let mut leaves = DebuggeeLeaves { text: source, frame, modules };
+    match fold::fold(tree, &mut leaves) {
+        Ok(operand) => Err(synthetic(&operand.value)),
+        Err(FoldError::Prim(error)) => Err(Error::Message(error.message())),
+        Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
+        Err(FoldError::NotPrimitive) => Err(unsupported(quoted)),
+    }
+}
+
+/// The Phase 1 chain walk, unchanged: an identifier at the root and member accesses and
+/// integer indexes hanging off it.
+fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let (name, steps) = phase1_chain(tree, expr)?;
 
     let locals = frames::locals(frame, modules)?;
@@ -174,6 +249,124 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
         }
     }
     Ok(current)
+}
+
+/// The fold's leaves, resolved against the debuggee: an identifier, a field, an element —
+/// anything the Phase 1 chain walk can already reach — read and described as a C# value.
+///
+/// A leaf is **never** a constant expression, however constant it looks: `1u + i` is a
+/// `long` where `1u + 1` is a `uint`, and the difference is exactly that `i` was read out
+/// of a running program (§10.2.11). [`Operand::live`] is what records that.
+struct DebuggeeLeaves<'a> {
+    /// The whole expression, so a leaf's own text can be sliced out of it by span — the
+    /// chain walk's messages quote what the user wrote.
+    text: &'a str,
+    frame: &'a FrameInfo,
+    modules: &'a Modules,
+}
+
+impl Leaves for DebuggeeLeaves<'_> {
+    fn leaf(&mut self, expr: &Expr) -> FoldResult {
+        let text = expr.span.slice(self.text).unwrap_or_default();
+        // Shape decides here too: a leaf that is not a chain — a call, an indexer, a
+        // generic name — is M2's or M3's and hands back, so the whole expression keeps the
+        // one refusal sentence rather than acquiring a confusing one about its operand.
+        if phase1_chain(expr, text).is_err() {
+            return Err(FoldError::NotPrimitive);
+        }
+        let described = match evaluate_chain(expr, text, self.frame, self.modules) {
+            Ok(value) => primitive_of(&value, self.modules, self.frame),
+            // `array.Length` is already a computed integer rather than a live value.
+            Err(Error::Synthetic { value, type_name }) => parse_primitive(&value, &type_name),
+            // The leaf is a chain and failed on its own terms. That message names the
+            // actual blocker — "it is a property or method, and those are Phase 3" — and
+            // is more use than a sentence about operators, so it is carried out.
+            Err(other) => return Err(FoldError::Leaf(other.to_string())),
+        };
+        described.map(Operand::live).ok_or(FoldError::NotPrimitive)
+    }
+}
+
+/// A live value read as a C# primitive, or `None` when it is not one.
+///
+/// It goes through `values::describe` rather than re-reading the bytes, so a computed
+/// value and a displayed one can never disagree about what the debuggee holds — the
+/// rendering is the engine's single source for that, and `float_text`'s shortest
+/// round-trip means parsing it back is exact.
+fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInfo) -> Option<CsValue> {
+    let described = values::describe(value, modules, Some(&frame.frame)).ok()?;
+    // A null string is still a string, and `testString1 + testString2` with a null
+    // `testString1` is "test" — so this one null has to come through.
+    if described.type_name == "string" {
+        return Some(match values::string_text(value).ok()? {
+            Some(text) => CsValue::String(text),
+            None => CsValue::Null,
+        });
+    }
+    // A null of any other reference type hands back. The *value* would be right and the
+    // *type* would not: a synthetic carries only the name this module can give it, and
+    // calling a null `coalesce_test_A` an `object` is a wrong answer rather than a missing
+    // one. `test_null ?? test_null` therefore stays a gap until M2 can name it.
+    if values::is_null_reference(value) {
+        return None;
+    }
+    parse_primitive(&described.value, &described.type_name)
+}
+
+fn parse_primitive(text: &str, type_name: &str) -> Option<CsValue> {
+    Some(match type_name {
+        "bool" => CsValue::Bool(text == "true"),
+        // `50689 '영'`: the code point comes first, and it is the part that is a value.
+        "char" => CsValue::Char(text.split(' ').next()?.parse().ok()?),
+        "sbyte" => CsValue::SByte(text.parse().ok()?),
+        "byte" => CsValue::Byte(text.parse().ok()?),
+        "short" => CsValue::Short(text.parse().ok()?),
+        "ushort" => CsValue::UShort(text.parse().ok()?),
+        "int" => CsValue::Int(text.parse().ok()?),
+        "uint" => CsValue::UInt(text.parse().ok()?),
+        "long" => CsValue::Long(text.parse().ok()?),
+        "ulong" => CsValue::ULong(text.parse().ok()?),
+        "float" => CsValue::Float(parse_float(text)? as f32),
+        "double" => CsValue::Double(parse_float(text)?),
+        "decimal" => CsValue::Decimal(decimal::Decimal::parse(text).ok()?),
+        _ => return None,
+    })
+}
+
+fn parse_float(text: &str) -> Option<f64> {
+    Some(match text {
+        "NaN" => f64::NAN,
+        "\u{221e}" => f64::INFINITY,
+        "-\u{221e}" => f64::NEG_INFINITY,
+        other => other.parse().ok()?,
+    })
+}
+
+/// A computed primitive, rendered exactly as the value layer renders a read one.
+///
+/// This is not cosmetic. difftest fingerprints its entries on the text a debugger prints,
+/// so `-intUnary` answering `7` where the local `intUnary` reads `-7` has to be the same
+/// kind of `7` — same char form, same float shortest-round-trip, same quoting — or two
+/// values that are equal would be recorded as a divergence.
+fn synthetic(value: &CsValue) -> Error {
+    let (text, type_name) = match value {
+        CsValue::Bool(b) => (b.to_string(), "bool"),
+        CsValue::Char(c) => (values::char_text(*c), "char"),
+        CsValue::SByte(v) => (v.to_string(), "sbyte"),
+        CsValue::Byte(v) => (v.to_string(), "byte"),
+        CsValue::Short(v) => (v.to_string(), "short"),
+        CsValue::UShort(v) => (v.to_string(), "ushort"),
+        CsValue::Int(v) => (v.to_string(), "int"),
+        CsValue::UInt(v) => (v.to_string(), "uint"),
+        CsValue::Long(v) => (v.to_string(), "long"),
+        CsValue::ULong(v) => (v.to_string(), "ulong"),
+        CsValue::Float(v) => (values::float_text(f64::from(*v), true), "float"),
+        CsValue::Double(v) => (values::float_text(*v, false), "double"),
+        CsValue::Decimal(d) => (d.to_string(), "decimal"),
+        CsValue::String(s) => (values::quote(s), "string"),
+        CsValue::Null => ("null".to_string(), "object"),
+    };
+    Error::Synthetic { value: text, type_name: type_name.to_string() }
 }
 
 /// There is no way to conjure an `ICorDebugValue` for a computed integer without a

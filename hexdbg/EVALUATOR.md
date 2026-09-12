@@ -197,8 +197,112 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
     error about the token after it. That check reads the lexer's tokens now, which is exactly
     what let the quote handling go.
 
-  What M1 does not include, and M2 owes: the primitive evaluation those 1,000 entries need,
-  including a small `decimal`, which Rust has no primitive for.
+- **M1b — the primitive evaluation M1 left behind. Done, 2026-09-12.** The other half of
+  those 1,000 entries: what `1u + 1`, `-(byte)3`, `sizeof(decimal)`, `"test" + ""` and
+  `+10.5m` *mean*, as against what they parse to. Three new modules under
+  `crates/engine/src/eval/` — `primitive.rs` (the C# operator rules), `decimal.rs`
+  (`System.Decimal`, which Rust has no primitive for) and `fold.rs` (the tree walk) — and
+  a second Roslyn oracle. `cargo test` 145, from 121.
+
+  **The oracle is the milestone.** `tools/roslyn-oracle --constants` binds each expression
+  in a real `CSharpCompilation` and reports three things: the type C# gives it, the value
+  C# folds it to, and the diagnostic C# reports when the operator does not apply. That is
+  the entire specification of primitive evaluation, obtained from Roslyn rather than
+  transcribed from the standard by hand, and it is what makes the Rust test a diff instead
+  of an assertion. **5,110 cases: 4,713 agree, 77 are correctly outside the subset, 320
+  are deliberate divergences that the test requires to still be there.**
+
+  **The corpus is a grid, on purpose, and M1's negative control is why.** `*` sharing
+  `+`'s precedence passed the whole 1,222-expression suite corpus because nothing in it
+  mixed two arithmetic levels. The same trap was waiting here and is worse: `1 + 1` and
+  `2 * 2` — nearly everything the suite asks — are both `int op int`, and an
+  implementation that promoted every operand to `long` would have passed all of them. So
+  `tools/gen_primitive_corpus.py` writes out every primitive type against every primitive
+  type for every operator, in both orders. Most cells are errors, and **the errors are as
+  much the point as the values**: they are what says a refusal is the *right* refusal
+  rather than an unimplemented one.
+
+  **And the grid still was not enough — difftest caught what it could not.** `??` was
+  answered by returning the left operand whenever it was not null. That is right on every
+  example, because a value type is never null, and that is *precisely* why C# reports CS0019
+  for `test_int ?? x`: an `int` can never be null, so the operator has nothing to do. The
+  corpus missed it because `??` was only ever asked with a `null` or a `string` on the left
+  — the same shape of blind spot as M1's precedence bug, in a corpus written specifically to
+  avoid it. netcoredbg refused those expressions, hexdbg answered them, and the differ made
+  the disagreement unavoidable. `??` is in the operand-type grid for every type on both
+  sides now. **The lesson is not that the grid failed; it is that the two instruments catch
+  different things, which is the argument for having both.**
+
+  **Six rules it got wrong first, each caught by a cell of that grid:**
+
+  * **`1u + 1` is `uint`, not `long`.** Binary numeric promotion says `uint` and `int` meet
+    at `long` — but `1` is a *constant* that fits in `uint`, and §10.2.11's implicit
+    constant expression conversion converts it instead of widening the pair. So whether an
+    operand is a constant changes the operator's result type, and `Operand` carries that
+    flag for no other reason. `1u + intLocal` really is `long`, and a unit test pins both.
+  * **`sbyte + ulong` is CS0034 and `sbyte & ulong` is CS0019** — two different sentences
+    for what looks like one mistake. `+` has `float`, `double` and `decimal` overloads, all
+    three of which apply and none of which is better, so it is *ambiguous*; `&` has no such
+    overloads, so nothing applies at all.
+  * **A shift count must be implicitly convertible to `int`, not merely fit in one.**
+    `1 << 2u` is CS0019 though 2 fits an `int` a hundred times over. `1 << 'a'` is fine,
+    and is 2, because the count masks to the width (`97 & 31`).
+  * **`(byte)300` is 44 but `(byte)-3.9m` throws.** Integral narrowing wraps; a
+    decimal-to-integral conversion is *always* checked in .NET and throws in unchecked code
+    too. The two casts look identical until you ask what the source type was.
+  * **`(decimal)3.9f` is `3.9`, not `3.900000`.** A float converts through its significant
+    digits — 7 for `float`, 15 for `double` — which is also why `(decimal)0.1` is `0.1` and
+    not the 0.1000000000000000055511151231257827 the double actually holds.
+  * **`true || 2` is CS0019 even though the right operand is never needed.** A short
+    circuit skips the *evaluation* and never the type check, which is also what keeps
+    `false && (1 / 0 == 0)` a `false` rather than a division by zero. Separating those two
+    is why the fold does not simply return early.
+
+  **The four deliberate divergences from Roslyn are listed and asserted, not tolerated.**
+  Each is a decision about what a *debugger* should do, and the test fails if one of them
+  stops happening as loudly as if a new one appeared:
+
+  * **A watch expression is not a constant expression** (85 cases). C# evaluates constant
+    expressions in a checked context whether or not they say so, so Roslyn answers
+    `2147483647 + 1` with CS0220 — but the same text in ordinary code wraps to
+    `-2147483648`, and a watch window is ordinary code. The oracle therefore emits a second
+    column, the same expression folded inside `unchecked(...)`, and that is the column we
+    follow. This is a divergence from Roslyn's *constant folding*, not from C#.
+  * **Nullable types are out of the subset** (216 cases). `3 + null` is an `int?` by a
+    lifted operator. Handed back rather than answered — but `x == null`, `x != null` and
+    `s + null` *are* answered, because they are what a watch on a possibly-null field
+    actually asks, and `testString1 + testString2` with a null `testString1` is "test"
+    rather than a null reference.
+  * **Float-to-integral saturates** (18 cases). Roslyn's constant folding answers an
+    out-of-range conversion with 0; every .NET Core runtime since 3.0 saturates, and the
+    debuggee is a runtime rather than a compiler.
+  * **`checked(x)` is refused** (1 case). It must throw where the unchecked form wraps, and
+    answering it as if it were unchecked would be a wrong answer dressed as a right one.
+
+  **What it deliberately will not answer.** A user-defined `operator +` is a *method call*,
+  so it is M3's. `testStruct + 1` is the trap the corpus pins: `TestOperators3` defines
+  `operator +(TestOperators3, int)` returning 555 **and** an implicit conversion to `int`
+  returning 777, so an evaluator that reached for the conversion would answer 778 —
+  plausible, and wrong. The fold hands anything whose operand is not a primitive straight
+  back.
+
+  **What it found in netcoredbg.** Two gaps, both recorded against `nc-sizeof` and
+  `nc-evaluate`: **`sizeof(T)` is an `int` and netcoredbg reports a `uint`** (all 24, both
+  spellings; the values agree and only the DAP `type` field differs), and **netcoredbg
+  misses the implicit constant expression conversion** — `1u + 1` answered `long`, `1UL + 1`
+  refused outright. Fifty more re-openings are the two arms giving the *same C# diagnostic
+  word for word*, netcoredbg carrying the compiler's `error: ` prefix; hexdbg's wording came
+  from matching Roslyn, not from copying netcoredbg, which is what makes that agreement mean
+  something.
+
+  **The wiring is ordered so that nothing a client already sees changes.** The Phase 1
+  chain walk runs *first* and keeps returning live `ICorDebugValue`s; the fold gets a turn
+  only when the chain refuses on shape. Reversing the two would turn every `int` local into
+  a synthetic and lose its expansion — a large change disguised as a small one. And the
+  decision to fall through is made on *shape*, never on the error kind: a well-formed chain
+  that fails for its own reason ("The name 'x' does not exist in the current context") is
+  also an `Error::Unsupported`, and falling through on the error would have replaced every
+  one of those messages with the generic Phase 1 sentence.
 
   **A negative control is what made this real.** Giving `*` the same precedence as `+`
   passed the entire 1,222-expression suite corpus, because nothing in it mixes two

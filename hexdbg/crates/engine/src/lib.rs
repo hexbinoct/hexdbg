@@ -10,7 +10,7 @@ mod collections;
 mod condition;
 mod display;
 mod error;
-mod eval;
+pub mod eval;
 mod frames;
 mod launch;
 mod metadata;

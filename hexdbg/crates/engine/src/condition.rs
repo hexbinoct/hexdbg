@@ -160,8 +160,10 @@ fn literal_of(expr: &Expr) -> Option<Val> {
     }
 }
 
-/// The same, for the paths where an operand arrives as source text rather than as a tree:
-/// the evaluator's fallback below, and the unit tests' stand-in for a frame.
+/// The same, from text rather than from a tree. Only the unit tests need it now, as their
+/// stand-in for a frame: since `eval` grew `evaluate_tree`, every real operand arrives as a
+/// subtree that has already been parsed once.
+#[cfg(test)]
 fn literal(text: &str) -> Option<Val> {
     let parsed = parse(text);
     let expr = parsed.expr.filter(|_| parsed.diagnostics.is_empty())?;
@@ -195,16 +197,76 @@ fn from_described(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &Fra
     })
 }
 
-fn operand(text: &str, frame: &FrameInfo, modules: &Modules) -> Result<Val> {
-    if let Some(v) = literal(text) {
+fn operand(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<Val> {
+    if let Some(v) = literal_of(expr) {
         return Ok(v);
     }
-    match eval::evaluate(text, frame, modules) {
+    match eval::evaluate_tree(expr, source, frame, modules) {
         Ok(value) => from_described(&value, modules, frame),
-        // `array.Length`: a computed integer.
-        Err(Error::Synthetic { value, .. }) => value.parse::<i128>().map(Val::Int).map_err(|_| Error::Message(format!("'{value}' is not an integer"))),
+        // A computed value with no live handle: `array.Length`, and since M1's primitive
+        // evaluation anything the fold answers — `i + 1`, `!flag`, `"a" + b`. It arrives
+        // rendered exactly as the value layer renders a read one, so it is read back the
+        // same way rather than assumed to be an integer, which is what it used to be.
+        Err(Error::Synthetic { value, type_name }) => synthetic_value(&value, &type_name),
         Err(e) => Err(e),
     }
+}
+
+fn synthetic_value(value: &str, type_name: &str) -> Result<Val> {
+    Ok(match type_name {
+        "bool" => Val::Bool(value == "true"),
+        "string" => Val::Str(unquote(value)),
+        // `50689 '영'`: the code point comes first.
+        "char" => Val::Char(
+            value
+                .split(' ')
+                .next()
+                .and_then(|c| c.parse().ok())
+                .ok_or_else(|| Error::Message(format!("'{value}' is not a char")))?,
+        ),
+        "float" | "double" | "decimal" => match value {
+            "NaN" => Val::Float(f64::NAN),
+            "\u{221e}" => Val::Float(f64::INFINITY),
+            "-\u{221e}" => Val::Float(f64::NEG_INFINITY),
+            text => text
+                .parse()
+                .map(Val::Float)
+                .map_err(|_| Error::Message(format!("'{text}' is not a number")))?,
+        },
+        "object" if value == "null" => Val::Null,
+        _ => value
+            .parse::<i128>()
+            .map(Val::Int)
+            .map_err(|_| Error::Message(format!("'{value}' is not an integer")))?,
+    })
+}
+
+/// The value layer quotes and escapes a string it shows; a comparison wants the text back.
+fn unquote(rendered: &str) -> String {
+    let inner = rendered.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or(rendered);
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some('t') => out.push('\t'),
+            Some('0') => out.push('\0'),
+            Some('u') => {
+                let hex: String = chars.by_ref().take(4).collect();
+                if let Some(decoded) = u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                    out.push(decoded);
+                }
+            }
+            Some(other) => out.push(other),
+            None => break,
+        }
+    }
+    out
 }
 
 fn compare(op: Cmp, a: Val, b: Val) -> Result<bool> {
@@ -267,12 +329,12 @@ fn as_bool(v: &Val, op: &str) -> Result<bool> {
 /// `list[0]` — is not decomposed here at all; its own source text goes to the evaluator,
 /// which answers it or refuses it by name. That is why `i + 1 == 2` reports "'i + 1' is
 /// not evaluated: Phase 1 supports ..." rather than something about `+`.
-struct Walk<'a, F: FnMut(&str) -> Result<Val>> {
+struct Walk<'a, F: FnMut(&Expr, &str) -> Result<Val>> {
     text: &'a str,
     read: F,
 }
 
-impl<F: FnMut(&str) -> Result<Val>> Walk<'_, F> {
+impl<F: FnMut(&Expr, &str) -> Result<Val>> Walk<'_, F> {
     fn malformed(&self) -> Error {
         Error::Message(format!(
             "'{}' is not a condition this debugger can evaluate: expected `operand [op operand]`, joined by && and ||",
@@ -322,20 +384,22 @@ impl<F: FnMut(&str) -> Result<Val>> Walk<'_, F> {
         }
     }
 
-    /// Hand a subtree to the evaluator as the text the user wrote.
+    /// Hand a subtree to the evaluator.
     ///
-    /// The evaluator then parses that text again, which is one parse per operand per hit of
-    /// a conditional breakpoint. It is deliberate for now and it is what keeps every recorded
-    /// message identical, since those messages quote the operand's own text. When `eval`
-    /// grows an entry point that takes an `&Expr` — M2, where it will need one anyway — this
-    /// becomes a call with the subtree and the re-parse goes away.
+    /// It used to be handed the operand's *text*, which the evaluator then parsed again —
+    /// one extra parse per operand per hit of a conditional breakpoint, on the controller
+    /// thread, in whatever loop the breakpoint sits in. `eval::evaluate_tree` takes the
+    /// subtree now and the re-parse is gone. The text still goes with it, because the
+    /// recorded messages quote the operand as the user wrote it (`i + 1 == 2` says
+    /// "'i + 1' is not evaluated ...", not something about `+`), and slicing it here means
+    /// slicing it once.
     fn operand(&mut self, expr: &Expr) -> Result<Val> {
         let Some(text) = expr.span.slice(self.text) else { return Err(self.malformed()) };
-        (self.read)(text)
+        (self.read)(expr, text)
     }
 }
 
-fn evaluate_with(text: &str, read: impl FnMut(&str) -> Result<Val>) -> Result<bool> {
+fn evaluate_with(text: &str, read: impl FnMut(&Expr, &str) -> Result<Val>) -> Result<bool> {
     if text.trim().is_empty() {
         return Err(Error::Message("the condition is empty".into()));
     }
@@ -362,7 +426,7 @@ fn evaluate_with(text: &str, read: impl FnMut(&str) -> Result<Val>) -> Result<bo
 
 /// Whether `condition` holds in `frame`.
 pub fn holds(condition: &str, frame: &FrameInfo, modules: &Modules) -> Result<bool> {
-    evaluate_with(condition, |text| operand(text, frame, modules))
+    evaluate_with(condition, |expr, _text| operand(expr, condition, frame, modules))
 }
 
 #[cfg(test)]
@@ -371,7 +435,7 @@ mod tests {
 
     /// Literals only, plus a few named values a frame might hold.
     fn eval(text: &str) -> Result<bool> {
-        evaluate_with(text, |op| {
+        evaluate_with(text, |_expr, op| {
             literal(op).or_else(|| match op {
                 "i" => Some(Val::Int(5)),
                 "z" => Some(Val::Int(5)),

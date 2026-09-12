@@ -29,8 +29,21 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 if (args.Length < 1)
 {
-    Console.Error.WriteLine("usage: roslyn-oracle <corpus file> [output file]");
+    Console.Error.WriteLine("usage: roslyn-oracle [--constants] <corpus file> [output file]");
     return 2;
+}
+
+// `--constants` asks a different question of the same corpus shape: not what Roslyn
+// *parses* an expression into, but what it *binds* it to — type, folded constant value,
+// and diagnostic. See Constants.cs for why that needs a compilation and not a tree.
+if (args[0] == "--constants")
+{
+    if (args.Length < 2)
+    {
+        Console.Error.WriteLine("usage: roslyn-oracle --constants <corpus file> [output file]");
+        return 2;
+    }
+    return RoslynOracle.Constants.Run(args[1], args.Length > 2 ? args[2] : null);
 }
 
 string corpusPath = args[0];

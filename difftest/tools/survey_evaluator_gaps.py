@@ -143,6 +143,21 @@ MILESTONES = [
 ]
 ORDER = {name: i for i, (name, _) in enumerate(MILESTONES)}
 
+# WHERE THIS TABLE IS KNOWN TO BE WRONG, measured 2026-09-12.
+#
+# It classifies on *syntax*, because syntax is all an expression string carries. That is
+# right for every row but one: `operator`. A user-defined `operator +` is a **method call**
+# and so M3's work, not M1's, and nothing in the text of `testStruct + 1` says which it is
+# — it depends on the operand's type. In the current suite that is **168 entries over 42
+# expressions**, all in nc-evaluate, all over TestOperators1/2/3, which define every
+# operator as a static method. So M1's headline of 1,000 is really about 832, and M3's 767
+# is really 935.
+#
+# Left as it is rather than fudged: the fix is to read the operand's type out of the
+# capture (`locals_types` is already here for M4's breakdown) and send an operator over a
+# non-primitive operand to M3. Worth doing, and worth doing as its own change with its own
+# before-and-after, rather than silently under a milestone that is moving the numbers
+# anyway.
 CONSTRUCT_MILESTONE = {
     "literal": "M1",
     "operator": "M1",
@@ -608,6 +623,11 @@ def main(argv=None):
     for name, what in MILESTONES:
         print("  %-3s %6d   %s" % (name, grand.get(name, 0), what))
     print("  %-3s %6d   %s" % ("Q3", grand.get("Q3", 0), "an open question, not a milestone"))
+    print()
+    print("  NOTE: M1 is overstated and M3 understated by the same ~168 entries (42")
+    print("  expressions, all nc-evaluate). A user-defined 'operator +' is a method call,")
+    print("  so it is M3's, and this tool classifies on syntax and cannot see that.")
+    print("  Measured 2026-09-12; see CONSTRUCT_MILESTONE in this file.")
     print()
     if doubled:
         print("DOUBLE-COUNTED: %d classes match more than one key above; fix OTHER_CLASSES"
