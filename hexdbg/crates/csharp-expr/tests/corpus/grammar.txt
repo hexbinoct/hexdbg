@@ -1,0 +1,210 @@
+# Grammar corpus: expressions the difftest suite does not ask, written to break a parser.
+#
+# WHY THIS FILE EXISTS. The suite's own corpus (expressions.txt) is 1,222 real watch
+# expressions and it is wide, but it turned out to be shallow in one direction: a negative
+# control that gave `*` the same precedence as `+` passed the whole differential test,
+# because no expression in it mixes two arithmetic levels without parentheses. A corpus
+# that cannot fail is not measuring anything, so this file mixes every adjacent precedence
+# level, both associativities, and each of the three ambiguities the parser speculates on.
+#
+# Every line is parsed by Roslyn too (tools/roslyn-oracle) and the two canonical renderings
+# are compared, exactly as for the suite corpus. Keep them valid C#: an expression Roslyn
+# refuses tests the error path, not the grammar, and belongs with the three in
+# expressions.txt that already do.
+
+# --- precedence, every adjacent pair, in both orders
+a + b * c
+a * b + c
+a - b / c
+a / b - c
+a + b % c
+a % b + c
+a << b + c
+a + b << c
+a >> b - c
+a < b + c
+a + b < c
+a == b < c
+a < b == c
+a & b == c
+a == b & c
+a ^ b & c
+a & b ^ c
+a | b ^ c
+a ^ b | c
+a && b | c
+a | b && c
+a || b && c
+a && b || c
+a ?? b || c
+a || b ?? c
+a ? b : c
+a ? b : c ? d : e
+a ?? b ? c : d
+a = b ? c : d
+a = b ?? c
+
+# --- associativity: left for arithmetic, right for ??, ?: and assignment
+a - b - c
+a / b / c
+a % b % c
+a << b << c
+a && b && c
+a || b || c
+a ?? b ?? c
+a = b = c
+a += b += c
+a ? b : c ? d : e ? f : g
+
+# --- unary against binary, and unary stacking
+-a + b
+a + -b
+!a && b
+~a | b
+-a * -b
+- -a
+!!a
+~~a
+-a.b
+-a[0]
+-a(b)
+++a + b
+a++ + b
+a-- - b
+--a - b
+-(a + b)
+
+# --- the three ambiguities the parser speculates on
+a < b > c
+a < b > (c)
+f<int>(x)
+f<int, string>(x)
+f<a.b.C>(x)
+f<List<int>>(x)
+a.f<int>(x)
+a < b && c > d
+(a) + b
+(a) - b
+(int) + b
+(int) - b
+(int)-b
+(a)(b)
+(a.b)(c)
+(List<int>)x
+(int[])x
+(int?)x
+x => x + 1
+x => x.y
+(x) => x
+(x, y) => x + y
+(int x, string y) => x
+() => a
+a.Where(x => x > 1).Select(y => y.z).ToList()
+f(x => x, y => y)
+
+# --- member access, calls and indexing chained every which way
+a.b.c.d
+a.b(c).d(e)
+a[0][1][2]
+a[0].b[1].c
+a(b)(c)
+a[b(c)]
+a.b[c].d(e)[f]
+a?.b
+a?.b.c
+a?.b?.c
+a?[0]
+a?[0].b
+a?.b[0]
+a?.b(c)
+a?.b?[0]?.c
+a?.b ?? c
+
+# --- types in expression positions
+x is string
+x is int?
+x is int[]
+x is List<int>
+x as MyType
+x as List<int>[]
+sizeof(int)
+sizeof(long)
+typeof(int)
+typeof(List<Dictionary<string, int>>)
+typeof(int[])
+typeof(int[,])
+default(int)
+default(int?)
+default(List<int>)
+new List<int>()
+new int[3]
+new MyType(a, b)
+
+# --- literals, in every spelling a debugger sees
+0
+-0
+2147483647
+2147483648
+9223372036854775807
+18446744073709551615
+0x7FFFFFFF
+0b1010_1010
+1_000_000
+1u
+1U
+1l
+1L
+1ul
+1UL
+1lu
+1.0
+1.0f
+1.0F
+1.0d
+1.0D
+1.0m
+1.0M
+1e10
+1e-10
+1.5e+3
+.5
+'a'
+'\n'
+'\''
+'A'
+"text"
+""
+"with \"quotes\""
+"tab\there"
+@"verbatim\no-escape"
+@"say ""hi"""
+true
+false
+null
+
+# --- parentheses and tuples
+(a)
+((a))
+(a, b)
+(a, b, c)
+(a + b) * c
+((a + b)) * c
+(a, b).Item1
+
+# --- the pseudo-variables a watch window has and C# does not
+$exception
+$exception.Message
+$exception.InnerException.StackTrace
+
+# --- string interpolation, holes included
+$"plain"
+$"{a}"
+$"x{a}y"
+$"{a}{b}"
+$"{a + b}"
+$"{a,5}"
+$"{a:X}"
+$"{a,5:X}"
+$"{{literal}}"
+$"{a.b(c)}"
+$"{(a ? b : c)}"

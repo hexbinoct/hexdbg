@@ -89,7 +89,9 @@ pub enum TokenKind {
     AmpAmp,
     PipePipe,
     Shl,
-    Shr,
+    // There is no `Shr`. `>>` is lexed as two `Gt` so that `List<List<int>>` can close its
+    // type arguments, and the parser rejoins them into a shift when they are adjacent --
+    // the same rule C# uses, from the other side.
     PlusPlus,
     MinusMinus,
 
@@ -142,7 +144,6 @@ impl TokenKind {
             AmpAmp => "&&",
             PipePipe => "||",
             Shl => "<<",
-            Shr => ">>",
             PlusPlus => "++",
             MinusMinus => "--",
             Eq => "=",
@@ -221,7 +222,10 @@ pub enum Keyword {
 }
 
 impl Keyword {
-    pub fn from_str(text: &str) -> Option<Keyword> {
+    /// Named `from_text` rather than `from_str`: `FromStr::from_str` returns a `Result`
+    /// and is normally reached through `parse()`, and a method that looks like it but is
+    /// not is the kind of thing a reader trips over.
+    pub fn from_text(text: &str) -> Option<Keyword> {
         use Keyword::*;
         Some(match text {
             "true" => True,

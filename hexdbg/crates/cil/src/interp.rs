@@ -118,7 +118,7 @@ impl Interpreter {
         let started = *self.started.get_or_insert_with(std::time::Instant::now);
         // Checked every 1024 instructions: reading the clock on every one of them costs
         // more than the loop it is guarding.
-        self.spent % 1024 == 0 && started.elapsed() > limit
+        self.spent.is_multiple_of(1024) && started.elapsed() > limit
     }
 
     /// Run one method to its `ret`.

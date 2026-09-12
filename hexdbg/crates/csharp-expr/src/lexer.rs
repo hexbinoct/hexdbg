@@ -139,7 +139,7 @@ impl<'a> Lexer<'a> {
         let name = &self.text[name_start..self.pos];
         // `@int` is the identifier `int`, never the keyword: that is what the `@` is for.
         if !verbatim {
-            if let Some(kw) = Keyword::from_str(name) {
+            if let Some(kw) = Keyword::from_text(name) {
                 return TokenKind::Keyword(kw);
             }
         }
@@ -302,9 +302,8 @@ impl<'a> Lexer<'a> {
                 }
                 '\\' => {
                     self.pos += 1;
-                    match self.escape(start) {
-                        Some(ch) => value.push(ch),
-                        None => {}
+                    if let Some(ch) = self.escape(start) {
+                        value.push(ch);
                     }
                 }
                 '\n' => {
@@ -421,16 +420,25 @@ impl<'a> Lexer<'a> {
             '\\' => '\\',
             '\'' => '\'',
             '"' => '"',
+            // `\u` takes exactly four hex digits; `\x` takes one to four. The difference is
+            // why the length is checked rather than assumed: `\u12` is an error in C# and
+            // `\x12` is the character 0x12.
             'u' | 'x' => {
                 let digits_start = self.pos;
-                let max = if c == 'u' { 4 } else { 4 };
                 while self.pos < self.bytes.len()
-                    && self.pos - digits_start < max
+                    && self.pos - digits_start < 4
                     && self.current_char().is_ascii_hexdigit()
                 {
                     self.pos += 1;
                 }
                 let text = &self.text[digits_start..self.pos];
+                if c == 'u' && text.len() != 4 {
+                    self.error(
+                        Span::new(digits_start, self.pos),
+                        "a \\u escape needs exactly four hexadecimal digits",
+                    );
+                    return None;
+                }
                 match u32::from_str_radix(text, 16).ok().and_then(char::from_u32) {
                     Some(ch) => ch,
                     None => {
@@ -497,7 +505,12 @@ impl<'a> Lexer<'a> {
             ("&&", AmpAmp),
             ("||", PipePipe),
             ("<<", Shl),
-            (">>", Shr),
+            // `>>` is deliberately NOT a token. `List<List<int>>` ends in two closing angle
+            // brackets, and a lexer that reads them as a shift operator makes the nested
+            // generic unparseable. C# solves this the same way round: the parser rejoins two
+            // adjacent `>` into a shift, which it can do because it knows whether it is
+            // looking at a type. Spans make "adjacent" exact: the first ends where the
+            // second starts.
             ("++", PlusPlus),
             ("--", MinusMinus),
             ("+=", CompoundAssign("+=")),

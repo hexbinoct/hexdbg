@@ -83,6 +83,7 @@ foreach (string expression in expressions)
     var record = new JsonObject
     {
         ["expression"] = expression,
+        ["canonical"] = RoslynOracle.Canonical.Render(syntax),
         ["tree"] = Node(syntax, expression),
         ["diagnostics"] = diagnostics,
     };

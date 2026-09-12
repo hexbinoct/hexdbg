@@ -169,7 +169,22 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   a dozen opcodes, exception regions stubbed); the arena `Memory` for tests; the Roslyn
   oracle tool and the parser corpus. `cargo test` green, difftest untouched.
 - **M1 — the parser, complete to the expression grammar**, oracle-green over the corpus.
-  `condition.rs` and `eval.rs` switch to it; Phase 1 behaviour unchanged (the suite says so).
+  **The parser half is done, 2026-09-12**: recursive descent with precedence climbing,
+  speculation with rewind for the three ambiguities (`(` as paren/cast/tuple/lambda, `<` as
+  less-than or type arguments, `x` as identifier or lambda parameter), and **1,393
+  expressions rendering identically to Roslyn's parse**. What is left of M1: switching
+  `condition.rs` and `eval.rs` over, with Phase 1 behaviour unchanged (the suite says so),
+  and the primitive evaluation the 1,000-entry slice actually needs — including a small
+  `decimal`, which Rust has no primitive for.
+
+  **A negative control is what made this real.** Giving `*` the same precedence as `+`
+  passed the entire 1,222-expression suite corpus, because nothing in it mixes two
+  arithmetic levels without parentheses. `tests/corpus/grammar.txt` was written to fix
+  that, and it immediately found four bugs, three of them one cause: **`>>` must not be a
+  token**, or `List<List<int>>` cannot close its type arguments. The lexer now emits two
+  `Gt` and the parser rejoins them when they are adjacent, which is C#'s own rule from the
+  other side. The fourth was `{{` in an interpolated string, where Roslyn's `ValueText`
+  leaves the braces doubled and we decode them.
 - **M2 — properties.** Getters interpreted; `x.Message`, `set.Count` on every layout,
   `Nullable<T>.HasValue`, `Span<T>.Length`. 436 entries, and the only one of M2–M4 that
   reaches *expansion* paths: an object that lists its properties next to its fields is

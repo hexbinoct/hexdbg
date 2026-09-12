@@ -14,13 +14,17 @@
 #![forbid(unsafe_code)]
 
 pub mod ast;
+pub mod canonical;
 pub mod diagnostic;
 pub mod lexer;
+pub mod parser;
 pub mod span;
 pub mod token;
 
 pub use ast::{BinaryOp, Expr, ExprKind, Literal, UnaryOp};
+pub use canonical::canonical;
 pub use diagnostic::{Diagnostic, DiagnosticKind};
 pub use lexer::{lex, Lexed};
+pub use parser::{parse, Parsed};
 pub use span::Span;
 pub use token::{Token, TokenKind};
