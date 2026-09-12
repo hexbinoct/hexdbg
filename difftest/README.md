@@ -2536,11 +2536,17 @@ and the issue's headline was too strong. But his own reference answers the other
 against him, and so does the arm we already run: vsdbg's result reads `'Bcd(5,6)' threw an
 exception of type 'System.Exception'` with `presentationHint.attributes: ["failedEvaluation"]`
 and the exception behind a `variablesReference`; sharpdbg's reads `error: Evaluation threw
-System.IndexOutOfRangeException`; netcoredbg's reads `{System.IndexOutOfRangeException}` and
-carries nothing, anywhere, saying the evaluation threw. Three of four implementations signal
-it. The verdict on the 52-entry class stands, the note needs re-wording to say *what* the
-gap is, and `hexdbg/EVALUATOR.md` §8 question 4 is rewritten around the measurement: a
-refusal stays `success: false` with a reason, a throw follows vsdbg.
+System.IndexOutOfRangeException` **with the same `failedEvaluation` hint**; netcoredbg's
+reads `{System.IndexOutOfRangeException}` and carries **no `presentationHint` field at all**.
+Three of four implementations signal it. That last point is read off the raw DAP wire rather
+than off a capture — `DIFFTEST_DAP_LOG` on `nc-evalarraysindexers`, because the capture does
+not record `presentationHint` and the claim is about `presentationHint`, and a report that
+has not been checked on the wire should not be sent. netcoredbg is **one field away**: it
+already returns the exception object expandably, with `variablesReference` and
+`namedVariables: 26`; it simply never says the evaluation failed. The verdict on the
+52-entry class stands, its note needs re-wording to say *what* the gap is, and
+`hexdbg/EVALUATOR.md` §8 question 4 is rewritten around the measurement: a refusal stays
+`success: false` with a reason, a throw follows vsdbg.
 
 On **#238** (expanding an exception runs its lazy getters and mutates it) the reply is "This
 is proper behaviour in case user manually inspect `$exception` object" — a design position,

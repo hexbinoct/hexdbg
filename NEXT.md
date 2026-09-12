@@ -53,8 +53,11 @@ returning `success: true`. He is right about that half and our headline was too 
 own reference answers the other half against him: vsdbg's result reads `'Bcd(5,6)' threw an
 exception of type 'System.Exception'` with `presentationHint.attributes: ["failedEvaluation"]`
 and the exception behind a `variablesReference`; sharpdbg's reads `error: Evaluation threw
-System.IndexOutOfRangeException`; netcoredbg's reads `{System.IndexOutOfRangeException}` and
-carries nothing at all saying it threw. **Three of four implementations signal it.** So the
+System.IndexOutOfRangeException` with the same hint; netcoredbg's reads
+`{System.IndexOutOfRangeException}` and carries **no `presentationHint` field at all**, which
+was checked on the raw DAP wire rather than in a capture, because the capture does not record
+that field and the claim is about that field. **Three of four implementations signal it, and
+netcoredbg is one field away** - it already hands the exception back expandably. So the
 52-entry verdict stands and its note needs re-wording to say what the gap actually is — and
 **our own engine is wrong here too**: `sinull[0]` is a real `NullReferenceException` from a
 real read that hexdbg reports as if it had declined. The rule now recorded: a *refusal* is

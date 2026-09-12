@@ -273,9 +273,15 @@ netcoredbg#239.
    | | the response to an expression that throws |
    |---|---|
    | vsdbg | `success: true`, result `'Bcd(5,6)' threw an exception of type 'System.Exception'`, type `int {System.Exception}`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` so it expands |
-   | sharpdbg | `success: true`, result `error: Evaluation threw System.IndexOutOfRangeException` |
-   | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, nothing anywhere saying it threw |
+   | sharpdbg | `success: true`, result `error: Evaluation threw System.IndexOutOfRangeException`, `presentationHint.attributes: ["failedEvaluation"]` |
+   | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, `variablesReference` set — and **no `presentationHint` field at all** |
    | hexdbg today | `success: false` with a message |
+
+   The netcoredbg and sharpdbg rows are read off the raw DAP wire
+   (`DIFFTEST_DAP_LOG`, `nc-evalarraysindexers`, 2026-09-12), not off a difftest capture,
+   because the capture does not record `presentationHint` and the claim is *about*
+   `presentationHint`. netcoredbg turns out to be **one field away**: it already hands back
+   the exception object expandably, it simply never says the evaluation failed.
 
    So `success: true` is not the defect, and #239's headline was too strong: three of the
    four say the evaluation threw and netcoredbg is the one that does not, which is what that
