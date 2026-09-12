@@ -1,0 +1,394 @@
+//! Decoding IL into instructions.
+//!
+//! M0 carries the opcodes a property getter needs, which is what M2 will actually run:
+//! loads and stores, field access, arithmetic, comparison, branches, `call`/`callvirt`,
+//! `ret`. The rest decode to [`Instr::Unsupported`] with their byte, so an unimplemented
+//! opcode is a named refusal rather than a wrong answer — the same rule the Phase 1
+//! evaluator follows and the reason its refusals are readable.
+
+use crate::memory::Token;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Instr {
+    Nop,
+    Break,
+
+    LdArg(u16),
+    LdArgA(u16),
+    StArg(u16),
+    LdLoc(u16),
+    LdLocA(u16),
+    StLoc(u16),
+
+    LdcI4(i32),
+    LdcI8(i64),
+    LdcR4(f32),
+    LdcR8(f64),
+    LdStr(Token),
+    LdNull,
+
+    Dup,
+    Pop,
+
+    LdFld(Token),
+    LdFldA(Token),
+    StFld(Token),
+    LdSFld(Token),
+    StSFld(Token),
+
+    LdLen,
+    LdElem(Option<Token>),
+    StElem(Option<Token>),
+    LdElemA(Token),
+
+    Add,
+    Sub,
+    Mul,
+    Div,
+    DivUn,
+    Rem,
+    RemUn,
+    And,
+    Or,
+    Xor,
+    Shl,
+    Shr,
+    ShrUn,
+    Neg,
+    Not,
+
+    /// `add.ovf`, `mul.ovf`, … kept apart because C#'s `checked` maps onto them and the
+    /// difference is observable.
+    AddOvf { unsigned: bool },
+    SubOvf { unsigned: bool },
+    MulOvf { unsigned: bool },
+
+    Ceq,
+    Cgt { unsigned: bool },
+    Clt { unsigned: bool },
+
+    Br(i32),
+    BrTrue(i32),
+    BrFalse(i32),
+    Beq(i32),
+    Bne(i32),
+    Bge { offset: i32, unsigned: bool },
+    Bgt { offset: i32, unsigned: bool },
+    Ble { offset: i32, unsigned: bool },
+    Blt { offset: i32, unsigned: bool },
+    Switch(Vec<i32>),
+
+    Call(Token),
+    CallVirt(Token),
+    NewObj(Token),
+    Ret,
+
+    Conv(ConvTo),
+    Box(Token),
+    Unbox(Token),
+    UnboxAny(Token),
+    IsInst(Token),
+    CastClass(Token),
+    LdObj(Token),
+    StObj(Token),
+    InitObj(Token),
+    LdToken(Token),
+    SizeOf(Token),
+
+    Throw,
+    Rethrow,
+    Leave(i32),
+    EndFinally,
+
+    Constrained(Token),
+
+    /// An opcode this interpreter does not implement. Carries what it read so the refusal
+    /// can name it.
+    Unsupported { byte: u16, name: &'static str },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConvTo {
+    I1,
+    I2,
+    I4,
+    I8,
+    U1,
+    U2,
+    U4,
+    U8,
+    R4,
+    R8,
+    I,
+    U,
+    RUn,
+}
+
+/// One decoded instruction and where it was.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Decoded {
+    pub offset: u32,
+    /// The offset of the instruction after this one, which is what a branch is relative to.
+    pub next: u32,
+    pub instr: Instr,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecodeError {
+    pub offset: u32,
+    pub message: String,
+}
+
+/// Decode one instruction at `offset`.
+pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
+    let mut r = Reader { il, pos: offset as usize, start: offset };
+    let op = r.u8()?;
+    let instr = match op {
+        0x00 => Instr::Nop,
+        0x01 => Instr::Break,
+        0x02..=0x05 => Instr::LdArg((op - 0x02) as u16),
+        0x06..=0x09 => Instr::LdLoc((op - 0x06) as u16),
+        0x0A..=0x0D => Instr::StLoc((op - 0x0A) as u16),
+        0x0E => Instr::LdArg(r.u8()? as u16),
+        0x0F => Instr::LdArgA(r.u8()? as u16),
+        0x10 => Instr::StArg(r.u8()? as u16),
+        0x11 => Instr::LdLoc(r.u8()? as u16),
+        0x12 => Instr::LdLocA(r.u8()? as u16),
+        0x13 => Instr::StLoc(r.u8()? as u16),
+        0x14 => Instr::LdNull,
+        0x15..=0x1E => Instr::LdcI4(op as i32 - 0x16), // ldc.i4.m1 is 0x15 -> -1
+        0x1F => Instr::LdcI4(r.i8()? as i32),
+        0x20 => Instr::LdcI4(r.i32()?),
+        0x21 => Instr::LdcI8(r.i64()?),
+        0x22 => Instr::LdcR4(f32::from_bits(r.u32()?)),
+        0x23 => Instr::LdcR8(f64::from_bits(r.u64()?)),
+        0x25 => Instr::Dup,
+        0x26 => Instr::Pop,
+        0x28 => Instr::Call(r.token()?),
+        0x29 => Instr::Unsupported { byte: 0x29, name: "calli" },
+        0x2A => Instr::Ret,
+        0x2B => Instr::Br(r.i8()? as i32),
+        0x2C => Instr::BrFalse(r.i8()? as i32),
+        0x2D => Instr::BrTrue(r.i8()? as i32),
+        0x2E => Instr::Beq(r.i8()? as i32),
+        0x2F => Instr::Bge { offset: r.i8()? as i32, unsigned: false },
+        0x30 => Instr::Bgt { offset: r.i8()? as i32, unsigned: false },
+        0x31 => Instr::Ble { offset: r.i8()? as i32, unsigned: false },
+        0x32 => Instr::Blt { offset: r.i8()? as i32, unsigned: false },
+        0x33 => Instr::Bne(r.i8()? as i32),
+        0x34 => Instr::Bge { offset: r.i8()? as i32, unsigned: true },
+        0x35 => Instr::Bgt { offset: r.i8()? as i32, unsigned: true },
+        0x36 => Instr::Ble { offset: r.i8()? as i32, unsigned: true },
+        0x37 => Instr::Blt { offset: r.i8()? as i32, unsigned: true },
+        0x38 => Instr::Br(r.i32()?),
+        0x39 => Instr::BrFalse(r.i32()?),
+        0x3A => Instr::BrTrue(r.i32()?),
+        0x3B => Instr::Beq(r.i32()?),
+        0x3C => Instr::Bge { offset: r.i32()?, unsigned: false },
+        0x3D => Instr::Bgt { offset: r.i32()?, unsigned: false },
+        0x3E => Instr::Ble { offset: r.i32()?, unsigned: false },
+        0x3F => Instr::Blt { offset: r.i32()?, unsigned: false },
+        0x40 => Instr::Bne(r.i32()?),
+        0x41 => Instr::Bge { offset: r.i32()?, unsigned: true },
+        0x42 => Instr::Bgt { offset: r.i32()?, unsigned: true },
+        0x43 => Instr::Ble { offset: r.i32()?, unsigned: true },
+        0x44 => Instr::Blt { offset: r.i32()?, unsigned: true },
+        0x45 => {
+            let count = r.u32()?;
+            let mut targets = Vec::with_capacity(count as usize);
+            for _ in 0..count {
+                targets.push(r.i32()?);
+            }
+            Instr::Switch(targets)
+        }
+        0x58 => Instr::Add,
+        0x59 => Instr::Sub,
+        0x5A => Instr::Mul,
+        0x5B => Instr::Div,
+        0x5C => Instr::DivUn,
+        0x5D => Instr::Rem,
+        0x5E => Instr::RemUn,
+        0x5F => Instr::And,
+        0x60 => Instr::Or,
+        0x61 => Instr::Xor,
+        0x62 => Instr::Shl,
+        0x63 => Instr::Shr,
+        0x64 => Instr::ShrUn,
+        0x65 => Instr::Neg,
+        0x66 => Instr::Not,
+        0x67 => Instr::Conv(ConvTo::I1),
+        0x68 => Instr::Conv(ConvTo::I2),
+        0x69 => Instr::Conv(ConvTo::I4),
+        0x6A => Instr::Conv(ConvTo::I8),
+        0x6B => Instr::Conv(ConvTo::R4),
+        0x6C => Instr::Conv(ConvTo::R8),
+        0x6D => Instr::Conv(ConvTo::U4),
+        0x6E => Instr::Conv(ConvTo::U8),
+        0x6F => Instr::CallVirt(r.token()?),
+        0x70 => Instr::Unsupported { byte: 0x70, name: "cpobj" },
+        0x71 => Instr::LdObj(r.token()?),
+        0x72 => Instr::LdStr(r.token()?),
+        0x73 => Instr::NewObj(r.token()?),
+        0x74 => Instr::CastClass(r.token()?),
+        0x75 => Instr::IsInst(r.token()?),
+        0x76 => Instr::Conv(ConvTo::RUn),
+        0x79 => Instr::Unbox(r.token()?),
+        0x7A => Instr::Throw,
+        0x7B => Instr::LdFld(r.token()?),
+        0x7C => Instr::LdFldA(r.token()?),
+        0x7D => Instr::StFld(r.token()?),
+        0x7E => Instr::LdSFld(r.token()?),
+        0x80 => Instr::StSFld(r.token()?),
+        0x81 => Instr::StObj(r.token()?),
+        0x8C => Instr::Box(r.token()?),
+        0x8D => Instr::Unsupported { byte: 0x8D, name: "newarr" },
+        0x8E => Instr::LdLen,
+        0x8F => Instr::LdElemA(r.token()?),
+        0x90..=0x98 => Instr::LdElem(None),
+        0x99 => Instr::LdElem(None), // ldelem.r8
+        0x9A => Instr::LdElem(None), // ldelem.ref
+        0x9B..=0xA1 => Instr::StElem(None),
+        0xA2 => Instr::StElem(None),
+        0xA3 => Instr::LdElem(Some(r.token()?)),
+        0xA4 => Instr::StElem(Some(r.token()?)),
+        0xA5 => Instr::UnboxAny(r.token()?),
+        0xB3 => Instr::AddOvf { unsigned: false },
+        0xB4 => Instr::AddOvf { unsigned: true },
+        0xB5 => Instr::MulOvf { unsigned: false },
+        0xB6 => Instr::MulOvf { unsigned: true },
+        0xB7 => Instr::SubOvf { unsigned: false },
+        0xB8 => Instr::SubOvf { unsigned: true },
+        0xDC => Instr::EndFinally,
+        0xDD => Instr::Leave(r.i32()?),
+        0xDE => Instr::Leave(r.i8()? as i32),
+        0xD0 => Instr::LdToken(r.token()?),
+        0xD1 => Instr::Conv(ConvTo::U2),
+        0xD2 => Instr::Conv(ConvTo::U1),
+        0xD3 => Instr::Conv(ConvTo::I),
+        0xE0 => Instr::Conv(ConvTo::U),
+        0xFE => {
+            let second = r.u8()?;
+            match second {
+                0x01 => Instr::Ceq,
+                0x02 => Instr::Cgt { unsigned: false },
+                0x03 => Instr::Cgt { unsigned: true },
+                0x04 => Instr::Clt { unsigned: false },
+                0x05 => Instr::Clt { unsigned: true },
+                0x09 => Instr::LdArg(r.u16()?),
+                0x0A => Instr::LdArgA(r.u16()?),
+                0x0B => Instr::StArg(r.u16()?),
+                0x0C => Instr::LdLoc(r.u16()?),
+                0x0D => Instr::LdLocA(r.u16()?),
+                0x0E => Instr::StLoc(r.u16()?),
+                0x15 => Instr::InitObj(r.token()?),
+                0x16 => Instr::Constrained(r.token()?),
+                0x1A => Instr::Rethrow,
+                0x1C => Instr::SizeOf(r.token()?),
+                other => Instr::Unsupported { byte: 0xFE00 | other as u16, name: "fe-prefixed" },
+            }
+        }
+        other => Instr::Unsupported { byte: other as u16, name: "opcode" },
+    };
+    Ok(Decoded { offset, next: r.pos as u32, instr })
+}
+
+struct Reader<'a> {
+    il: &'a [u8],
+    pos: usize,
+    start: u32,
+}
+
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], DecodeError> {
+        let end = self.pos + n;
+        if end > self.il.len() {
+            return Err(DecodeError {
+                offset: self.start,
+                message: "the instruction runs past the end of the method body".to_string(),
+            });
+        }
+        let slice = &self.il[self.pos..end];
+        self.pos = end;
+        Ok(slice)
+    }
+
+    fn u8(&mut self) -> Result<u8, DecodeError> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn i8(&mut self) -> Result<i8, DecodeError> {
+        Ok(self.take(1)?[0] as i8)
+    }
+
+    fn u16(&mut self) -> Result<u16, DecodeError> {
+        let b = self.take(2)?;
+        Ok(u16::from_le_bytes([b[0], b[1]]))
+    }
+
+    fn u32(&mut self) -> Result<u32, DecodeError> {
+        let b = self.take(4)?;
+        Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    }
+
+    fn i32(&mut self) -> Result<i32, DecodeError> {
+        Ok(self.u32()? as i32)
+    }
+
+    fn u64(&mut self) -> Result<u64, DecodeError> {
+        let b = self.take(8)?;
+        Ok(u64::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]))
+    }
+
+    fn i64(&mut self) -> Result<i64, DecodeError> {
+        Ok(self.u64()? as i64)
+    }
+
+    fn token(&mut self) -> Result<Token, DecodeError> {
+        Ok(Token(self.u32()?))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_short_load_constants_cover_minus_one_to_eight() {
+        assert_eq!(decode(&[0x15], 0).unwrap().instr, Instr::LdcI4(-1));
+        assert_eq!(decode(&[0x16], 0).unwrap().instr, Instr::LdcI4(0));
+        assert_eq!(decode(&[0x1E], 0).unwrap().instr, Instr::LdcI4(8));
+    }
+
+    #[test]
+    fn a_token_operand_is_read_little_endian() {
+        // ldfld 0x04000001
+        let d = decode(&[0x7B, 0x01, 0x00, 0x00, 0x04], 0).unwrap();
+        assert_eq!(d.instr, Instr::LdFld(Token(0x0400_0001)));
+        assert_eq!(d.next, 5);
+    }
+
+    #[test]
+    fn a_branch_offset_is_relative_to_the_next_instruction() {
+        // br.s +3 at offset 0: the target is 2 + 3
+        let d = decode(&[0x2B, 0x03], 0).unwrap();
+        assert_eq!(d.instr, Instr::Br(3));
+        assert_eq!(d.next, 2);
+    }
+
+    #[test]
+    fn an_unknown_opcode_is_named_rather_than_guessed() {
+        assert!(matches!(decode(&[0xF0], 0).unwrap().instr, Instr::Unsupported { .. }));
+    }
+
+    #[test]
+    fn a_truncated_operand_is_an_error_not_a_panic() {
+        let err = decode(&[0x20, 0x01], 0).unwrap_err();
+        assert!(err.message.contains("past the end"));
+    }
+
+    #[test]
+    fn the_two_byte_prefix_decodes() {
+        assert_eq!(decode(&[0xFE, 0x01], 0).unwrap().instr, Instr::Ceq);
+        assert_eq!(decode(&[0xFE, 0x04], 0).unwrap().instr, Instr::Clt { unsigned: false });
+    }
+}

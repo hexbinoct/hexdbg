@@ -4,7 +4,75 @@ Last session: 2026-09-10, office (Windows). Before that 2026-09-09, Mac (evening
 `ROADMAP.md`. **Everything below is pushed to `origin/main`; a fresh clone plus the two
 fetch steps under "Resuming on Windows" reproduces it.**
 
-**Done 2026-09-12 (Windows, office, latest): Phase 3's kick-off item 1, the backlog counted
+**Done 2026-09-12 (Windows, office, latest, second half): Phase 3's M0 — the skeleton — and
+§8's seven design questions answered in writing. `cargo test` 96, from 47; difftest
+untouched and unrun (nothing it measures changed).**
+
+**Two new crates.** `crates/csharp-expr` is spans, tokens, the AST, diagnostics and a
+**complete lexer** — literal suffixes kept as written (a suffixed literal has its own type,
+which `set` already depends on), verbatim and interpolated strings, `?.` / `?[` / `??`, the
+`$exception` pseudo-variables, non-ASCII identifiers, and *total* behaviour: it never panics,
+never hangs, and reports rather than stopping, because a half-typed watch expression is the
+normal case in a debugger. `crates/cil` is the `Memory` trait, the CLR stack types (III.1.1:
+`int32` and `F` do not mix, and a test says so), the opcode decoder, the interpreter loop
+with loads, stores, fields, statics, array length and indexing, arithmetic, comparisons,
+branches and conversions, and `Budget`. **The piece that will keep paying is `Arena`**, an
+in-process `Memory` whose recorded `call_outs` a test asserts is *empty* — which is how "this
+needed no func-eval" becomes an assertion instead of a claim, and it is the whole argument of
+Phase 3 in one line of test code.
+
+**The parser's oracle is built and its corpus is harvested.** `tools/roslyn-oracle` is a
+small C# tool (`SyntaxFactory.ParseExpression`, not `ParseText` — feeding a watch expression
+to the full parser is what makes netcoredbg leak `error CS1519: Invalid token ''…` at a user)
+that dumps Roslyn's tree as JSON Lines with spans converted to **UTF-8 byte offsets**, so the
+Rust side never has to think about UTF-16. `difftest/tools/harvest_expressions.py` collects
+every expression the suite asks — **1,222: 1,058 `evaluate`, 181 `set`, 3 conditions** — and
+the oracle's reading of all of them is committed beside the corpus, so `cargo test` needs no
+.NET SDK. **Roslyn refuses exactly three** (`array1[]`, `multi_array2[]`, `multi_array2[,]`,
+all CS0443, all netcoredbg's own tests asking what an empty index does) and a test pins that
+count, so a fourth has to be looked at rather than absorbed.
+
+**§8 is answered, all seven, and question 4 was answered wrongly the first time.** The
+upstream replies to our netcoredbg filings came back (see below) and one of them corrected
+us. The answers, short: a struct on the stack is *our* copy and is never written back, which
+makes netcoredbg#238 impossible for struct receivers by construction; a generic
+`Instantiation` comes from the receiver's type, then explicit type arguments, then inference,
+and a refusal rather than a guess if none settles; an unrun `.cctor` is **not** forced — we
+read the raw storage, refuse where the type is not loaded, and carry `may_be_uninitialised`
+on the engine API where metadata says a `.cctor` exists and the value reads as the default,
+because nothing in ICorDebug distinguishes the two zeros; budgets are instructions, wall
+clock, frames and stack, and running out is a refusal, never a partial value; `call_out` is
+reachable only from the interpreter's own loop on the controller thread, because a func-eval
+*is* a `Continue` and hard-won fact 1 applies; and `$returnValue` is a stepping item, not an
+evaluator one, waiting on the scenario that asks for it (none does).
+
+**The upstream replies to netcoredbg#238 and #239, both disputing, one of them right.** On
+**#239** (a throwing `evaluate` answered `success: true` with the exception object as the
+value) the maintainer answered "Please, use MS C# debuggers as reference" and quoted vsdbg
+returning `success: true`. He is right about that half and our headline was too strong. His
+own reference answers the other half against him: vsdbg's result reads `'Bcd(5,6)' threw an
+exception of type 'System.Exception'` with `presentationHint.attributes: ["failedEvaluation"]`
+and the exception behind a `variablesReference`; sharpdbg's reads `error: Evaluation threw
+System.IndexOutOfRangeException`; netcoredbg's reads `{System.IndexOutOfRangeException}` and
+carries nothing at all saying it threw. **Three of four implementations signal it.** So the
+52-entry verdict stands and its note needs re-wording to say what the gap actually is — and
+**our own engine is wrong here too**: `sinull[0]` is a real `NullReferenceException` from a
+real read that hexdbg reports as if it had declined. The rule now recorded: a *refusal* is
+`success: false` with a reason; a *throw* follows vsdbg. On **#238** (expanding an exception
+runs its lazy getters and mutates it) the reply is "This is proper behaviour in case user
+manually inspect `$exception` object" — a design position, not a correction, and it does not
+reach the measured part: the mutation happens on a plain `variables` expansion, it persists
+in the debuggee, and two consecutive expansions of the same object disagree. Recorded as
+disputed; a follow-up on #239 is drafted and not yet posted.
+
+**Next:** M1, the parser, complete to the expression grammar and oracle-green over the
+corpus, then `condition.rs` and `eval.rs` switch to it with Phase 1 behaviour unchanged. Note
+from the survey below: M1 as §5 specified it is *parser only*, but the 1,000 entries counted
+against it close on parsing **plus primitive evaluation** (`true && false`, `"test" + ""`,
+`+10.5m`) — fold that in, and note that `decimal` has no Rust primitive behind it, so
+`10.5m` needs a small decimal type that M1 has to build. Fan-out per §6 is allowed from here.
+
+**Done 2026-09-12 (Windows, office, first half): Phase 3's kick-off item 1, the backlog counted
 by expression kind, and it moved one number that had been an assumption.**
 `difftest/tools/survey_evaluator_gaps.py` (new, read-only, 17 controls of its own under
 `--self-test`) breaks the 2,517-entry evaluator class down and adds the property and

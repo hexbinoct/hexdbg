@@ -2528,6 +2528,29 @@ tracker is effectively one maintainer who answers nearly everything and fixes sl
 (median close 19 days, p90 198, seven closes in the last 180 days), so the value of filing
 is attribution first: a `gap` on netcoredbg is now citable rather than our opinion.
 
+**The first two replies came back on 2026-09-10, both disputing, and one of them was
+right.** On **#239** (a throwing `evaluate` answered `success: true` with the exception
+object as the value) the maintainer answered "Please, use MS C# debuggers as reference" and
+quoted vsdbg's wire output, which does answer `success: true`. He is right about that half,
+and the issue's headline was too strong. But his own reference answers the other half
+against him, and so does the arm we already run: vsdbg's result reads `'Bcd(5,6)' threw an
+exception of type 'System.Exception'` with `presentationHint.attributes: ["failedEvaluation"]`
+and the exception behind a `variablesReference`; sharpdbg's reads `error: Evaluation threw
+System.IndexOutOfRangeException`; netcoredbg's reads `{System.IndexOutOfRangeException}` and
+carries nothing, anywhere, saying the evaluation threw. Three of four implementations signal
+it. The verdict on the 52-entry class stands, the note needs re-wording to say *what* the
+gap is, and `hexdbg/EVALUATOR.md` §8 question 4 is rewritten around the measurement: a
+refusal stays `success: false` with a reason, a throw follows vsdbg.
+
+On **#238** (expanding an exception runs its lazy getters and mutates it) the reply is "This
+is proper behaviour in case user manually inspect `$exception` object" — a design position,
+not a correction, and it does not reach the measured part of the report: the mutation
+happens on a plain `variables` expansion rather than on an explicit property read, it
+persists in the debuggee after the debugger has looked, and it makes two consecutive
+expansions of the same object disagree. Recorded as disputed. It changes nothing on our
+side except to make the M2 rule explicit: hexdbg reads fields without calling anything, and
+a property that must run a getter is an evaluation the user asked for.
+
 **Nothing was sent as a pull request, and that is a rule rather than a preference.** Writing
 the oracle's fix ourselves costs exactly what patching it locally would: "an oracle we have
 fixed is no longer independent evidence" (`CLAUDE.md`). It matters most on the surfaces

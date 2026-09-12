@@ -1,0 +1,127 @@
+//! The trait between the interpreter and whatever holds the memory.
+//!
+//! Two implementations are planned and one exists: the engine's, over `ICorDebug`, where a
+//! read is a `values.rs` call and [`Memory::call_out`] is `ICorDebugEval`; and [`crate::Arena`],
+//! in this crate, where everything is an in-process `Vec` so opcode semantics can be tested
+//! without a debuggee, a runtime or a process.
+//!
+//! **This trait is the thing that will move** during M0–M5 (`EVALUATOR.md` §7), which is
+//! why `csharp-expr` and `cil` start as workspace crates rather than as their own repos.
+
+use crate::value::{Instantiation, Ref, Value};
+
+/// A metadata token as the module holds it (`0x0A000123`). The interpreter does not
+/// decode these; it hands them to [`Memory::resolve`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Token(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TypeId(pub u64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FieldId(pub u64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct MethodId(pub u64);
+
+/// A method body, as ECMA-335 II.25.4 lays it out.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Body {
+    pub il: Vec<u8>,
+    pub max_stack: u16,
+    /// One entry per local, in slot order.
+    pub locals: Vec<TypeId>,
+    /// `.locals init`: the CLR zeroes the locals. When false, reading an unwritten local
+    /// is undefined, and the interpreter refuses rather than inventing a zero.
+    pub init_locals: bool,
+    pub exception_regions: Vec<ExceptionRegion>,
+    /// The arguments the body expects, `this` included where the method is an instance
+    /// method, so `ldarg.0` has a type.
+    pub arguments: Vec<TypeId>,
+}
+
+/// A try/handler pair. Carried from M0 so a body that has them is recognisable; unwinding
+/// through them is M2, when a getter can actually throw.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExceptionRegion {
+    pub kind: HandlerKind,
+    pub try_offset: u32,
+    pub try_length: u32,
+    pub handler_offset: u32,
+    pub handler_length: u32,
+    /// The caught type for `catch`, the filter's IL offset for `filter`.
+    pub class_token: Option<Token>,
+    pub filter_offset: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HandlerKind {
+    Catch,
+    Filter,
+    Finally,
+    Fault,
+}
+
+/// What a metadata token turned out to name.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Resolved {
+    Type(TypeId),
+    Field(FieldId),
+    Method(MethodId),
+    /// A `ldstr` token: the string is handed over already read, because materialising a
+    /// `System.String` in the debuggee is an allocation and the interpreter does not
+    /// allocate.
+    String(String),
+}
+
+/// A delegate the interpreter received and cannot itself run — most often a lambda from
+/// the user's own expression, which is an AST rather than IL. `invoke_delegate` hands it
+/// back to the AST evaluator, which is how `list.Where(x => x.Id > 5)` works at M5.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Delegate {
+    /// A real delegate object in the debuggee.
+    Object(Ref),
+    /// A lambda from the expression being evaluated, identified by index into the
+    /// evaluator's own table. `cil` knows nothing about its shape, on purpose.
+    Expression(u32),
+}
+
+/// Everything the interpreter cannot do for itself.
+///
+/// Every method returns `Result` with the implementation's own error type, so the engine
+/// can carry an HRESULT and the arena can carry a sentence, and neither has to pretend to
+/// be the other.
+pub trait Memory {
+    type Error: std::fmt::Display;
+
+    fn read_field(&mut self, obj: Ref, field: FieldId) -> Result<Value, Self::Error>;
+    fn write_field(&mut self, obj: Ref, field: FieldId, value: Value) -> Result<(), Self::Error>;
+
+    /// `index` has one entry per dimension, so `grid[1, 2]` is one call rather than two.
+    fn read_element(&mut self, array: Ref, index: &[u32]) -> Result<Value, Self::Error>;
+    fn write_element(&mut self, array: Ref, index: &[u32], value: Value)
+        -> Result<(), Self::Error>;
+    fn array_length(&mut self, array: Ref) -> Result<u32, Self::Error>;
+
+    /// Reading a static of a type whose `.cctor` has not run must not run it
+    /// (`EVALUATOR.md` §8 question 3); the implementation says what it saw instead.
+    fn read_static(&mut self, ty: TypeId, field: FieldId) -> Result<Value, Self::Error>;
+
+    fn method_body(&mut self, method: MethodId, inst: &Instantiation)
+        -> Result<Body, Self::Error>;
+
+    /// Tokens are module-scoped, so the scope says which module's tables to read.
+    fn resolve(&mut self, token: Token, scope: MethodId) -> Result<Resolved, Self::Error>;
+
+    /// The runtime type of an object, for `callvirt`, `isinst` and `castclass`.
+    fn type_of(&mut self, obj: Ref) -> Result<TypeId, Self::Error>;
+    fn is_assignable(&mut self, from: TypeId, to: TypeId) -> Result<bool, Self::Error>;
+
+    /// The fallback: a real func-eval. Everything the interpreter refuses to do itself —
+    /// a native method, an allocation, a static constructor — arrives here, and the
+    /// implementation decides whether to allow it.
+    fn call_out(&mut self, method: MethodId, args: &[Value]) -> Result<Value, Self::Error>;
+
+    /// Back into the AST evaluator, for a lambda the interpreter was handed.
+    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, Self::Error>;
+}

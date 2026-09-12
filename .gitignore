@@ -21,3 +21,9 @@ __pycache__/
 # tools/pdbdump builds in place
 tools/pdbdump/bin/
 tools/pdbdump/obj/
+
+# tools/roslyn-oracle does too. Its OUTPUT is committed on purpose
+# (hexdbg/crates/csharp-expr/tests/corpus/roslyn.jsonl), so the parser's corpus test runs
+# on a machine with no .NET SDK; only the build artefacts are ignored.
+tools/roslyn-oracle/bin/
+tools/roslyn-oracle/obj/

@@ -1,0 +1,1231 @@
+# Every C# expression the difftest suite asks, harvested by
+# difftest/tools/harvest_expressions.py. Do not edit by hand: re-run the tool.
+#
+# These are the parser's corpus, diffed against Roslyn by tools/roslyn-oracle.
+# They are real watch expressions from a debugger's own test suite, which is why
+# they are worth more than invented ones: netcoredbg's authors wrote them to break
+# an evaluator, and several of them do.
+#
+# 1222 expressions: condition 3, evaluate 1058, set 181
+!1
+!1m
+!not_var
+!testClass
+!testStruct
+!true
+"" + ""
+"" + "test"
+"1"
+"changed"
+"changed1"
+"changed2"
+"changed3"
+"changed4"
+"changed_string1"
+"changed_string11"
+"changed_string111"
+"changed_string2"
+"changed_string22"
+"changed_string222"
+"changed_string3"
+"changed_string33"
+"changed_string333"
+"changed_string4"
+"changed_string44"
+"changed_string444"
+"deep"
+"edited_string"
+"first".ToString()??"second".ToString()
+"first".ToString()??test_decimal
+"first".ToString()??test_int
+"first".ToString()??test_null
+"first".ToString()??test_struct
+"not an int"
+"renamed"
+"string"
+"string" + 'C'
+"string".ToString()
+"test" + ""
+"test" + "test"
+'A'
+'c'.ToString()
++'1'
++(-7)
++10.5d
++10.5f
++10.5m
++7
++7u
++8L
++8UL
++byteUnary
++charUnary
++decimalUnary
++doubleUnary
++enumUnary
++floatUnary
++intUnary
++longUnary
++sbyteUnary
++shortUnary
++uintUnary
++ulongUnary
++ushortUnary
+-'1'
+-(-7)
+-1
+-10.5d
+-10.5f
+-10.5m
+-103
+-103L
+-103d
+-103f
+-103m
+-105
+-205
+-205L
+-2147483649
+-30000005
+-301
+-305
+-305L
+-305d
+-305f
+-305m
+-306
+-307
+-307L
+-307d
+-307f
+-307m
+-308
+-7
+-7u
+-8L
+-8UL
+-byteUnary
+-charUnary
+-decimalUnary
+-doubleUnary
+-enumUnary
+-floatUnary
+-intUnary
+-longUnary
+-sbyteUnary
+-shortUnary
+-uintUnary
+-ulongUnary
+-ushortUnary
+0 & 0
+0 & 7
+0 >= 1
+0 ^ 0
+0 ^ 1
+0 | 0
+0 | 7
+0m >= 1m
+1
+1 != 1
+1 != not_var
+1 % not_var
+1 & not_var
+1 && 1
+1 * not_var
+1 + 1
+1 + 1m
+1 + TestVoidReturn()
+1 + not_var
+1 + testClass
+1 + testStruct
+1 + testStruct2
+1 - not_var
+1 - testClass
+1 - testStruct
+1 - testStruct2
+1 / not_var
+1 < 1
+1 < 2
+1 < not_var
+1 << 2
+1 << not_var
+1 <= 0
+1 <= 1
+1 <= 2
+1 <= not_var
+1 == 1
+1 == not_var
+1 > 1
+1 > not_var
+1 >= 1
+1 >= not_var
+1 >> not_var
+1 ^ 0
+1 ^ 1
+1 ^ not_var
+1 | not_var
+1 || 1
+1+1
+1.01M.ToString()
+1.ToString()
+10 & 0
+10 | 0
+103
+103d
+103f
+103m
+103u
+103ul
+11
+11m
+1??A_class
+1??A_string.ToString()
+1UL + 1
+1f << 1
+1f << 1f
+1f >> 1
+1f >> 1f
+1m & 1m
+1m && 1m
+1m + 1
+1m + 1m
+1m < 1m
+1m << 2m
+1m <= 0m
+1m > 1m
+1m >> 2m
+1m ^ 1m
+1m | 1m
+1m || 1m
+1u + 1
+1u + 1f
+1u + testClass
+1u + testStruct
+2
+2 != 1
+2 % 2
+2 & testClass
+2 & testStruct
+2 * 2
+2 / 2
+2 << 1
+2 == 1
+2 > 1
+2 >= 1
+2 ^ testClass
+2 ^ testStruct
+2 | testClass
+2 | testStruct
+2.02.ToString()
+2.5
+20
+205
+205L
+205d
+205f
+205m
+205u
+205ul
+2m != 1m
+2m % 2m
+2m * 2m
+2m / 2m
+2m == 1m
+3 & 1
+3 - 1
+3.03f.ToString()
+30000005
+3001
+3002
+3003
+301
+305u
+305ul
+306
+306L
+306d
+306f
+306m
+306u
+306ul
+307u
+307ul
+308
+308L
+308d
+308f
+308m
+308u
+308ul
+309
+309.9d
+309.9f
+309.9m
+309L
+309u
+309ul
+310
+310.1d
+310.1f
+310.1m
+310L
+310u
+310ul
+311
+311.11d
+311.11f
+311.11m
+311L
+311u
+311ul
+33
+3m - 1m
+4 >> 1
+4 >> 2
+4001
+4002
+4003
+42
+4294967297
+5
+5 & 8
+5 | 8
+50
+55
+555
+5555
+55555
+66
+666
+6666
+66666
+7.ToString()
+77
+777
+7777
+77777
+88
+888
+8888
+88888
+99
+A_class??1
+A_class??B_class
+A_class??test_decimal
+A_class??test_int
+A_class??test_null
+A_class??test_null??test_null
+A_class??test_struct
+A_string.ToString()??1
+A_string.ToString()??B_string.ToString()??C_string.ToString()
+A_string.ToString()??B_string.ToString()??str_null
+A_string.ToString()??str_null??C_string.ToString()
+A_string.ToString()??str_null??str_null
+A_string.ToString()??test_decimal
+A_string.ToString()??test_int
+A_string.ToString()??test_struct
+B_class??A_class
+B_class??str_null
+Calc1()
+Calc2()
+MethodCallTest.Calc1()
+MethodCallTest.Calc2()
+MethodCallTest1.Calc1()
+MethodCallTest1.Calc2()
+MethodCallTest2.member1.Calc1()
+MethodCallTest2.member1.Calc2()
+MethodCallTest?.Calc1()
+MethodCallTest?.Calc2()
+MethodCallTest?.Calc2().ToString()
+MethodCallTest?.ToString()
+Program.test_nested_static_instance.nested_i
+TestArray2Arg(multi_array2, 5)
+TestArray2Arg2(multi_array2, 5)
+TestArrayArg(array1, 5)
+TestArrayArg(array2, 11)
+TestArrayArg2(array1, 5)
+TestCallChild.GetNumber()
+TestCallParent.GetNumber()
+TestCallParentOverride.GetNumber()
+TestGeneric<int, string>.static_i1
+TestGeneric<int, string>.static_p_i1
+TestGeneric<int, string>.static_p_s1
+TestGeneric<int, string>.static_s1
+TestGeneric<int,string>.static_i1
+TestGeneric<int,string>.static_p_i1
+TestGeneric<int,string>.static_p_s1
+TestGeneric<int,string>.static_s1
+TestGeneric<int,string>.static_test1("fifteen")
+TestGeneric<int,string>.static_test1(15)
+TestGeneric<int,string>.static_test1(false)
+TestGeneric<int,string>.static_test2<MY>(my)
+TestGeneric<int,string>.static_test2<bool>(true)
+TestGeneric<int,string>.static_test2<char>('x')
+TestGeneric<int,string>.static_test2<int>(20)
+TestGeneric<int,string>.static_test2<string>("xyz")
+TestGeneric<int,string>.static_test3<bool>(101,"string",'a')
+TestGeneric<int,string>.static_test3<char>('a',"string",'a')
+TestGeneric<int,string>.static_test3<char>(101,"string",'a')
+TestGeneric<int,string>.static_test3<char>(101,'a','a')
+TestGeneric<int,string>.static_test41<char,bool,string>('a',true,"string", 41)
+TestGeneric<int,string>.static_test42<char,bool,string>('a',true,"string", 41)
+TestGeneric<int,string>.static_test43<char,bool,string>('a',true,"string", 41)
+TestGeneric<int,string>.static_test44<bool,char,string>('a',true,"string", 41)
+TestGeneric<int,string>.static_test44<bool,string,char>('a',true,"string", 41)
+TestGeneric<int,string>.static_test44<char,bool,string>('a',true,"string", 41)
+TestGeneric<int,string>.static_test44<string,char,bool>('a',true,"string", 41)
+TestNested<int,string>.Nested<char,bool>.static_test1("xyz")
+TestNested<int,string>.Nested<char,bool>.static_test1('a')
+TestNested<int,string>.Nested<char,bool>.static_test1(true)
+TestNested<int,string>.Nested<char,bool>.static_test3<string>('a', true, "abc")
+TestNested<int,string>.Nested<char,bool>.static_test3<string>('a', true, 123)
+TestNested<int,string>.Nested<char,bool>.static_test3<string>(123, true, "abc")
+TestSetExprStruct.static_field_i
+TestSetExprStruct.static_prop_i
+TestSetExprStruct.static_prop_i_noset
+TestSetVarStruct.static_field_i
+TestSetVarStruct.static_prop_i
+TestSetVarStruct.static_prop_i_noset
+TestTimeOut()
+TestVoidReturn()
+TestVoidReturn() + 1
+ToString()
+VSCodeTestEvaluate . test_static_class1_t  .  static_field_i1
+VSCodeTestEvaluate.MethodCallTest1.Calc1()
+VSCodeTestEvaluate.MethodCallTest1.Calc2()
+VSCodeTestEvaluate.MethodCallTest2.member1.Calc1()
+VSCodeTestEvaluate.MethodCallTest2.member1.Calc2()
+VSCodeTestEvaluate.Program.test_nested_static_instance.nested_i
+VSCodeTestEvaluate.test_nested.nested_static_i
+VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2.nested_static_i
+VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i
+VSCodeTestEvaluate.test_static_child
+VSCodeTestEvaluate.test_static_child.static_i_f_child
+VSCodeTestEvaluate.test_static_child.static_i_f_parent
+VSCodeTestEvaluate.test_static_child.static_i_p_child
+VSCodeTestEvaluate.test_static_child.static_i_p_parent
+VSCodeTestEvaluate.test_static_class1_t.cl.field_d1
+VSCodeTestEvaluate.test_static_class1_t.cl.not_declared
+VSCodeTestEvaluate.test_static_class1_t.not_declared
+VSCodeTestEvaluate.test_static_class1_t.st.field_i1
+VSCodeTestEvaluate.test_static_class1_t.st.not_declared
+VSCodeTestEvaluate.test_static_class1_t.static_field_i1
+VSCodeTestEvaluate.test_static_class1_t.static_property_i2
+VSCodeTestEvaluate.test_static_struct1_t.not_declared
+VSCodeTestEvaluate.test_static_struct1_t.static_field_f1
+VSCodeTestEvaluate.test_static_struct1_t.static_field_i1
+VSCodeTestEvaluate.test_static_struct1_t.static_property_i2
+VSCodeTestEvaluate.test_this_t.this_i
+VSCodeTestEvaluate.test_this_t.this_static_i
+VSCodeTestEvaluate.test_this_t.this_static_str
+a != b
+after
+argVar
+arg_i
+arg_test
+array1
+array1 [ 4 ]
+array1?[0]
+array1?[conditional_access?.member.index]
+array1[ 0]
+array1[0]
+array1[1]
+array1[2 ]
+array1[2]
+array1[3]
+array1[4]
+array1[]
+array1[i1]
+array1[i2]
+array1[i3]
+array1_null?[0]
+array2
+array2   [   0   ]   .   i
+array2  [  2  ]  .  i
+array2[0]
+array2[0].i
+array2[2]
+array2[2].i
+array2[i1].i
+array2[i2].i
+bag
+bag.Count
+before
+big[999]
+boolToString.ToString()
+box
+boxInt.Value
+boxText.Value
+boxed
+byName["unit"]
+byteToString.ToString()
+c
+called
+chain.Name
+chain.Next.Name
+charToString.ToString()
+chars.Length
+child.i_child
+child.i_parent
+child?.i_child
+child?.i_parent
+child_null?.i_child
+child_null?.i_parent
+cl.cl
+cl.st
+collected.Count
+conditional_access?.member
+conditional_access?.member.i
+conditional_access_double?.member?.i
+conditional_access_double_null?.member?.i
+conditional_access_null?.member
+conditional_access_null?.member.i
+conditional_array?[0]
+conditional_array?[0].member
+conditional_array?[0].member.i
+conditional_array_null?[0]
+conditional_array_null?[0].member
+conditional_array_null?[0].member.i
+counted
+cycle
+cyclic.Id
+cyclic.Peers.Count
+cyclic.Self.Id
+cyclic.Self.Self.Id
+dec
+decimalToString.ToString()
+deep.Value.Key
+deep.Value.Value.Count
+depth
+dict
+dict["c"]
+dictionary["a"]
+dictis[ 4 ]
+dictis[ 4]
+dictis[ i1 + i2 ]
+dictis[ i1 + i2]
+dictis[ i1+i2 ]
+dictis[ i1+i2]
+dictis[ i4 ]
+dictis[ i4]
+dictis["four"]
+dictis[1]
+dictis[4 ]
+dictis[4]
+dictis[5]
+dictis[i1 + i2 ]
+dictis[i1 + i2]
+dictis[i1+i2 ]
+dictis[i1+i2]
+dictis[i4 ]
+dictis[i4]
+dictis[i7]
+dictis[str[4]]
+dictmims[ myInts[4]].s
+dictmims["a string"]
+dictmims[myInts[1]].s
+dictmims[myInts[4]].s
+dictmims[myInts[5]]
+dictmims[myStrings[4]]
+dictmsmi[ myStrings[4]].i
+dictmsmi["a string"]
+dictmsmi[myInts[4]]
+dictmsmi[myStrings[1]].i
+dictmsmi[myStrings[4]].i
+dictmsmi[myStrings[5]]
+dictsi[ "four" ]
+dictsi[ "four"]
+dictsi[ "one" ]
+dictsi[ "one"]
+dictsi["five"]
+dictsi["four" ]
+dictsi["four"]
+dictsi["one" ]
+dictsi["one"]
+dictsi[4]
+dictsi[i4]
+dictsi[str[ 2 + 2 ]]
+dictsi[str[ 2 + 2]]
+dictsi[str[ 2 ]]
+dictsi[str[ 2+2 ]]
+dictsi[str[ 2+2]]
+dictsi[str[ 2]]
+dictsi[str[2 + 2 ]]
+dictsi[str[2 + 2]]
+dictsi[str[2 ]]
+dictsi[str[2+2 ]]
+dictsi[str[2+2]]
+dictsi[str[2]]
+dictsi[str[5]]
+doubleToString.ToString()
+empty
+empty.Length
+enumUnary
+error.GetType().Name
+error.Message
+false & false
+false & true
+false && false
+false && true
+false ^ false
+false ^ true
+false | false
+false | true
+false || false
+false || true
+few
+few[2]
+field_i
+fielded
+fields
+fields.Hidden
+flag
+floatToString.ToString()
+getInt()
+grid[1,2]
+head.Id
+head.Next.Next.Id
+i
+i1
+ichofmy.ToString()
+ichofmy.retm()
+ichofmy.rett(15)
+ichofmy.retu<char>('a')
+ichofmy.retu<int>(15)
+ichofmy.retu<string>("abc")
+indexAsString[ 1 , 1 ]
+indexAsString[ 1 ]
+indexAsString[ 1, 1 ]
+indexAsString[ 1,1]
+indexAsString[ 1]
+indexAsString[ 5, str[5] ]
+indexAsString[ 6 , str[6] ]
+indexAsString[ i1 + i4 ]
+indexAsString[ i1 ]
+indexAsString[ i1+i4]
+indexAsString[ i1]
+indexAsString[0]
+indexAsString[1 ]
+indexAsString[1, 1]
+indexAsString[1,1 ]
+indexAsString[1,1]
+indexAsString[1,str[1]]
+indexAsString[11,str[10]]
+indexAsString[11]
+indexAsString[1]
+indexAsString[2, str[2]]
+indexAsString[2,2]
+indexAsString[2]
+indexAsString[3,str[3] ]
+indexAsString[3]
+indexAsString[4, str[4]]
+indexAsString[4,4]
+indexAsString[4]
+indexAsString[5]
+indexAsString[6]
+indexAsString[7]
+indexAsString[8]
+indexAsString[9]
+indexAsString[i1 + i4]
+indexAsString[i1 ]
+indexAsString[i1+i2,i4]
+indexAsString[i1+i4,1]
+indexAsString[i1+i4]
+indexAsString[i1, i2+i4]
+indexAsString[i1, str[10]]
+indexAsString[i1,i4]
+indexAsString[i11]
+indexAsString[i1]
+indexAsString[i4]
+indexAsString[i7]
+intToString.ToString()
+int_i
+jagged[0][1]
+label
+lambda1
+lambda2
+lambda3
+lambda4
+lazy
+liftedArray
+liftedObject
+link
+linked
+list.Count
+list[999]
+listms[ 3 ]
+listms[ 3]
+listms[ 4 ].s
+listms[ 4].s
+listms[ i1 + i2 ].s
+listms[ i1 + i2].s
+listms[ i1+i2 ].s
+listms[ i1+i2].s
+listms[ i4 ].s
+listms[ i4].s
+listms[1].s
+listms[3 ]
+listms[3]
+listms[4 ].s
+listms[4.4]
+listms[4].s
+listms[5]
+listms[i1 + i2 ].s
+listms[i1 + i2].s
+listms[i1+i2 ].s
+listms[i1+i2].s
+listms[i4 ].s
+listms[i4].s
+listms[i7]
+listms[myStrings[4]]
+lists.ElementAt("first")
+lists.ElementAt(0)
+lists.ElementAt(1)
+lists.ElementAt(1,2)
+lists.ElementAt(2)
+lists.ElementAt(3)
+lists.ElementAt(4)
+lists.ElemetAt()
+lists[ 4 ]
+lists[ 4]
+lists[ i1 + i2 ]
+lists[ i1 + i2]
+lists[ i1+i2 ]
+lists[ i1+i2]
+lists[ i4 ]
+lists[ i4]
+lists["four"]
+lists[1]
+lists[4 ]
+lists[4.4]
+lists[4]
+lists[5]
+lists[i1 + i2 ]
+lists[i1 + i2]
+lists[i1+i2 ]
+lists[i1+i2]
+lists[i4 ]
+lists[i4]
+lists[i7]
+lists[str[4]]
+litBool
+litByte
+litChar
+litClass.ToString()
+litDecimal
+litDouble
+litFloat
+litInt
+litLong
+litSByte
+litShort
+litString
+litUInt
+litULong
+litUShort
+localVar
+localVar2
+local_i
+longToString.ToString()
+long_zero_dec
+lookup.Count
+mainVar
+mainVar2
+many[299]
+mcTest3.Calc1(1.0M)
+mcTest3.Calc2(1, 2, 3)
+mcTest3.Calc2(4, 5, 6.0f)
+methodCallTest1Null.Calc2()
+methodCallTest1Null?.Calc2()
+methodCallTest2.nullMember.Calc2()
+methodCallTest2.nullMember?.Calc2()
+methodCallTest2Null.member.Calc2()
+methodCallTest2Null?.member.Calc2()
+method_with_exc()
+missing
+mixed
+money
+money.Amount
+money.Currency
+multiArray
+multiArray  [ 1,1 ]
+multiArray[ 0 , 0 ]
+multiArray[0,0]
+multiArray[0,1]
+multiArray[1,0]
+multiArray[1,1]
+multiArray[i0,i1]
+multiArray[i1,i0]
+multi_array2
+multi_array2  [ 1,1 ]
+multi_array2[ 0 , 0 ]
+multi_array2[,]
+multi_array2[0,0]
+multi_array2[0,1]
+multi_array2[1,0]
+multi_array2[1,1]
+multi_array2[]
+multi_array2[i1,i4]
+multi_array2[i4,i1]
+mutable.A
+mutable.B
+named.Name
+named.Where.Y
+names.Count
+nested.Value.Label
+nested.Value.Value
+nested[0][1]
+nested_static_i
+noneInt
+noneInt.HasValue
+noneText
+not_declared
+null
+nullable_b1
+nullable_b2
+nullable_dec1
+nullable_dec2
+nullable_dt1
+nullable_dt2
+nullable_guid
+nullable_guid2
+nullable_guid3
+nullable_i1
+nullable_i2
+nullable_ts1
+nullable_ts2
+numbers.Length
+numbers[0]
+numbers[2]
+object_with_array?.array[1]
+object_with_array_null?.array[1]
+observable
+p_i1
+p_s1
+person
+person.Age
+person.Full
+plain.Item2
+point.ToString()
+point.X
+points[1]
+queue.Count
+ratio
+reading
+running
+s.WordCount( 1 + 1 )
+s.WordCount( 1+1 )
+s.WordCount( 1+1)
+s.WordCount("first")
+s.WordCount("first", 1)
+s.WordCount()
+s.WordCount(1)
+s.WordCount(1+1 )
+s.WordCount(1+1)
+s.WordCount(1+1,1+1)
+s.WordCount(1, "first")
+s.WordCount(1,1)
+s.WordCount(1,1,1)
+s1
+sbyteToString.ToString()
+schofmy.ToString()
+schofmy.retm()
+schofmy.rett("abc")
+schofmy.retu<char>('a')
+schofmy.retu<int>(15)
+schofmy.retu<string>("abc")
+scope_i
+set
+set.Count
+setExprStruct.field_i
+setExprStruct.prop_i
+setExprStruct.prop_i_noset
+setVarStruct.field_i
+setVarStruct.prop_i
+setVarStruct.prop_i_noset
+shortToString.ToString()
+short_zero_dec
+simpleInt[ 1 ]
+simpleInt[ 1]
+simpleInt[ i1 + i4 ]
+simpleInt[ i1 ]
+simpleInt[ i1]
+simpleInt[0]
+simpleInt[1 ]
+simpleInt[11]
+simpleInt[1]
+simpleInt[2]
+simpleInt[3]
+simpleInt[4]
+simpleInt[5]
+simpleInt[6]
+simpleInt[7]
+simpleInt[8]
+simpleInt[9]
+simpleInt[i1 + i4]
+simpleInt[i1 ]
+simpleInt[i1+i4]
+simpleInt[i11]
+simpleInt[i1]
+simpleInt[i4]
+simpleInt[i7]
+sinull
+sinull?[0]
+sinull[0]
+siq
+siq?[0]
+siq[0]
+sizeof(Program)
+sizeof(System.Boolean)
+sizeof(System.Byte)
+sizeof(System.Char)
+sizeof(System.Decimal)
+sizeof(System.Double)
+sizeof(System.Int16)
+sizeof(System.Int32)
+sizeof(System.Int64)
+sizeof(System.SByte)
+sizeof(System.Single)
+sizeof(System.UInt16)
+sizeof(System.UInt32)
+sizeof(System.UInt64)
+sizeof(a)
+sizeof(abcd)
+sizeof(bool)
+sizeof(byte)
+sizeof(char)
+sizeof(decimal)
+sizeof(double)
+sizeof(float)
+sizeof(int)
+sizeof(long)
+sizeof(sbyte)
+sizeof(str1)
+sizeof(tc)
+sizeof(tc.a)
+sizeof(uint)
+sizeof(ulong)
+slist[ "four" ]
+slist[ "four"]
+slist[ "one" ]
+slist[ "one"]
+slist["four" ]
+slist["four"]
+slist["one" ]
+slist["one"]
+slist[str[ 2 + 2 ]]
+slist[str[ 2 + 2]]
+slist[str[ 2 ]]
+slist[str[ 2+2 ]]
+slist[str[ 2+2]]
+slist[str[ 2]]
+slist[str[2 + 2 ]]
+slist[str[2 + 2]]
+slist[str[2 ]]
+slist[str[2+2 ]]
+slist[str[2+2]]
+slist[str[2]]
+someInt
+someInt.HasValue
+sorted
+sortedList
+span[3]
+stGetInt()
+stGetInt(111)
+stack
+static_i1
+static_i_f_child
+static_i_f_parent
+static_i_p_child
+static_i_p_parent
+static_p_i1
+static_p_s1
+static_s1
+static_test1("fifteen")
+static_test1(15)
+static_test1(false)
+static_test2<MY>(my)
+static_test2<bool>(true)
+static_test2<char>('x')
+static_test2<int>(20)
+static_test2<string>("xyz")
+static_test3<bool>(101,"string",'a')
+static_test3<char>('a',"string",'a')
+static_test3<char>(101,"string",'a')
+static_test3<char>(101,'a','a')
+static_test41<char,bool,string>('a',true,"string", 41)
+static_test42<char,bool,string>('a',true,"string", 41)
+static_test43<char,bool,string>('a',true,"string", 41)
+static_test44<bool,char,string>('a',true,"string", 41)
+static_test44<bool,string,char>('a',true,"string", 41)
+static_test44<char,bool,string>('a',true,"string", 41)
+static_test44<string,char,bool>('a',true,"string", 41)
+str_null??B_class
+str_null??B_string.ToString()??C_string.ToString()
+str_null??B_string.ToString()??str_null
+str_null??str_null??C_string.ToString()
+stringToString.ToString()
+test1("five")
+test1(5)
+test1(false)
+test12(5,"five")
+test21("five",5)
+test2<MY>(my)
+test2<bool>(false)
+test2<char>('a')
+test2<int>(10)
+test2<string>("abc")
+test3<bool>(101,"string",'a')
+test3<char>('a',"string",'a')
+test3<char>(101,"string",'a')
+test3<char>(101,'a','a')
+test41<char,bool,string>('a',true,"string", 41)
+test42<char,bool,string>('a',true,"string", 41)
+test43<char,bool,string>('a',true,"string", 41)
+test44<bool,char,string>('a',true,"string", 41)
+test44<bool,string,char>('a',true,"string", 41)
+test44<char,bool,string>('a',true,"string", 41)
+test44<string,char,bool>('a',true,"string", 41)
+testBool
+testByte
+testChar
+testClass
+testClass & 2
+testClass & testClass
+testClass + 1
+testClass + 1u
+testClass + testStruct
+testClass - 1
+testClass << 1
+testClass << testClass
+testClass >> 1
+testClass >> testClass
+testClass ^ 2
+testClass ^ testClass
+testClass | 2
+testClass | testClass
+testDecimal
+testDouble
+testFloat
+testInt
+testLong
+testSByte
+testShort
+testString
+testString1 + testString1
+testString1 + testString2
+testString2 + testString1
+testString2 + testString2
+testStruct & 2
+testStruct & testStruct
+testStruct + 1
+testStruct + 1u
+testStruct + testClass
+testStruct - 1
+testStruct << 1
+testStruct << 2
+testStruct << testStruct
+testStruct >> 1
+testStruct >> 2
+testStruct >> testStruct
+testStruct ^ 2
+testStruct ^ testStruct
+testStruct | 2
+testStruct | testStruct
+testStruct2 & testStruct2
+testStruct2 + 1
+testStruct2 - 1
+testStruct2 << testStruct2
+testStruct2 >> testStruct2
+testStruct2 ^ testStruct2
+testStruct2 | testStruct2
+testUInt
+testULong
+testUShort
+test_decimal??"first".ToString()
+test_decimal??A_class
+test_decimal??A_string.ToString()
+test_decimal??test_decimal
+test_decimal??test_null
+test_funct1()
+test_funct2()
+test_int??"first".ToString()
+test_int??A_class
+test_int??A_string.ToString()
+test_int??test_int
+test_int??test_null
+test_nested.nested_i
+test_nested.nested_static_i
+test_nested.test_nested_1.test_nested_2.nested_i
+test_nested.test_nested_1.test_nested_2.nested_static_i
+test_nested_1.test_nested_2.nested_i
+test_nested_1.test_nested_2.nested_static_i
+test_nested_2.nested_i
+test_nested_2.nested_static_i
+test_nested_3.nested_i
+test_nested_3.nested_static_i
+test_nested_static_instance.nested_i
+test_null??"first".ToString()
+test_null??A_class
+test_null??A_class??test_null
+test_null??str_null
+test_null??test_decimal
+test_null??test_int
+test_null??test_null
+test_null??test_null??A_class
+test_null??test_null??test_null
+test_null??test_struct
+test_static_class1_t.static_field_i1
+test_static_class1_t.static_property_i2
+test_static_struct1_t.static_field_i1
+test_static_struct1_t.static_property_i2
+test_struct??"first".ToString()
+test_struct??A_class
+test_struct??A_string.ToString()
+test_struct??test_null
+test_struct??test_struct
+test_this_t.Calc1()
+test_this_t.Calc2()
+testnested.nested.test1('a')
+testnested.nested.test1(123)
+testnested.nested.test3<int>('c',456,"abc")
+testnested.nested.test3<int>('c',456,789)
+testnested.nested.test3<int>(false,456,789)
+testnested.nested.test3<string>('c',456,"cde")
+testnested.nested.test3<string>('c',456,789)
+testnested.nested.test3<string>(false,456,"cde")
+testnested.uninitialized?.test3<string>('c',456,"cde")
+text
+this
+this.Calc1()
+this.Calc2()
+this.ToString()
+this.int_i
+this_i
+this_static_i
+this_static_str
+total
+true
+true % 2
+true & false
+true & true
+true && false
+true && not_var
+true && true
+true * 2
+true + 1
+true - 1
+true / 2
+true < false
+true << 2
+true <= false
+true > false
+true >= false
+true >> 2
+true ^ false
+true ^ true
+true | false
+true | true
+true || false
+true || not_var
+true || true
+ttt
+ttt.i1
+ttt.p_i1
+ttt.p_s1
+ttt.s1
+ttt.static_i1
+ttt.static_p_i1
+ttt.static_p_s1
+ttt.static_s1
+ttt.test1("five")
+ttt.test1(5)
+ttt.test1(false)
+ttt.test12(5,"five")
+ttt.test21("five",5)
+ttt.test2<MY>(my)
+ttt.test2<bool>(false)
+ttt.test2<char>('a')
+ttt.test2<int>(10)
+ttt.test2<string>("abc")
+ttt.test3<bool>(101,"string",'a')
+ttt.test3<char>('a',"string",'a')
+ttt.test3<char>(101,"string",'a')
+ttt.test3<char>(101,'a','a')
+ttt.test41<char,bool,string>('a',true,"string", 41)
+ttt.test42<char,bool,string>('a',true,"string", 41)
+ttt.test43<char,bool,string>('a',true,"string", 41)
+ttt.test44<bool,char,string>('a',true,"string", 41)
+ttt.test44<bool,string,char>('a',true,"string", 41)
+ttt.test44<char,bool,string>('a',true,"string", 41)
+ttt.test44<string,char,bool>('a',true,"string", 41)
+twoDimInt[ 1 , 1 ]
+twoDimInt[ 1 ]
+twoDimInt[ 1, 1 ]
+twoDimInt[ 1,1]
+twoDimInt[ 1]
+twoDimInt[ i1 + i4 ]
+twoDimInt[ i1 ]
+twoDimInt[ i1+i4]
+twoDimInt[ i1]
+twoDimInt[0]
+twoDimInt[1 ]
+twoDimInt[1, 1]
+twoDimInt[1,1 ]
+twoDimInt[1,1]
+twoDimInt[11]
+twoDimInt[1]
+twoDimInt[2,2]
+twoDimInt[2]
+twoDimInt[3]
+twoDimInt[4,4]
+twoDimInt[4]
+twoDimInt[5]
+twoDimInt[6]
+twoDimInt[7]
+twoDimInt[8]
+twoDimInt[9]
+twoDimInt[i1 + i4]
+twoDimInt[i1 ]
+twoDimInt[i1+i2,i4]
+twoDimInt[i1+i4,1]
+twoDimInt[i1+i4]
+twoDimInt[i1, i2+i4]
+twoDimInt[i1,i4]
+twoDimInt[i11]
+twoDimInt[i1]
+twoDimInt[i4]
+twoDimInt[i7]
+uintToString.ToString()
+ulongToString.ToString()
+uninitialized.uninitialized?.test3<string>('c',456,"cde")
+uninitialized?.uninitialized?.test3<string>('c',456,"cde")
+ushortToString.ToString()
+varBool
+varByte
+varChar
+varClass.GetDecimal()
+varClass.ToString()
+varClass2.ToString()
+varDecimal
+varDouble
+varFloat
+varInt
+varLong
+varNullableDouble
+varSByte
+varShort
+varString
+varStruct3.ToString()
+varUInt
+varULong
+varUShort
+wallet
+words[0]
+wrapped
+~1
+~1m
+~not_var
+~testClass
+~testStruct
+~true

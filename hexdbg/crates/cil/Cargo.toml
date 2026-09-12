@@ -1,0 +1,8 @@
+[package]
+name = "cil"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A CIL interpreter over a memory trait: run IL that already exists, without a runtime of your own."
+
+[dependencies]

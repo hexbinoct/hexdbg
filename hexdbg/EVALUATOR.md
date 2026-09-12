@@ -52,6 +52,9 @@ evaluator to invoke the delegate.
 | `crates/engine/src/condition.rs` (533) | Breakpoint conditions, which have their own small expression support today. Expected to become a consumer of the new parser at M1. |
 | `crates/ppdb` | Portable PDB: sequence points, hoisted locals, scopes. |
 | `difftest/` | The spec. Every expression in every scenario's `evaluate` list, judged against two oracles; 2,517 entries waiting to re-open as they are answered. |
+| **`crates/csharp-expr`** (M0, 2026-09-12) | Spans, tokens, the AST, diagnostics, and a complete lexer. No parser yet — that is M1, and its oracle is already here. |
+| **`crates/cil`** (M0, 2026-09-12) | The `Memory` trait, the CLR stack types, the opcode decoder, the interpreter loop and `Budget`, plus `Arena` — an in-process `Memory` that makes "this needed no func-eval" an assertion rather than a claim. |
+| **`tools/roslyn-oracle`** (M0, 2026-09-12) | Roslyn's reading of an expression as JSON Lines, offline. Its output over the 1,222-expression corpus is committed, so the parser's test needs no .NET SDK. |
 
 ## 3. Architecture
 
@@ -217,25 +220,107 @@ Actions; the private-repo rule is unaffected.
 
 ## 8. Open questions for the design session
 
-Settle these in M0, in writing, before code that depends on them:
+**All seven are answered, 2026-09-12, during M0.** They are kept in place with their answers
+rather than deleted: each records what was decided and, where it mattered, what was measured
+to decide it. Question 4 is the one that changed under measurement, after the reply to
+netcoredbg#239.
 
-1. **Value types by value.** A getter on a struct local runs against a copy; where does the
-   copy live and when is it written back (never, for an evaluation)?
-2. **Generic instantiation.** The interpreter needs a concrete `Instantiation` for every
-   generic method body; `ICorDebugType` gives the value's, but a generic *method* called
-   with inferred arguments needs the binder to infer them.
-3. **Static constructors.** The recorded 35-entry class: a static of a type whose `.cctor`
-   has not run. The interpreter must not run it; the answer is the field's default and a
-   note, or a refusal. Decide which and record it.
-4. **Exceptions inside interpreted code.** A thrown exception is a failed `evaluate` with
-   the exception named in the message — never `success: true` with the exception as the
-   value, which is netcoredbg#239 and the recorded sharpdbg transport finding.
-5. **Runaway interpretation.** An instruction budget and a wall-clock budget, and what the
-   response says when either is hit.
-6. **Fallback thread affinity.** `ICorDebugEval` runs on the stopped thread; a `call_out`
-   from inside an interpreted frame must not deadlock on the interpreter's own state.
-7. **`$returnValue`.** `ICorDebugCode3::GetReturnValueLiveOffset` /
-   `ICorDebugILFrame3::GetReturnValueForILOffset`; whether it is Phase 3 or its own item.
+1. **Value types by value. Answered: the copy lives on our stack and is never written
+   back.** A struct on the evaluation stack is `Value::Struct { ty, bytes }` — the bytes as
+   the debuggee had them, held by us. A getter on a struct local is a `call` whose `this` is
+   a managed pointer to *that copy*, so a mutating getter mutates our bytes and the debuggee
+   never sees it. That is not a compromise, it is the behaviour we want: it makes
+   netcoredbg#238 impossible for struct receivers by construction. An evaluation never
+   writes back, ever. Writing is `setVariable`/`setExpression`, which goes through
+   `values.rs`'s own `Source` paths and re-fetches, and has nothing to do with the interpreter.
+2. **Generic instantiation. Answered: three sources, in that order, and a refusal rather
+   than a guess.** (a) The receiver's own `ICorDebugType` gives the class instantiation —
+   that is how Phase 1 already names generic frames. (b) Explicit type arguments in the
+   expression: the AST carries `type_args` on `Ident` and `Member`, so `ichofmy.retu<int>(15)`
+   arrives with its `U` already written, and the ported corpus asks for that spelling across
+   60 expressions. (c) Inference, for the spelling the corpus also asks —
+   `ichofmy.rett(15)` against `public T rett(T arg)` — by C#'s method type inference,
+   restricted to what the corpus needs: exact and lower-bound inference from argument types,
+   no lambdas until M5. `Instantiation` is *required*, never defaulted to `object`: an
+   interpreter running a generic body under the wrong instantiation reads the wrong field
+   offsets and answers confidently. Where inference does not settle, the evaluator refuses
+   and names the method and the argument it could not infer from.
+3. **Static constructors. Answered: read the storage, never run the initializer, and do not
+   claim to know which zero this is.** The recorded 35-entry class, re-read in full before
+   deciding. Both oracles answer what the source says (`5`, `253`, `301`) by *forcing* the
+   `.cctor`: `ICorDebugEval2::NewParameterizedObjectNoConstructor` to make the runtime run
+   it, then a func-eval of `GC.SuppressFinalize` so the finalizer the corpus plants as a trap
+   never fires. That is user code run, and objects allocated, as a side effect of looking at
+   a value — the thing this engine exists not to do. So we do not do it.
+
+   The harder half is that **we cannot detect the case**: nothing in ICorDebug distinguishes
+   a static that reads zero because its initializer has not run from one that reads zero
+   because it is zero. So the rule is in three parts. Where the runtime has not loaded the
+   type at all, the read already refuses and names the reason, and that stays. Where the type
+   is loaded, we answer the raw storage, because that is a true statement about the program
+   *as it is*, where the oracles' `5` is a true statement about a program the debugger
+   modified. And where metadata says the type declares a `.cctor` **and** the value reads as
+   the type's default, the engine API carries `may_be_uninitialised` beside the value, so the
+   Phase 4 agent surface can say so even though DAP's `evaluate` response has nowhere to put
+   it. The `gap` verdict on the class stays — a reader does expect `5` — but its note becomes
+   a decision rather than an omission.
+4. **Exceptions inside interpreted code. Answered 2026-09-12, and the upstream reply to
+   netcoredbg#239 is why the first answer was wrong.** What stood here was "a thrown
+   exception is a failed `evaluate`, never `success: true` with the exception as the value".
+   netcoredbg's maintainer answered #239 with vsdbg's wire output, and vsdbg does return
+   `success: true`. Measured, all four:
+
+   | | the response to an expression that throws |
+   |---|---|
+   | vsdbg | `success: true`, result `'Bcd(5,6)' threw an exception of type 'System.Exception'`, type `int {System.Exception}`, `presentationHint.attributes: ["failedEvaluation"]`, and a `variablesReference` so it expands |
+   | sharpdbg | `success: true`, result `error: Evaluation threw System.IndexOutOfRangeException` |
+   | netcoredbg | `success: true`, result `{System.IndexOutOfRangeException}`, type `System.IndexOutOfRangeException`, nothing anywhere saying it threw |
+   | hexdbg today | `success: false` with a message |
+
+   So `success: true` is not the defect, and #239's headline was too strong: three of the
+   four say the evaluation threw and netcoredbg is the one that does not, which is what that
+   issue's own last paragraph asked for. **The rule for our engine: a refusal and a throw are
+   different answers, and Phase 1 conflates them.** A *refusal* — we will not or cannot
+   evaluate that — stays `success: false` with a message saying why, the recorded strength
+   that netcoredbg#240 is the counter-example to. A *throw* — we evaluated and the debuggee
+   raised — follows vsdbg: `success: true`, a result naming the expression and the exception
+   type, `presentationHint.attributes: ["failedEvaluation"]`, and the exception object behind
+   a `variablesReference` so it can be opened and read. The two cannot be merged: DAP carries
+   no body on a failed response, so answering `false` is choosing to throw the exception
+   away. `sinull[0]` is today's evidence that we get this wrong already — a real
+   `NullReferenceException` from a real read, reported as though we had declined.
+5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
+   bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
+   of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —
+   reading the clock on every instruction costs more than the loop it guards), 64 frames, and
+   1,024 stack slots. Every number is a first guess and the scenario that tunes them does not
+   exist yet; the reference point when it does is netcoredbg's own "Evaluation timed out." at
+   `TestTimeOut()`. **What the response says** follows question 4: a budget is a *refusal*,
+   not a throw, so `success: false` and a message naming which budget ran out and what was
+   being evaluated. A half-finished interpretation is discarded whole — no partial value is
+   ever reported, and by construction there is nothing to salvage, because the debuggee's own
+   state was never touched.
+6. **Fallback thread affinity. Answered: the evaluator runs on the controller thread, and
+   `call_out` is reached only from the instruction loop.** Hard-won fact 1 of this project is
+   that `Continue` must never be issued from inside a managed callback, and a func-eval *is*
+   a Continue — `ICorDebugEval::CallFunction` runs the process until the eval completes. So
+   the rule is structural rather than a lock: an evaluation is a request to the controller
+   thread, which owns the ICorDebug process and is the only caller of `Continue`; the
+   interpreter calls `call_out` from its own loop and nowhere else; and `Memory`'s `&mut self`
+   means it cannot be holding a second borrow of engine state while it does. A `call_out`
+   reached from any other thread is a bug, and the engine's implementation asserts rather
+   than deadlocking, because this re-entrancy failure presents exactly like an attach failure
+   and is expensive to diagnose from the symptom.
+7. **`$returnValue`. Answered: not Phase 3, its own item, and the parser already carries it.**
+   The evaluator's whole share is one token, which `csharp-expr` lexes as a `PseudoVar`
+   today. The rest is *stepping* work: `ICorDebugCode3::GetReturnValueLiveOffset` gives the
+   IL offsets where a return value is live, the stepper has to set those and stop at one, and
+   `ICorDebugILFrame3::GetReturnValueForILOffset` reads it — a session feature, not an
+   expression feature. **No scenario asks for it** (nothing in `difftest/scenarios/` or the
+   corpus mentions `$returnValue`), and the rule that has served this project is that a
+   feature arrives with the scenario that measures it. So: the binder resolves `$returnValue`
+   when the session has one recorded, the session machinery is a separate roadmap item, and
+   the scenario comes first.
 
 ## 9. Kick-off checklist, 2026-09-11
 
@@ -245,7 +330,31 @@ Settle these in M0, in writing, before code that depends on them:
    the table; the order is unchanged and one of its sentences was measured wrong. It reads
    the engine's live answers out of `captures-win`, not the notes, which is also how it
    found 56 stale entries.
-2. Answer §8 in this file.
-3. M0: create `crates/csharp-expr` and `crates/cil` with their public types and the trait;
-   the arena `Memory`; `tools/roslyn-oracle/` and the parser corpus. Suite untouched, green.
+2. ~~Answer §8 in this file.~~ **Done 2026-09-12**: all seven, in place, with the evidence
+   each was decided on. Question 4 was answered *wrongly* the first time and the upstream
+   reply to netcoredbg#239 is what corrected it.
+3. ~~M0: create `crates/csharp-expr` and `crates/cil` with their public types and the trait;
+   the arena `Memory`; `tools/roslyn-oracle/` and the parser corpus. Suite untouched, green.~~
+   **Done 2026-09-12.** What landed:
+   * **`crates/csharp-expr`** — `Span`, `Token`/`TokenKind`/`Keyword`, the AST
+     (`Expr`, `ExprKind`, `TypeRef`, `Literal`, the operators), `Diagnostic`, and a complete
+     **lexer**: literals with their suffixes kept as written, verbatim and interpolated
+     strings, `?.` / `?[` / `??`, the pseudo-variables, non-ASCII identifiers, and total
+     behaviour — it never panics, never hangs, and reports rather than stopping, because a
+     half-typed watch expression is the normal case in a debugger.
+   * **`crates/cil`** — `Memory` (reads, writes, bodies, token resolution, `call_out`,
+     `invoke_delegate`), the CLR stack types, the opcode decoder, the interpreter loop with
+     loads/stores, fields, statics, array length and indexing, arithmetic, comparisons,
+     branches and conversions, and `Budget`. Plus `Arena`, an in-process `Memory` whose
+     `call_outs` a test can assert is *empty* — which is how "this needed no func-eval"
+     becomes a test rather than a claim.
+   * **`tools/roslyn-oracle`** — `SyntaxFactory.ParseExpression` to JSON Lines, spans
+     converted to UTF-8 byte offsets so the Rust side never has to think about UTF-16.
+   * **The corpus** — `difftest/tools/harvest_expressions.py` collects every expression the
+     suite asks (1,222: 1,058 `evaluate`, 181 `set`, 3 conditions) into
+     `crates/csharp-expr/tests/corpus/expressions.txt`, and the oracle's reading of all of
+     them is committed beside it so the test runs without a .NET SDK. Roslyn refuses exactly
+     three (`array1[]`, `multi_array2[]`, `multi_array2[,]`, all CS0443), and a test pins
+     that number so a fourth has to be looked at.
+   * `cargo test`: **96**, from 47. difftest untouched.
 4. Only then fan out, per §6.

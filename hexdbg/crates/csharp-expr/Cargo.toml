@@ -1,0 +1,8 @@
+[package]
+name = "csharp-expr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A C# expression lexer and parser: the grammar a debugger's watch window needs, and nothing else."
+
+[dependencies]

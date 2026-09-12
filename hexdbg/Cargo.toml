@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/csharp-expr",
+    "crates/cil",
     "crates/icordebug",
     "crates/ppdb",
     "crates/engine",
