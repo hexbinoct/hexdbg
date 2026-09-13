@@ -186,9 +186,10 @@ in place. And `cargo test` here is **146, not the 145 recorded** — all passing
 ignored; the only `cfg(not(windows))` item in the engine is `exit_code`, not a test, so
 this looks like the recorded number being one behind rather than a platform difference.
 
-**Everything below is pushed to `origin/main`** (2026-09-13, through `9b573b3`). A fresh
-clone plus the fetch steps under "Resuming on Windows" reproduces it, and the Mac can pull
-Phase 3's M0, M1 and M1b, and its job list below, whenever it next runs.
+**Everything in this file is pushed to `origin/main`** (2026-09-13 evening, through
+`2391847`, which is M2a). A fresh clone plus the fetch steps under "Resuming on Windows"
+reproduces it, and the Mac can pull Phase 3's M0, M1, M1b and M2a, and its job list below,
+whenever it next runs.
 
 **Done 2026-09-13 (Windows, office, LATEST): the suite re-dumped on the post-M1b engine,
 and the survey re-run on it. 37 of 37 green, zero untriaged. M1's backlog is measured at
