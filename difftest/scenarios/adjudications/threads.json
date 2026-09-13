@@ -287,6 +287,14 @@
       "path": ".stops[1].threads.stopped",
       "right": "'<No Name>'",
       "verdict": "gap"
+    },
+    "f9ccd37affd8989b": {
+      "left": "'worker-named'",
+      "note": "Not a lost thread name, and not hexdbg's: this index is a consequence of the two sharpdbg gaps already recorded on this stop, and it re-opened because the second of them is value-unstable. Measured today, three consecutive runs, identical all three times: netcoredbg and hexdbg both list ['<No name>', 'Main Thread', 'worker-named'] and sharpdbg lists ['<No Name>', '<No Name>', '<No Name>', 'worker-named']. So (a) sharpdbg carries the extra runtime thread with no managed frames that entry 6d7dc64896e3770b already records, which shifts every later index by one, and (b) it names no thread 'Main Thread' at this stop at all, where the sibling entry 77047cdaf3be46fd recorded it naming the wrong one 'Main Thread'. That rule is sharpdbg's 'managed thread id 1', which on .NET Core belongs to whichever thread created a Thread object first -- so which thread it lands on, or whether any has it yet, is scheduling-dependent, and the recorded value moving from 'Main Thread' to '<No Name>' is that non-determinism rather than a new behaviour. Worth stating plainly because the path invites the wrong reading: sharpdbg does NOT drop the worker's name. 'worker-named' is in its list, at index 3. gap on sharpdbg, for the main-thread naming; the entry is value-fingerprinted and will re-open again if the scheduling lands differently, which is correct -- the underlying rule is the defect, not the value.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'<No Name>'",
+      "verdict": "gap"
     }
   },
   "rules": [

@@ -9128,6 +9128,14 @@
       "right": "'0'",
       "verdict": "gap"
     },
+    "a3f38d490ce4c2a5": {
+      "left": "\"'setExprStruct.prop_i_noset' cannot be assigned to\"",
+      "note": "Both arms refuse to assign to a get-only property, and only the sentence differs: netcoredbg says 'X cannot be assigned to', hexdbg says 'X is not assignable'. DAP does not specify the wording, both name the expression, and neither is better. This is new with M2 and is the good half of it: before, hexdbg could not read the property at all, so the set failed for the wrong reason (no field of that name) and the read-back was not listed. Now the evaluator answers the getter, the set path recognises that what it has is a computed value rather than a storage location, and the two arms refuse the same thing for the same reason. Recorded expected, on the hexdbg pairing only: the netcoredbg-vs-sharpdbg entries for these same paths are a different cause (sharpdbg does not implement setExpression at all) and keep their own gap note.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.setExprStruct.prop_i_noset = 4003.message",
+      "right": "\"'setExprStruct.prop_i_noset' is not assignable\"",
+      "verdict": "expected"
+    },
     "a4097277be6d6fae": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -10207,6 +10215,14 @@
       "path": ".stops[0].set.Locals:litDouble = 310.1d.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "b486234f6a5cb5e4": {
+      "left": "\"'TestSetExprStruct.static_prop_i_noset' cannot be assigned to\"",
+      "note": "Both arms refuse to assign to a get-only property, and only the sentence differs: netcoredbg says 'X cannot be assigned to', hexdbg says 'X is not assignable'. DAP does not specify the wording, both name the expression, and neither is better. This is new with M2 and is the good half of it: before, hexdbg could not read the property at all, so the set failed for the wrong reason (no field of that name) and the read-back was not listed. Now the evaluator answers the getter, the set path recognises that what it has is a computed value rather than a storage location, and the two arms refuse the same thing for the same reason. Recorded expected, on the hexdbg pairing only: the netcoredbg-vs-sharpdbg entries for these same paths are a different cause (sharpdbg does not implement setExpression at all) and keep their own gap note.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.TestSetExprStruct.static_prop_i_noset = 3003.message",
+      "right": "\"'TestSetExprStruct.static_prop_i_noset' is not assignable\"",
+      "verdict": "expected"
     },
     "b4b1d2f786a9d1aa": {
       "left": "''",

@@ -3112,6 +3112,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4233794cf272add6": {
+      "left": "'7'",
+      "note": "An interpreted property getter reading a static whose .cctor has not run: the SAME cause as the 35-entry static_field_i1 class in this file, one level further in. static_property_i2 is 'get { return static_field_i1 + 2; }', and at this very stop static_field_i1 itself reads 0 on hexdbg against netcoredbg's 5 (class) and 4 (struct), which is that class exactly. So hexdbg's 2 is 0 + 2: the getter's arithmetic is right and every input to it is the storage as the program actually has it. netcoredbg's 7 and 6 are 5 + 2 and 4 + 2, reached by forcing the initializer first (NewParameterizedObjectNoConstructor, then a func-eval of GC.SuppressFinalize so the finalizer the corpus plants as a trap never fires) and then func-evaluating the getter. Two policy differences compound here and only one of them is about properties: we do not force a .cctor (EVALUATOR.md section 8 question 3) and we do not func-eval a getter (the whole of Phase 3). Gap rather than expected, because a reader does expect 7, and it is the same verdict the static_field_i1 class carries for the same reason. What M2 changed is only that hexdbg answers a number here at all: before, these four were refusals reading 'it is a property or method, and those are Phase 3'. The fix is question 3's may_be_uninitialised flag, not a change to the getter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.static_property_i2.result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
     "424457766bef3ff1": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4694,6 +4702,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].evaluate.'c'.ToString().message",
       "right": "\"''c'.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "6800dafa8920d16a": {
+      "left": "'6'",
+      "note": "An interpreted property getter reading a static whose .cctor has not run: the SAME cause as the 35-entry static_field_i1 class in this file, one level further in. static_property_i2 is 'get { return static_field_i1 + 2; }', and at this very stop static_field_i1 itself reads 0 on hexdbg against netcoredbg's 5 (class) and 4 (struct), which is that class exactly. So hexdbg's 2 is 0 + 2: the getter's arithmetic is right and every input to it is the storage as the program actually has it. netcoredbg's 7 and 6 are 5 + 2 and 4 + 2, reached by forcing the initializer first (NewParameterizedObjectNoConstructor, then a func-eval of GC.SuppressFinalize so the finalizer the corpus plants as a trap never fires) and then func-evaluating the getter. Two policy differences compound here and only one of them is about properties: we do not force a .cctor (EVALUATOR.md section 8 question 3) and we do not func-eval a getter (the whole of Phase 3). Gap rather than expected, because a reader does expect 7, and it is the same verdict the static_field_i1 class carries for the same reason. What M2 changed is only that hexdbg answers a number here at all: before, these four were refusals reading 'it is a property or method, and those are Phase 3'. The fix is question 3's may_be_uninitialised flag, not a change to the getter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_struct1_t.static_property_i2.result",
+      "right": "'2'",
       "verdict": "gap"
     },
     "680448ce3f2c0e02": {
@@ -6448,6 +6464,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "88e30da4c683e38f": {
+      "left": "'7'",
+      "note": "An interpreted property getter reading a static whose .cctor has not run: the SAME cause as the 35-entry static_field_i1 class in this file, one level further in. static_property_i2 is 'get { return static_field_i1 + 2; }', and at this very stop static_field_i1 itself reads 0 on hexdbg against netcoredbg's 5 (class) and 4 (struct), which is that class exactly. So hexdbg's 2 is 0 + 2: the getter's arithmetic is right and every input to it is the storage as the program actually has it. netcoredbg's 7 and 6 are 5 + 2 and 4 + 2, reached by forcing the initializer first (NewParameterizedObjectNoConstructor, then a func-eval of GC.SuppressFinalize so the finalizer the corpus plants as a trap never fires) and then func-evaluating the getter. Two policy differences compound here and only one of them is about properties: we do not force a .cctor (EVALUATOR.md section 8 question 3) and we do not func-eval a getter (the whole of Phase 3). Gap rather than expected, because a reader does expect 7, and it is the same verdict the static_field_i1 class carries for the same reason. What M2 changed is only that hexdbg answers a number here at all: before, these four were refusals reading 'it is a property or method, and those are Phase 3'. The fix is question 3's may_be_uninitialised flag, not a change to the getter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_static_class1_t.static_property_i2.result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
     "8931141dc6914f76": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7310,6 +7334,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].evaluate.TestCallParentOverride.GetNumber().message",
       "right": "\"'TestCallParentOverride.GetNumber()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "9db9d3fe659bbad6": {
+      "left": "'6'",
+      "note": "An interpreted property getter reading a static whose .cctor has not run: the SAME cause as the 35-entry static_field_i1 class in this file, one level further in. static_property_i2 is 'get { return static_field_i1 + 2; }', and at this very stop static_field_i1 itself reads 0 on hexdbg against netcoredbg's 5 (class) and 4 (struct), which is that class exactly. So hexdbg's 2 is 0 + 2: the getter's arithmetic is right and every input to it is the storage as the program actually has it. netcoredbg's 7 and 6 are 5 + 2 and 4 + 2, reached by forcing the initializer first (NewParameterizedObjectNoConstructor, then a func-eval of GC.SuppressFinalize so the finalizer the corpus plants as a trap never fires) and then func-evaluating the getter. Two policy differences compound here and only one of them is about properties: we do not force a .cctor (EVALUATOR.md section 8 question 3) and we do not func-eval a getter (the whole of Phase 3). Gap rather than expected, because a reader does expect 7, and it is the same verdict the static_field_i1 class carries for the same reason. What M2 changed is only that hexdbg answers a number here at all: before, these four were refusals reading 'it is a property or method, and those are Phase 3'. The fix is question 3's may_be_uninitialised flag, not a change to the getter.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_static_struct1_t.static_property_i2.result",
+      "right": "'2'",
       "verdict": "gap"
     },
     "9dcf52f5d9f888d1": {
