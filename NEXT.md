@@ -5,11 +5,82 @@ Last session: 2026-09-13, Windows (evening). Before that 2026-09-13 Mac (evening
 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
 **If you are the Mac: pull, re-dump, and the prune is yours again** — see "Resuming on the
-Mac" below. M2a made ~61 more entries stale on this box and none of them can be pruned from
-one platform's view.
+Mac" below. M2a and M2b between them made ~296 more entries stale on this box and none of
+them can be pruned from one platform's view.
 
-**If you are Windows: M2a is done and M2b — the expansion path — is the next milestone.**
-It is 315 of M2's remaining entries and every one of them is a variables-tree path.
+**If you are Windows: M2 is done, both halves. The next milestone is M3, method calls.**
+
+**Done 2026-09-13 (Windows, evening, LATEST): Phase 3's M2b — properties at expansion
+paths, the larger half of M2. 37 of 37 green after 1,301 divergences triaged into thirteen
+classes; `cargo test` 156, from 154.**
+
+**What it is.** M2a changed what an *expression* answers and touched no tree. M2b puts a
+property row on every object that has one — which moves `namedVariables` counts and child
+lists across the whole corpus at once, which is why the two were separated and why this one
+cost 1,301 triage items where M2a cost four.
+
+**The trade it makes is the whole point, and `System.Exception` states it in one table.**
+Both arms now list the same eleven property rows. hexdbg answers six — `Message`,
+`HResult`, `InnerException`, `HelpLink`, `HasBeenThrown`, `SerializationWatsonBuckets` — by
+interpreting the IL, and **agrees with netcoredbg on every one**. It refuses the other five,
+by name, with the reason. netcoredbg answers all eleven by func-eval, and its own capture
+records what that cost: `_source` holding `"VSCodeTestExceptionBreakpoint"`, `_data` holding
+a freshly allocated `ListDictionaryInternal`, `_exceptionMethod` holding a
+`RuntimeMethodInfo` — all three `null` on hexdbg, because they are null in the program.
+**Expanding `Data` in netcoredbg's tree shows the `head`/`version`/`count` of an object that
+did not exist until the debugger asked.**
+
+**And the mutation accumulates across stops, which is new evidence for netcoredbg#238.** In
+`graphs`, netcoredbg's own tree shows `_source` null and `Source` as `"Graphs"`, because the
+field row serialises before the property row that writes it. In `nc-exceptionbreakpoint`,
+where the suite stops repeatedly on the same exception, `_source` already reads the written
+value when the field is captured — the write from an earlier stop is still there. A debugger
+doing this does not merely report a computed value; it leaves the object changed for
+everything that looks at it afterwards, the user included.
+
+**`Message` is the row worth understanding**, because it is the argument for an interpreter
+in one line. Its getter is `_message ?? <build a string>`. Interpreting it takes the branch
+the program itself would take, so the allocation on the far side of the `??` never happens.
+A func-eval cannot make that distinction — it runs whatever the method does.
+
+**Three defects, every one found by the suite rather than by reading the code.** A
+`[DebuggerBrowsable(Never)]` property came back after being correctly hidden — the field
+walk drops a `Never` auto-property's backing field, which leaves its name out of the
+"already shown" set, which then let the property walk list it; the attribute was honoured
+and the member appeared anyway. Two rows shared the name `HasSingleTarget`, which
+`MulticastDelegate` and `Delegate` both declare; the base one is qualified now. And
+**`cgt.un` on two object references is the CLR's `!=`** (III.4.3) — what C# emits for every
+`x != null` on a reference type — which we were refusing, stopping four of
+`System.Exception`'s getters before they reached anything.
+
+**Auto-properties dedupe toward the field, and it is a deliberate choice against matching
+the oracle.** netcoredbg hides an auto-property's backing field and lists the property;
+hexdbg lists the field, which `display_field_name` already renames to the property's name,
+and lists only properties with no field. The field row is a live `ICorDebugValue` that
+expands and that `setVariable` can write through; a row computed by running `get_X` is a
+synthetic that can do neither. Same members, same values, different order — recorded
+`expected` rather than chased.
+
+**One thing deliberately not fixed, with the cause found.** hexdbg shows no `Static members`
+node on `System.Exception` where netcoredbg does, and the two members netcoredbg puts there
+(`EXCEPTION_COMPLUS`, `InnerExceptionPrefix`) are **`const`**. hexdbg skips `fdLiteral`
+because a const has no storage in the running program. Both readings are defensible, it is
+pre-existing rather than M2b's, and it is left for a person rather than settled inside
+another milestone.
+
+**A triage lesson worth more than the milestone.** 1,301 sounds like a wall and was nine
+causes; the largest, 963 entries, is one sentence. But the check that mattered was the one
+that nearly did not happen: a glob on `*.namedVariables` with hexdbg absent would have swept
+**89 entries of two unrelated causes** into the refusal note. Verifying that the three path
+shapes named the *same rows* — before accepting, not after — is what caught it. A glob that
+matches too much blinds the harness and comes back green.
+
+**Not pruned, deliberately.** 546 entries read stale from this box, against 330 after M2a.
+The M2b ones are the old "hexdbg Phase 1 expands an object to its instance fields only: no
+properties" notes, which is the right thing to have gone stale. But **250 of the 546 are
+still the Mac's `linux-arm64` platform-axis judgements**, which cannot match a win-x64 run
+by construction, and the osx and linux archives are older than the engine again. Same rule,
+same reason: the prune is the Mac's job, after it re-dumps.
 
 **Done 2026-09-13 (Windows, evening, LATEST): Phase 3's M2a — properties in the evaluator,
 answered by interpreting the getter. The first debuggee IL this engine has ever run, and it
@@ -391,39 +462,50 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    both in; the evaluator class went 32 entries to 0. Both rules predicted above did bite,
    and the file's header says how each was answered. **What is left is M2b**, below.
 
-4. **M2b — properties at expansion paths. This is the next milestone, and it is the larger
-   half of M2: 315 entries against M2a's 32.** Every one is a variables-tree path rather
-   than a watch expression, which is why it was worth separating: M2a changed what an
-   expression answers and touched no tree, so it could be verified one class at a time.
-   M2b changes what *every* object expansion shows, so it moves `namedVariables` counts and
-   child lists across the whole suite at once. Measured, in order of size:
+4. ~~**M2b — properties at expansion paths**~~ **— done 2026-09-13 (Windows, evening).**
+   The header has what it found. M2 is closed, both halves.
 
-   | entries | where |
-   |---|---|
-   | 203 | `System.Exception`'s properties, 3 scenarios |
-   | 38 | expansion + evaluator mixed, 4 scenarios |
-   | 28 | set on a get-only property and its read-back (24 of these already went stale with M2a — re-triage rather than re-implement) |
-   | 21 | delegate properties, 2 scenarios |
-   | 11 | the `Static members` node's property half |
-   | 6 | `List`/`Dictionary` properties |
-   | 4 | `Thread`'s properties |
-   | 4 | `Captured.Doubled`, `Lazy<T>` |
+5. **M3 — method calls. This is the next milestone: 767 entries, the widest spread of the
+   three, and the one whose groundwork M2a and M2b already paid for.** `EVALUATOR.md` §5
+   has the counts; what follows is what this session learned that changes the brief.
 
-   **Read the 203 before starting, because that class is where netcoredbg is the *worse*
-   arm and the temptation is to match it.** Its own note records that reading `Source`,
-   `Data` and `TargetSite` by func-eval *mutates the exception being shown* — 309 entries
-   are recorded against netcoredbg for exactly that, and it is netcoredbg#238. M2a's
-   interpreter is what makes showing those properties without the mutation possible, so
-   the point of M2b is not to produce netcoredbg's tree; it is to produce the same rows
-   with none of the side effects. A property that cannot be read without a func-eval must
-   be *listed and refused*, not quietly func-evaled to fill the row.
+   **Most of M3's engine already exists.** `cil` runs a nested body, dispatches a
+   `callvirt` through `Memory::virtual_target`, and routes a method with no IL to
+   `call_out`; `DebuggeeMemory` reads fields, elements, statics and bodies. A method call
+   is a getter with arguments, and the interpreter does not know the difference. What is
+   missing is the **binder**: finding the method a name and an argument list refer to,
+   which is overload resolution and implicit conversions, and that is genuinely new work.
 
-   **Two things M2a left that M2b will meet immediately.** `Exception.Message` and friends
-   are CoreLib properties whose getters use `ldstr` and cross-assembly `MemberRef` tokens,
-   and `resolve` refuses both today by name — so string support in `cil::Value` and
-   MemberRef resolution are M2b's real work, not the tree plumbing. And a generic type's
-   getter is refused outright until an `Instantiation` can be built from the receiver's
-   `ICorDebugType`, which is what `List<T>`'s and `Lazy<T>`'s rows need.
+   **Three concrete blockers, each met and named during M2.** They are the honest order to
+   take M3 in, because each one is already refusing by name in a recorded entry:
+
+   * **Cross-assembly `MemberRef` tokens are not resolved** (`resolve` refuses table
+     `0x0a`). Any CoreLib method a body calls arrives this way, so this is not optional for
+     M3 and it was not needed for the simple getters M2a ran.
+   * **`MethodSpec` tokens (`0x2b`) are not resolved**, which is a generic method
+     instantiation. `System.Delegate.HasSingleTarget` refuses on exactly this today and its
+     entry says so, so that row is the smallest possible test of getting it right.
+   * **An `Instantiation` is never built from a receiver's `ICorDebugType`**, so a generic
+     type's getter is refused outright rather than run under the wrong instantiation (§8
+     question 2). `List<T>`'s and `Lazy<T>`'s rows need it, and so does every generic
+     method M3 binds.
+
+   **And one design decision M3 has to make rather than inherit.** `String.Concat` is the
+   case M2b ran into from three directions (`Person.Full`, `Exception.StackTrace`,
+   `Exception.Source`): a method whose whole job is to allocate. The interpreter must not,
+   so interpreting it is not the answer and func-evaling it gives up the milestone's whole
+   argument. The third way is an **intrinsic** — recognise the method, compute the value in
+   our own process, hand back a synthetic string, exactly as the fold already answers
+   `"test" + ""`. That needs `cil::Value` to be able to hold a string that does not exist
+   in the debuggee, which is also what `ldstr` has been waiting for since M0 and what
+   `Resolved::String` was shaped for. **Decide the intrinsic story before binding methods**,
+   or M3 will bind its way to a wall.
+
+   **Do not start by reading the M3 counts as a to-do list.** The survey overstates M1 and
+   understates M3 by ~168 entries (user-defined operators are method calls), which the tool
+   now says itself — and more importantly, 33 of M3's own remaining entries are a
+   user-defined *implicit conversion in a set*, which is `setVariable` work rather than
+   evaluator work and will not fall out of overload resolution.
 
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
@@ -1628,16 +1710,16 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
-### The job, written 2026-09-13 (Windows, evening), after M2a — **THIS IS THE CURRENT ONE**
+### The job, written 2026-09-13 (Windows, evening), after M2a and M2b — **THIS IS THE CURRENT ONE**
 
 **It is the same shape as the job below, for the same reason, and the steps below still
-apply verbatim — only the milestone has moved.** M2a landed on Windows the evening of
-2026-09-13 and made about 61 more adjudication entries stale on this box (`nc-evaluate` 32,
-`nc-variables` 24, `shapes` 5). As before, they cannot be pruned from one platform's view,
-so the prune is blocked on you.
+apply verbatim — only the milestone has moved.** M2a and M2b both landed on Windows the
+evening of 2026-09-13 and together made about 296 more adjudication entries stale on this
+box. As before, they cannot be pruned from one platform's view, so the prune is blocked on
+you.
 
 **One thing is different this time, and it is the reason to read the numbers rather than
-the totals.** A Windows-only stale report now reads **330**, but 250 of those are *your own*
+the totals.** A Windows-only stale report now reads **546**, but 250 of those are *your own*
 `linux-arm64` platform-axis judgements from 2026-09-13, which name `.frames` paths a win-x64
 run does not have and cannot match here by construction. They are not stale; they are
 scoped to a platform this box is not. Pruning against a Windows archive alone would delete
@@ -1646,13 +1728,18 @@ the first time it has had a large, concrete set to protect, so do not be tempted
 it because the total looks big.
 
 **Do steps 1-6 below exactly as written** (the sharpdbg pin note still applies), then run
-`python -m difftest.stale` across all three archives. Expect it to prune far fewer than 330.
+`python -m difftest.stale` across all three archives. Expect it to prune far fewer than 546.
 
 **Also worth checking while you are there, and it needs a second platform to be worth
-anything:** M2a runs real debuggee IL for the first time, so the getter path has never been
-exercised on arm64 or on macOS's runtime. `nc-evaluate`'s `static_i_p_parent` /
-`static_i_p_child` agreeing with netcoredbg on a second platform would be worth more than a
-green row — it is the same argument the M1b agreement carried.
+anything:** M2 runs real debuggee IL for the first time, so the getter path has never been
+exercised on arm64 or on macOS's runtime — and M2b runs it on *CoreLib's own* getters, on
+every object expansion in the suite. Two things would be worth more than a green row.
+`nc-evaluate`'s `static_i_p_parent` / `static_i_p_child` agreeing with netcoredbg on a
+second platform, the same argument the M1b agreement carried. And `System.Exception`'s six
+answered rows agreeing there too: CoreLib's IL differs between patches (this file already
+records `Thread.StartCallback()` moving line between 10.0.11 and 10.0.12), so a getter we
+interpret correctly on one patch is not automatically correct on another, and the six rows
+are the cheapest place that would show.
 
 ### The job, written 2026-09-13 on Windows — **DONE 2026-09-13 the same evening**
 

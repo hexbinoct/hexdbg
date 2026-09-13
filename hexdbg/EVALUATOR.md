@@ -56,7 +56,7 @@ evaluator to invoke the delegate.
 | **`crates/cil`** (M0, 2026-09-12) | The `Memory` trait, the CLR stack types, the opcode decoder, the interpreter loop and `Budget`, plus `Arena` — an in-process `Memory` that makes "this needed no func-eval" an assertion rather than a claim. |
 | **`tools/roslyn-oracle`** (M0, 2026-09-12) | Roslyn's reading of an expression as JSON Lines, offline. Its output over the 1,222-expression corpus is committed, so the parser's test needs no .NET SDK. Since M1b it also has `--constants`, which reports the type, value and diagnostic C# gives an expression — the whole specification of primitive evaluation. |
 | **`crates/engine/src/eval/memory.rs`** (M2a, 2026-09-13) | `cil::Memory` over `ICorDebug`: fields, elements, statics, IL bodies, token resolution, virtual dispatch. Its `call_out` **refuses** — the one place a func-eval could enter, held shut, so "this needed none" stays true of the whole path and not just of the arena. |
-| **`crates/engine/src/eval/getter.rs`** (M2a, 2026-09-13) | Property lookup through the Property table, and the getter run through the interpreter. The field is tried first, so an auto-property keeps its live, expandable value. |
+| **`crates/engine/src/eval/getter.rs`** (M2a/M2b, 2026-09-13) | Property lookup through the Property table, and the getter run through the interpreter. The field is tried first, so an auto-property keeps its live, expandable value. M2b added `listed_on`, the rows a type contributes to an expansion, and `Asked`, which is why a refusal names the property in a watch window and only the reason in a tree. |
 
 ## 3. Architecture
 
@@ -383,6 +383,73 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   argument is that its refusals are readable*. `Instr::mnemonic()` exists now, two tests pin
   it, and one of them asserts the `Debug` form is absent rather than asserting the mnemonic
   is present -- because the next such leak will be a different opcode.
+- **M2b — properties at expansion paths. Done, 2026-09-13.** The larger half of M2: M2a
+  changed what an *expression* answers and touched no tree, M2b puts a row on every object
+  that has a property. `cargo test` 156. 37 of 37 green after **1,301 divergences triaged
+  into thirteen classes**, which is what a milestone that moves every `namedVariables` in
+  the corpus costs.
+
+  **The trade it makes is the whole point, and `System.Exception` states it in one table.**
+  Both arms now list the same eleven property rows. hexdbg answers six of them — `Message`,
+  `HResult`, `InnerException`, `HelpLink`, `HasBeenThrown`, `SerializationWatsonBuckets` —
+  by interpreting the IL, and agrees with netcoredbg on every one. It refuses the other
+  five, by name, with the reason. netcoredbg answers all eleven by func-eval, and **its own
+  capture shows what that cost**: `_source` holding `"VSCodeTestExceptionBreakpoint"`,
+  `_data` holding a freshly allocated `ListDictionaryInternal`, `_exceptionMethod` holding a
+  `RuntimeMethodInfo` — all three `null` on hexdbg, because they are null in the program.
+  Expanding `Data` in netcoredbg's tree shows you the `head`/`version`/`count` of an object
+  **that did not exist until the debugger asked**.
+
+  **`Message` is the row worth understanding.** Its getter is `_message ?? <build a
+  string>`. Interpreting it takes the branch the program itself would take, so the
+  allocation on the far side of the `??` never happens. A func-eval cannot make that
+  distinction, because it runs whatever the method does. That is the argument for an
+  interpreter in a single row.
+
+  **The refusals divide into a rule and unfinished work, and the row says which.** A getter
+  that would *allocate* (`StackTrace` builds a string, `Data` news up a dictionary) can
+  never be reached by adding opcodes — the answer is an intrinsic that builds the value in
+  our own process, as the fold already does for `"test" + ""`. A getter that calls a method
+  with *no IL* (`Data` reaches `Exception.IsImmutableAgileException`, an internal call) is a
+  func-eval by definition. A getter using an opcode we have not built (`TargetSite` and
+  `Source` open with `ldloca`) is ordinary unfinished work.
+
+  **Auto-properties dedupe toward the field, and that decides the shape.** netcoredbg hides
+  an auto-property's backing field and lists the property; hexdbg lists the field, which
+  `display_field_name` already renames to the property's name, and lists only properties
+  that have no field. The field row is a live `ICorDebugValue` that expands and that
+  `setVariable` can write through; a row computed by running `get_X` is a synthetic that can
+  do neither. Same members and same values; the order differs for a type that mixes them,
+  and that is recorded as `expected` rather than chased.
+
+  **The count walk reads no getter.** Which rows exist is a metadata question and only their
+  values are not, so `namedVariables` stays honest without an expansion costing an
+  interpretation of every property on the type just to produce a number.
+
+  **Three defects, all found by the suite rather than by reading the code.**
+
+  * **A `[DebuggerBrowsable(Never)]` property came back after being correctly hidden.** The
+    field walk drops a `Never` auto-property's backing field — which leaves its name out of
+    the "already shown" set — which then let the property walk list it. The attribute was
+    honoured and the member appeared anyway. A computed `Never` property was never checked
+    at all. `browsable::for_property` exists now.
+  * **Two rows with the same name.** `MulticastDelegate` and `Delegate` both declare
+    `HasSingleTarget`, so a delegate expanded with it twice and no way to tell which was
+    which. The base one is qualified as `HasSingleTarget (System.Delegate)` now, the
+    convention netcoredbg and Visual Studio share. Its *source* keeps the plain name,
+    because `Name (System.Delegate)` is not a member path anything can follow.
+  * **`cgt.un` on two object references is the CLR's `!=`** (III.4.3), which is what C#
+    emits for every `x != null` on a reference type. Refusing it stopped four of
+    `System.Exception`'s getters before they reached anything. Signed ordering of two
+    references stays refused: the CLR defines none.
+
+  **One thing deliberately not fixed, with the cause found.** hexdbg shows no `Static
+  members` node on `System.Exception` where netcoredbg does, and the two members netcoredbg
+  puts there — `EXCEPTION_COMPLUS` and `InnerExceptionPrefix` — are `const`. hexdbg skips
+  `fdLiteral` because a const has no storage in the running program. Both readings are
+  defensible, it is pre-existing rather than M2b's, and it is left as a decision for a
+  person rather than settled inside another milestone.
+
 - **M3 — method calls.** `ToString()`, overload resolution, implicit conversions, `static`
   methods through a type name including generic type names. 767 entries, the widest spread:
   five scenarios, and 261 of them carry generic arguments (`schofmy.retu<string>("abc")`),
