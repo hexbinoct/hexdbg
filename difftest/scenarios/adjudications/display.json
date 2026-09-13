@@ -408,6 +408,14 @@
       "right": "'1 GBP'",
       "verdict": "gap"
     },
+    "b94f1c29f74413dd": {
+      "left": "_name, Name, Next",
+      "note": "Same members, different order, and the order is a consequence of hexdbg keeping the better row. netcoredbg hides an auto-property's compiler-generated backing field and lists the PROPERTY; hexdbg lists the FIELD, renamed to the property's name by values::display_field_name. The two agree on every name and value -- Link gives _name, Name, Next on both sides and Person gives EqualityContract, First, Last, Age, Full -- they differ only in where the shared members fall, because ours come from the field table and netcoredbg's from the property table.\n\nKeeping the field is deliberate and is what M2b's dedup rule turns on: the backing field IS the auto-property's storage, so its row is a live ICorDebugValue that expands and that setVariable can write through, where a row computed by running get_X is a synthetic that can do neither. Ordering is the price, and DAP does not specify an order.\n\nRecorded expected rather than gap: no member is missing, no value differs, and neither order is wrong. It is listed rather than normalised away because our engine still has to choose one and the choice is user-visible -- the same judgement this suite already records for frame-naming convention.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:link].children",
+      "right": "_name, Next, Name",
+      "verdict": "expected"
+    },
     "bb576922cd24509a": {
       "left": "'{Display.Money}'",
       "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",

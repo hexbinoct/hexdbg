@@ -88,6 +88,14 @@
       "right": "3",
       "verdict": "flaky"
     },
+    "476cd5cbcc9ff932": {
+      "left": "'worker-named'",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so which arm sees the extra thread varies run to run and carries no information about the arms. Here it is the net9.0 run that has it and net10.0 that does not, which is the same coin landing the other way from the entries already recorded on this pairing -- nothing about .NET 9 versus .NET 10. Recorded flaky, value-fingerprinted, and this scenario is expected to keep re-opening at whichever index the count puts the divergence.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'Main Thread'",
+      "verdict": "flaky"
+    },
     "49173231b094f4c4": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -110,6 +118,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].threads.names[1]",
       "right": "'Main Thread'",
+      "verdict": "flaky"
+    },
+    "58475cc469c2897e": {
+      "left": "'Main Thread'",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so which arm sees the extra thread varies run to run and carries no information about the arms. Here it is the net9.0 run that has it and net10.0 that does not, which is the same coin landing the other way from the entries already recorded on this pairing -- nothing about .NET 9 versus .NET 10. Recorded flaky, value-fingerprinted, and this scenario is expected to keep re-opening at whichever index the count puts the divergence.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].threads.names[1]",
+      "right": "'<No name>'",
       "verdict": "flaky"
     },
     "6648f0fa5857a903": {
@@ -208,6 +224,14 @@
       "right": "'<No name>'",
       "verdict": "flaky"
     },
+    "aab7fcd1424819f6": {
+      "left": "3 items",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so which arm sees the extra thread varies run to run and carries no information about the arms. Here it is the net9.0 run that has it and net10.0 that does not, which is the same coin landing the other way from the entries already recorded on this pairing -- nothing about .NET 9 versus .NET 10. Recorded flaky, value-fingerprinted, and this scenario is expected to keep re-opening at whichever index the count puts the divergence.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].threads.names",
+      "right": "4 items",
+      "verdict": "flaky"
+    },
     "b483dec5cd2bb06d": {
       "left": "4 items",
       "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
@@ -295,6 +319,14 @@
       "path": ".stops[0].threads.names[2]",
       "right": "'<No Name>'",
       "verdict": "gap"
+    },
+    "fec6021fdb612540": {
+      "left": "3",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so which arm sees the extra thread varies run to run and carries no information about the arms. Here it is the net9.0 run that has it and net10.0 that does not, which is the same coin landing the other way from the entries already recorded on this pairing -- nothing about .NET 9 versus .NET 10. Recorded flaky, value-fingerprinted, and this scenario is expected to keep re-opening at whichever index the count puts the divergence.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[0].threads.count",
+      "right": "4",
+      "verdict": "flaky"
     }
   },
   "rules": [

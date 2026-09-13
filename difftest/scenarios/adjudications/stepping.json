@@ -248,6 +248,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "49728a2e148d9165": {
+      "left": "12 items",
+      "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "4ff3c2e855213abb": {
       "left": "12 items",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -311,6 +319,14 @@
       "path": ".breakpoints[4].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "684f0d5d2d9a32c6": {
+      "left": "12 items",
+      "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "7 items",
+      "verdict": "flaky"
     },
     "6b143a4ee1c8366c": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
@@ -504,6 +520,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "ad80ffe6c44623a4": {
+      "left": "12 items",
+      "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "b85082005fc44d2f": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
       "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
@@ -535,6 +559,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[0:box].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "c031855f477fd8fc": {
+      "left": "13 items",
+      "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "8 items",
+      "verdict": "flaky"
     },
     "c26b661ddf67238d": {
       "left": "14 items",
@@ -584,6 +616,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "db0977641f93ad8a": {
+      "left": "12 items",
+      "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "ddd706f8e0cd4b0b": {
       "left": "13 items",
       "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
@@ -623,6 +663,14 @@
       "path": ".stops[5].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "e7e0f6a8fcf8bf48": {
+      "left": "12 items",
+      "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "7 items",
+      "verdict": "flaky"
     },
     "e960bc66e9236c61": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",

@@ -248,6 +248,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "078ff7afb957e58f": {
+      "left": "3 members; only here: Item",
+      "note": "netcoredbg lists a type's INDEXER as a member row named Item, and hexdbg does not. An indexer is a property that takes arguments (get_Item), so M2b's property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. netcoredbg shows the row with no value of its own -- and where a base type declares one too, it lists them again qualified, Item (VSCodeTestEvalArraysIndexers.SimpleInt).\n\nGap on hexdbg, because the member exists and a reader may want to know that the type is indexable, but the fix is not in M2b: EVALUATOR.md makes an indexer M4, which is M2's getter interpretation plus M3's argument binding and overload resolution. What M4 decides for the expansion row is separate from what it decides for dict[\"c\"], and this entry is the record that the row is owed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].children",
+      "right": "2 members; ints, flLength",
+      "verdict": "gap"
+    },
     "080969156889314b": {
       "left": "'88'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -582,6 +590,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[\"one\" ].message",
       "right": "'\\'slist[\"one\" ]\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "10e96a79a4f7c1e0": {
+      "left": "6",
+      "note": "The child COUNT that the missing indexer rows account for: netcoredbg 3/6/8 against hexdbg 2/4/5 on the types in this scenario that declare an indexer. Same single cause as the .children membership entries recorded beside them -- netcoredbg lists a type's indexer as an Item row (and a base type's again, qualified), and hexdbg's property walk skips a property that takes arguments because there is no receiver-only reading of one. An indexer is M4's work. Recorded separately only because difftest keys on the path; the .children note carries the reasoning.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].namedVariables",
+      "right": "4",
       "verdict": "gap"
     },
     "11085251a7bd95b1": {
@@ -2120,6 +2136,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "3d1c328606e969b6": {
+      "left": "8 members; only here: Item, Item (VSCodeTestEvalArraysIndexers.SimpleInt), Item (VSCodeTestEvalArraysIndexers.TwoDimInt)",
+      "note": "netcoredbg lists a type's INDEXER as a member row named Item, and hexdbg does not. An indexer is a property that takes arguments (get_Item), so M2b's property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. netcoredbg shows the row with no value of its own -- and where a base type declares one too, it lists them again qualified, Item (VSCodeTestEvalArraysIndexers.SimpleInt).\n\nGap on hexdbg, because the member exists and a reader may want to know that the type is indexable, but the fix is not in M2b: EVALUATOR.md makes an indexer M4, which is M2's getter interpretation plus M3's argument binding and overload resolution. What M4 decides for the expansion row is separate from what it decides for dict[\"c\"], and this entry is the record that the row is owed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children",
+      "right": "5 members; ints2dim, intLength, ints, flLength, Static members",
+      "verdict": "gap"
+    },
     "3d4e15fcd03c80bd": {
       "left": "'System.IndexOutOfRangeException'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -2302,6 +2326,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[8].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "431a6a1577f0dddc": {
+      "left": "8",
+      "note": "The child COUNT that the missing indexer rows account for: netcoredbg 3/6/8 against hexdbg 2/4/5 on the types in this scenario that declare an indexer. Same single cause as the .children membership entries recorded beside them -- netcoredbg lists a type's indexer as an Item row (and a base type's again, qualified), and hexdbg's property walk skips a property that takes arguments because there is no receiver-only reading of one. An indexer is M4's work. Recorded separately only because difftest keys on the path; the .children note carries the reasoning.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].namedVariables",
+      "right": "5",
       "verdict": "gap"
     },
     "43c35415ab911e4e": {
@@ -5360,6 +5392,14 @@
       "right": "\"error: Argument 1: cannot convert from 'int' to 'string'\"",
       "verdict": "gap"
     },
+    "a08c24b3df294a02": {
+      "left": "'int'",
+      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children[1:intLength].type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "a0f2f03abe284f42": {
       "left": "'\"four\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6264,6 +6304,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "bfc597ac78886fa9": {
+      "left": "'25'",
+      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children[1:intLength].value",
+      "right": "\"<unavailable: 'get_Length' is declared in another assembly, and cross-assembly member references are not resolved yet>\"",
+      "verdict": "gap"
+    },
     "bffa25b8806aab13": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6792,6 +6840,14 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "ceba50018b92c9c3": {
+      "left": "6 members; only here: Item, Item (VSCodeTestEvalArraysIndexers.SimpleInt)",
+      "note": "netcoredbg lists a type's INDEXER as a member row named Item, and hexdbg does not. An indexer is a property that takes arguments (get_Item), so M2b's property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. netcoredbg shows the row with no value of its own -- and where a base type declares one too, it lists them again qualified, Item (VSCodeTestEvalArraysIndexers.SimpleInt).\n\nGap on hexdbg, because the member exists and a reader may want to know that the type is indexable, but the fix is not in M2b: EVALUATOR.md makes an indexer M4, which is M2's getter interpretation plus M3's argument binding and overload resolution. What M4 decides for the expansion row is separate from what it decides for dict[\"c\"], and this entry is the record that the row is owed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children",
+      "right": "4 members; ints2dim, intLength, ints, flLength",
+      "verdict": "gap"
+    },
     "cef4093d69b0bfc6": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7078,6 +7134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sinull?[0].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "dad7bc0be384727b": {
+      "left": "3",
+      "note": "The child COUNT that the missing indexer rows account for: netcoredbg 3/6/8 against hexdbg 2/4/5 on the types in this scenario that declare an indexer. Same single cause as the .children membership entries recorded beside them -- netcoredbg lists a type's indexer as an Item row (and a base type's again, qualified), and hexdbg's property walk skips a property that takes arguments because there is no receiver-only reading of one. An indexer is M4's work. Recorded separately only because difftest keys on the path; the .children note carries the reasoning.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].namedVariables",
+      "right": "2",
       "verdict": "gap"
     },
     "db00c65358938e34": {
