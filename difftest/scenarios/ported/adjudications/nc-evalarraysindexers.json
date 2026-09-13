@@ -56,14 +56,6 @@
       "right": "\"'listms[4.4]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
-    "0110660db83f6397": {
-      "left": "'\"one\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[1].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "017512eed12daa04": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -128,14 +120,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "039fd268dd58fe8e": {
-      "left": "'{VSCodeTestEvalArraysIndexers.MyString}'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3 ].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "03a58567f4c27e1a": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -158,14 +142,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i11].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "04f9f86de62cf323": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[1].success",
-      "right": "False",
       "verdict": "gap"
     },
     "04feb428075cdf66": {
@@ -248,14 +224,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "06da2ae72c2eeaab": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[1].s.message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "07494b9a09824898": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -277,14 +245,6 @@
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[5].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "07ea4b753339d889": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4 ].type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -600,14 +560,6 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.SimpleInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
-    "108dd4e4a1f2aa61": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4 ].s.result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "1097ccefe3fbda4e": {
       "left": "'int'",
       "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
@@ -816,14 +768,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "15d29f5843bcb899": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4].s.message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "161c4972c970aa68": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -838,14 +782,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmims[ myInts[4]].s.message",
       "right": "\"'dictmims[ myInts[4]].s' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
-    "1654dea8232c646e": {
-      "left": "'\"one\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[1].s.result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "16d458af1c6644f1": {
@@ -886,14 +822,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "17a69365cc750f43": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3 ].success",
-      "right": "False",
       "verdict": "gap"
     },
     "18151d1f3c090ddc": {
@@ -957,14 +885,6 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[ i1 + i2 ].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "19be497b45af8c49": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4].s.result",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -1142,14 +1062,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[str[2 + 2 ]].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "1e1f2a954b82ab51": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4 ].s.message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "1e8d186c350f896a": {
@@ -1792,14 +1704,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "3170ffa2e3e7f0ff": {
-      "left": "13",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[9:lists].namedVariables",
-      "right": "4",
-      "verdict": "gap"
-    },
     "317766a9a44eefa1": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1976,14 +1880,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "3490efd4b6ea54b0": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "34b0ec07ec00b670": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2144,14 +2040,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "396d66a4855ab49e": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[1].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "3a014a8e7ba764c4": {
       "left": "'{System.IndexOutOfRangeException}'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -2280,14 +2168,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "3e745f6ebaad411c": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4 ].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "3e88aa24df05ddd7": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2349,14 +2229,6 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmims[myInts[4]].s.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "40c44959c1348c21": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4].s.type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -2568,14 +2440,6 @@
       "right": "'error: CIL execution failed at IL_0003 (callvirt): NullReferenceException: Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
-    "47afee1e6f6d775d": {
-      "left": "25 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+8 more)",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[11:slist].children",
-      "right": "7 members; keys, values, _size, version, comparer, keyList, valueList",
-      "verdict": "gap"
-    },
     "4882fa820167f7a0": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2622,14 +2486,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[ 2+2]].success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "49ae9a8118d2a7be": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4 ].result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "4a09c45819791440": {
@@ -2728,28 +2584,12 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "4d29d03e00a9364d": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[1].s.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "4d2ef3ad471fee5b": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[1,str[1]].success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "4d40620fa47398cd": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4 ].type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "4d717d49a7a3d641": {
@@ -2767,14 +2607,6 @@
       "path": ".stops[0].evaluate.indexAsString[1, 1].success",
       "right": "False",
       "verdict": "gap"
-    },
-    "4e00450449b5b53c": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[7:dictmims].children[1:_entries].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "4e306d5c01d2c2e8": {
       "left": "<absent>",
@@ -2976,28 +2808,12 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
-    "5395fd820757fa16": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4 ].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "53b26c4b4e111a13": {
       "left": "'44'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[4].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "53de383854f9b034": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4 ].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "54226fff1a625bee": {
@@ -3063,14 +2879,6 @@
       "path": ".stops[0].evaluate.dictsi[str[2 ]].message",
       "right": "\"'dictsi[str[2 ]]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
-    },
-    "56cd034af34101c2": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].children[1:_entries].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "56ebe019f1de4333": {
       "left": "'int'",
@@ -3432,14 +3240,6 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.TwoDimInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
-    "622464636547ddda": {
-      "left": "28",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].namedVariables",
-      "right": "10",
-      "verdict": "gap"
-    },
     "62327d238f652a6f": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3511,14 +3311,6 @@
       "path": ".stops[0].evaluate.simpleInt[i11].type",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "63985dda2e74c9d7": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[7:dictmims].children[0:_buckets].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "63e8b93aebdcddb4": {
       "left": "<absent>",
@@ -3600,14 +3392,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "663b8ca478737373": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4 ].s.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "66626decc8b4760c": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3630,14 +3414,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[1,1 ].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "66cf97fdad07d468": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3 ].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "66d41800b0250210": {
@@ -3816,14 +3592,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "6b6fd8ac1c267d57": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[5].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "6bc949d9d99a19ef": {
       "left": "'System.IndexOutOfRangeException'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -3861,14 +3629,6 @@
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dictmsmi[\"a string\"].message",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "6cd18b74fbc0abff": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4].s.type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -3918,14 +3678,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "6ea83904d7a16ba8": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4].s.success",
-      "right": "False",
       "verdict": "gap"
     },
     "6f01778b07191864": {
@@ -4040,14 +3792,6 @@
       "right": "\"indexing a 'System.Collections.Generic.Dictionary<int, string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
-    "72f26ba727969e38": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4 ].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "73140c048ebea11e": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4086,14 +3830,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[7].success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "740cff925b60952d": {
-      "left": "28",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[5:dictis].namedVariables",
-      "right": "10",
       "verdict": "gap"
     },
     "744a863400f865af": {
@@ -4400,14 +4136,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "7c91766d528273f7": {
-      "left": "28",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[6:dictsi].namedVariables",
-      "right": "10",
-      "verdict": "gap"
-    },
     "7c94653dd499fcad": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4456,14 +4184,6 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
-    "7d75c1d05ecd998b": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3 ].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "7d9ddd09707a2867": {
       "left": "'11'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4479,14 +4199,6 @@
       "path": ".stops[0].evaluate.dictmims[myInts[5]].result",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "7de3b0223f3fc5d7": {
-      "left": "8",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[11:slist].children[0:keys].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "7dfc94bac88c8d26": {
       "left": "'error: 0xADDR'",
@@ -4543,14 +4255,6 @@
       "path": ".stops[0].scopes[0:Locals].variables[5:dictis].children",
       "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
       "verdict": "gap"
-    },
-    "7f9af5e5e9ae33e4": {
-      "left": "8",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[11:slist].children[1:values].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "7f9e10f9e6a62b48": {
       "left": "'6'",
@@ -4742,14 +4446,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "86b297542ac64d81": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4].s.result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "86d3ab7600abc56f": {
@@ -5200,14 +4896,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "91cdfeb43e19b70e": {
-      "left": "25",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[11:slist].namedVariables",
-      "right": "7",
-      "verdict": "gap"
-    },
     "9208f21083e9227e": {
       "left": "'1'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5296,14 +4984,6 @@
       "right": "\"'indexAsString[ 6 , str[6] ]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
-    "938292b9a4be370b": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4 ].s.message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "93d83a3faebee9f2": {
       "left": "'\"four\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5334,14 +5014,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmims[myInts[5]].message",
       "right": "\"'dictmims[myInts[5]]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
-    "95a6a14f974c7dc3": {
-      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+8 more)",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[6:dictsi].children",
-      "right": "10 members; _buckets, _entries, _fastModMultiplier, _count, _freeList, _freeCount, _version, _comparer, _keys, _values",
       "verdict": "gap"
     },
     "95e20256a9518707": {
@@ -5464,14 +5136,6 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.SimpleInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
-    "99d04d1d36a653c4": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "99d05458a463050b": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5550,14 +5214,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[1,1].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "9c2b76431ebb6bc8": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3].success",
-      "right": "False",
       "verdict": "gap"
     },
     "9cf12395c9650de2": {
@@ -5744,28 +5400,12 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "a2645ade7c204ed3": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "a270136f523c0dfb": {
       "left": "'\"three\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[ i1 + i2].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "a27bd27f15891503": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "a2d0fafab6ebc743": {
@@ -5814,14 +5454,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[str[2+2]].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "a39cca5e488ab8a2": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "a3a6ce7063fe4fa5": {
@@ -5920,14 +5552,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "a545546e76d31c3a": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].children[0:_buckets].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "a58e8bbe831f3e81": {
       "left": "'{System.IndexOutOfRangeException}'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -5943,14 +5567,6 @@
       "path": ".stops[0].evaluate.dictmsmi[ myStrings[4]].i .message",
       "right": "\"'dictmsmi[ myStrings[4]].i ' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
-    },
-    "a5c3f7f5c57bdec1": {
-      "left": "8",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[10:listms].children[0:_items].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "a665f93deffd2fac": {
       "left": "<absent>",
@@ -6013,14 +5629,6 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[i1 + i2 ].s.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "a9c2594d6405bd76": {
-      "left": "'VSCodeTestEvalArraysIndexers.MyString'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3 ].type",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -6184,14 +5792,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "aed37eb2635e00e8": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "af21bd501bc9359f": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6248,22 +5848,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "b209fb7d482f7085": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[6:dictsi].children[1:_entries].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
-    "b2ff543abb2c6947": {
-      "left": "'VSCodeTestEvalArraysIndexers.MyString'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3 ].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "b304289472a44914": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6278,14 +5862,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[ i4].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "b37aedb513b5bd9d": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3 ].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "b37dd31d2803125a": {
@@ -6317,14 +5893,6 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[i4].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "b41d9e9aae07e3e0": {
-      "left": "'{VSCodeTestEvalArraysIndexers.MyString}'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3 ].result",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -6382,14 +5950,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[ i1+i2 ].s.result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "b623e62ba3f7fb68": {
-      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+8 more)",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].children",
-      "right": "10 members; _buckets, _entries, _fastModMultiplier, _count, _freeList, _freeCount, _version, _comparer, _keys, _values",
       "verdict": "gap"
     },
     "b63b9dd1f1c114d3": {
@@ -6552,22 +6112,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "bb1eecdedd9393d2": {
-      "left": "'VSCodeTestEvalArraysIndexers.MyString'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "bbba4b4a5a940c4b": {
-      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+8 more)",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[5:dictis].children",
-      "right": "10 members; _buckets, _entries, _fastModMultiplier, _count, _freeList, _freeCount, _version, _comparer, _keys, _values",
-      "verdict": "gap"
-    },
     "bc06d1d3668e7cb6": {
       "left": "'System.Collections.Generic.KeyNotFoundException'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -6622,14 +6166,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:simpleInt].children[0:ints].value",
       "right": "'int[10]'",
-      "verdict": "gap"
-    },
-    "bd976988ce1fb228": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4].success",
-      "right": "False",
       "verdict": "gap"
     },
     "bda659626919e228": {
@@ -6807,22 +6343,6 @@
       "path": ".stops[0].evaluate.listms[ i4 ].s.result",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "c18b32f5fbee1a27": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[5:dictis].children[1:_entries].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
-    "c1a45c17dcb55b9a": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[5:dictis].children[0:_buckets].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "c1e5cee6986c7b40": {
       "left": "<absent>",
@@ -7056,14 +6576,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "c7eea6ff9ca9fa5d": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4 ].s.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "c8142a296716f731": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7174,14 +6686,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[ i1+i4].success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "ca426b96c8d3c58c": {
-      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[9:lists].children",
-      "right": "4 members; _items, _size, _version, Static members",
       "verdict": "gap"
     },
     "ca4ee41cefeda505": {
@@ -7352,14 +6856,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "d0a3563a8e920ee1": {
-      "left": "'{VSCodeTestEvalArraysIndexers.MyString}'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "d166c587cd00075f": {
       "left": "'System.Collections.Generic.KeyNotFoundException'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -7381,14 +6877,6 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[ 1 , 1 ].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "d29aab1bbc0a7dbd": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4 ].s.result",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -7414,14 +6902,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i11].message",
       "right": "\"'twoDimInt[i11]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
-    "d45f550cc154fcc1": {
-      "left": "28",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[7:dictmims].namedVariables",
-      "right": "10",
       "verdict": "gap"
     },
     "d4b6f3ffef805bbe": {
@@ -7486,14 +6966,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children",
       "right": "8 members; Item, ints2dim, intLength, Item, ints, flLength, Item, Static members",
-      "verdict": "gap"
-    },
-    "d80bd7e93411634d": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4 ].s.success",
-      "right": "False",
       "verdict": "gap"
     },
     "d8445b490bfc848d": {
@@ -7624,28 +7096,12 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "db4f100e70c373b3": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4 ].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "db603ed7088aef5c": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i7].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "db9e38cb00b1716e": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 4 ].s.success",
-      "right": "False",
       "verdict": "gap"
     },
     "dbeafab4ca4cc263": {
@@ -7655,14 +7111,6 @@
       "path": ".stops[0].evaluate.simpleInt[5].type",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "dc676c8e18b792e9": {
-      "left": "8",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[9:lists].children[0:_items].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "dc6b7c570bedb672": {
       "left": "'int'",
@@ -7688,14 +7136,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "dccac7a481ab9810": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[1].s.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "dccd7b777862b396": {
       "left": "'System.ArgumentOutOfRangeException'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -7712,14 +7152,6 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.SimpleInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
-    "dd05527f368e9461": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[5].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "dd3829f5f6ba0c4c": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -7734,14 +7166,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i4].message",
       "right": "\"'indexAsString[i4]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
-    "dde5b16341aca891": {
-      "left": "'\"four\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4].result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "de24062398a66fc1": {
@@ -7968,14 +7392,6 @@
       "right": "'int[5, 5]'",
       "verdict": "gap"
     },
-    "e4e4cf35171398d6": {
-      "left": "'{VSCodeTestEvalArraysIndexers.MyString}'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[3].result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "e54b59e066cc4d3a": {
       "left": "'System.IndexOutOfRangeException'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -7998,22 +7414,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[9].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "e61e92165501de5b": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[ 4].type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "e628d4077e1a11bd": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[1].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
     "e663de4891aa0c17": {
@@ -8152,14 +7552,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "ea72b129ab83b94c": {
-      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[10:listms].children",
-      "right": "4 members; _items, _size, _version, Static members",
-      "verdict": "gap"
-    },
     "ea82731cc8fcc767": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -8182,14 +7574,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[7:dictmims].value",
       "right": "'Count = 5'",
-      "verdict": "gap"
-    },
-    "eb40f2a94c4b5d36": {
-      "left": "'VSCodeTestEvalArraysIndexers.MyString'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3].type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "eb4cf3fc456aee2d": {
@@ -8288,14 +7672,6 @@
       "right": "\"'dictsi[str[ 2+2]]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
-    "ed7485520325e5b3": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists[4].success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "ed9e4309a88e1825": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8310,14 +7686,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i1+i2 ].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "ee6a59fc36c90bc8": {
-      "left": "13",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[10:listms].namedVariables",
-      "right": "4",
       "verdict": "gap"
     },
     "eeb8a14fe2a09681": {
@@ -8456,14 +7824,6 @@
       "right": "\"'slist[str[2 + 2 ]]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
-    "f1d9bce893dfe297": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[ 3].message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "f1e05622480c6a3a": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8534,14 +7894,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.siq?[0].type",
       "right": "'int?'",
-      "verdict": "gap"
-    },
-    "f40860d703cb1244": {
-      "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+8 more)",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[7:dictmims].children",
-      "right": "10 members; _buckets, _entries, _fastModMultiplier, _count, _freeList, _freeCount, _version, _comparer, _keys, _values",
       "verdict": "gap"
     },
     "f4727dae4a3afc40": {
@@ -8704,14 +8056,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "f9b4b79f3cecf76f": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4].s.message",
-      "right": "\"indexing a 'System.Collections.Generic.List<VSCodeTestEvalArraysIndexers.MyString>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
-      "verdict": "gap"
-    },
     "fa6aa13ef6e49567": {
       "left": "'int'",
       "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
@@ -8725,14 +8069,6 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[\"four\"].success",
-      "right": "False",
-      "verdict": "gap"
-    },
-    "fa9288dc4bf8d07f": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.listms[4].s.success",
       "right": "False",
       "verdict": "gap"
     },
@@ -8879,14 +8215,6 @@
       "path": ".stops[0].evaluate.lists[5].type",
       "right": "<absent>",
       "verdict": "gap"
-    },
-    "fdcc8ff27c80b236": {
-      "left": "7",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[6:dictsi].children[0:_buckets].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "fdd8cf141b1148d0": {
       "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",

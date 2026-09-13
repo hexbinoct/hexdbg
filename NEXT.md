@@ -1,11 +1,53 @@
 # Resume here
 
-Last session: 2026-09-13, office (Windows). Before that 2026-09-12 (Windows, two
-sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening). Read this first, then
-`WHY-RUST.md`, then `ROADMAP.md`.
+Last session: 2026-09-13, Mac (evening). Before that 2026-09-13 office (Windows),
+2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
+Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
-**If you are the Mac: read "Resuming on the Mac" below. It has a dated job list for you,
-and the Windows box is waiting on its result before it prunes.**
+**If you are Windows: the Mac's job is done and the prune is pushed. Pull, and start M2**
+— the resume list's item 3. Nothing is blocked on the Mac any more.
+
+**Done 2026-09-13 (Mac, evening, LATEST): the three-platform prune. All three archives
+re-dumped onto the post-M1b engine, 825 stale adjudications deleted, and the suite green
+on every platform afterwards.**
+
+The Mac's own re-dump was **37 of 37 green, zero untriaged, and needed no new triage at
+all** — the 83 re-openings Windows triaged on this engine change were all already judged
+in the tracked files, and every judgement held on macOS. The 50-entry class where hexdbg
+and netcoredbg give the *same C# diagnostic word for word* reproduces here, which is worth
+more than a green row: it is the same agreement on a second platform.
+
+`linux-arm64` was re-dumped in the container from a bare clone (`ci_local.py --docker`),
+37 of 37 green, negative controls green. **That step was load-bearing, not a formality**:
+`difftest.stale`'s own help says an archive older than the engine still holds that
+milestone's old refusals, so it matches the very entries the milestone made stale and the
+prune quietly does nothing. The linux archive was four milestones behind. Pruning against
+it would have deleted a fraction of the 825 and still reported success.
+
+**The prune: 825 entries over three archives, `darwin-arm64` + `linux-aarch64` +
+`win32-AMD64`, all three dated 2026-09-13 with all four arms.** Windows measured 1,085
+stale from its own view alone; the three-platform intersection is 825, which is the
+direction the tool is designed to fail in — an entry right on one platform only is kept.
+Biggest classes: `nc-evaluate` 537, `nc-sizeof` 96, `nc-evalarraysindexers` 84, all M1/M1b
+closures. Verified as a pure deletion, not a rewrite: 825 keys removed, **0 added, 0
+surviving entries modified, 0 rule lists changed**, and all three archives re-diff green
+afterwards.
+
+**16 rules are reported stale and were deliberately not deleted** — `--prune` never
+touches a rule, because only its author knows whether it is dead or a typo. They are not
+evidence of a behaviour change, which was checked: 11 are the one
+`*.namedVariables` netcoredbg-vs-sharpdbg rule copied into scenarios that never expand a
+collection, where *neither* arm emits the field at all (the same rule still matches in
+`nc-variables`); 2 are `[flaky]` rules, which match only sometimes and so read as stale on
+any clean run. Deleting those two would be wrong. **Left for a person to decide.**
+
+Two notes for whoever runs the Mac next. `get_sharpdbg.py --update` was **not** run: it
+does `fetch` + `reset --hard FETCH_HEAD` and rewrites the version file, which would move
+this box off the `293d77f` pin the Windows archive was diffed against. The checkout was
+already at the pin, which is the condition that note actually cares about, so it was built
+in place. And `cargo test` here is **146, not the 145 recorded** — all passing, nothing
+ignored; the only `cfg(not(windows))` item in the engine is `exit_code`, not a test, so
+this looks like the recorded number being one behind rather than a platform difference.
 
 **Everything below is pushed to `origin/main`** (2026-09-13, through `9b573b3`). A fresh
 clone plus the fetch steps under "Resuming on Windows" reproduces it, and the Mac can pull
@@ -223,9 +265,11 @@ work no longer collide.
 
 **Still open, unchanged, and not Phase 3's**: the linux platform axis has never been triaged
 (win vs linux 22 pairings, osx vs linux 10, and win vs osx's `members` 26 and
-`nc-srcbreakpointresolve` 2); `captures-win.zip` is still owed to the Mac; and the 56 stale
-`List<T>` index entries in `nc-evalarraysindexers` are still waiting for an archive no older
-than the engine on the other two platforms.
+`nc-srcbreakpointresolve` 2). ~~`captures-win.zip` is still owed to the Mac~~ **delivered
+and unpacked as `captures-win-x64` on 2026-09-13**, and ~~the 56 stale `List<T>` index
+entries in `nc-evalarraysindexers`~~ **went in that evening's prune (84 from that file),
+which had the archive-no-older-than-the-engine precondition on all three platforms.**
+The crossdiff itself is still untriaged — the prune is done, the platform axis is not.
 
 **Done 2026-09-12 (Windows, office, latest, second half): Phase 3's M0 — the skeleton — and
 §8's seven design questions answered in writing. `cargo test` 96, from 47; difftest
@@ -343,7 +387,8 @@ recorded trap. Re-triage that scenario, or prune after the Mac re-dumps.
 `Memory`, `tools/roslyn-oracle/` and the parser corpus, suite untouched and green. Fan-out
 only after M0. Still open from before and unchanged: the linux platform axis has never been
 triaged (win vs linux 22 pairings, osx vs linux 10, win vs osx's `members` 26 and
-`nc-srcbreakpointresolve` 2), and `captures-win.zip` is still owed to the Mac.
+`nc-srcbreakpointresolve` 2). (`captures-win.zip` reached the Mac on 2026-09-13 and the
+three-platform prune is done; the axis triage is not.)
 
 **Done 2026-09-10 (Windows, office, latest): the two machines' branches merged, the
 Windows archive refreshed and re-packed, the first three-archive crossdiff and stale
@@ -1408,7 +1453,19 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
-### The job, written 2026-09-13 on Windows, for whichever Mac session picks this up
+### The job, written 2026-09-13 on Windows — **DONE 2026-09-13 the same evening**
+
+**All eight steps are done and pushed; do not re-run them.** Results are in the header at
+the top of this file. In short: sharpdbg built at the pin (`--update` deliberately not
+run, see the header), `cargo test` 146 green, the suite re-dumped green at 37 of 37 with
+zero untriaged, `--docker` re-dumped `linux-arm64` green at 37 of 37, and the prune
+deleted 825 stale entries over three same-generation archives, leaving 0 stale and all
+three archives green. 16 stale *rules* are left for a person — the header says which and
+why two of them must not be deleted. **Windows is unblocked: pull and start M2.**
+
+The original job list follows, kept because it records why each step was ordered the way
+it was.
+
 
 **Why you are being asked.** Phase 3's M1 and M1b landed on 2026-09-12 and closed 580
 recorded divergences. Their adjudication entries are still in the tracked files, matching
@@ -1643,7 +1700,7 @@ Two things the port left open:
 |---|---|
 | Decisions made | Own project. Fresh engine. netcoredbg = oracle + test donor. Agent-first architecture. **Engine language: Rust** (`WHY-RUST.md`). |
 | Spike S0 | **Complete.** Both arms built, measured cold, Linux and macOS/arm64 smoke tests passed; arm64 ABI validated and attach-to-running proven. |
-| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), **37 scenarios** (`display` and `members` added 2026-09-05, `views` 2026-09-06), all adjudicated, all green on Windows; macOS/arm64 and linux-arm64 re-dumped 2026-09-09 from the Sep 5 engine and green at 36, the `views` scenario not yet dumped there; every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries), the last class of 19 judged from the Mac 2026-09-09; 378 stale entries pruned over three archives the same day, the rest waiting on the Windows zip reaching the Mac. §6.6 (release automation) is the only untouched item. |
+| Phase 0 | **Nearly done.** Two oracles diffed on two platforms; §6.1/§6.2/§6.3/§6.4/§6.5 done — 26 of netcoredbg's 28 DAP tests ported and triaged (`VSCodeTestSrcBreakpointResolve` on 2026-09-05), **37 scenarios** (`display` and `members` added 2026-09-05, `views` 2026-09-06), all adjudicated, all green on Windows; macOS/arm64 and linux-arm64 re-dumped 2026-09-09 from the Sep 5 engine and green at 36, the `views` scenario not yet dumped there; every `--all` surface captured plus source path resolution; the platform axis ran on real archives 2026-09-05 and was triaged the same day (548 divergences under 25 pairings: seven rules, 85 entries), the last class of 19 judged from the Mac 2026-09-09; 378 stale entries pruned over three archives the same day, and **the rest — 825 more — pruned on the Mac 2026-09-13 once all three archives were re-dumped onto the post-M1b engine; 0 stale entries remain and 16 stale rules are left for a person**. §6.6 (release automation) is the only untouched item. |
 | Phase 1 | **Started 2026-09-01; milestones 1–3 delivered the same day; the stepper rebuilt 2026-09-02, async-aware the same night.** `hexdbg/` builds and is the third arm: all 7 hand-written scenarios plus seven ported evaluation tests and all four ported stepping tests (342 steps, every one on netcoredbg's marker, async continuations and step-outs included, no func-eval) green with it, eighteen scenarios, ~5,000 divergences adjudicated against it. Design in `hexdbg/DESIGN.md`. As of 2026-09-04 all 33 scenarios (one new, `threads`) run it green, and every surface the `--all` ports are about is implemented: exception filters, function breakpoints, the thread list, conditions and the breakpoint script, breakpoints into a running process, attach. The stale-entry report is in (`run.py --stale`, `difftest.stale --prune`). 2026-09-05: hexdbg resolves a breakpoint's document and binds one method per line as netcoredbg does. **Phase 1 is finished**; everything since is Phase 2. |
 | Phase 2 | **Started 2026-09-05** with `$exception` in `Locals` (56 obsolete gaps pruned; netcoredbg's property func-evals found mutating the exception's lazy fields, `gap` on netcoredbg), then **`DebuggerDisplay`** and **`DebuggerBrowsable`** the same day, each with a corpus program and scenario of its own measured against sharpdbg first. Seven sharpdbg defects and one invisible eighth found; a display fragment needing func-eval falls back to `{Ns.Type}`; netcoredbg's recorded "honours none of the three" corrected to fields only. **`DebuggerTypeProxy` is Phase 3** - a proxy's members need the proxy constructed. **2026-09-06: collection and dictionary views with a `Raw View` node** (`engine/src/collections.rs`, a hardcoded table for the array-backed BCL layouts, falling back to the raw expansion for anything else; paged the DAP way, not bucketed), and off the back of it **`list.Count` and `list[i]` evaluate without a func-eval** - positional indexing only for `List<T>`, since `d[0]` on a dictionary is a key lookup. A ninth sharpdbg defect and one hexdbg bug (an accessor lookup stopping at a generic base) came out of it. **2026-09-10: `SortedList<K,V>` in the table** (`Layout::Parallel`; the slot past `_size` measured stale and left unread), and the object-level `Raw View` measured *out* of the list: sharpdbg's honours `Never` too and is the escape from a proxy, so `Shapes.Bag` waits on Phase 3. **37 scenarios green, `cargo test` 47.** Next: hex/decimal formatting, `$returnValue`, `$exception` in `evaluate`, a `Static members` node (entangled with the property gaps at the same paths) — and Phase 3, where 2,517 of the recorded gaps sit. |
 | Open | Nothing blocking. sharpdbg#47 and #48 fixed upstream and the pin bumped to 0.1.17 (2026-09-02); #49 and #50 filed 2026-09-03 (user-unhandled filter; inner exceptions), both still open. **The nine-finding backlog was filed on 2026-09-07 as sharpdbg#51 to #59**, one issue per cause, corpus shapes as the repro: #51 `DebuggerDisplay` rendering (six defects), #52 `stepIn` entering attributed methods, #53 a nested value going through `ToString()` (the `box of {Value}` fragment and the dictionary view are one root cause, so they went together), #54 a breakpoint condition that fails to evaluate passed silently, #55 `RootHidden` not lifting an object, #56 a throwing `DebuggerTypeProxy` constructor, #57 breakpoints bound by file name, #58 a captured parameter listed twice, #59 the thread list. **Nothing was sent as a PR**, deliberately: the maintainer implements from a precise diagnosis himself (sharpdbg#42, where a posted patch was reimplemented by him within the hour), and writing the oracle's fix ourselves would cost the independence `CLAUDE.md` protects, most of all on the presentation surfaces hexdbg is diffing right now. **netcoredbg filed 2026-09-10 as netcoredbg#238 to #250**, thirteen causes, the exception-mutating getters first (README "Reported upstream"); one maintainer, answers nearly everything, fixes slowly, so expect replies before fixes. Nothing is now blocked on a decision. |

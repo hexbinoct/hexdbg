@@ -1,13 +1,5 @@
 {
   "entries": {
-    "023723741b86cfeb": {
-      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
-      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].children",
-      "right": "4 members; _items, _size, _version, Static members",
-      "verdict": "gap"
-    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -360,14 +352,6 @@
       "right": "True",
       "verdict": "expected"
     },
-    "a31336b1a5504767": {
-      "left": "4",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].children[0:_items].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "a7c4c5a7d466fcc9": {
       "left": "'{Display.Reading}'",
       "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs) and netcoredbg honours none of the three presentation attributes, so every type carrying one renders '{Ns.Type}' on the netcoredbg side. These are the plain cases: an auto-property, a private field, a member path, a literal string with no fragments, an enum member, a display on an array element and on a fragment's own value. ROADMAP 4C calls this the best visible-quality return in the project. Gap on netcoredbg. sharpdbg renders all of these too and is the reference the rules were measured against.",
@@ -422,14 +406,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[15:wallet].children[0:[0]].value",
       "right": "'1 GBP'",
-      "verdict": "gap"
-    },
-    "b9c7d0146e9eb049": {
-      "left": "13",
-      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].namedVariables",
-      "right": "4",
       "verdict": "gap"
     },
     "bb576922cd24509a": {
@@ -519,14 +495,6 @@
       "path": ".stops[0].scopes[0:Locals].variables[8:called].value",
       "right": "'called 5'",
       "verdict": "gap"
-    },
-    "f368eb0d01b30bc8": {
-      "left": "<absent>",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[16:boxes].children[0:_items].indexedVariables",
-      "right": "4",
-      "verdict": "expected"
     },
     "f7129e6eaf42c821": {
       "left": "'{Display.Called}'",

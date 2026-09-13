@@ -2240,14 +2240,6 @@
       "right": "\"cannot convert 'int' to 'ushort'\"",
       "verdict": "gap"
     },
-    "28c65e8d5fd65f62": {
-      "left": "\"'1+1' cannot be assigned to\"",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1+1 = 2.message",
-      "right": "\"'1+1' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
     "28f4e6c7d942bd87": {
       "left": "'65'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -3064,14 +3056,6 @@
       "right": "\"cannot convert 'long' to 'ulong'\"",
       "verdict": "gap"
     },
-    "37c94b89af433d22": {
-      "left": "'1'",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1 = 1.readback.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "3817b36ddf43bb2d": {
       "left": "'{VSCodeTestVariables.TestImplicitCast3}'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -3487,14 +3471,6 @@
       "path": ".stops[0].set.Locals:varDouble = testSByte.message",
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
-    },
-    "413b1465bb4cf15d": {
-      "left": "'int'",
-      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1+1 = 2.readback.type",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "414f69cc96f1663d": {
       "left": "''",
@@ -5064,14 +5040,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "5a66d7bf5fd1e7df": {
-      "left": "'int'",
-      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1 = 1.readback.type",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "5ad640b90982a5e1": {
       "left": "'int'",
       "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
@@ -5294,14 +5262,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varLong = testSByte.readback.value",
       "right": "'-107'",
-      "verdict": "gap"
-    },
-    "5e2b094ae6b79671": {
-      "left": "'2'",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1+1 = 2.readback.value",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "5e9a19ed952323d1": {
@@ -7222,14 +7182,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varChar = testFloat.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "80b400a229c1edbe": {
-      "left": "\"'1' cannot be assigned to\"",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1 = 1.message",
-      "right": "\"'1' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "80bac7b819193c62": {
@@ -13880,14 +13832,6 @@
       "right": "'-107'",
       "verdict": "gap"
     },
-    "f252f6e908a862b9": {
-      "left": "True",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1 = 1.readback.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "f2600698097f2a07": {
       "left": "'50'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -14735,14 +14679,6 @@
       "path": ".stops[0].set.Locals:varULong = testChar.type",
       "right": "'ulong'",
       "verdict": "expected"
-    },
-    "fffc159034314ed3": {
-      "left": "True",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1+1 = 2.readback.success",
-      "right": "False",
-      "verdict": "gap"
     }
   },
   "rules": [

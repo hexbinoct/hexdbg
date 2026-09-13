@@ -360,14 +360,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "83fa6c1f06b36a9d": {
-      "left": "13",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[3:lists].namedVariables",
-      "right": "4",
-      "verdict": "gap"
-    },
     "8637cef0519ffb0a": {
       "left": "'error: 0xADDR'",
       "note": "Both arms fail the expression; netcoredbg's entire explanation is 'error: 0xADDR' (the recorded diagnostic-quality finding, the largest class in the ported corpus), hexdbg says what it does not support. Gap on netcoredbg for the message; the expression itself is Phase 3 for hexdbg.",
@@ -512,14 +504,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "b448b41d0ee23ec9": {
-      "left": "8",
-      "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[3:lists].children[0:_items].namedVariables",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "b64e19e02ec9ddf2": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -630,14 +614,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount( 1+1).success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "db5d68e3d58eb2db": {
-      "left": "13 members; only here: Capacity, Count, Item, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item",
-      "note": "Expanding an object, netcoredbg lists properties next to fields and evaluates each getter by func-eval: flLength, intLength, Capacity, Count, the explicit interface properties of List<T> and Dictionary<K,V> (28 members for a Dictionary against hexdbg's 10 fields), and Item, once per declaring class in the hierarchy. Item is an indexer, so calling it as a property with no arguments gives {System.Reflection.TargetParameterCountException}, which is what netcoredbg shows for it. hexdbg lists fields only until Phase 3, and Phase 2's collection views replace the raw internals anyway. Gap on hexdbg for the properties; the TargetParameterCountException rows are netcoredbg's own and recorded here as a finding.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[3:lists].children",
-      "right": "4 members; _items, _size, _version, Static members",
       "verdict": "gap"
     },
     "dc6a6a69c38a1e47": {
