@@ -107,8 +107,25 @@ pub trait Memory {
     /// (`EVALUATOR.md` §8 question 3); the implementation says what it saw instead.
     fn read_static(&mut self, ty: TypeId, field: FieldId) -> Result<Value, Self::Error>;
 
+    /// The IL of a method, under an instantiation.
+    ///
+    /// **An empty [`Body::il`] means the method has no IL body here** — a native method, an
+    /// internal call, a P/Invoke — and the interpreter routes that call to
+    /// [`Memory::call_out`] rather than refusing on its own. `arguments` must still be
+    /// right in that case, because it is what says how many values the call takes off the
+    /// stack.
     fn method_body(&mut self, method: MethodId, inst: &Instantiation)
         -> Result<Body, Self::Error>;
+
+    /// Which body a `callvirt` on this receiver actually reaches.
+    ///
+    /// Only the implementation can answer it: the token names a declaration and the
+    /// receiver's *runtime* type names the override, and the interpreter deliberately
+    /// cannot see either. An implementation with one body per [`MethodId`] answers with
+    /// the method it was given; one over a real runtime has to walk the hierarchy, and
+    /// returning the base declaration where an override exists would run the wrong code
+    /// and report the answer as though it were the right one.
+    fn virtual_target(&mut self, method: MethodId, receiver: Ref) -> Result<MethodId, Self::Error>;
 
     /// Tokens are module-scoped, so the scope says which module's tables to read.
     fn resolve(&mut self, token: Token, scope: MethodId) -> Result<Resolved, Self::Error>;

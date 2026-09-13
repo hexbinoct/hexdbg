@@ -1,6 +1,6 @@
 //! Decoding IL into instructions.
 //!
-//! M0 carries the opcodes a property getter needs, which is what M2 will actually run:
+//! M0 carried the opcodes a property getter needs, and M2a is where they are actually run:
 //! loads and stores, field access, arithmetic, comparison, branches, `call`/`callvirt`,
 //! `ret`. The rest decode to [`Instr::Unsupported`] with their byte, so an unimplemented
 //! opcode is a named refusal rather than a wrong answer — the same rule the Phase 1
@@ -105,6 +105,97 @@ pub enum Instr {
     /// An opcode this interpreter does not implement. Carries what it read so the refusal
     /// can name it.
     Unsupported { byte: u16, name: &'static str },
+}
+
+impl Instr {
+    /// The ECMA-335 mnemonic, for a refusal a person reads.
+    ///
+    /// This exists because the derived `Debug` leaked into a user's watch window:
+    /// `'Shapes.Person.Full' is not evaluated: LdStr(Token(1879048261)) at IL_0006 is not
+    /// implemented` is the shape of failure `difftest/README.md` records as the worst a
+    /// debugger can hand an agent — it names our internals instead of the program's.
+    /// `ldstr` is a thing a reader can look up; `LdStr(Token(1879048261))` is not.
+    pub fn mnemonic(&self) -> &'static str {
+        match self {
+            Instr::Nop => "nop",
+            Instr::Break => "break",
+            Instr::LdArg(_) => "ldarg",
+            Instr::LdArgA(_) => "ldarga",
+            Instr::StArg(_) => "starg",
+            Instr::LdLoc(_) => "ldloc",
+            Instr::LdLocA(_) => "ldloca",
+            Instr::StLoc(_) => "stloc",
+            Instr::LdcI4(_) => "ldc.i4",
+            Instr::LdcI8(_) => "ldc.i8",
+            Instr::LdcR4(_) => "ldc.r4",
+            Instr::LdcR8(_) => "ldc.r8",
+            Instr::LdStr(_) => "ldstr",
+            Instr::LdNull => "ldnull",
+            Instr::Dup => "dup",
+            Instr::Pop => "pop",
+            Instr::LdFld(_) => "ldfld",
+            Instr::LdFldA(_) => "ldflda",
+            Instr::StFld(_) => "stfld",
+            Instr::LdSFld(_) => "ldsfld",
+            Instr::StSFld(_) => "stsfld",
+            Instr::LdLen => "ldlen",
+            Instr::LdElem(_) => "ldelem",
+            Instr::StElem(_) => "stelem",
+            Instr::LdElemA(_) => "ldelema",
+            Instr::Add => "add",
+            Instr::Sub => "sub",
+            Instr::Mul => "mul",
+            Instr::Div => "div",
+            Instr::DivUn => "div.un",
+            Instr::Rem => "rem",
+            Instr::RemUn => "rem.un",
+            Instr::And => "and",
+            Instr::Or => "or",
+            Instr::Xor => "xor",
+            Instr::Shl => "shl",
+            Instr::Shr => "shr",
+            Instr::ShrUn => "shr.un",
+            Instr::Neg => "neg",
+            Instr::Not => "not",
+            Instr::AddOvf { .. } => "add.ovf",
+            Instr::SubOvf { .. } => "sub.ovf",
+            Instr::MulOvf { .. } => "mul.ovf",
+            Instr::Ceq => "ceq",
+            Instr::Cgt { .. } => "cgt",
+            Instr::Clt { .. } => "clt",
+            Instr::Br(_) => "br",
+            Instr::BrTrue(_) => "brtrue",
+            Instr::BrFalse(_) => "brfalse",
+            Instr::Beq(_) => "beq",
+            Instr::Bne(_) => "bne.un",
+            Instr::Bge { .. } => "bge",
+            Instr::Bgt { .. } => "bgt",
+            Instr::Ble { .. } => "ble",
+            Instr::Blt { .. } => "blt",
+            Instr::Switch(_) => "switch",
+            Instr::Call(_) => "call",
+            Instr::CallVirt(_) => "callvirt",
+            Instr::NewObj(_) => "newobj",
+            Instr::Ret => "ret",
+            Instr::Conv(_) => "conv",
+            Instr::Box(_) => "box",
+            Instr::Unbox(_) => "unbox",
+            Instr::UnboxAny(_) => "unbox.any",
+            Instr::IsInst(_) => "isinst",
+            Instr::CastClass(_) => "castclass",
+            Instr::LdObj(_) => "ldobj",
+            Instr::StObj(_) => "stobj",
+            Instr::InitObj(_) => "initobj",
+            Instr::LdToken(_) => "ldtoken",
+            Instr::SizeOf(_) => "sizeof",
+            Instr::Throw => "throw",
+            Instr::Rethrow => "rethrow",
+            Instr::Leave(_) => "leave",
+            Instr::EndFinally => "endfinally",
+            Instr::Constrained(_) => "constrained.",
+            Instr::Unsupported { name, .. } => name,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

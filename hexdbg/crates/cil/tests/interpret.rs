@@ -214,7 +214,25 @@ fn an_unimplemented_opcode_names_itself_rather_than_answering_wrongly() {
     il.push(0x2A);
     let mut arena = Arena::new();
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
-    assert!(err.contains("not implemented"), "{err}");
+    // The *mnemonic*, not a Rust `Debug` of the decoded instruction. This reaches a user's
+    // watch window through the property getter that could not be run, and `newarr` is a
+    // thing a reader can look up where `Unsupported { byte: 141, .. }` is not.
+    assert!(err.contains("newarr"), "{err}");
+    assert!(err.contains("does not implement"), "{err}");
+}
+
+#[test]
+fn an_opcode_that_decodes_but_is_not_interpreted_names_itself_too() {
+    // ldstr: it decodes (M0 carries it) and the loop has no arm for it. This is the one
+    // that actually leaked -- `Shapes.Person.Full`'s getter concatenates strings, and the
+    // first refusal a user saw for it read `LdStr(Token(1879048261)) at IL_0006`.
+    let mut il = vec![0x72];
+    il.extend_from_slice(&0x7000_0005u32.to_le_bytes());
+    il.push(0x2A);
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("ldstr"), "{err}");
+    assert!(!err.contains("LdStr"), "the Rust Debug form must not reach a user: {err}");
 }
 
 #[test]
@@ -255,14 +273,100 @@ fn a_static_read_goes_through_memory_and_runs_no_class_constructor() {
     assert!(arena.call_outs.is_empty(), "a static read must not become a func-eval");
 }
 
-#[test]
-fn calling_another_body_is_m2_and_says_so() {
-    // call 0x0A000001
-    let mut arena = Arena::new();
+/// `call 0x0A000001; ret`, where the callee is the body given.
+fn caller_of(callee: Body, arena: &mut Arena) -> Body {
     arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
+    arena.define(MethodId(2), callee);
     let mut il = vec![0x28];
     il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
     il.push(0x2A);
+    body(il, 0)
+}
+
+#[test]
+fn a_call_runs_the_callees_body_and_brings_its_value_back() {
+    // The callee is `ldc.i4.5; ret`, which is the shape every property getter in the
+    // corpus reduces to once the debug build's local round-trip is folded away.
+    let mut arena = Arena::new();
+    let caller = caller_of(body(vec![0x1B, 0x2A], 0), &mut arena);
+    let out = run(&mut arena, caller, vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(5)));
+    assert!(arena.call_outs.is_empty(), "an IL body must not become a func-eval");
+}
+
+#[test]
+fn a_call_takes_its_arguments_off_the_callers_stack_in_order() {
+    // callee: `ldarg.0; ldarg.1; sub; ret` -- subtraction, so the order is visible in the
+    // answer. Addition would pass whichever way round they arrived.
+    let mut arena = Arena::new();
+    let mut callee = body(vec![0x02, 0x03, 0x59, 0x2A], 0);
+    callee.arguments = vec![TypeId(0); 2];
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
+    arena.define(MethodId(2), callee);
+    // ldc.i4.7; ldc.i4.3; call; ret
+    let mut il = vec![0x1D, 0x19, 0x28];
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(4)));
+}
+
+#[test]
+fn a_void_callee_leaves_the_callers_stack_as_it_found_it() {
+    // callee: `ret` with nothing on its stack. The caller pushes 9 first and returns it,
+    // so a spurious push would come back as the wrong value rather than as a stack error.
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
+    arena.define(MethodId(2), body(vec![0x2A], 0));
+    // ldc.i4.s 9; call; ret
+    let mut il = vec![0x1F, 0x09, 0x28];
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(9)));
+}
+
+#[test]
+fn a_method_with_no_il_is_the_only_thing_that_reaches_a_func_eval() {
+    // An empty body is the `Memory` implementation saying "no IL here": a native method,
+    // an internal call, a P/Invoke. That, and nothing else, is what may be handed out.
+    let mut arena = Arena::new();
+    arena.call_out_results.push(Value::I32(42));
+    let caller = caller_of(body(Vec::new(), 0), &mut arena);
+    let out = run(&mut arena, caller, vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(42)));
+    assert_eq!(arena.call_outs.len(), 1, "exactly the native call, and nothing else");
+    assert_eq!(arena.call_outs[0].0, MethodId(2));
+}
+
+#[test]
+fn recursion_runs_out_of_frames_rather_than_out_of_the_hosts_stack() {
+    // `call self; ret`: unbounded recursion. The budget has to stop it *before* the
+    // recursive call, because a nested call is a recursive `run_frame` and the failure
+    // this bounds would otherwise be a stack overflow of the debugger's own process --
+    // which aborts rather than returning a message a user can read.
+    let mut arena = Arena::new();
+    let mut il = vec![0x28];
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.push(0x2A);
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
+    arena.define(MethodId(2), body(il.clone(), 0));
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
-    assert!(err.contains("M2"), "{err}");
+    assert!(err.contains("call frames"), "{err}");
+}
+
+#[test]
+fn callvirt_on_a_null_receiver_is_a_null_reference_not_a_walk_into_the_getter() {
+    // ldnull; callvirt 0x0A000001; ret. C# emits `callvirt` for every instance call, which
+    // is why `x.P` on a null `x` is a NullReferenceException before the getter is entered.
+    let mut arena = Arena::new();
+    let mut callee = body(vec![0x02, 0x2A], 0);
+    callee.arguments = vec![TypeId(0)];
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
+    arena.define(MethodId(2), callee);
+    let mut il = vec![0x14, 0x6F];
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("null reference"), "{err}");
 }

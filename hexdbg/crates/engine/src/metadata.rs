@@ -31,6 +31,25 @@ pub struct MethodProps {
 }
 
 #[derive(Debug, Clone)]
+pub struct PropertyProps {
+    pub class: u32,
+    pub name: String,
+    pub flags: u32,
+    pub signature: Vec<u8>,
+    /// `None` where the property has no accessor of that kind — a get-only property has no
+    /// setter, and `setVariable` on one is the 28-entry class M2 is measured against.
+    pub getter: Option<u32>,
+    pub setter: Option<u32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct MemberRefProps {
+    pub parent: u32,
+    pub name: String,
+    pub signature: Vec<u8>,
+}
+
+#[derive(Debug, Clone)]
 pub struct FieldProps {
     pub class: u32,
     pub name: String,
@@ -167,6 +186,17 @@ impl Metadata {
     }
 
     pub fn property_name(&self, pd: u32) -> Result<String> {
+        self.property_props(pd).map(|p| p.name)
+    }
+
+    /// A property's name and its accessors.
+    ///
+    /// **The getter comes from the Property table, not from the name `get_X`.** The two
+    /// agree for everything C# emits, and relying on the name would be relying on a
+    /// convention rather than on metadata: an explicit interface implementation is
+    /// `Ns.IFace.get_X`, and an assembly from another language need not follow the
+    /// convention at all.
+    pub fn property_props(&self, pd: u32) -> Result<PropertyProps> {
         let mut class = 0u32;
         let mut flags = 0u32;
         let mut sig: *const u8 = std::ptr::null();
@@ -175,15 +205,61 @@ impl Metadata {
         let mut default: *const c_void = std::ptr::null();
         let mut default_len = 0u32;
         let (mut setter, mut getter, mut others) = (0u32, 0u32, 0u32);
-        unsafe {
+        let name = unsafe {
             icordebug::wide::read_wide(|cap, needed, buf| {
                 (self.import.vtbl().GetPropertyProps)(
                     self.import.as_raw(), pd, &mut class, buf, cap, needed, &mut flags,
                     &mut sig, &mut sig_len, &mut cplus, &mut default, &mut default_len,
                     &mut setter, &mut getter, std::ptr::null_mut(), 0, &mut others,
                 )
+            })?
+        };
+        let signature = if sig.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(sig, sig_len as usize) }.to_vec() };
+        // mdMethodDefNil is 0x06000000, not 0: the table is named in the top byte and an
+        // absent accessor is the nil token of that table. Testing `!= 0` would take the
+        // nil token for a real one.
+        let accessor = |t: u32| (t & 0x00ff_ffff != 0).then_some(t);
+        Ok(PropertyProps { class, name, flags, signature, getter: accessor(getter), setter: accessor(setter) })
+    }
+
+    /// A standalone signature blob by token, which is how a method body names its locals
+    /// (`ICorDebugFunction::GetLocalVarSigToken` gives the token, this gives the blob).
+    pub fn sig_from_token(&self, tk: u32) -> Result<Vec<u8>> {
+        let mut sig: *const u8 = std::ptr::null();
+        let mut len = 0u32;
+        unsafe {
+            icordebug::check((self.import.vtbl().GetSigFromToken)(self.import.as_raw(), tk, &mut sig, &mut len), "GetSigFromToken")?;
+            Ok(if sig.is_null() { Vec::new() } else { std::slice::from_raw_parts(sig, len as usize).to_vec() })
+        }
+    }
+
+    /// A `ldstr` token's text, read out of the module's user-string heap.
+    ///
+    /// The text, not a `System.String` in the debuggee: materialising one would be an
+    /// allocation, and the interpreter does not allocate.
+    pub fn user_string(&self, tk: u32) -> Result<String> {
+        unsafe {
+            icordebug::wide::read_wide(|cap, needed, buf| {
+                (self.import.vtbl().GetUserString)(self.import.as_raw(), tk, buf, cap, needed)
             })
         }
+    }
+
+    /// A MemberRef's parent token, name and signature: what a `call` to another module's
+    /// method resolves through.
+    pub fn member_ref_props(&self, mr: u32) -> Result<MemberRefProps> {
+        let mut parent = 0u32;
+        let mut sig: *const u8 = std::ptr::null();
+        let mut sig_len = 0u32;
+        let name = unsafe {
+            icordebug::wide::read_wide(|cap, needed, buf| {
+                (self.import.vtbl().GetMemberRefProps)(
+                    self.import.as_raw(), mr, &mut parent, buf, cap, needed, &mut sig, &mut sig_len,
+                )
+            })?
+        };
+        let signature = if sig.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(sig, sig_len as usize) }.to_vec() };
+        Ok(MemberRefProps { parent, name, signature })
     }
 
     pub fn enum_methods(&self, td: u32) -> Result<Vec<u32>> {

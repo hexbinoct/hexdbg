@@ -126,24 +126,24 @@ pub struct Described {
 }
 
 /// Follow references and unbox until a value that can be read.
-struct Peeled {
-    value: ComPtr<ICorDebugValue>,
-    ty: ComPtr<ICorDebugType>,
-    is_null: bool,
+pub(crate) struct Peeled {
+    pub(crate) value: ComPtr<ICorDebugValue>,
+    pub(crate) ty: ComPtr<ICorDebugType>,
+    pub(crate) is_null: bool,
 }
 
-fn exact_type(v: &ComPtr<ICorDebugValue>) -> Result<ComPtr<ICorDebugType>> {
+pub(crate) fn exact_type(v: &ComPtr<ICorDebugValue>) -> Result<ComPtr<ICorDebugType>> {
     let v2 = v.cast::<ICorDebugValue2>()?;
     Ok(com_get!(v2, GetExactType => ICorDebugType)?)
 }
 
-fn element_type(v: &ComPtr<ICorDebugValue>) -> Result<u32> {
+pub(crate) fn element_type(v: &ComPtr<ICorDebugValue>) -> Result<u32> {
     let mut et = 0u32;
     com_call!(v, GetType, &mut et)?;
     Ok(et)
 }
 
-fn peel(original: &ComPtr<ICorDebugValue>) -> Result<Peeled> {
+pub(crate) fn peel(original: &ComPtr<ICorDebugValue>) -> Result<Peeled> {
     let mut v = original.clone();
     loop {
         let et = element_type(&v)?;
@@ -886,7 +886,7 @@ fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
     n
 }
 
-fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
+pub(crate) fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<ComPtr<ICorDebugValue>> {
     let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
     com_get!(ty, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr).map_err(static_read_error)
 }
@@ -937,7 +937,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
     Ok(out)
 }
 
-fn read_generic(v: &ComPtr<ICorDebugValue>) -> Result<Vec<u8>> {
+pub(crate) fn read_generic(v: &ComPtr<ICorDebugValue>) -> Result<Vec<u8>> {
     let g = v.cast::<ICorDebugGenericValue>()?;
     let mut size = 0u32;
     com_call!(v, GetSize, &mut size)?;
@@ -946,13 +946,13 @@ fn read_generic(v: &ComPtr<ICorDebugValue>) -> Result<Vec<u8>> {
     Ok(buf)
 }
 
-fn le_u64(b: &[u8]) -> u64 {
+pub(crate) fn le_u64(b: &[u8]) -> u64 {
     let mut a = [0u8; 8];
     a[..b.len().min(8)].copy_from_slice(&b[..b.len().min(8)]);
     u64::from_le_bytes(a)
 }
 
-fn le_i64(b: &[u8]) -> i64 {
+pub(crate) fn le_i64(b: &[u8]) -> i64 {
     let raw = le_u64(b);
     let bits = (b.len().min(8) * 8) as u32;
     if bits == 64 {

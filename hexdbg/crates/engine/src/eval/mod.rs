@@ -22,6 +22,8 @@
 
 pub mod decimal;
 pub mod fold;
+pub mod getter;
+pub mod memory;
 pub mod primitive;
 
 use csharp_expr::ast::{Expr, ExprKind, Literal};
@@ -230,7 +232,18 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
                         return synthesize_int(n as i32, frame, modules, &current);
                     }
                 }
-                current = values::member(&current, &member, modules, raw_frame)?;
+                // The field first, always. An auto-property's backing field *is* the
+                // property's storage, and reading it hands back a live value that expands;
+                // interpreting `get_Amount` instead would answer the same number as a
+                // synthetic and silently cost the expansion. Only a member the value layer
+                // cannot reach — a computed property — reaches the getter.
+                current = match values::member(&current, &member, modules, raw_frame) {
+                    Ok(v) => v,
+                    Err(no_field) => match getter::read_instance(&current, &member, modules, frame) {
+                        Some(read) => read?,
+                        None => return Err(no_field),
+                    },
+                };
             }
             Step::Index(indices) => {
                 current = if let [index] = indices[..] {
@@ -452,6 +465,12 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
     if let Some(v) = values::static_of_class(&class, member, modules, Some(&frame.frame))? {
         return Ok(Some((v, next + 1)));
     }
+    // M2: a static property is answered by interpreting its getter. A *method* of the same
+    // name still refuses below, which is why this asks for the property specifically rather
+    // than reusing `class_has_accessor`'s "property or method".
+    if let Some(read) = getter::read_static(&class, member, modules, frame) {
+        return read.map(|v| Some((v, next + 1)));
+    }
     let type_name = meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
     if values::class_has_accessor(&class, member, modules) {
         return Err(Error::Unsupported(format!(
@@ -482,6 +501,9 @@ fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>
         if let Ok(class) = com_get!(function, GetClass => ICorDebugClass) {
             if let Some(v) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
                 return Ok(v);
+            }
+            if let Some(read) = getter::read_static(&class, name, modules, frame) {
+                return read;
             }
             if values::class_has_accessor(&class, name, modules) {
                 return Err(Error::Unsupported(format!(

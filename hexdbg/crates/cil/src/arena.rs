@@ -168,6 +168,13 @@ impl Memory for Arena {
             .ok_or_else(|| ArenaError(format!("token {:#010x} is not mapped", token.0)))
     }
 
+    /// The arena holds one body per `MethodId`, so a `callvirt` reaches the method the
+    /// token named. A test that wants to watch dispatch stages the override under its own
+    /// id and maps the token to it.
+    fn virtual_target(&mut self, method: MethodId, _receiver: Ref) -> Result<MethodId, ArenaError> {
+        Ok(method)
+    }
+
     fn type_of(&mut self, obj: Ref) -> Result<TypeId, ArenaError> {
         self.types
             .get(&obj)

@@ -100,11 +100,15 @@ pub struct Interpreter {
     pub budget: Budget,
     spent: u64,
     started: Option<std::time::Instant>,
+    /// How deep the call chain is. A nested call is a recursive `run_frame`, so this is
+    /// what stops a recursive getter from taking the *host's* stack down with it: the
+    /// budget is checked before the recursion, not after.
+    depth: u32,
 }
 
 impl Interpreter {
     pub fn new(budget: Budget) -> Interpreter {
-        Interpreter { budget, spent: 0, started: None }
+        Interpreter { budget, spent: 0, started: None, depth: 0 }
     }
 
     pub fn instructions_spent(&self) -> u64 {
@@ -396,13 +400,15 @@ impl Interpreter {
                 }
 
                 Instr::Call(token) | Instr::CallVirt(token) => {
-                    // M0 resolves the callee and refuses: running a second body is M2,
-                    // which is where a getter first has to call one.
-                    let method = self.method(memory, frame.method, token)?;
-                    return Err(ExecError::Unsupported(format!(
-                        "calling method {} from interpreted code is M2",
-                        method.0
-                    )));
+                    let virtual_dispatch = matches!(decoded.instr, Instr::CallVirt(_));
+                    let value = self.call(memory, frame, token, virtual_dispatch)?;
+                    // A void method leaves nothing behind. The distinction is the callee's
+                    // `ret` finding an empty stack, not a signature we parsed: III.3.19
+                    // says the return value is whatever `ret` left, and a void body leaves
+                    // nothing, so the two readings cannot disagree.
+                    if let Some(value) = value {
+                        frame.stack.push(value);
+                    }
                 }
                 Instr::NewObj(_) => {
                     return Err(ExecError::Refused(
@@ -420,13 +426,14 @@ impl Interpreter {
                 }
                 Instr::Unsupported { byte, name } => {
                     return Err(ExecError::Unsupported(format!(
-                        "the {name} 0x{byte:02x} at IL_{:04x} is not implemented",
+                        "{name} (0x{byte:02x}) at IL_{:04x} is an opcode this interpreter does not implement",
                         decoded.offset
                     )))
                 }
                 other => {
                     return Err(ExecError::Unsupported(format!(
-                        "{other:?} at IL_{:04x} is not implemented",
+                        "{} at IL_{:04x} is an opcode this interpreter does not implement",
+                        other.mnemonic(),
                         decoded.offset
                     )))
                 }
@@ -492,6 +499,85 @@ impl Interpreter {
                 token.0
             ))),
         }
+    }
+
+    /// `call` and `callvirt`: a second body, run in a frame of its own.
+    ///
+    /// **The argument count comes from the callee's body, not from a signature this crate
+    /// parsed**, and `Body::arguments` carries `this` for an instance method so the two
+    /// cases need no separate reckoning here. That also means the implementation of
+    /// [`Memory::method_body`] is the single place that has to know how a method's
+    /// arguments are counted, which is where the metadata already is.
+    ///
+    /// **An empty `il` means "no body here"** — a native method, an internal call, a
+    /// P/Invoke — and routes the call to [`Memory::call_out`]. That is the boundary the
+    /// whole crate exists to draw: we interpret the IL that is in the debuggee, and
+    /// anything that is not IL is somebody else's decision to allow.
+    fn call<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        frame: &mut Frame,
+        token: Token,
+        virtual_dispatch: bool,
+    ) -> Exec<Option<Value>, M::Error> {
+        let method = self.method(memory, frame.method, token)?;
+        // The instantiation is the caller's for now: a generic callee written with its own
+        // type arguments is M3's, and reaching one here would mean running a body under the
+        // wrong instantiation, which reads the wrong field offsets and answers confidently.
+        let instantiation = frame.instantiation.clone();
+        let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
+
+        let count = body.arguments.len();
+        if frame.stack.len() < count {
+            return Err(ExecError::Invalid(format!(
+                "calling a method that takes {count} argument(s) with {} value(s) on the stack",
+                frame.stack.len()
+            )));
+        }
+        let arguments: Vec<Value> = frame.stack.split_off(frame.stack.len() - count);
+
+        // `callvirt` null-checks its receiver before anything else (III.4.2), and C# emits
+        // it for every instance call whether or not the method is virtual -- which is the
+        // whole reason `this.P` on a null reference is a NullReferenceException and not a
+        // crash inside the getter.
+        if virtual_dispatch {
+            match arguments.first() {
+                Some(Value::Obj(r)) if r.is_null() => {
+                    return Err(self.null_reference("a member through"))
+                }
+                _ => {}
+            }
+        }
+
+        // Dispatch before the body is chosen, so an override runs rather than the base
+        // declaration the token names. `Memory` answers this because only it can see the
+        // receiver's runtime type.
+        let (method, body) = match (virtual_dispatch, arguments.first()) {
+            (true, Some(Value::Obj(receiver))) => {
+                let target = memory.virtual_target(method, *receiver).map_err(ExecError::Memory)?;
+                if target == method {
+                    (method, body)
+                } else {
+                    let body =
+                        memory.method_body(target, &instantiation).map_err(ExecError::Memory)?;
+                    (target, body)
+                }
+            }
+            _ => (method, body),
+        };
+
+        if body.il.is_empty() {
+            return memory.call_out(method, &arguments).map(Some).map_err(ExecError::Memory);
+        }
+
+        if self.depth + 1 > self.budget.max_frames {
+            return Err(ExecError::Budget("call frames"));
+        }
+        let mut callee = Frame::new(method, body, instantiation, arguments);
+        self.depth += 1;
+        let result = self.run_frame(memory, &mut callee);
+        self.depth -= 1;
+        result
     }
 
     fn binary_numeric<E>(&self, frame: &mut Frame, op: &str) -> Exec<(), E> {

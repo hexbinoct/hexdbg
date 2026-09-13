@@ -18,8 +18,15 @@
 //! * it runs under a budget, and says so when it hits one.
 //!
 //! M0 is the core: values, frames, the evaluation stack, a first set of opcodes, and the
-//! budget. Exception regions are parsed and carried but not yet unwound
-//! (`ExecError::Unsupported`), which is M2's work.
+//! budget. **M2a added the second body**: `call` and `callvirt` run a real nested frame,
+//! [`Memory::virtual_target`] chooses the override, and an empty [`Body::il`] is the
+//! implementation saying "no IL here", which is the only route to [`Memory::call_out`].
+//!
+//! Still open, and named rather than silently missing: exception regions are parsed and
+//! carried but not unwound; `ldstr` decodes and has no arm, because [`Value`] has nowhere
+//! to put a string that must not be materialised in the debuggee; and a generic callee is
+//! run under its caller's instantiation, which is why the engine refuses a generic type's
+//! getter outright instead of reaching this crate with the wrong one.
 
 #![forbid(unsafe_code)]
 

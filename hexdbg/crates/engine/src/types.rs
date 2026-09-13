@@ -312,6 +312,22 @@ impl<'a> SigReader<'a> {
     }
 }
 
+/// The return type name from a MethodDef signature, in C#'s spelling.
+///
+/// A property's value is rendered at the type the *property* declares, not at the CLR
+/// stack type the getter left behind: III.1.1 widens `byte`, `bool` and `char` all to
+/// int32 on the stack, so a getter returning any of them comes back as `I32` and only the
+/// signature can say which it was.
+pub fn method_return_type_name(metadata: &Metadata, signature: &[u8], type_generics: &[String], method_generics: &[String]) -> String {
+    let mut r = SigReader { data: signature, pos: 0, metadata, type_generics, method_generics };
+    let Some(conv) = r.byte() else { return String::new() };
+    if conv & 0x10 != 0 {
+        r.compressed_u32(); // generic parameter count
+    }
+    r.compressed_u32(); // parameter count
+    r.type_name()
+}
+
 /// Parameter type names from a MethodDef signature.
 pub fn method_param_types(metadata: &Metadata, signature: &[u8], type_generics: &[String], method_generics: &[String]) -> Vec<String> {
     let mut r = SigReader { data: signature, pos: 0, metadata, type_generics, method_generics };
@@ -324,33 +340,68 @@ pub fn method_param_types(metadata: &Metadata, signature: &[u8], type_generics: 
     (0..count).map(|_| r.type_name()).collect()
 }
 
-/// Whether a MethodDef signature's return type is `void`.
-pub fn returns_void(signature: &[u8]) -> bool {
-    let mut pos = 0usize;
+/// A compressed unsigned integer at `pos`, advancing it (II.23.2). The one primitive every
+/// signature blob is built from, and the only part of a blob the callers below have to read.
+fn compressed_at(data: &[u8], pos: &mut usize) -> Option<u32> {
     let mut byte = || {
-        let b = signature.get(pos).copied();
-        pos += 1;
+        let b = data.get(*pos).copied();
+        *pos += 1;
         b
     };
-    let Some(conv) = byte() else { return false };
-    let mut compressed = || -> Option<u32> {
-        let b0 = byte()? as u32;
-        if b0 & 0x80 == 0 {
-            Some(b0)
-        } else if b0 & 0xC0 == 0x80 {
-            Some(((b0 & 0x3F) << 8) | byte()? as u32)
-        } else {
-            let (b1, b2, b3) = (byte()? as u32, byte()? as u32, byte()? as u32);
-            Some(((b0 & 0x1F) << 24) | (b1 << 16) | (b2 << 8) | b3)
-        }
-    };
-    if conv & 0x10 != 0 && compressed().is_none() {
+    let b0 = byte()? as u32;
+    if b0 & 0x80 == 0 {
+        Some(b0)
+    } else if b0 & 0xC0 == 0x80 {
+        Some(((b0 & 0x3F) << 8) | byte()? as u32)
+    } else {
+        let (b1, b2, b3) = (byte()? as u32, byte()? as u32, byte()? as u32);
+        Some(((b0 & 0x1F) << 24) | (b1 << 16) | (b2 << 8) | b3)
+    }
+}
+
+/// Whether a MethodDef signature's return type is `void`.
+pub fn returns_void(signature: &[u8]) -> bool {
+    let Some(conv) = signature.first().copied() else { return false };
+    let mut pos = 1usize;
+    if conv & 0x10 != 0 && compressed_at(signature, &mut pos).is_none() {
         return false;
     }
-    if compressed().is_none() {
+    if compressed_at(signature, &mut pos).is_none() {
         return false;
     }
-    byte() == Some(ELEMENT_TYPE_VOID as u8)
+    signature.get(pos).copied() == Some(ELEMENT_TYPE_VOID as u8)
+}
+
+/// How many values a call to this method takes off the evaluation stack: its declared
+/// parameters, plus `this` when `HASTHIS` is set (II.23.2.1).
+///
+/// The interpreter needs the *count* and nothing else — the types on the stack are the
+/// CLR's stack types and were settled by whatever pushed them — so this reads the two
+/// leading compressed integers and stops, rather than walking the parameter types.
+pub fn method_arg_count(signature: &[u8]) -> Option<usize> {
+    const HASTHIS: u8 = 0x20;
+    const GENERIC: u8 = 0x10;
+    let conv = signature.first().copied()?;
+    let mut pos = 1usize;
+    if conv & GENERIC != 0 {
+        compressed_at(signature, &mut pos)?;
+    }
+    let params = compressed_at(signature, &mut pos)? as usize;
+    Some(params + usize::from(conv & HASTHIS != 0))
+}
+
+/// How many locals a LocalVarSig declares (II.23.2.6: `0x07`, a count, then the types).
+///
+/// The interpreter allocates a slot per local and never asks what type one is — an
+/// unwritten slot is `None` and a written one carries the stack type the store gave it —
+/// so, as above, the count is the whole of what has to be read here.
+pub fn local_count(signature: &[u8]) -> Option<usize> {
+    const LOCAL_SIG: u8 = 0x07;
+    if signature.first().copied()? != LOCAL_SIG {
+        return None;
+    }
+    let mut pos = 1usize;
+    compressed_at(signature, &mut pos).map(|n| n as usize)
 }
 
 /// The declared type of a field, from its signature.
@@ -363,6 +414,39 @@ pub fn field_type_name(metadata: &Metadata, signature: &[u8], type_generics: &[S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// II.23.2.1 by hand: calling convention, then (for a generic method) the arity, then
+    /// the parameter count. Built here rather than harvested so the test says which byte it
+    /// is asserting about; the real blobs go through the debuggee, where a wrong count shows
+    /// up as the interpreter popping the wrong number of values off a caller's stack.
+    #[test]
+    fn a_calls_argument_count_includes_this_only_when_hasthis_is_set() {
+        // DEFAULT, 2 params, void ret, int, int
+        assert_eq!(method_arg_count(&[0x00, 0x02, 0x01, 0x08, 0x08]), Some(2));
+        // HASTHIS | DEFAULT, 0 params -- a property getter, which is the whole of M2
+        assert_eq!(method_arg_count(&[0x20, 0x00, 0x08]), Some(1));
+        // DEFAULT, 0 params -- a *static* getter, and the one-off that made this worth a
+        // test: an instance and a static getter have the same parameter count and a
+        // different stack cost.
+        assert_eq!(method_arg_count(&[0x00, 0x00, 0x08]), Some(0));
+        // GENERIC | HASTHIS, arity 1, 1 param: the arity comes first and is not a count of
+        // arguments. Reading it as one would take `T f<T>(int)` for a two-argument call.
+        assert_eq!(method_arg_count(&[0x30, 0x01, 0x01, 0x1e, 0x08]), Some(2));
+        assert_eq!(method_arg_count(&[]), None);
+    }
+
+    #[test]
+    fn a_local_signature_is_recognised_by_its_leading_byte_not_assumed() {
+        // LOCAL_SIG, 3 locals
+        assert_eq!(local_count(&[0x07, 0x03, 0x08, 0x08, 0x08]), Some(3));
+        // A compressed count of 0x80 or more takes two bytes: 0x8100 is 256.
+        assert_eq!(local_count(&[0x07, 0x81, 0x00]), Some(256));
+        // A MethodDef signature handed here by mistake is refused rather than read as a
+        // count -- `0x20, 0x00` would otherwise answer "0 locals" and a body that stores to
+        // one would fail somewhere far from the cause.
+        assert_eq!(local_count(&[0x20, 0x00, 0x08]), None);
+        assert_eq!(local_count(&[]), None);
+    }
 
     #[test]
     fn generic_arguments_go_to_the_segment_that_declares_them() {
