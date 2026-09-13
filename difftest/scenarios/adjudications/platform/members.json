@@ -1,0 +1,17 @@
+{
+  "entries": {},
+  "rules": [
+    {
+      "note": "The raw bytes of System.Exception._stackTrace, a byte[] of native code addresses; different in every process and laid out differently per platform and architecture. Not a debugger's answer, value-unstable, a rule.",
+      "pair": "members sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "pattern": "*.children[*:_stackTrace]*",
+      "verdict": "expected"
+    },
+    {
+      "note": "A RuntimeMethodHandle/RuntimeTypeHandle value under a MethodBase or RuntimeType reached through TargetSite, _exceptionMethod or a record's EqualityContract: a process address rendered as an integer, never the same on two machines.",
+      "pair": "members sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "pattern": "*.children[*:m_handle].value",
+      "verdict": "expected"
+    }
+  ]
+}

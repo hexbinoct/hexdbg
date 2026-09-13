@@ -11,6 +11,52 @@ Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 re-dumped onto the post-M1b engine, 825 stale adjudications deleted, and the suite green
 on every platform afterwards.**
 
+**Then, the same evening: the `osx-arm64` vs `linux-aarch64` half of the platform axis
+was triaged — 119 divergences, 9 pairings, six causes, and that pair is now green.** The
+axis had never been triaged at all. The other two pairs are deliberately untouched and
+still read 40 (win vs osx) and 202 (win vs linux); the judgements are scoped to the
+darwin-vs-linux pairing and were checked not to have moved those counts.
+
+**Three of the six causes are one finding: Linux surfaces stack frames the macOS walk
+elides.** Every `.frames` count divergence under `netcoredbg/net10.0` — across `asynciter`,
+`nc-asynclambdaevaluate`, `nc-asyncstepping`, `nc-nojmcasyncstepping`, `nc-unhandledexception`
+and `stepping` — is one extra outermost frame, `System.Threading.Thread.StartCallback()`, on
+a pool worker. Two stacks in `nc-asyncstepping` carry a second, `Task.ExecuteWithThreadLocal()`,
+and the four `frames[*].name` divergences in that class are just the index shift it causes:
+the same frames renumbered, not different frames.
+
+**Platform and patch were separated by evidence, not asserted.** The three boxes are on
+three different .NET patches — win `10.0.1`, osx `10.0.11`, linux `10.0.12` — so every
+pairing confounds the two axes, which is the trap `crossdiff.py`'s own docstring records
+from the first time it bit. The natural experiment settles it: win and osx are **ten
+patches apart and show zero frame-count divergence** in these scenarios, while linux at one
+patch from osx shows the extra frame in all of them. Frames are the platform. **Line
+numbers are not**: `nc-nojmcasyncstepping` sharpdbg's 21 divergences are the same method
+`Thread.StartCallback()` at line 485/col 3 on macOS and 473/col 2 on Linux — CoreLib moved
+between 10.0.11 and 10.0.12. Recorded `expected` with the note saying plainly that it is
+the patch and must not be read as a platform finding; being value-fingerprinted, those
+entries re-open by themselves once the boxes are aligned.
+
+**One class was nearly blessed wrongly, and re-running it is what caught it.** `threads`
+hexdbg looked like a macOS platform difference — 4 threads against 3 on both other boxes.
+But both comparisons share the *same* macOS archive, so that is one observation seen twice.
+Three consecutive live runs of `scenarios/threads.json` on this box gave **3, 4, 3**: the
+extra `<No name>` runtime thread is timing, the flaky one already known from the arm-vs-arm
+axis. Recorded **`flaky`**, not `expected`. Had it gone in as a platform note it would have
+been exactly the lie the harness repeats.
+
+`members` sharpdbg's 26 went in as **two rules, not entries**, reusing the note text
+already in `graphs.json`/`shapes.json` verbatim: `Exception._stackTrace` raw bytes and
+`m_handle`. Both are process addresses and were measured to change run-to-run on one box,
+so fingerprinted entries would churn on every dump — the one case where a rule is right.
+
+**Totals: +93 entries (89 `expected`, 4 `flaky`) and +2 rules; 0 removed, 0 modified.**
+
+**Next on the axis, and it wants a decision first:** the win-vs-* pairs are 242 untriaged
+on data where Windows is ten patches behind. Bump the .NET 10 runtime on the office box,
+re-dump `captures-win-x64`, and the two remaining pairs can be judged without the
+confound — triaging them first would attribute CoreLib churn to the platform.
+
 The Mac's own re-dump was **37 of 37 green, zero untriaged, and needed no new triage at
 all** — the 83 re-openings Windows triaged on this engine change were all already judged
 in the tracked files, and every judgement held on macOS. The 50-entry class where hexdbg

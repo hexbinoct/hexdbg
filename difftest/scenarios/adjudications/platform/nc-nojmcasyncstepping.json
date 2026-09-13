@@ -8,6 +8,14 @@
       "right": "700",
       "verdict": "expected"
     },
+    "015555784eb803ff": {
+      "left": "761",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[12].frames[2:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "759",
+      "verdict": "expected"
+    },
     "02f487c8d9d63e19": {
       "left": "55",
       "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
@@ -22,6 +30,38 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[12].frames[4:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
       "right": "485",
+      "verdict": "expected"
+    },
+    "1005ff17bc3c8856": {
+      "left": "3",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[9].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].column",
+      "right": "2",
+      "verdict": "expected"
+    },
+    "16b385dec338560b": {
+      "left": "485",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[10].frames[7:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "473",
+      "verdict": "expected"
+    },
+    "1a11260cae85a1a7": {
+      "left": "16 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[9].frames",
+      "right": "17 items",
+      "verdict": "expected"
+    },
+    "1c9eff76bba34eda": {
+      "left": "3",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[7].frames[18:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].column",
+      "right": "2",
       "verdict": "expected"
     },
     "1d2140a796affb90": {
@@ -56,6 +96,14 @@
       "right": "485",
       "verdict": "expected"
     },
+    "2e61ddd753f831c4": {
+      "left": "761",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[11].frames[3:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "759",
+      "verdict": "expected"
+    },
     "3d898ea6b6f606d7": {
       "left": "4",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
@@ -86,6 +134,14 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[1].frames[2:VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.test_attr_func1()].name",
       "right": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "4a27467427a7984f": {
+      "left": "3",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[11].frames[5:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].column",
+      "right": "2",
       "verdict": "expected"
     },
     "4ca004cfd4f21bdb": {
@@ -128,6 +184,14 @@
       "right": "'Program.cs'",
       "verdict": "expected"
     },
+    "608401fcf292f39d": {
+      "left": "9 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[12].frames",
+      "right": "10 items",
+      "verdict": "expected"
+    },
     "62795a2902fadef0": {
       "left": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start<VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0>(ref VSCodeTestNoJMCAsyncStepping.Program.<Main>d__0 stateMachine)'",
       "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
@@ -152,6 +216,14 @@
       "right": "1062",
       "verdict": "expected"
     },
+    "66108ed614662872": {
+      "left": "485",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[7].frames[18:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "473",
+      "verdict": "expected"
+    },
     "67c957031205d68a": {
       "left": "4",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
@@ -166,6 +238,14 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[7].frames[9:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].column",
       "right": "3",
+      "verdict": "expected"
+    },
+    "6b7abcf70b45926b": {
+      "left": "7 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[10].frames",
+      "right": "8 items",
       "verdict": "expected"
     },
     "6c027c31c802bd56": {
@@ -184,6 +264,14 @@
       "right": "3",
       "verdict": "expected"
     },
+    "70d31851fcc243bb": {
+      "left": "485",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[12].frames[4:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "473",
+      "verdict": "expected"
+    },
     "72b2afe1328ac11e": {
       "left": "168",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
@@ -192,12 +280,44 @@
       "right": "174",
       "verdict": "expected"
     },
+    "7438d9332c638baa": {
+      "left": "5",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[12].frames[2:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].column",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "74bab0d76817e887": {
+      "left": "16 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[8].frames",
+      "right": "17 items",
+      "verdict": "expected"
+    },
+    "76da8e30b2b3598d": {
+      "left": "761",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[13].frames[1:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "759",
+      "verdict": "expected"
+    },
     "780dc607d7523bdf": {
       "left": "1175",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[8].frames[16:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
       "right": "1062",
+      "verdict": "expected"
+    },
+    "79e3b9fd4d684066": {
+      "left": "16 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[6].frames",
+      "right": "17 items",
       "verdict": "expected"
     },
     "7c2eaa2946387f88": {
@@ -216,12 +336,36 @@
       "right": "'System.Private.CoreLib.dll!System.Runtime.CompilerServices.AsyncTaskMethodBuilder.Create()'",
       "verdict": "expected"
     },
+    "817c15bd0cbbfe08": {
+      "left": "16 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[5].frames",
+      "right": "17 items",
+      "verdict": "expected"
+    },
     "8aa83406b9e97f69": {
       "left": "168",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[7].frames[9:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
       "right": "174",
+      "verdict": "expected"
+    },
+    "8c14a67912e77f18": {
+      "left": "485",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[11].frames[5:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "473",
+      "verdict": "expected"
+    },
+    "8c6a43386ad19737": {
+      "left": "16 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[3].frames",
+      "right": "17 items",
       "verdict": "expected"
     },
     "8e41269e460e76ef": {
@@ -256,6 +400,22 @@
       "right": "174",
       "verdict": "expected"
     },
+    "9a71b47ef3abd223": {
+      "left": "5",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[13].frames[1:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].column",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "9d9380c2f4c71c49": {
+      "left": "3",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[10].frames[7:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].column",
+      "right": "2",
+      "verdict": "expected"
+    },
     "a0629f9ab4cb9660": {
       "left": "0",
       "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
@@ -270,6 +430,30 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[7].frames[2:System.Private.CoreLib.dll!System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext executionContext, System.Threading.ContextCallback callback, object state)].line",
       "right": "174",
+      "verdict": "expected"
+    },
+    "a4d601f5a3a1eed6": {
+      "left": "16 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[4].frames",
+      "right": "17 items",
+      "verdict": "expected"
+    },
+    "a754a6abca0bae32": {
+      "left": "3",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[8].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].column",
+      "right": "2",
+      "verdict": "expected"
+    },
+    "a78d483cd244511d": {
+      "left": "19 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[7].frames",
+      "right": "20 items",
       "verdict": "expected"
     },
     "b0855a22530f6a06": {
@@ -328,12 +512,28 @@
       "right": "3",
       "verdict": "expected"
     },
+    "cd692ea10452ab92": {
+      "left": "19 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[2].frames",
+      "right": "20 items",
+      "verdict": "expected"
+    },
     "cd87c6002711442d": {
       "left": "717",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[9].frames[15:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
       "right": "700",
+      "verdict": "expected"
+    },
+    "cda58d96297cd8e4": {
+      "left": "3",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[13].frames[3:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].column",
+      "right": "2",
       "verdict": "expected"
     },
     "cdbbecc0751c0232": {
@@ -368,6 +568,14 @@
       "right": "1062",
       "verdict": "expected"
     },
+    "d0847e6be920d69e": {
+      "left": "485",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[8].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "473",
+      "verdict": "expected"
+    },
     "d3b022a5af826617": {
       "left": "'VSCodeTestNoJMCAsyncStepping.dll!VSCodeTestNoJMCAsyncStepping.Program.Main(string[] args)'",
       "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
@@ -392,6 +600,14 @@
       "right": "700",
       "verdict": "expected"
     },
+    "d71af08e189836e7": {
+      "left": "5 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[11].frames",
+      "right": "6 items",
+      "verdict": "expected"
+    },
     "d7311dbc0f34f241": {
       "left": "'Object.cs'",
       "note": "sharpdbg's first stepIn enters test_attr_func1, a [DebuggerStepThrough] async method (sharpdbg has no attribute filtering), and lands one frame deeper in CoreLib on Windows than on macOS: Object..ctor() at Object.cs:49 with 7 frames on win-x64, AsyncTaskMethodBuilder.Create() at AsyncTaskMethodBuilder.cs:31 with 6 frames on osx-arm64, the frames below shifted by one and test_attr_func1's own frame carrying line 0 on Windows and line 30 on the Mac. Stable on both sides: two Windows runs on 2026-09-05 and three Mac runs (the Sep 5 archive plus two on 2026-09-09) each reproduced their platform's landing exactly. The landing is inside the same [DebuggerStepThrough] method either way, one JIT frame apart; JIT inlining or prolog shape that differs by architecture (x64 vs arm64) or by CoreLib patch (10.0.1 there, 10.0.11 here), not a different stop. Value-keyed, so a patch bump that changes either landing re-opens it. netcoredbg and hexdbg filter the method and never land there.",
@@ -406,6 +622,14 @@
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[12].frames[3:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
       "right": "1062",
+      "verdict": "expected"
+    },
+    "d9552b9f791f567e": {
+      "left": "485",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[13].frames[3:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "473",
       "verdict": "expected"
     },
     "da85a1ac9deaa8eb": {
@@ -456,12 +680,52 @@
       "right": "1062",
       "verdict": "expected"
     },
+    "e61b46947d6b71c9": {
+      "left": "761",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[10].frames[5:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].line",
+      "right": "757",
+      "verdict": "expected"
+    },
     "e892eb37d5f0763c": {
       "left": "1175",
       "note": "sharpdbg attributes a decompiled line and column to a runtime frame, and the two boxes ran different CoreLib builds: Windows had Microsoft.NETCore.App 10.0.1, the Mac 10.0.11 (these archives predate the runtime stamp in _meta.json). ExecutionContext.RunInternal and RunFromThreadPoolDispatchLoop, ThreadPoolWorkQueue.Dispatch, PortableThreadPool.WorkerThread.WorkerThreadStart and Thread.StartCallback differ by a handful of lines and one column, which is a source change between patches, not a platform; every landing agrees, only the decompiled lines under it move. expected, value-keyed: when either box moves to the other's patch these entries go stale if the lines then agree and re-open if they do not, and only then would this be a platform finding. Step 1's landing is a different class and is not recorded here.",
       "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[0].steps[7].frames[17:System.Private.CoreLib.dll!System.Threading.PortableThreadPool.WorkerThread.WorkerThreadStart()].line",
       "right": "1062",
+      "verdict": "expected"
+    },
+    "f86848ef97043415": {
+      "left": "5",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[11].frames[3:System.Private.CoreLib.dll!System.Threading.ThreadPoolWorkQueue.Dispatch()].column",
+      "right": "4",
+      "verdict": "expected"
+    },
+    "f9d32118af80111c": {
+      "left": "3",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[12].frames[4:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].column",
+      "right": "2",
+      "verdict": "expected"
+    },
+    "fbcb59ee91b60aec": {
+      "left": "485",
+      "note": "The CoreLib source line and column of the same method, System.Threading.Thread.StartCallback(): 485/3 on macOS, 473/2 on Linux. This is the runtime patch, not the platform - the two archives were taken on 10.0.11 and 10.0.12 and Thread.cs moved between those builds. crossdiff prints a NOTE about exactly this confound at the top of every report, and its docstring records the first time it bit (10.0.1 vs 10.0.11). Recorded expected because neither debugger is wrong about its own CoreLib, but it is not a platform finding and must not be read as one. The entries are value-fingerprinted, so they re-open by themselves once the three boxes are re-dumped on one aligned patch, which is the real fix.",
+      "pair": "nc-nojmcasyncstepping sharpdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[9].frames[17:System.Private.CoreLib.dll!System.Threading.Thread.StartCallback()].line",
+      "right": "473",
+      "verdict": "expected"
+    },
+    "fd9dcf2637913758": {
+      "left": "16 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "nc-nojmcasyncstepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].steps[1].frames",
+      "right": "17 items",
       "verdict": "expected"
     }
   },

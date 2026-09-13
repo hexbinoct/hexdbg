@@ -1,0 +1,53 @@
+{
+  "entries": {
+    "346bf2a1efa1e3cb": {
+      "left": "12 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "7955ca12439e21e5": {
+      "left": "13 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[0].frames",
+      "right": "14 items",
+      "verdict": "expected"
+    },
+    "7c91a063d4f52da4": {
+      "left": "12 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[0].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "c0c875149ebe55fe": {
+      "left": "12 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].steps[1].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "c24bf9f478cd9535": {
+      "left": "12 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    },
+    "f1751ec3c8de76fb": {
+      "left": "12 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "stepping netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[4].steps[1].frames",
+      "right": "13 items",
+      "verdict": "expected"
+    }
+  },
+  "rules": []
+}
