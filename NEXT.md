@@ -7,8 +7,9 @@ sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening). Read this first, 
 **If you are the Mac: read "Resuming on the Mac" below. It has a dated job list for you,
 and the Windows box is waiting on its result before it prunes.**
 
-**Everything below is pushed to `origin/main`.** A fresh clone plus the fetch steps under
-"Resuming on Windows" reproduces it.
+**Everything below is pushed to `origin/main`** (2026-09-13, through `9b573b3`). A fresh
+clone plus the fetch steps under "Resuming on Windows" reproduces it, and the Mac can pull
+Phase 3's M0, M1 and M1b, and its job list below, whenever it next runs.
 
 **Done 2026-09-13 (Windows, office, LATEST): the suite re-dumped on the post-M1b engine,
 and the survey re-run on it. 37 of 37 green, zero untriaged. M1's backlog is measured at
