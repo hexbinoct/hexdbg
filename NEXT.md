@@ -1,12 +1,63 @@
 # Resume here
 
-Last session: 2026-09-12, office (Windows), second sitting. Before that 2026-09-10
-(Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
-`ROADMAP.md`.
+Last session: 2026-09-13, office (Windows). Before that 2026-09-12 (Windows, two
+sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening). Read this first, then
+`WHY-RUST.md`, then `ROADMAP.md`.
 
-**Everything below is pushed to `origin/main`** (2026-09-12 in two sittings, through
-`dee11d8`). A fresh clone plus the fetch steps under "Resuming on Windows" reproduces it,
-and the Mac can pull Phase 3's M0, M1 and M1b whenever it next runs.
+**If you are the Mac: read "Resuming on the Mac" below. It has a dated job list for you,
+and the Windows box is waiting on its result before it prunes.**
+
+**Everything below is pushed to `origin/main`.** A fresh clone plus the fetch steps under
+"Resuming on Windows" reproduces it.
+
+**Done 2026-09-13 (Windows, office, LATEST): the suite re-dumped on the post-M1b engine,
+and the survey re-run on it. 37 of 37 green, zero untriaged. M1's backlog is measured at
+420 entries, down from 1,000; Phase 3's whole backlog is 1,857, down from 2,437.**
+
+**The point of the re-dump was that the survey's numbers are only as current as the
+archive it reads, and `captures-win` was from 2026-09-10 — two days before M1b.** It was
+still reporting M1 at 1,000 entries that M1b had already closed, and M2's brief was
+therefore not trustworthy. The fresh archive is **`captures-win-x64`** (the modern
+`captures-<host rid>` naming; the old `captures-win` is superseded and kept only for
+diffing). `survey_evaluator_gaps.py --captures` now defaults to the new name, and its
+`--help` says why.
+
+**The two numbers reconcile exactly, which is the check worth doing on a survey that moves
+this much.** M1 lost 580 entries and the `stale` row gained 580 (56 → 636). Nothing
+vanished unexplained. `paren` (104) and `keyword:sizeof` (96) left the construct table
+entirely; `operator` fell 960 → 476 and `literal` 1,189 → 809.
+
+| | 2026-09-10 archive | 2026-09-13 archive |
+|---|---|---|
+| M1 parser | 1,000 | **420** |
+| M2 properties | 32 | 32 |
+| M3 method calls | 717 | 717 |
+| M4 indexers | 688 | 688 |
+| stale | 56 | **636** |
+
+**M2's brief, which is what the re-dump was for: 436 entries, and they are overwhelmingly
+an *expansion*-path milestone rather than a watch-window one.** 210 are `System.Exception`'s
+properties at expansion paths across three scenarios; 79 are expansion and evaluator mixed
+across six; 28 a set on a get-only property and its read-back; 22/21/17 the `List`/
+`Dictionary`, delegate and collection properties at expansion; 11 the property half of the
+`Static members` node; 8 `Count` through the evaluator. Only **32** are in the evaluator
+class proper. Choose the first getter to interpret accordingly: the payoff is in what the
+variables tree shows, not in what someone types into a watch.
+
+**1,085 stale entries are reported and NONE were pruned, deliberately.** The safe prune set
+is what *no* platform's archive matches, and `captures-osx-arm64` and `captures-linux-arm64`
+are both from 2026-09-09, older than this engine. Pruning against Windows alone would drop
+entries a stale Mac archive still shows as live — the trap this file warns about. Handing
+all three archives to `--prune` today would instead prune almost nothing, because the old
+archives still hold pre-M1 hexdbg captures producing the old refusals. **So the prune is
+blocked on the Mac re-dumping, and that is the Mac's job list below.** Nothing about M2 is
+blocked by it.
+
+**One hazard that turned out not to be one, checked rather than assumed.** A missing arm
+(the `net9.0` arm without the .NET 9 runtime) does *not* cause a bad prune: `diffing.py`'s
+`stale()` counts an entry under a pairing the run never compared as **unjudged**, not
+stale, and `--prune` never touches it. An unavailable arm makes an archive thinner, not
+dangerous. Do not re-derive this.
 
 **Done 2026-09-12 (Windows, office, LATEST): Phase 3's M1b — the primitive evaluation M1
 left behind. 37 of 37 scenarios green, zero untriaged after 83 re-openings triaged into
@@ -1355,6 +1406,68 @@ before shipping MIT-derived Samsung material. Until then, re-enabling automatic 
 decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
+
+### The job, written 2026-09-13 on Windows, for whichever Mac session picks this up
+
+**Why you are being asked.** Phase 3's M1 and M1b landed on 2026-09-12 and closed 580
+recorded divergences. Their adjudication entries are still in the tracked files, matching
+nothing. 1,085 of them are stale on Windows. They cannot be pruned from one platform's
+view, because an entry is keyed on the pairing and both values and can be right on one
+platform only — so the set that is safe to delete is what **no** platform's captures
+match. This box has a current archive; yours is from 2026-09-09, four engine milestones
+ago. **You are the missing half of the prune, and Windows is holding M2 open until it is
+done.**
+
+**Do these in order. Stop and report if a step is not green — do not carry on to the
+prune, which is the step that deletes things.**
+
+1. `git pull`. You are getting M0, M1, M1b and this note.
+2. `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"` — the .NET 10
+   SDK is user-local on that machine.
+3. `python3 tools/get_sharpdbg.py --update`, and check `refs/sharpdbg-version.txt` still
+   says `293d77f` first. `refs/` is per machine and is not in the pull.
+4. `cd hexdbg && cargo build --release && cargo test`. **`--release`, not a plain
+   `cargo build`** — difftest prefers `target/release/hexdbg.exe` and a stale release
+   binary makes the whole suite diff code that is no longer there, and come back green.
+   `cargo test` should be **145**.
+5. `cd ../difftest && python3 -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-osx-arm64`.
+   This replaces the 2026-09-09 archive, which is the entire point; the old one is in
+   `captures-osx-arm64.zip` if you want it.
+   **Expect re-openings.** Windows saw 83 on the same engine change and triaged them into
+   four classes. Most are already judged in the tracked files and should come back green
+   here, but anything platform-specific is new and is **yours to triage per class: one
+   cause, one note, one verdict.** Do not bulk-accept a run under a single note. If a
+   class is ambiguous, leave it untriaged and say so in the report — an untriaged entry is
+   a question, a wrongly-blessed one is a lie the harness will repeat.
+6. `python3 tools/ci_local.py --docker` for the `linux-arm64` arm, which is native arm64 on
+   that machine. **Budget an hour-plus if the SDK base image has to be pulled again.**
+   Dumps to `captures-linux-arm64`.
+7. **The prune needs all three archives on one machine, and the Windows one is not in
+   git** — `captures-*` is gitignored, and that is deliberate: git is not the transport for
+   these. `difftest/captures-win-x64.zip` (0.35 MB, packed 2026-09-13) has to travel by USB
+   stick or a cloud folder. Unzip it beside the other two, then:
+
+   ```
+   python3 -m difftest.stale captures-win-x64 captures-osx-arm64 captures-linux-arm64
+   ```
+
+   **Read the report before pruning.** The platforms it covers are printed at the top; if
+   it says one platform only, an archive did not land where you think it did. Then, and
+   only then, the same command with `--prune`.
+8. Commit the pruned adjudication files and push. Windows pulls and starts M2.
+
+**Two things the tool already protects you from; do not re-derive either.** An entry under
+a pairing that run never compared — an unavailable arm, a self-check with nothing to say —
+is counted **unjudged**, not stale, and is never pruned, so a missing `net9.0` arm makes
+your archive thinner rather than dangerous (`diffing.py` `stale()`). And `--prune` never
+touches a `flaky` entry or a rule: a rule that matches nothing is reported for a person to
+delete, because only its author knows whether it is dead or a typo.
+
+**If the .NET 9 runtime is missing on that box**, the `net9.0` arm reports unavailable
+rather than failing, which is a thinner run that still looks green. Worth installing so
+your archive is as strong as the Windows one, but it will not corrupt the prune.
+
+---
 
 **Done 2026-09-02 night: `hexdbg/` builds, tests and runs the whole suite green on
 macOS/arm64.** The list that used to be here is finished; what it found is in

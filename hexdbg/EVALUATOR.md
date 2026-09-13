@@ -476,8 +476,11 @@ netcoredbg#239.
    it into §5.~~ **Done 2026-09-12** (Windows), as `difftest/tools/survey_evaluator_gaps.py`
    rather than a one-off pass, because the numbers move after every milestone. §5 carries
    the table; the order is unchanged and one of its sentences was measured wrong. It reads
-   the engine's live answers out of `captures-win`, not the notes, which is also how it
-   found 56 stale entries.
+   the engine's live answers out of the capture archive (`--captures`, now
+   `captures-win-x64`), not the notes, which is also how it found 56 stale entries. **The
+   numbers are only as current as that archive**: re-dump before re-surveying, or the
+   survey reports a backlog the last milestone already closed, which is what happened on
+   2026-09-13.
 2. ~~Answer §8 in this file.~~ **Done 2026-09-12**: all seven, in place, with the evidence
    each was decided on. Question 4 was answered *wrongly* the first time and the upstream
    reply to netcoredbg#239 is what corrected it.

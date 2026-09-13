@@ -2638,7 +2638,10 @@ reason it is a tool rather than a `grep`. A note is a judgement written on the d
 recorded; the entry it sits on can go on matching by value while the note's *reason* stops
 being true. The recorded example is `nc-evalarraysindexers`'s `List<T>` index paths, whose
 note still says hexdbg refuses the indexer months after `5c8b029` taught it to answer one.
-So the survey reads `captures-win/<scenario>/hexdbg_net10.0.json` and uses the engine's own
+So the survey reads `captures-win-x64/<scenario>/hexdbg_net10.0.json` (the archive is a
+`--captures` flag, and the numbers are only as current as whatever it is pointed at — on
+2026-09-13 it was still reading a 2026-09-10 archive and reporting 1,000 M1 entries that
+M1b had closed) and uses the engine's own
 refusal message, which names the missing feature exactly: an indexer message is M4, a
 property message is M2, and the catch-all "Phase 1 supports identifiers, field access ..."
 means the expression was refused on its *shape*, which a syntax pass then breaks down. An

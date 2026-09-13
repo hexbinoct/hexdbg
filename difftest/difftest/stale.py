@@ -1,9 +1,13 @@
 """Report, and optionally prune, adjudications that nothing matches any more.
 
-    python -m difftest.stale captures-win                         # this platform's view
-    python -m difftest.stale captures-win captures-osx-arm64      # every platform's, the real answer
-    python -m difftest.stale captures-win captures-osx-arm64 --prune
-    python -m difftest.stale captures-win --only nc-breakpoint --only nc-funcbreak
+    python -m difftest.stale captures-win-x64                         # this platform's view
+    python -m difftest.stale captures-win-x64 captures-osx-arm64      # every platform's, the real answer
+    python -m difftest.stale captures-win-x64 captures-osx-arm64 --prune
+    python -m difftest.stale captures-win-x64 --only nc-breakpoint --only nc-funcbreak
+
+Every archive must be as new as the engine that recorded the entries. An archive taken
+before a milestone still holds that milestone's old refusals, so its captures match the
+very entries the milestone made stale and the prune quietly does nothing.
 
 Each argument is a `--dump` root, the same archive `crossdiff` reads. Every scenario in
 every root is re-diffed exactly as `run.py --from-dump` would, against the scenario's

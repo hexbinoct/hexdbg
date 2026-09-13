@@ -472,8 +472,12 @@ def main(argv=None):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--self-test", action="store_true",
                     help="check the classifier against known readings and exit")
-    ap.add_argument("--captures", default="captures-win",
-                    help="archive of captures to read hexdbg's live answers from")
+    ap.add_argument("--captures", default="captures-win-x64",
+                    help="archive of captures to read hexdbg's live answers from. The "
+                         "numbers are only as current as the archive: this survey read "
+                         "the 2026-09-10 captures-win on 2026-09-13 and reported M1 at "
+                         "1,000 entries that M1b had already closed. The archive's name "
+                         "is printed above the table for exactly that reason.")
     ap.add_argument("--samples", action="store_true")
     ap.add_argument("--list", metavar="BUCKET", help="every expression in one bucket (M1..M6, stale)")
     args = ap.parse_args(argv)
