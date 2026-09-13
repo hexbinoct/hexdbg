@@ -46,7 +46,7 @@ evaluator to invoke the delegate.
 
 | | |
 |---|---|
-| `crates/engine/src/eval.rs` (281 lines) | Phase 1: a tokenizer (`Ident . [ ] , Int`) and a chain walker. Identifiers, fields, statics through a type name, array `Length`, integer indexing; `list.Count` and `list[i]` through the collection view. Everything else refused with a message saying why. |
+| `crates/engine/src/eval/` (was `eval.rs`, 281 lines) | Phase 1's chain walker — identifiers, fields, statics through a type name, array `Length`, integer indexing, `list.Count` and `list[i]` through the collection view — and, behind it, what Phase 3 has added: `fold.rs`/`primitive.rs`/`decimal.rs` (M1b), `memory.rs`/`getter.rs` (M2a). The hand-written tokenizer is gone; parsing is `csharp-expr`'s since M1. Everything still unanswered is refused with a message saying why. |
 | `crates/engine/src/values.rs` (2,111) | Reading values out of the debuggee: peel, describe, expand, the view layouts, `Source` paths that re-fetch after a write. This is the memory model the interpreter reads through. |
 | `crates/engine/src/metadata.rs`, `types.rs` | Type and member metadata through `IMetaDataImport`; the hierarchy walk; generic instantiations via `ICorDebugType`. The binder's raw material. |
 | `crates/engine/src/condition.rs` (533) | Breakpoint conditions, which have their own small expression support today. Expected to become a consumer of the new parser at M1. |
@@ -54,7 +54,9 @@ evaluator to invoke the delegate.
 | `difftest/` | The spec. Every expression in every scenario's `evaluate` list, judged against two oracles; 2,517 entries waiting to re-open as they are answered. |
 | **`crates/csharp-expr`** (M0, 2026-09-12) | Spans, tokens, the AST, diagnostics, and a complete lexer. No parser yet — that is M1, and its oracle is already here. |
 | **`crates/cil`** (M0, 2026-09-12) | The `Memory` trait, the CLR stack types, the opcode decoder, the interpreter loop and `Budget`, plus `Arena` — an in-process `Memory` that makes "this needed no func-eval" an assertion rather than a claim. |
-| **`tools/roslyn-oracle`** (M0, 2026-09-12) | Roslyn's reading of an expression as JSON Lines, offline. Its output over the 1,222-expression corpus is committed, so the parser's test needs no .NET SDK. |
+| **`tools/roslyn-oracle`** (M0, 2026-09-12) | Roslyn's reading of an expression as JSON Lines, offline. Its output over the 1,222-expression corpus is committed, so the parser's test needs no .NET SDK. Since M1b it also has `--constants`, which reports the type, value and diagnostic C# gives an expression — the whole specification of primitive evaluation. |
+| **`crates/engine/src/eval/memory.rs`** (M2a, 2026-09-13) | `cil::Memory` over `ICorDebug`: fields, elements, statics, IL bodies, token resolution, virtual dispatch. Its `call_out` **refuses** — the one place a func-eval could enter, held shut, so "this needed none" stays true of the whole path and not just of the arena. |
+| **`crates/engine/src/eval/getter.rs`** (M2a, 2026-09-13) | Property lookup through the Property table, and the getter run through the interpreter. The field is tried first, so an auto-property keeps its live, expandable value. |
 
 ## 3. Architecture
 
@@ -313,9 +315,74 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   other side. The fourth was `{{` in an interpolated string, where Roslyn's `ValueText`
   leaves the braces doubled and we decode them.
 - **M2 — properties.** Getters interpreted; `x.Message`, `set.Count` on every layout,
-  `Nullable<T>.HasValue`, `Span<T>.Length`. 436 entries, and the only one of M2–M4 that
+  `Nullable<T>.HasValue`, `Span<T>.Length`. 347 entries, and the only one of M2-M4 that
   reaches *expansion* paths: an object that lists its properties next to its fields is
-  210 entries on `System.Exception` alone.
+  203 entries on `System.Exception` alone.
+
+- **M2a — the evaluator half of M2. Done, 2026-09-13.** A property named in an expression is
+  answered by *interpreting its getter*. This is the first debuggee IL this engine has ever
+  run. `cargo test` 154, from 145.
+
+  **What makes it a milestone is what does not happen.** No func-eval, no allocation, no
+  `.cctor` forced, no write. `DebuggeeMemory::call_out` -- the door to a real
+  `ICorDebugEval` -- **refuses**, and names the method it would have had to run. So
+  "reading this property had no effect on the debuggee" is a property of the code rather
+  than a claim in a comment, and netcoredbg#238 (expanding an exception runs its lazy
+  getters and changes the object being looked at) is unreachable here by construction.
+
+  **Three pieces.** `crates/cil` learned to run a second body: `call` and `callvirt` push a
+  real frame, the argument count comes from the callee's own `Body::arguments` rather than
+  from a signature the interpreter parsed, and `Memory::virtual_target` is new because only
+  the implementation can see a receiver's runtime type. `crates/engine/src/eval/memory.rs`
+  is `cil::Memory` over `ICorDebug` -- fields, elements, statics, IL bodies
+  (`GetILCode`/`GetCode`, plus the local count out of `GetLocalVarSigToken`'s blob), token
+  resolution, virtual dispatch. `crates/engine/src/eval/getter.rs` finds the property and
+  runs it, wired into all three lookup points the chain walk has.
+
+  **The getter comes from the Property table, never from the name `get_X`.** The two agree
+  for everything C# emits, which is exactly why taking the name would be relying on a
+  convention instead of on metadata; an explicit interface implementation is
+  `Ns.IFace.get_X`, and another language need not follow the convention at all.
+
+  **The field is still tried first, and that ordering is load-bearing** the same way M1b's
+  was. An auto-property's backing field *is* its storage, and reading it hands back a live
+  `ICorDebugValue` that expands; interpreting `get_Amount` instead would answer the same
+  number as a synthetic and silently cost the expansion. Only a member the value layer
+  cannot reach -- a computed property -- reaches the getter.
+
+  **Two things it refuses rather than guesses, both straight out of §8.** A generic type's
+  getter is not run at all, because §8 question 2 says an instantiation is *required* and
+  never defaulted, and a body run under the wrong one reads the wrong field offsets and
+  answers confidently. And a `stfld` reached from interpreted code is refused outright, so
+  §8 question 1's guarantee holds today by the write refusal rather than by the struct copy
+  it describes; the copy arrives with `Value::Struct`, which M3 needs anyway.
+
+  **What the diff found, and it is the interesting half.** `static_i_p_parent` and
+  `static_i_p_child` -- constant getters -- now *agree* with netcoredbg, and their recorded
+  `gap` entries went stale. `static_property_i2` does not, and lands exactly on §8
+  question 3: it is `get { return static_field_i1 + 2; }`, and at that stop
+  `static_field_i1` itself reads `0` on hexdbg against netcoredbg's `5`, under a note
+  already 35 entries long. So hexdbg's `2` is `0 + 2` -- the getter's arithmetic is right
+  and every input to it is the storage as the program has it, while netcoredbg's `7` is
+  `5 + 2` reached by forcing the initializer first. **The property was never the
+  disagreement**; M2a only moved an existing one a level deeper, and the fix is question
+  3's `may_be_uninitialised`, not a change to the getter.
+
+  **And one boundary that is a rule rather than a gap in coverage.** `Shapes.Person.Full`
+  is `=> $"{First} {Last}"`, whose getter *builds* a string -- `ldstr`, two getter calls,
+  `String.Concat`. Adding opcodes will never reach it, because `String.Concat` allocates a
+  `System.String` in the debuggee and the interpreter does not allocate. The way out is an
+  intrinsic: concatenate in our own process and answer a synthetic string, which is what
+  the fold already does for `"test" + ""`. Recorded as a gap with that written down.
+
+  **A defect of its own making, caught by the suite and worth keeping visible.** The first
+  refusal for that property read `'Shapes.Person.Full' is not evaluated: LdStr(Token(1879048261))
+  at IL_0006 is not implemented` -- a Rust `Debug` of a decoded instruction, in a user's
+  watch window. That is the shape of failure `difftest/README.md` records as the worst one a
+  debugger can hand an agent, and it was introduced *while building the thing whose whole
+  argument is that its refusals are readable*. `Instr::mnemonic()` exists now, two tests pin
+  it, and one of them asserts the `Debug` form is absent rather than asserting the mnemonic
+  is present -- because the next such leak will be a different opcode.
 - **M3 — method calls.** `ToString()`, overload resolution, implicit conversions, `static`
   methods through a type name including generic type names. 767 entries, the widest spread:
   five scenarios, and 261 of them carry generic arguments (`schofmy.retu<string>("abc")`),

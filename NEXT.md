@@ -1,11 +1,102 @@
 # Resume here
 
-Last session: 2026-09-13, Mac (evening). Before that 2026-09-13 office (Windows),
-2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
-Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+Last session: 2026-09-13, Windows (evening). Before that 2026-09-13 Mac (evening),
+2026-09-13 office (Windows), 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and
+2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
-**If you are Windows: the Mac's job is done and the prune is pushed. Pull, and start M2**
-— the resume list's item 3. Nothing is blocked on the Mac any more.
+**If you are the Mac: pull, re-dump, and the prune is yours again** — see "Resuming on the
+Mac" below. M2a made ~61 more entries stale on this box and none of them can be pruned from
+one platform's view.
+
+**If you are Windows: M2a is done and M2b — the expansion path — is the next milestone.**
+It is 315 of M2's remaining entries and every one of them is a variables-tree path.
+
+**Done 2026-09-13 (Windows, evening, LATEST): Phase 3's M2a — properties in the evaluator,
+answered by interpreting the getter. The first debuggee IL this engine has ever run, and it
+runs with no func-eval, no allocation and no `.cctor` forced. 37 of 37 scenarios green,
+zero untriaged; `cargo test` 154, from 145. The M2 evaluator class is measured at 0, from
+32.**
+
+**What makes it a milestone is what does not happen.** `DebuggeeMemory::call_out` — the one
+door through which a real `ICorDebugEval` could enter — **refuses**, and names the method it
+would have had to run. So "reading this property had no effect on the debuggee" is a
+property of the code rather than a sentence in a comment, and netcoredbg#238 (expanding an
+exception runs its lazy getters and changes the object being looked at) is unreachable here
+by construction rather than avoided by care.
+
+**Three pieces.** `crates/cil` learned to run a second body — `call`/`callvirt` push a real
+frame, the argument count comes from the callee's own `Body::arguments` rather than from a
+signature this crate parsed, and `Memory::virtual_target` is new because only the
+implementation can see a receiver's runtime type. `crates/engine/src/eval/memory.rs` is
+`cil::Memory` over ICorDebug. `crates/engine/src/eval/getter.rs` finds the property and runs
+it, wired into all three of the chain walk's lookup points.
+
+**The field is still tried first, and that ordering is load-bearing** exactly as M1b's was.
+An auto-property's backing field *is* its storage, and reading it hands back a live value
+that expands; interpreting `get_Amount` instead would answer the same number as a synthetic
+and silently cost the expansion. Only a member the value layer cannot reach reaches the
+getter. **The getter itself comes from the Property table, never from the name `get_X`** —
+the two agree for everything C# emits, which is exactly why taking the name would be
+trusting a convention over metadata.
+
+**Two refusals rather than guesses, both straight out of section 8.** A generic type's getter
+is not run at all (question 2: an instantiation is *required*, never defaulted; a body run
+under the wrong one reads the wrong field offsets and answers confidently). And a `stfld`
+from interpreted code is refused outright — so question 1's guarantee holds today by the
+write refusal rather than by the struct copy it describes. The copy arrives with
+`Value::Struct`, which M3 needs anyway. **Do not read the current behaviour as the answer to
+question 1**; it is a narrower thing that lands in the same place.
+
+**The diff's most useful finding is that the property was never the disagreement.**
+`static_i_p_parent` and `static_i_p_child` — constant getters — now *agree* with netcoredbg.
+`static_property_i2` does not, and it is section 8 question 3 one level deeper: the getter is
+`get { return static_field_i1 + 2; }`, and at that same stop `static_field_i1` itself reads
+`0` on hexdbg against netcoredbg's `5`, under a note already 35 entries long. hexdbg's `2`
+is `0 + 2` — the arithmetic is right and every input to it is the storage as the program has
+it — where netcoredbg's `7` is `5 + 2` after forcing the initializer. Recorded `gap`, the
+same verdict the `static_field_i1` class carries, for the same reason. The fix is question
+3's `may_be_uninitialised`, not a change to the getter.
+
+**And one boundary that is a rule, not missing coverage.** `Shapes.Person.Full` is an
+interpolated string, and its getter *builds* one: `ldstr`, two getter calls, `String.Concat`.
+**Adding opcodes will never reach it**, because `String.Concat` allocates a `System.String`
+in the debuggee and the interpreter does not allocate. The way out is an intrinsic —
+concatenate in our own process and answer a synthetic string, which is what the fold already
+does for `"test" + ""` and what `Resolved::String` was shaped for. Worth knowing before
+someone spends a session adding opcodes to close it.
+
+**A defect of its own making, and the suite is what caught it.** The first refusal for that
+property named a Rust `Debug` of a decoded instruction — `LdStr(Token(1879048261)) at
+IL_0006` — in a user's watch window. That is the shape of failure `difftest/README.md`
+records as the worst one a debugger can hand an agent, and it was introduced *while building
+the thing whose whole argument is that its refusals are readable*. `Instr::mnemonic()` exists
+now and two tests pin it; one of them asserts the `Debug` form is **absent** rather than that
+the mnemonic is present, because the next such leak will be a different opcode.
+
+**One process failure worth recording, because it came back green.** The first full dump was
+started and then the release binary was rebuilt *while it ran*, which would have left an
+archive with some scenarios captured on one engine and some on another — a mixed generation,
+which is the failure mode this harness cannot catch by itself. It was killed and re-run on a
+settled binary. The rule this file already carries for `cargo build --release` has a second
+half: **do not build at all while a dump is in flight.**
+
+**`threads` churns, and it cost two triages in one session to see it.** `names[1]` and
+`names[2]` both came up untriaged, at different values, in runs an hour apart. The cause is
+already recorded as `flaky`: the runtime sometimes has one extra unnamed managed thread
+alive, so an arm reports 4 rather than 3 and every later index shifts. In one set of three
+runs sharpdbg had the extra thread and netcoredbg did not; in the next, both did. **The first
+reading of `names[2]` was that sharpdbg loses the worker's name, and that is false** —
+dumping all four arms showed `worker-named` present in sharpdbg's list at index 3. Re-running
+is what caught it, the same way it caught the `threads` count on the Mac.
+
+**Not pruned, deliberately, and this one has a second reason.** 330 entries read stale from
+this box, but only ~61 are M2a's (`nc-evaluate` 32, `nc-variables` 24, `shapes` 5). **250 of
+the rest are the Mac's own `linux-arm64` platform-axis judgements from yesterday**, which
+name `.frames` paths a win-x64 run does not have and *cannot* match here by construction.
+Pruning against this archive alone would delete the work that session did. The rule already
+in this file — prune only what no platform's archive matches — is exactly what protects them,
+and the osx and linux archives are now older than the engine again, so the precondition is
+not met either. **The prune is the Mac's job, after it re-dumps on M2a.**
 
 **Done 2026-09-13 (Mac, evening, LATEST): the three-platform prune. All three archives
 re-dumped onto the post-M1b engine, 825 stale adjudications deleted, and the suite green
@@ -294,17 +385,54 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    instead of a `u32` literal is most of it, and the fold already computes the integer.
    Watch the refusal messages: `a[-1]` currently says "'a[-1]' is not evaluated ...", and
    turning it into "'-1' is not a valid index" re-opens entries.
-3. **M2 proper, properties**: the `Memory` implementation over ICorDebug in
-   `crates/engine/src/eval/`, and the first debuggee IL the interpreter runs, which is a
-   getter. `EVALUATOR.md` §3 has the trait and §8 the seven answers it must honour — the
-   struct-copy rule and the unrun-`.cctor` rule both bite here. `eval::evaluate_tree` exists
-   now, which M2 was going to need.
+3. ~~**M2 proper, properties**~~ **— M2a done 2026-09-13 (Windows, evening).** The
+   `Memory` implementation over ICorDebug and the first debuggee IL the interpreter runs are
+   both in; the evaluator class went 32 entries to 0. Both rules predicted above did bite,
+   and the file's header says how each was answered. **What is left is M2b**, below.
+
+4. **M2b — properties at expansion paths. This is the next milestone, and it is the larger
+   half of M2: 315 entries against M2a's 32.** Every one is a variables-tree path rather
+   than a watch expression, which is why it was worth separating: M2a changed what an
+   expression answers and touched no tree, so it could be verified one class at a time.
+   M2b changes what *every* object expansion shows, so it moves `namedVariables` counts and
+   child lists across the whole suite at once. Measured, in order of size:
+
+   | entries | where |
+   |---|---|
+   | 203 | `System.Exception`'s properties, 3 scenarios |
+   | 38 | expansion + evaluator mixed, 4 scenarios |
+   | 28 | set on a get-only property and its read-back (24 of these already went stale with M2a — re-triage rather than re-implement) |
+   | 21 | delegate properties, 2 scenarios |
+   | 11 | the `Static members` node's property half |
+   | 6 | `List`/`Dictionary` properties |
+   | 4 | `Thread`'s properties |
+   | 4 | `Captured.Doubled`, `Lazy<T>` |
+
+   **Read the 203 before starting, because that class is where netcoredbg is the *worse*
+   arm and the temptation is to match it.** Its own note records that reading `Source`,
+   `Data` and `TargetSite` by func-eval *mutates the exception being shown* — 309 entries
+   are recorded against netcoredbg for exactly that, and it is netcoredbg#238. M2a's
+   interpreter is what makes showing those properties without the mutation possible, so
+   the point of M2b is not to produce netcoredbg's tree; it is to produce the same rows
+   with none of the side effects. A property that cannot be read without a func-eval must
+   be *listed and refused*, not quietly func-evaled to fill the row.
+
+   **Two things M2a left that M2b will meet immediately.** `Exception.Message` and friends
+   are CoreLib properties whose getters use `ldstr` and cross-assembly `MemberRef` tokens,
+   and `resolve` refuses both today by name — so string support in `cil::Value` and
+   MemberRef resolution are M2b's real work, not the tree plumbing. And a generic type's
+   getter is refused outright until an `Instantiation` can be built from the receiver's
+   `ICorDebugType`, which is what `List<T>`'s and `Lazy<T>`'s rows need.
 
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
-are no longer Phase 3. Re-wording it is right and re-opens roughly 1,400 still-refused
-entries that are fingerprinted on it, so it wants a session where that re-triage *is* the
-task, not one where it rides along with something else.
+have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression. Three of
+its four clauses are now wrong. Re-wording it is right and re-opens roughly 1,400
+still-refused entries that are fingerprinted on it, so it wants a session where that
+re-triage *is* the task, not one where it rides along with something else. **It gets more
+wrong with every milestone, which is an argument for doing it sooner rather than later** —
+the entries it re-opens do not multiply, but the sentence's wrongness is now what a user
+reads.
 
 Fan-out per §6 is allowed from here: M0 exists, so parser work, interpreter work and binder
 work no longer collide.
@@ -1499,6 +1627,32 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
+### The job, written 2026-09-13 (Windows, evening), after M2a — **THIS IS THE CURRENT ONE**
+
+**It is the same shape as the job below, for the same reason, and the steps below still
+apply verbatim — only the milestone has moved.** M2a landed on Windows the evening of
+2026-09-13 and made about 61 more adjudication entries stale on this box (`nc-evaluate` 32,
+`nc-variables` 24, `shapes` 5). As before, they cannot be pruned from one platform's view,
+so the prune is blocked on you.
+
+**One thing is different this time, and it is the reason to read the numbers rather than
+the totals.** A Windows-only stale report now reads **330**, but 250 of those are *your own*
+`linux-arm64` platform-axis judgements from 2026-09-13, which name `.frames` paths a win-x64
+run does not have and cannot match here by construction. They are not stale; they are
+scoped to a platform this box is not. Pruning against a Windows archive alone would delete
+the work you did yesterday. The three-platform rule is exactly what prevents that — this is
+the first time it has had a large, concrete set to protect, so do not be tempted to relax
+it because the total looks big.
+
+**Do steps 1-6 below exactly as written** (the sharpdbg pin note still applies), then run
+`python -m difftest.stale` across all three archives. Expect it to prune far fewer than 330.
+
+**Also worth checking while you are there, and it needs a second platform to be worth
+anything:** M2a runs real debuggee IL for the first time, so the getter path has never been
+exercised on arm64 or on macOS's runtime. `nc-evaluate`'s `static_i_p_parent` /
+`static_i_p_child` agreeing with netcoredbg on a second platform would be worth more than a
+green row — it is the same argument the M1b agreement carried.
+
 ### The job, written 2026-09-13 on Windows — **DONE 2026-09-13 the same evening**
 
 **All eight steps are done and pushed; do not re-run them.** Results are in the header at
@@ -1507,7 +1661,8 @@ run, see the header), `cargo test` 146 green, the suite re-dumped green at 37 of
 zero untriaged, `--docker` re-dumped `linux-arm64` green at 37 of 37, and the prune
 deleted 825 stale entries over three same-generation archives, leaving 0 stale and all
 three archives green. 16 stale *rules* are left for a person — the header says which and
-why two of them must not be deleted. **Windows is unblocked: pull and start M2.**
+why two of them must not be deleted. **Windows was unblocked by this and did start M2 the
+same day; M2a is done. The current Mac job is the section above this one.**
 
 The original job list follows, kept because it records why each step was ordered the way
 it was.
