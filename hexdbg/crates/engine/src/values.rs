@@ -872,16 +872,19 @@ fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
     for (_, _, module_idx, token) in chain {
         let module = modules.get(module_idx).unwrap();
         let Ok(fields) = module.metadata.enum_fields(token) else { continue };
+        let mut shown: Vec<String> = Vec::new();
         for fd in fields {
             if let Ok(f) = module.metadata.field_props(fd) {
                 if f.attrs & fdStatic != 0
                     && f.attrs & fdLiteral == 0
                     && browsable::for_field(module, token, fd, &display_field_name(&f.name), &f.name) != Some(Browsable::Never)
                 {
+                    shown.push(display_field_name(&f.name));
                     n += 1;
                 }
             }
         }
+        n += crate::eval::getter::listed_on(module, module_idx, token, &shown, true).len() as u32;
     }
     n
 }
@@ -918,6 +921,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
     let mut out = Vec::new();
     for (t, _, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
+        let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
             if f.attrs & fdStatic == 0 || f.attrs & fdLiteral != 0 {
@@ -928,10 +932,18 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                 continue;
             }
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
+            shown.push(name.clone());
             match static_field_value(&t, fd, frame) {
                 Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
                 Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
             }
+        }
+        // A static property has no receiver, so its getter is run with none. The unrun
+        // `.cctor` case lives entirely underneath this: the getter reads the storage as it
+        // is, and `read_static` never forces an initializer to make the number look right.
+        for listed in crate::eval::getter::listed_on(module, module_idx, token, &shown, true) {
+            let name = listed.name.clone();
+            out.push(property_row(&listed, &name, None, source, modules, table, frame));
         }
     }
     Ok(out)
@@ -1173,6 +1185,7 @@ fn instance_child_count(object: Option<&ComPtr<ICorDebugObjectValue>>, ty: &ComP
     let mut n = 0u32;
     for (_, class, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
+        let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
             if f.attrs & fdStatic != 0 || f.attrs & fdLiteral != 0 {
@@ -1182,6 +1195,7 @@ fn instance_child_count(object: Option<&ComPtr<ICorDebugObjectValue>>, ty: &ComP
             if state == Some(Browsable::Never) {
                 continue;
             }
+            shown.push(display_field_name(&f.name));
             if state == Some(Browsable::RootHidden) && depth < MAX_LIFT {
                 if let Some(object) = object {
                     if let Ok(v) = com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
@@ -1194,6 +1208,11 @@ fn instance_child_count(object: Option<&ComPtr<ICorDebugObjectValue>>, ty: &ComP
             }
             n += 1;
         }
+        // The property rows, counted the same way they are built. **This walk reads no
+        // getter**: which rows exist is a metadata question, and only their values are not.
+        // That is what keeps `namedVariables` honest without an expansion costing an
+        // interpretation of every property on the type just to produce a number.
+        n += crate::eval::getter::listed_on(module, module_idx, token, &shown, false).len() as u32;
     }
     Ok(n)
 }
@@ -1223,8 +1242,13 @@ const MAX_LIFT: usize = 4;
 
 fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugType>, source: &Source, modules: &Modules, table: &mut ValueTable, frame: Option<&ComPtr<ICorDebugFrame>>, depth: usize) -> Result<Vec<Variable>> {
     let mut out = Vec::new();
+    let peeled_receiver = object.cast::<ICorDebugValue>()?;
+    // Every row name emitted so far, across the whole hierarchy, so a property a base type
+    // re-declares can be told apart from the one already listed.
+    let mut emitted: Vec<String> = Vec::new();
     for (_, class, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
+        let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
             if f.attrs & fdStatic != 0 || f.attrs & fdLiteral != 0 {
@@ -1235,6 +1259,8 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
             if state == Some(Browsable::Never) {
                 continue;
             }
+            shown.push(name.clone());
+            emitted.push(name.clone());
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
                 Ok(v) => v,
@@ -1254,8 +1280,63 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
             }
             out.push(variable(name, &value, child, modules, table, frame));
         }
+        // Then the properties this type declares that no field above already stands for.
+        // Running a getter is the last thing done for a type, after every field of it, so
+        // the cheap rows are built even if an expensive one refuses.
+        for listed in crate::eval::getter::listed_on(module, module_idx, token, &shown, false) {
+            // `System.MulticastDelegate` and `System.Delegate` both declare
+            // `HasSingleTarget`, so a delegate's expansion would otherwise carry two rows
+            // with the same name and no way for a reader -- or a client keying on it -- to
+            // tell which is which. The base one is qualified by its declaring type, which
+            // is the convention netcoredbg and Visual Studio both use.
+            let name = if emitted.contains(&listed.name) {
+                format!("{} ({})", listed.name, listed.declaring)
+            } else {
+                listed.name.clone()
+            };
+            emitted.push(name.clone());
+            out.push(property_row(&listed, &name, Some(&peeled_receiver), source, modules, table, frame));
+        }
     }
     Ok(out)
+}
+
+/// One property row on an expansion.
+///
+/// A getter that refuses produces a row saying so rather than no row at all. The member
+/// exists on the type either way, and `<unavailable: ...>` is the shape this file already
+/// uses for a field it cannot read -- a user learns the property is there and why it is
+/// not shown, which is the whole difference between a refusal and a silence.
+fn property_row(
+    listed: &crate::eval::getter::Listed,
+    name: &str,
+    receiver: Option<&ComPtr<ICorDebugValue>>,
+    source: &Source,
+    modules: &Modules,
+    table: &mut ValueTable,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Variable {
+    let name = name.to_string();
+    // The *source* keeps the plain property name even where the row is qualified: a source
+    // is how a value is re-read after a write, and `Link.Name (System.Object)` is not a
+    // member path anything can follow.
+    let child = Source::Member { parent: Box::new(source.clone()), name: listed.name.clone() };
+    match crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned()) {
+        Ok(value) => variable(name, &value, child, modules, table, frame),
+        // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`
+        // uses, and carries its own rendering and type.
+        Err(crate::Error::Synthetic { value, type_name }) => {
+            Variable { name, value, type_name, reference: 0, named: None, indexed: None }
+        }
+        Err(e) => Variable {
+            name,
+            value: format!("<unavailable: {e}>"),
+            type_name: String::new(),
+            reference: 0,
+            named: None,
+            indexed: None,
+        },
+    }
 }
 
 /// The children a `RootHidden` member contributes to its parent, or `None` when it has

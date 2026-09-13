@@ -49,6 +49,21 @@ pub fn for_field(module: &Module, declaring: u32, field_token: u32, display_name
     meta.custom_attribute(field_token, ATTRIBUTE).as_deref().and_then(parse_blob)
 }
 
+/// The state governing a *property* row, read straight off the property token.
+///
+/// M2b needs this and `for_field`'s auto-property path is not a substitute, though it
+/// reads the same attribute from the same place. The two arrive at a `Never` property by
+/// opposite routes and both have to work: an auto-property is hidden by not listing its
+/// backing field, and a computed property has no field to not list, so it is hidden here.
+///
+/// Getting this wrong is worse than it sounds, and the suite caught it: a `Never`
+/// auto-property was correctly dropped from the field walk, which left its name absent
+/// from the "already shown" set, which then let the property walk put it straight back.
+/// The attribute was honoured and the member appeared anyway.
+pub fn for_property(module: &Module, property_token: u32) -> Option<Browsable> {
+    module.metadata.custom_attribute(property_token, ATTRIBUTE).as_deref().and_then(parse_blob)
+}
+
 fn is_backing_field(raw_name: &str) -> bool {
     raw_name.starts_with('<') && raw_name.ends_with(">k__BackingField")
 }

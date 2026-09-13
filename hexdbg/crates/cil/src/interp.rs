@@ -682,8 +682,17 @@ impl Interpreter {
                 Comparison::Less => x < y,
                 Comparison::Greater => x > y,
             },
-            (Value::Obj(x), Value::Obj(y)) => match how {
-                Comparison::Equal => x == y,
+            // `ceq` is `==`, and **`cgt.un` on two references is the CLR's `!=`** (III.4.3:
+            // the unsigned form is defined for object references precisely so a compiler
+            // has an inequality to emit). C# uses it for every `x != null` on a reference
+            // type, which is the single most common instruction in a property getter that
+            // guards a lazily computed field — so refusing it stopped four of
+            // `System.Exception`'s getters before they reached anything interesting.
+            // `cgt`/`clt` signed on references stay refused: ordering two references is not
+            // a thing the CLR defines.
+            (Value::Obj(x), Value::Obj(y)) => match (how, unsigned) {
+                (Comparison::Equal, _) => x == y,
+                (Comparison::Greater, true) => x != y,
                 _ => {
                     return Err(ExecError::Invalid(
                         "object references can only be compared for equality".to_string(),

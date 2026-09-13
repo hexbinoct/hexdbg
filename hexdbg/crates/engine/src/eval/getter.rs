@@ -29,7 +29,6 @@ use cil::{Budget, ExecError, Interpreter, Value};
 use icordebug::*;
 
 use super::memory::DebuggeeMemory;
-use crate::frames::FrameInfo;
 use crate::metadata::PropertyProps;
 use crate::module::{Module, Modules};
 use crate::types;
@@ -103,13 +102,13 @@ pub fn read_static(
     class: &ComPtr<ICorDebugClass>,
     name: &str,
     modules: &Modules,
-    frame: &FrameInfo,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
 ) -> Option<Result<ComPtr<ICorDebugValue>>> {
     let found = find_on_class(class, name, modules)?;
     if !found.is_static {
         return None;
     }
-    Some(run(&found, modules, frame, None))
+    Some(run(&found, modules, frame, None, Asked::ByName))
 }
 
 /// An instance property of a value, read by interpreting its getter.
@@ -117,7 +116,7 @@ pub fn read_instance(
     value: &ComPtr<ICorDebugValue>,
     name: &str,
     modules: &Modules,
-    frame: &FrameInfo,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
 ) -> Option<Result<ComPtr<ICorDebugValue>>> {
     let peeled = values::peel(value).ok()?;
     let class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
@@ -132,21 +131,43 @@ pub fn read_instance(
             "Object reference not set to an instance of an object.".into(),
         )));
     }
-    Some(run(&found, modules, frame, Some(value.clone())))
+    Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName))
 }
 
 /// Interpret the getter and render what it left on the stack.
+/// Where the answer is going, which is the only thing that decides how a refusal is worded.
+///
+/// **An expression names the property; a row already is the property.** `'X.P' is not
+/// evaluated: ...` is exactly right in a watch window, where the user typed `X.P` and the
+/// message has to say which of several things failed. Repeated in a variables tree it is a
+/// wall of text in the value column of a row already labelled `P` -- which is how the first
+/// version of this read, at 130 characters a row across eleven rows of one exception.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    /// From an expression the user wrote. The message names the property.
+    ByName,
+    /// As a row on an expansion. The row's own name is the subject, so the message is only
+    /// the reason.
+    AsRow,
+}
+
 fn run(
     found: &Found,
     modules: &Modules,
-    frame: &FrameInfo,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
     receiver: Option<ComPtr<ICorDebugValue>>,
+    asked: Asked,
 ) -> Result<ComPtr<ICorDebugValue>> {
     let module = modules.get(found.module_idx).ok_or_else(|| Error::State("module went away".into()))?;
     let props = module.metadata.method_props(found.getter)?;
     let qualified = match module.metadata.type_def_full_name(props.class) {
         Ok(ty) => format!("{ty}.{}", found.property.name),
         Err(_) => found.property.name.clone(),
+    };
+    // `"'X.P' is not evaluated: "` in a watch window, nothing in a row.
+    let lead = match asked {
+        Asked::ByName => format!("'{qualified}' is not evaluated: "),
+        Asked::AsRow => String::new(),
     };
 
     let mut memory = DebuggeeMemory::new(modules, frame);
@@ -162,7 +183,7 @@ fn run(
     let value = match outcome {
         Ok(Some(value)) => value,
         Ok(None) => {
-            return Err(Error::Message(format!("'{qualified}' returned no value")));
+            return Err(Error::Message(format!("{lead}the getter returned no value")));
         }
         // A refusal and a throw are different answers (§8 question 4), and both are
         // different from "the evaluator has not been built that far". Each keeps its own
@@ -170,10 +191,10 @@ fn run(
         // that something failed is the failure difftest/README.md records as the worst one.
         Err(ExecError::Thrown { type_name, .. }) => {
             let what = type_name.unwrap_or_else(|| "an exception".into());
-            return Err(Error::Message(format!("'{qualified}' threw {what}")));
+            return Err(Error::Message(format!("{lead}the getter threw {what}")));
         }
         Err(ExecError::Budget(what)) => {
-            return Err(Error::Message(format!("reading '{qualified}' ran out of {what}")));
+            return Err(Error::Message(format!("{lead}the getter ran out of {what}")));
         }
         // Everything else -- an opcode we have not built, a rule we keep, a token we do not
         // resolve -- is about the *getter's body*, so the sentence names the property and
@@ -181,7 +202,7 @@ fn run(
         // looks: this is what a user sees in a watch window when a property cannot be read,
         // and the first version of it printed a Rust `Debug` of the decoded instruction.
         Err(other) => {
-            return Err(Error::Unsupported(format!("'{qualified}' is not evaluated: {other}")));
+            return Err(Error::Unsupported(format!("{lead}{other}")));
         }
     };
 
@@ -201,7 +222,7 @@ fn run(
         other => match narrow(&other, &declared) {
             Some(cs) => Err(super::synthetic(&cs)),
             None => Err(Error::Unsupported(format!(
-                "'{qualified}' answered a value of type '{declared}', which is not rendered yet"
+                "{lead}its value is of type '{declared}', which is not rendered yet"
             ))),
         },
     }
@@ -233,4 +254,80 @@ fn narrow(value: &Value, declared: &str) -> Option<super::primitive::CsValue> {
         "double" => CsValue::Double(f?),
         _ => return None,
     })
+}
+
+
+// ------------------------------------------------------- properties on an expansion
+
+/// A property that belongs on a type's expansion, found once so the count walk and the
+/// read walk cannot disagree about which rows exist.
+pub struct Listed {
+    found: Found,
+    pub name: String,
+    pub is_static: bool,
+    /// The type that declares it, for the one case where the name alone is ambiguous.
+    pub declaring: String,
+}
+
+/// The properties one type declares that should appear as rows when a value of it is
+/// expanded, in metadata order.
+///
+/// **`shown_fields` is what stops every auto-property appearing twice**, and the dedup has
+/// to go this way round rather than the other. An auto-property's backing field *is* its
+/// storage: `values.rs` already lists `<Amount>k__BackingField` under the name `Amount`,
+/// and that row is a live `ICorDebugValue` -- it expands, and `setVariable` can write
+/// through it. A row computed by running `get_Amount` is a synthetic that can do neither.
+/// So where both exist the field wins and the property is not listed at all.
+///
+/// This is also the one visible place hexdbg and netcoredbg differ in *shape* rather than
+/// in content. netcoredbg hides the backing fields and lists the properties; we keep the
+/// fields and list only the properties that have none. Same members, same values, and the
+/// order differs for a type that mixes them.
+pub fn listed_on(
+    module: &Module,
+    module_idx: usize,
+    td: u32,
+    shown_fields: &[String],
+    want_static: bool,
+) -> Vec<Listed> {
+    let mut out = Vec::new();
+    let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
+    for pd in module.metadata.enum_properties(td).unwrap_or_default() {
+        let Ok(property) = module.metadata.property_props(pd) else { continue };
+        let name = property.name.clone();
+        if shown_fields.iter().any(|f| *f == name) {
+            continue;
+        }
+        // `[DebuggerBrowsable(Never)]` on the property hides the row. This has to be asked
+        // here and not only on the field: a `Never` *auto*-property is hidden by its
+        // backing field not being listed, which is exactly what leaves its name out of
+        // `shown_fields` -- so without this check the property walk hands back the member
+        // the field walk just hid.
+        if crate::browsable::for_property(module, pd) == Some(crate::browsable::Browsable::Never) {
+            continue;
+        }
+        let Some(found) = find_on_type_def(module, module_idx, td, &name) else { continue };
+        if found.is_static != want_static {
+            continue;
+        }
+        out.push(Listed { name, is_static: found.is_static, declaring: declaring.clone(), found });
+    }
+    out
+}
+
+/// Read a listed property. `receiver` is `None` for a static one.
+///
+/// A failure is returned rather than swallowed: a property that cannot be read without a
+/// func-eval is **listed and refused**, never omitted and never quietly func-evaled to
+/// fill the row. Omitting it would hide a member the type really has; func-evaling it is
+/// what makes netcoredbg's own expansion of `System.Exception` allocate a
+/// `ListDictionaryInternal` for `Data` and cache a string into `_source` -- the debuggee
+/// changed by being looked at, which is netcoredbg#238 and 309 recorded entries.
+pub fn read_listed(
+    listed: &Listed,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+    receiver: Option<ComPtr<ICorDebugValue>>,
+) -> Result<ComPtr<ICorDebugValue>> {
+    run(&listed.found, modules, frame, receiver, Asked::AsRow)
 }

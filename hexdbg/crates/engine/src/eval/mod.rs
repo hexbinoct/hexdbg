@@ -239,7 +239,7 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
                 // cannot reach — a computed property — reaches the getter.
                 current = match values::member(&current, &member, modules, raw_frame) {
                     Ok(v) => v,
-                    Err(no_field) => match getter::read_instance(&current, &member, modules, frame) {
+                    Err(no_field) => match getter::read_instance(&current, &member, modules, raw_frame) {
                         Some(read) => read?,
                         None => return Err(no_field),
                     },
@@ -468,7 +468,7 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
     // M2: a static property is answered by interpreting its getter. A *method* of the same
     // name still refuses below, which is why this asks for the property specifically rather
     // than reusing `class_has_accessor`'s "property or method".
-    if let Some(read) = getter::read_static(&class, member, modules, frame) {
+    if let Some(read) = getter::read_static(&class, member, modules, Some(&frame.frame)) {
         return read.map(|v| Some((v, next + 1)));
     }
     let type_name = meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
@@ -502,7 +502,7 @@ fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>
             if let Some(v) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
                 return Ok(v);
             }
-            if let Some(read) = getter::read_static(&class, name, modules, frame) {
+            if let Some(read) = getter::read_static(&class, name, modules, Some(&frame.frame)) {
                 return read;
             }
             if values::class_has_accessor(&class, name, modules) {

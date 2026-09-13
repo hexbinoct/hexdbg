@@ -32,7 +32,6 @@ use cil::memory::{Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, Ty
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
-use crate::frames::FrameInfo;
 use crate::module::Modules;
 use crate::types;
 use crate::values;
@@ -89,7 +88,9 @@ struct FieldSlot {
 pub struct DebuggeeMemory<'a> {
     modules: &'a Modules,
     /// Resolves thread- and context-relative statics, exactly as `values.rs` uses it.
-    frame: &'a FrameInfo,
+    /// Optional because an object expansion has a frame to hand and a detached read may
+    /// not; a thread-relative static without one fails in `values.rs` and says so.
+    frame: Option<&'a ComPtr<ICorDebugFrame>>,
     handles: Vec<ComPtr<ICorDebugValue>>,
     fields: Vec<FieldSlot>,
     types: Vec<ComPtr<ICorDebugType>>,
@@ -100,7 +101,7 @@ pub struct DebuggeeMemory<'a> {
 }
 
 impl<'a> DebuggeeMemory<'a> {
-    pub fn new(modules: &'a Modules, frame: &'a FrameInfo) -> Self {
+    pub fn new(modules: &'a Modules, frame: Option<&'a ComPtr<ICorDebugFrame>>) -> Self {
         DebuggeeMemory {
             modules,
             frame,
@@ -283,7 +284,7 @@ impl Memory for DebuggeeMemory<'_> {
         let Some(ty) = slot.ty.clone() else {
             return err("the type declaring this static could not be instantiated, so its storage cannot be found");
         };
-        let read = values::static_field_value(&ty, token, Some(&self.frame.frame))?;
+        let read = values::static_field_value(&ty, token, self.frame)?;
         self.to_stack(&read)
     }
 

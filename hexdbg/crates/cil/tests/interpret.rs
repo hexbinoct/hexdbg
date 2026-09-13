@@ -169,6 +169,33 @@ fn comparisons_push_one_or_zero() {
 }
 
 #[test]
+fn cgt_un_on_references_is_the_clrs_inequality() {
+    // `ldarg.0; ldnull; cgt.un; ret` -- which is what C# emits for `x != null` on a
+    // reference type, and what four of System.Exception's getters open with. ECMA-335
+    // III.4.3 defines the unsigned form for object references for exactly this reason.
+    let il = vec![0x02, 0x14, 0xFE, 0x03, 0x2A];
+    let mut arena = Arena::new();
+    let obj = arena.object(&[]);
+    let out = run(&mut arena, body(il.clone(), 0), vec![Value::Obj(obj)]).unwrap();
+    assert_eq!(out, Some(Value::I32(1)), "a live reference is != null");
+
+    let mut arena = Arena::new();
+    let out = run(&mut arena, body(il, 0), vec![Value::Obj(cil::Ref::NULL)]).unwrap();
+    assert_eq!(out, Some(Value::I32(0)), "null is not != null");
+}
+
+#[test]
+fn ordering_two_references_is_still_refused() {
+    // `clt` signed on references: the CLR does not define an ordering, and answering one
+    // would be inventing a fact about where the GC happened to put two objects.
+    let il = vec![0x02, 0x14, 0xFE, 0x04, 0x2A];
+    let mut arena = Arena::new();
+    let obj = arena.object(&[]);
+    let err = run(&mut arena, body(il, 0), vec![Value::Obj(obj)]).unwrap_err();
+    assert!(err.contains("compared for equality"), "{err}");
+}
+
+#[test]
 fn unsigned_comparison_is_a_different_answer_from_signed() {
     // ldc.i4.m1; ldc.i4.1; clt     -1 < 1 signed is true
     let mut arena = Arena::new();
