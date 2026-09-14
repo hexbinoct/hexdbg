@@ -439,6 +439,30 @@ was the check. The `*.namedVariables` rule is unmatched in eleven one-stop porte
 scenarios, where no variable has children to page; it is left, since a scenario gaining
 an expansion would need it, and its presence blinds nothing that could occur there.
 
+### Checking a triage class before recording it
+
+`CLAUDE.md` says a glob that matches too much **blinds the harness and comes back green**,
+and M2b nearly proved it: an accept glob on `*.namedVariables` would have swept 89 entries
+of two unrelated causes into one refusal note. What caught it was verifying that the path
+shapes named the *same rows* before accepting rather than after. `tools/triage_coverage.py`
+makes that check mechanical instead of a habit.
+
+```
+python tools/triage_coverage.py <run-output.txt> <classes.json>
+```
+
+It records nothing. Given the runner's own output and a table of classes — the same fields
+`--accept-only`, `--accept-right`, `--accept-left` and `--accept-pair` take — it prints per
+class which untriaged paths that class would claim and **how many distinct answers they
+carry**, because one cause usually gives one or two and a long list is the M2b shape. Then
+the two numbers that decide whether triage is ready: how many divergences **no** class
+claims, and how many **two** classes both claim. A clean report is every item claimed
+exactly once with nothing left over, and the exit status says so.
+
+`tools/triage_classes_m3a.json` is M3a's table kept as the worked example: 22 classes over
+247 divergences, every one claimed exactly once. It is a record of that triage rather than
+something to re-run.
+
 ## Findings
 
 All six scenarios are green across all three arms. Everything below is either baseline

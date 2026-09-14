@@ -542,16 +542,21 @@ the lexer's tokens rather than a character scan that had to know about quotes.
 
 **Next, in this order — this is the resume list.**
 
-1. **Re-dump the captures, then re-run the survey.**
-   `python difftest/tools/survey_evaluator_gaps.py` reads the engine's live answers out of
-   `captures-win`, which is **now older than the engine**, so its numbers are stale until
-   the suite is re-dumped (`python -m difftest.run --dump ...`). Then read it: M1's 1,000
-   should have fallen by roughly the 700 that M1b answered, and the `stale` row is the
-   re-triage list M1b created. Remember the tool overstates M1 by 168 entries (user-defined
-   operators are M3's, and it classifies on syntax).
+1. ~~**Re-dump the captures, then re-run the survey.**~~ **Done 2026-09-14, and
+   `captures-win-x64` is current as of M3a** — do not re-dump before surveying, it is a
+   forty-minute run for nothing. `python difftest/tools/survey_evaluator_gaps.py --captures
+   captures-win-x64` reads the engine's live answers out of it and is the brief for whatever
+   comes next; the archive is gitignored, so this holds on *this box* and a fresh clone must
+   dump once. Re-dump after any milestone that changes an answer, never before reading.
+   Remember the tool classifies on syntax, so it overstates M1 by 168 entries (a
+   user-defined operator is a method call).
 2. **The rest of M1, which is chain work rather than fold work**: `?.` and `?[ ]` (125
    entries) and indexes that are not integer literals (`array1[i1]`, `lists[i1 + i2]`,
-   `multiArray[i0,i1]`, ~136 entries). Both have a live debuggee value as the receiver, so
+   `multiArray[i0,i1]`, ~136 entries). **M3a did part of `?.` and only part**: a
+   null-conditional link inside a chain that contains a *call* is walked by `binder.rs`, so
+   `MethodCallTest?.Calc2()` answers, but a plain `a?.b` with no call in it is still Phase
+   1's shape and still refused. Do not read the survey's M1 count as untouched, and do not
+   assume `?.` is unbuilt. Both have a live debuggee value as the receiver, so
    they extend `phase1_chain`'s walk — `Step::Index` carrying an expression to be folded
    instead of a `u32` literal is most of it, and the fold already computes the integer.
    Watch the refusal messages: `a[-1]` currently says "'a[-1]' is not evaluated ...", and

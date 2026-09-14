@@ -1,0 +1,277 @@
+[
+  {
+    "id": "exception-source-targetsite-methodspec",
+    "scenarios": [
+      "graphs",
+      "nc-exceptionbreakpoint",
+      "nc-nojmcexceptionbreakpoint"
+    ],
+    "globs": [
+      "*:Source].value",
+      "*:TargetSite].value"
+    ],
+    "verdict": "gap",
+    "note": "M3a implemented ldloca, which is exactly where M2b's refusals for Exception.Source and Exception.TargetSite stopped, so both getters now run further and halt at a MethodSpec token -- a generic method instantiation. EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently; M3b resolves the token. netcoredbg answers both by func-eval, and its own capture records what that costs: reading Source writes the computed value into the exception's _source field, which is netcoredbg#238 and is why _source reads back non-null on netcoredbg and null on hexdbg. gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it."
+  },
+  {
+    "id": "exception-message-synthetic-string-field",
+    "scenarios": [
+      "nc-exceptionbreakpoint",
+      "nc-nojmcexceptionbreakpoint"
+    ],
+    "globs": [
+      "*:Message].value"
+    ],
+    "right": "*a string this evaluation built*",
+    "verdict": "gap",
+    "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs. M2b refused it at ldstr; M3a gave ldstr an arm and a Value::Str to put the characters in, so the getter now runs further and stops where it reads a *field* of that string. A synthetic string is the characters and nothing else: it has no object in the debuggee, so it has no fields, and materialising one to give it some would be an allocation -- the thing this whole phase exists not to do. Answering it needs either more intrinsics for the string members CoreLib's formatting path touches, or Value::Struct; both are M3b. gap on hexdbg."
+  },
+  {
+    "id": "exception-message-unloaded-statics",
+    "scenarios": [
+      "nc-exceptionbreakpoint",
+      "nc-nojmcexceptionbreakpoint"
+    ],
+    "globs": [
+      "*:Message].value"
+    ],
+    "right": "*static fields have no storage yet*",
+    "verdict": "gap",
+    "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg."
+  },
+  {
+    "id": "extension-methods-are-a-scan",
+    "scenarios": [
+      "nc-extensionmethods"
+    ],
+    "globs": [
+      "*.evaluate.lists.ElementAt*",
+      "*.evaluate.lists.ElemetAt*",
+      "*.evaluate.s.WordCount*"
+    ],
+    "verdict": "gap",
+    "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg."
+  },
+  {
+    "id": "bare-call-needs-an-instance",
+    "scenarios": [
+      "nc-asynclambdaevaluate"
+    ],
+    "globs": [
+      "*.evaluate.test_funct2()*"
+    ],
+    "verdict": "gap",
+    "note": "test_funct2 is an instance method and the frame is a static async state machine, so there is no this to call it on: C# reports CS0120 and hexdbg says so by name, naming the method. netcoredbg reports error: 0xADDR -- a bare HRESULT -- which is the recorded no-diagnostic class seen from hexdbg's side for once. Both arms refuse; the disagreement is entirely about what the client is told. Recorded against hexdbg's pairing so it re-opens if either message changes."
+  },
+  {
+    "id": "coalesce-diagnostic-wording",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*??*"
+    ],
+    "verdict": "gap",
+    "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence."
+  },
+  {
+    "id": "static-through-an-instance",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.this.Calc1()*",
+      "*.evaluate.MethodCallTest.Calc1()*",
+      "*.evaluate.MethodCallTest?.Calc1()*",
+      "*.evaluate.test_this_t.Calc1()*"
+    ],
+    "verdict": "gap",
+    "note": "A static method named through an instance is CS0176, and both arms refuse it. hexdbg names the member and says to qualify it with a type name; netcoredbg answers error: 0xADDR. This class is worth its own note because the first M3a binder *answered* these -- this.Calc1() came back 15 -- and the only reason it was caught is that the diff was read in the direction where hexdbg succeeds and netcoredbg fails. A permissive binder produces a plausible number rather than an error, so it can never show up as a gap. gap on netcoredbg's message quality."
+  },
+  {
+    "id": "a-throw-is-not-a-refusal",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.methodCallTest1Null.Calc2()*",
+      "*.evaluate.methodCallTest2.nullMember.Calc2()*"
+    ],
+    "verdict": "gap",
+    "note": "Calling a method on a null receiver throws. netcoredbg answers success:true with the exception object behind a variablesReference; hexdbg answers success:false with the exception's own sentence. EVALUATOR.md section 8 question 4 settles which is right and it is neither of ours: vsdbg answers success:true, names the expression and the exception type, and sets presentationHint.attributes ['failedEvaluation'], and that is the shape our engine is to take. It is its own item because the response shape is a session change that re-opens every recorded throw, not evaluator work. gap on hexdbg until then."
+  },
+  {
+    "id": "generic-calls-need-their-type-arguments",
+    "scenarios": [
+      "nc-generic"
+    ],
+    "globs": [
+      "*.evaluate.*"
+    ],
+    "right": "*is declared by a generic type*",
+    "verdict": "gap",
+    "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg."
+  },
+  {
+    "id": "a-corelib-body-that-is-a-placeholder",
+    "scenarios": [
+      "graphs",
+      "nc-generic"
+    ],
+    "globs": [
+      "*.evaluate.error.GetType().Name*",
+      "*.evaluate.ichofmy.ToString()*",
+      "*.evaluate.schofmy.ToString()*"
+    ],
+    "verdict": "gap",
+    "note": "Object.ToString() on a type that does not override it is GetType().ToString(), and Object.GetType() reaches RuntimeHelpers.GetMethodTable, whose managed body is 'return GetMethodTable(obj);' -- a placeholder the runtime replaces when it compiles the method. So the IL ICorDebugFunction::GetILCode hands us is not the IL that runs. Interpreting it recursed until cil::Budget's frame limit stopped it and reported only that it had; M3a refuses it by name instead, on the exact condition that the call target is the executing frame's own method with the same arguments. This is a boundary on interpreting CoreLib at all rather than one method's quirk. netcoredbg answers by func-eval. gap on hexdbg."
+  },
+  {
+    "id": "a-null-conditional-call-has-no-type-to-give",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.methodCallTest1Null?.Calc2().type",
+      "*.evaluate.methodCallTest2.nullMember?.Calc2().type",
+      "*.evaluate.methodCallTest2Null?.member.Calc2().type"
+    ],
+    "verdict": "gap",
+    "note": "The value agrees -- both arms answer null -- and only the DAP type field differs. C# says the type is int?, because Calc2 returns int and ?. lifts it. netcoredbg answers the *receiver's* type; hexdbg answers object, which is the only name a synthetic null can carry when the method was never bound because the receiver was null. Neither arm is right and ours is the less confident of the two. Naming it properly means binding the method even on the short circuit, which is M3b work alongside the rest of the receiver-typed lookups. gap on both."
+  },
+  {
+    "id": "a-struct-argument-needs-the-copy",
+    "scenarios": [
+      "nc-evaluate",
+      "generics"
+    ],
+    "globs": [
+      "*.evaluate.mcTest3.Calc1(1.0M)*",
+      "*.evaluate.point.ToString()*"
+    ],
+    "verdict": "gap",
+    "note": "A struct has no stack type of its own: EVALUATOR.md section 8 question 1 says one on the interpreter's stack is Value::Struct, a copy of the debuggee's bytes that we hold and never write back, and that copy is M3b. mcTest3.Calc1(1.0M) refuses on the argument side, a decimal; point.ToString() refuses on the write side, because $\"({X},{Y})\" has int holes and Roslyn lowers it to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer. That lowering is the whole reason this differs from Shapes.Person.Full, whose holes are strings and which lowers to String.Concat and is answered. netcoredbg answers both by func-eval. gap on hexdbg."
+  },
+  {
+    "id": "a-method-that-performs-io",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.TestVoidReturn()*",
+      "*.evaluate.1 + TestVoidReturn()*",
+      "*.evaluate.TestVoidReturn() + 1*"
+    ],
+    "verdict": "gap",
+    "note": "TestVoidReturn's body is a single Console.WriteLine. netcoredbg func-evals it and answers 'Expression has been evaluated and has no value', which means the call ran -- which means System.Console.dll was loaded into the debuggee and its stdout was written to, as a side effect of a watch expression. hexdbg refuses, saying the type declaring WriteLine is not loaded, and that sentence was *measured* rather than assumed: at this stop the process holds three modules, System.Private.CoreLib, VSCodeTestEvaluate and System.Runtime. This is netcoredbg#238's family one level further out -- what changes is the process rather than an object in it. gap on netcoredbg."
+  },
+  {
+    "id": "a-breakpoint-condition-that-allocates",
+    "scenarios": [
+      "nc-breakpoint"
+    ],
+    "globs": [
+      "*.breakpoint_messages[*].message"
+    ],
+    "verdict": "gap",
+    "note": "The condition is method_with_exc(), a method that constructs and throws. Both arms fail the condition and say so; what they did to find out differs. netcoredbg func-evals the method -- allocating the exception and unwinding it -- and then reports that the condition must evaluate to a boolean, result type System.Exception. hexdbg binds the call, interprets it, reaches newobj and refuses because the interpreter does not allocate in the debuggee. A condition is evaluated on every hit of that line, so this is the side-effect argument at its sharpest. gap on netcoredbg."
+  },
+  {
+    "id": "cs1503-against-no-diagnostic",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.TestArrayArg2(array1, 5)*",
+      "*.evaluate.TestArray2Arg2(multi_array2, 5)*"
+    ],
+    "verdict": "gap",
+    "note": "TestArrayArg2 takes a short[] and is called with an int[]; there is no implicit conversion and C# reports CS1503. hexdbg names which argument failed and both types; netcoredbg answers error: 0xADDR. The first M3a binder said 'no overload takes arguments of these types', which is true and leaves the reader to work out which argument from a list they cannot see -- fixed during this triage. gap on netcoredbg."
+  },
+  {
+    "id": "a-multidimensional-arrays-get",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.TestArray2Arg(multi_array2, 5)*"
+    ],
+    "verdict": "gap",
+    "note": "The body indexes an int[,] , which the CLR does through System.Array's Get method rather than through ldelem, and Get on a multi-dimensional array type is a MemberRef whose parent is a TypeSpec. Resolving that needs the same type arguments section 8 question 2 refuses to default, so it is M3b and is refused by name. netcoredbg answers 106 by func-eval. gap on hexdbg."
+  },
+  {
+    "id": "tostring-after-a-refused-set",
+    "scenarios": [
+      "nc-variables"
+    ],
+    "globs": [
+      "*.evaluate.litClass.ToString()*",
+      "*.evaluate.varClass2.ToString()*",
+      "*.evaluate.varStruct3.ToString()*"
+    ],
+    "verdict": "gap",
+    "note": "The two arms are looking at different programs by this stop, and that is the finding. Earlier in the scenario netcoredbg performed sets that go through user-defined implicit conversion operators, which is a func-eval; hexdbg refused them. So netcoredbg's objects hold the written values and hexdbg's hold the originals, and ToString() faithfully reports each. Both arms are right about the debuggee they have. This is the already-recorded divergent-state-after-a-refused-set class, reached through a method call for the first time because M3a made ToString() answerable at all. gap on hexdbg, under the set that caused it rather than the read that shows it."
+  },
+  {
+    "id": "not-assignable-wording",
+    "scenarios": [
+      "nc-variables"
+    ],
+    "globs": [
+      "*.set.*"
+    ],
+    "verdict": "expected",
+    "note": "Both arms refuse to assign to a method call's result and say so in their own words: netcoredbg \"'1.ToString()' cannot be assigned to\", hexdbg \"'1.ToString()' is not assignable\". It re-opened at M3a only because the left-hand side now parses and binds far enough to be recognised as a call rather than refused on shape. Same verdict, same reason, different sentence; neither is a defect."
+  },
+  {
+    "id": "no-such-member-named",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.methodCallTest2Null.member.Calc2()*",
+      "*.evaluate.getInt()*",
+      "*.evaluate.MethodCallTest1.Calc2()*",
+      "*.evaluate.VSCodeTestEvaluate.MethodCallTest1.Calc2()*",
+      "*.evaluate.test_this_t.Calc2()*"
+    ],
+    "verdict": "gap",
+    "note": "Both arms refuse, for reasons hexdbg states and netcoredbg does not: a field that does not exist on the type, an instance method named through a type name (CS0120), an instance method called with no receiver. netcoredbg answers error: 0xADDR throughout. This is the recorded no-diagnostic class, and these paths joined it at M3a because the expressions now get far enough to have a specific fault rather than being refused on shape. gap on netcoredbg."
+  },
+  {
+    "id": "array-length-through-a-generic-helper",
+    "scenarios": [
+      "nc-evalarraysindexers"
+    ],
+    "globs": [
+      "*:intLength].value"
+    ],
+    "verdict": "gap",
+    "note": "TwoDimInt.intLength is `ints2dim.Length` on an int[,], so its getter calls System.Array's Length accessor, which in CoreLib reaches a generic method and halts the interpretation at a MethodSpec token. It is kept apart from the Exception.Source class because the property is the corpus's own and a reader following the note should land on this getter rather than on the framework's. Worth noting for M3b: System.Array's Length is a strong intrinsic candidate under the rule in eval/intrinsic.rs -- the answer is a pure function of a value already in hand and Memory::array_length already computes it -- so this row may close without resolving a MethodSpec at all. netcoredbg answers 25 by func-eval. gap on hexdbg."
+  },
+  {
+    "id": "a-static-field-whose-type-initialiser-has-not-run",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.MethodCallTest2.member1.Calc1()*",
+      "*.evaluate.MethodCallTest2.member1.Calc2()*",
+      "*.evaluate.VSCodeTestEvaluate.MethodCallTest2.member1.Calc1()*",
+      "*.evaluate.VSCodeTestEvaluate.MethodCallTest2.member1.Calc2()*"
+    ],
+    "verdict": "gap",
+    "note": "member1 is a static field with an initialiser, so its value exists only once MethodCallTest2's type initialiser has run, and at this stop it has not. hexdbg reads the storage as the program has it -- null -- and calling through it is a null reference, which is what it says. netcoredbg forces the .cctor with a func-eval and answers 6. This is EVALUATOR.md section 8 question 3's recorded class reached one level deeper than before: M2a moved it from a field read to a property getter, and M3a moves it again to a method call through that field. The verdict is unchanged and so is the reason -- a reader does expect 6, and the choice not to run user code to produce it is deliberate. gap on hexdbg."
+  },
+  {
+    "id": "a-timeout-against-an-unresolved-methodspec",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "globs": [
+      "*.evaluate.TestTimeOut()*"
+    ],
+    "verdict": "gap",
+    "note": "TestTimeOut is Thread.Sleep(10000) followed by a return, and the corpus plants it to ask what a debugger does with an evaluation that does not come back. netcoredbg func-evals it and stops itself with 'Evaluation timed out.' -- which means the debuggee's thread really did sleep. hexdbg never gets that far: binding the call succeeds and the interpretation halts at a MethodSpec token inside Thread.Sleep, so the budget question this expression exists to ask is not being asked yet on our side. When M3b resolves MethodSpec this row becomes the first real test of cil::Budget's wall clock against a live debuggee, and the reference point is netcoredbg's own message. Recorded now so it re-opens then. gap on hexdbg."
+  }
+]
