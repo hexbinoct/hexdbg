@@ -1983,6 +1983,13 @@ it because the total looks big.
 **Do steps 1-6 below exactly as written** (the sharpdbg pin note still applies), then run
 `python -m difftest.stale` across all three archives. Expect it to prune far fewer than 546.
 
+**Carry `difftest/captures-win-x64.zip`, re-packed 2026-09-14 18:48 after M3a.** The copy
+you unpacked on 2026-09-13 is one engine generation old, and the three-archive prune has the
+no-older-than-the-engine precondition on every platform. Tell it by content, not by name: 37
+scenarios, `asynciter/_meta.json` taken `2026-09-14T05:39:35Z`, runtimes ending `10.0.1`.
+Unzip it over `difftest/captures-win-x64` before the prune. `noted` carries text, not files,
+so it is a USB stick or a cloud folder.
+
 **Two fetch steps were added on 2026-09-14 and a fresh pull needs them**: `python
 tools/get_runtime_src.py` (a pinned sparse checkout of CoreLib and `coreclr/debug`, 39 MB,
 needs `git`) and `python tools/fetch_idl.py`, which re-fetches by itself because the IDL is
