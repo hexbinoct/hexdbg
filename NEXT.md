@@ -9,7 +9,8 @@ Last session: 2026-09-14, Windows. Before that 2026-09-13 Windows (evening), 202
 Mac" below. M2a, M2b and now M3a have each made entries stale on this box and none of them
 can be pruned from one platform's view.
 
-**If you are Windows: M3a is done. The next milestone is M3b, everything generic.**
+**If you are Windows: M3a is done. Resume item 6 (two reference sources we do not have) is
+deliberately ahead of M3b, which is item 7.**
 
 **Done 2026-09-14 (Windows, LATEST): Phase 3's M3a — method calls, the binder half. 37 of
 37 green after 247 divergences triaged into 22 classes; `cargo test` 166, from 156.**
@@ -568,7 +569,51 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    and `Interpreter::invoke` so a bound call emits exactly what a `callvirt` emits. The
    header has what it found. **What is left is M3b**, below.
 
-6. **M3b — everything generic, and the three things M3a refuses by name.** The order is the
+6. **Two reference sources we do not have, and should, before M3b.** Decided 2026-09-14
+   after M3a, from a specific cost: the `RuntimeHelpers.GetMethodTable` placeholder took
+   about fifteen minutes of instrumenting the engine and re-running a scenario to find, and
+   the fact is written in `dotnet/runtime` **with a comment saying the JIT replaces the
+   body**. It was a grep we could not do.
+
+   **What we actually hold today is interface declarations and nothing else**: `refs/coreclr-inc`
+   is `cor.h`, `cordebug.idl` and `corhdr.h`, 460K in total. Every question about what a
+   CoreLib body *contains*, or what an ICorDebug method really does when it fails, is
+   currently answered by running the debugger and reading what comes back. That is the right
+   instrument for "what is this program doing" and the wrong one for "what does this method
+   say".
+
+   * **`tools/get_runtime_src.py`** — a shallow, sparse checkout of `dotnet/runtime` into
+     `refs/runtime` (gitignored, like the oracles), limited to
+     `src/libraries/System.Private.CoreLib` and `src/coreclr/debug`. MIT, so reading is
+     fine and copying needs attribution, exactly the rule `refs/netcoredbg` already carries.
+     **Pin it to the runtime version the suite tests against**, and record the pin beside
+     `refs/sharpdbg-version.txt`: reading a CoreLib that is not the CoreLib in the debuggee
+     is its own trap, and it is the kind that reads as certainty. It pays for itself
+     immediately on M3b's `MethodSpec` work and on the `Str`-field refusals in
+     `Exception.Message`, both of which are questions about what a specific CoreLib body does.
+   * **`tools/lowering-oracle`** — a snippet in, its IL out, built on the SDK we already
+     require. This is the higher-value one because it is *predictive* rather than forensic.
+     M3a learned by refusal that `$"{First} {Last}"` lowers to `String.Concat` while
+     `$"({X},{Y})"` lowers to a `DefaultInterpolatedStringHandler`; M4 should be able to ask
+     what `dict["c"]` and `span[i]` lower to **before** building a binder for them, and M5
+     what a query chain lowers to. Same shape as `tools/roslyn-oracle`: the compiler
+     answering, offline, with its output committed so the test needs no SDK.
+
+   **And a pin discipline gap found while checking this.** `tools/fetch_idl.py` fetches from
+   `dotnet/runtime/main` — unpinned, where both oracles are pinned to an exact commit so a
+   judgement is attributable to a build. The IDL is stable enough that nothing has gone
+   wrong, which is precisely why it has not been noticed. Pin it in the same change.
+
+   **What this does not change.** Source is for knowing what to *expect*; the harness is for
+   confirming what the program actually *does*, and some facts have no document — "is
+   `System.Console` loaded at this stop" is a property of a running process. There is also a
+   discipline risk worth stating plainly: reading runtime internals invites implementing
+   against them, which is the opposite of what this interpreter is for. When a CoreLib body
+   turns out to be a placeholder the JIT rewrites, **the right answer is to refuse and say
+   so, not to reimplement what the JIT would have done.** `vsdbg` stays out of scope on both
+   counts: its EULA is not MIT and it is not to be decompiled under any reading.
+
+7. **M3b — everything generic, and the three things M3a refuses by name.** The order is the
    order the refusals already sit in, because each one is a recorded entry saying what is
    missing:
 
