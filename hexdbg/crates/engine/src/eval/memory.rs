@@ -226,6 +226,105 @@ impl<'a> DebuggeeMemory<'a> {
         FieldId(self.fields.len() as u64 - 1)
     }
 
+    /// A `MemberRef` — a method or field of a type declared in *another* module.
+    ///
+    /// Every CoreLib method a getter calls arrives this way, so M2 could avoid it only
+    /// because the getters it ran happened to stay inside their own assembly.
+    ///
+    /// **The match is by name and by rendered signature, not by signature bytes.** A
+    /// signature blob's tokens are scoped to the module that holds it, so the referring
+    /// module's bytes for `(string, string)` and the declaring module's bytes for the same
+    /// parameters are different sequences naming the same types. Rendering both sides
+    /// through `SigReader` puts them in one vocabulary — C#'s type names — which is the
+    /// only vocabulary the two modules share.
+    fn member_ref(&mut self, module_idx: usize, token: u32) -> R<Resolved> {
+        let module = self
+            .modules
+            .get(module_idx)
+            .ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+        let props = module.metadata.member_ref_props(token)?;
+        let name = props.name.clone();
+
+        // The parent says which type declares it. A TypeSpec parent is a generic
+        // instantiation (`List<int>::Add`), which needs §8 question 2's instantiation and
+        // is M3b; refusing names it rather than resolving to the open type and running a
+        // body under no arguments.
+        let owner = match props.parent >> 24 {
+            0x01 => module.metadata.type_ref_full_name(props.parent)?,
+            0x02 => module.metadata.type_def_full_name(props.parent)?,
+            0x1b => {
+                return err(format!(
+                    "'{name}' is a member of a generic instantiation, and that needs the type arguments (M3b)"
+                ))
+            }
+            other => {
+                return err(format!(
+                    "'{name}' is declared by a token in table 0x{other:02x}, which is not resolved"
+                ))
+            }
+        };
+
+        let Some((owner_idx, owner_module, td)) = self.modules.find_type(&owner) else {
+            // Measured, not assumed: at `nc-evaluate`'s first stop the debuggee has three
+            // modules loaded and `System.Console.dll` is not among them, so this sentence
+            // is a true statement about the running program. netcoredbg answers the same
+            // call by func-eval, which **loads that assembly** and writes to the debuggee's
+            // stdout to do it -- netcoredbg#238's family, one level further out.
+            return err(format!("the type '{owner}' declaring '{name}' is not loaded in the debuggee"));
+        };
+
+        // A field member ref: its signature starts 0x06 (II.23.2.4).
+        if props.signature.first() == Some(&0x06) {
+            for fd in owner_module.metadata.enum_fields(td).unwrap_or_default() {
+                let Ok(field) = owner_module.metadata.field_props(fd) else { continue };
+                if field.name != name {
+                    continue;
+                }
+                let class = com_get!(owner_module.raw, GetClassFromToken => ICorDebugClass, td)?;
+                let ty = parameterized_type(&class);
+                return Ok(Resolved::Field(self.intern_field(class, ty, fd)));
+            }
+            return err(format!("'{owner}' does not declare a field '{name}'"));
+        }
+
+        let wanted = rendered_params(&module.metadata, &props.signature);
+        let mut only_name = None;
+        for md in owner_module.metadata.enum_methods(td).unwrap_or_default() {
+            let Ok(candidate) = owner_module.metadata.method_props(md) else { continue };
+            if candidate.name != name {
+                continue;
+            }
+            only_name.get_or_insert(md);
+            if rendered_params(&owner_module.metadata, &candidate.signature) == wanted {
+                return Ok(Resolved::Method(method_id(owner_idx, md)));
+            }
+        }
+        // A single same-named method and no signature match is a rendering difference, not
+        // an absent method -- a generic parameter spelt `T` on one side and `M0` on the
+        // other, most often. Taking it is better than refusing a call that has exactly one
+        // possible target, and it cannot silently pick the wrong overload because there is
+        // only one.
+        match only_name {
+            Some(md) => Ok(Resolved::Method(method_id(owner_idx, md))),
+            None => err(format!("'{owner}' does not declare a method '{name}' this call could reach")),
+        }
+    }
+
+    /// The characters of a string value, whether it is one we built or one the debuggee
+    /// holds. `None` when the value is not a string at all, which is how an intrinsic
+    /// declines a call it cannot answer rather than answering it wrongly.
+    fn text_of(&mut self, value: &Value) -> R<Option<String>> {
+        match value {
+            Value::Str(s) => Ok(Some(s.clone())),
+            Value::Obj(r) if r.is_null() => Ok(None),
+            Value::Obj(r) => {
+                let live = self.handle(*r)?;
+                Ok(values::string_text(&live)?)
+            }
+            _ => Ok(None),
+        }
+    }
+
     fn field_at(&self, id: FieldId) -> R<&FieldSlot> {
         self.fields
             .get(id.0 as usize)
@@ -379,17 +478,11 @@ impl Memory for DebuggeeMemory<'_> {
                 let text = module.metadata.user_string(token.0)?;
                 Ok(Resolved::String(text))
             }
-            // MemberRef (a member of another module), TypeSpec, MethodSpec. Each is real
-            // work and each is named rather than half-done: resolving a MemberRef means
-            // finding the target assembly and matching a signature, and a MethodSpec
-            // carries the instantiation §8 question 2 refuses to default.
-            0x0a => {
-                let props = module.metadata.member_ref_props(token.0)?;
-                err(format!(
-                    "'{}' is declared in another assembly, and cross-assembly member references are not resolved yet",
-                    props.name
-                ))
-            }
+            // A MemberRef names a member of another module: M3 resolves it by name across
+            // the modules the runtime has loaded (`member_ref` below). TypeSpec and
+            // MethodSpec both carry a generic instantiation, which §8 question 2 refuses to
+            // default, and both are M3b.
+            0x0a => self.member_ref(module_idx, token.0),
             0x1b => err("a TypeSpec token (a generic instantiation) is not resolved yet"),
             0x2b => err("a MethodSpec token (a generic method instantiation) is not resolved yet"),
             other => err(format!("a token in table 0x{other:02x} is not resolved")),
@@ -416,6 +509,80 @@ impl Memory for DebuggeeMemory<'_> {
         // property getter in the corpus emits; when one does, this needs the interface
         // table and should refuse until it has it rather than answer false.
         Ok(false)
+    }
+
+    fn describe(&mut self, method: MethodId) -> String {
+        self.method_name(method)
+    }
+
+    /// An answer computed here rather than by running the method: `eval::intrinsic`.
+    ///
+    /// Asked before the body, and **after** virtual dispatch has chosen the target — which
+    /// is what makes `varClass.ToString()` run the user's `override` and `test_this_t`'s
+    /// bare `ToString()` reach `System.Object`'s. Getting that order wrong would answer
+    /// every `ToString()` with a type name and never notice.
+    fn intrinsic(&mut self, method: MethodId, args: &[Value]) -> R<Option<Value>> {
+        let (module, token) = self.method_module(method)?;
+        let props = module.metadata.method_props(token)?;
+        let Ok(owner) = module.metadata.type_def_full_name(props.class) else { return Ok(None) };
+
+        match (owner.as_str(), props.name.as_str()) {
+            // `Object.ToString()` is documented as the runtime type's name, and only the
+            // receiver's `ICorDebugType` can say what that is. A generic type is handed
+            // back: `Type.ToString()` spells it `List`1[System.Int32]` and this engine
+            // spells it `List<int>`, and a third spelling would be worse than refusing.
+            ("System.Object" | "System.ValueType", "ToString") if args.len() == 1 => {
+                let Some(Value::Obj(r)) = args.first() else { return Ok(None) };
+                if r.is_null() {
+                    return err("Object reference not set to an instance of an object.");
+                }
+                let value = self.handle(*r)?;
+                let peeled = values::peel(&value)?;
+                if !types::type_parameters(&peeled.ty)?.is_empty() {
+                    return Ok(None);
+                }
+                let name = types::type_name(&peeled.ty, self.modules)?;
+                Ok(Some(Value::Str(name)))
+            }
+            ("System.String", "ToString") if args.len() == 1 => {
+                match self.text_of(&args[0])? {
+                    Some(text) => Ok(Some(Value::Str(text))),
+                    None => Ok(None),
+                }
+            }
+            // Every `Concat` overload whose parameters are all strings. `Concat(object,
+            // object)` is *not* here: it calls each argument's `ToString`, which is a
+            // dispatch the interpreter should make for itself rather than a pure function
+            // of the values.
+            ("System.String", "Concat") => {
+                if types::method_param_types(&module.metadata, &props.signature, &[], &[])
+                    .iter()
+                    .any(|p| p != "string")
+                {
+                    return Ok(None);
+                }
+                let mut out = String::new();
+                for arg in args {
+                    match self.text_of(arg)? {
+                        // A null string concatenates as empty (§12.12.4), which is also
+                        // what `fold` already does for `s + null`.
+                        Some(text) => out.push_str(&text),
+                        None if matches!(arg, Value::Obj(r) if r.is_null()) => {}
+                        None => return Ok(None),
+                    }
+                }
+                Ok(Some(Value::Str(out)))
+            }
+            (owner, "ToString") if args.len() == 1 => {
+                let Some(ty) = super::intrinsic::primitive_named(owner) else { return Ok(None) };
+                let Some(value) = super::intrinsic::as_primitive(ty, &args[0]) else { return Ok(None) };
+                match super::intrinsic::primitive_to_string(&value) {
+                    Some(text) => Ok(Some(Value::Str(text))),
+                    None => Ok(None),
+                }
+            }
+            _ => Ok(None),
+        }
     }
 
     /// The fallback, and M2 does not take it.
@@ -478,6 +645,12 @@ impl Memory for DebuggeeMemory<'_> {
         }
         Ok(method)
     }
+}
+
+/// A signature's parameter types as C# names, which is the one vocabulary two modules
+/// share. See [`DebuggeeMemory::member_ref`] for why bytes will not do.
+fn rendered_params(metadata: &crate::metadata::Metadata, signature: &[u8]) -> Vec<String> {
+    types::method_param_types(metadata, signature, &[], &[])
 }
 
 /// The `ICorDebugType` of a class with no generic arguments.

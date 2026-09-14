@@ -1384,6 +1384,14 @@
       "right": "\"'dictmsmi[ myStrings[4]].i' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "26fd12fd58775e02": {
+      "left": "'25'",
+      "note": "TwoDimInt.intLength is `ints2dim.Length` on an int[,], so its getter calls System.Array's Length accessor, which in CoreLib reaches a generic method and halts the interpretation at a MethodSpec token. It is kept apart from the Exception.Source class because the property is the corpus's own and a reader following the note should land on this getter rather than on the framework's. Worth noting for M3b: System.Array's Length is a strong intrinsic candidate under the rule in eval/intrinsic.rs -- the answer is a pure function of a value already in hand and Memory::array_length already computes it -- so this row may close without resolving a MethodSpec at all. netcoredbg answers 25 by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:twoDimInt].children[1:intLength].value",
+      "right": "'<unavailable: a MethodSpec token (a generic method instantiation) is not resolved yet>'",
+      "verdict": "gap"
+    },
     "26febd35f0d6c0f1": {
       "left": "6",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",

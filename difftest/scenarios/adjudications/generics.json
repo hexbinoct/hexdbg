@@ -296,6 +296,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "cd7b1ae3db34e4eb": {
+      "left": "<absent>",
+      "note": "A struct has no stack type of its own: EVALUATOR.md section 8 question 1 says one on the interpreter's stack is Value::Struct, a copy of the debuggee's bytes that we hold and never write back, and that copy is M3b. mcTest3.Calc1(1.0M) refuses on the argument side, a decimal; point.ToString() refuses on the write side, because $\"({X},{Y})\" has int holes and Roslyn lowers it to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer. That lowering is the whole reason this differs from Shapes.Person.Full, whose holes are strings and which lowers to String.Concat and is answered. netcoredbg answers both by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().message",
+      "right": "\"'point.ToString()' is not evaluated: writing a field of a a managed pointer on the stack is not implemented\"",
+      "verdict": "gap"
+    },
     "d1a13684491f1758": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",

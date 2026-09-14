@@ -232,6 +232,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "bceadb731cd5ab4c": {
+      "left": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was 'The breakpoint condition must evaluate to a boolean operation, result type is System.Exception'.\"",
+      "note": "The condition is method_with_exc(), a method that constructs and throws. Both arms fail the condition and say so; what they did to find out differs. netcoredbg func-evals the method -- allocating the exception and unwinding it -- and then reports that the condition must evaluate to a boolean, result type System.Exception. hexdbg binds the call, interprets it, reaches newobj and refuses because the interpreter does not allocate in the debuggee. A condition is evaluated on every hit of that line, so this is the side-effect argument at its sharpest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].breakpoint_messages[0].message",
+      "right": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was ''method_with_exc()' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval'.\"",
+      "verdict": "gap"
+    },
     "c4299d47a41f3f4a": {
       "left": "72",
       "note": "An unverified answer: netcoredbg echoes the requested line, hexdbg gives none since nothing bound. DAP leaves line optional on an unverified breakpoint; expected.",

@@ -2549,6 +2549,98 @@ Still open on §4C: `DebuggerTypeProxy` (Phase 3, and the object-level `Raw View
 since that is what it escapes from), a non-public members node, hex/decimal formatting,
 `$returnValue`, and `$exception` in `evaluate`.
 
+### Method calls, and a CoreLib body that is not a program (2026-09-14, Windows)
+
+Phase 3's M3a: the binder. A call is bound to a method by name and argument list and run
+through the interpreter M2 built, with no func-eval. 247 divergences on the hexdbg
+pairing, triaged into 22 classes, all 37 scenarios green.
+
+**Reading the diff the other way round found the only wrong answer of the milestone.** The
+usual reading is "netcoredbg answers, hexdbg refuses" — that is the gap list, and it is
+where attention goes. The other direction, "hexdbg answers and netcoredbg refuses", had
+three rows, and one of them was `this.Calc1()` answered `15`. C# forbids it: `Calc1` is
+`static` on `test_this_t`, so naming it through an instance is CS0176 and netcoredbg was
+right to refuse. **A binder that is too permissive produces a plausible number, not an
+error**, so it cannot appear in the gap list at all. `MethodCallTest.Calc1()` and
+`MethodCallTest?.Calc1()` were the same bug. The fix is that C# has three receiver
+situations and not two: `x.M()` (written, so a static `M` is CS0176), a bare `M()` (the
+frame's `this` is to hand and a static `M` is fine), and `T.M()` (no instance, so an
+instance `M` is CS0120).
+
+**netcoredbg answers a watch expression by loading an assembly into the debuggee.**
+`TestVoidReturn()`'s body is a single `Console.WriteLine`. netcoredbg func-evals it and
+answers "Expression has been evaluated and has no value" — which means the call ran, which
+means `System.Console.dll` was loaded and the debuggee's stdout was written to, as a side
+effect of a watch expression. hexdbg refuses, saying the type is not loaded, and **that was
+measured rather than assumed**: at that stop the process holds three modules,
+`System.Private.CoreLib`, `VSCodeTestEvaluate` and `System.Runtime`. This is
+netcoredbg#238's family — a debugger changing the program it is inspecting — one level
+further out than the property case, because what changes is the process.
+
+**And it evaluates a breakpoint condition the same way.** `nc-breakpoint` sets a condition
+`method_with_exc()` on a line breakpoint. netcoredbg runs the method, which constructs and
+throws an exception, and then reports that the condition "must evaluate to a boolean
+operation, result type is System.Exception". hexdbg binds the call, interprets it, reaches
+`newobj` and refuses: "the interpreter does not allocate in the debuggee; an allocation is
+a func-eval". Both arms fail the condition. Only one allocates an object every time the
+line is reached.
+
+**Some CoreLib bodies are placeholders the runtime replaces, and the IL we are handed is
+not the IL that runs.** `RuntimeHelpers.GetMethodTable(object)` is literally
+`return GetMethodTable(obj);`, with a comment upstream saying the JIT substitutes it, and
+`Object.GetType()` reaches it. Interpreting it recursed until `cil::Budget`'s frame limit
+stopped it — the budget worked, and its message (`ran out of call frames`) named nothing a
+reader could act on. A call whose target is the executing frame's own method with the same
+arguments is now refused by name: same method, same arguments, and nothing in between that
+could have changed anything, so the next iteration is identical and the check is exact
+rather than a heuristic.
+
+This is a boundary on interpreting CoreLib at all rather than one method's quirk. It is
+worth knowing before M5, whose gate runs `Enumerable.Where`, and before M6's
+`[DebuggerTypeProxy]` constructors.
+
+**Which interpolated strings are answerable depends on what Roslyn compiled them to, and
+the hole types decide that.** `Shapes.Person.Full` is `$"{First} {Last}"` — all holes are
+`string`, so Roslyn emits `String.Concat(string, string, string)`, which M3a answers as an
+intrinsic with no allocation. `Point.ToString()` in `generics` is `$"({X},{Y})"` — the
+holes are `int`, so Roslyn emits a `DefaultInterpolatedStringHandler` held in a local and
+written through a managed pointer, which is §8 question 1's struct copy and is M3b. Two
+expressions that look identical in source, and the difference between them is not
+"interpolation is hard" but which of two lowerings the compiler chose.
+
+**A primitive receiver has no class, and the runtime says so in an HRESULT.** `GetClass` on
+an `int`'s `ICorDebugType` fails with `CORDBG_E_CLASS_NOT_LOADED`; that is not a transient
+failure but the runtime saying there is no such thing, and `intToString.ToString()` is
+twelve expressions of it in `nc-evaluate` alone. Those are answered from the value instead.
+**A `string` is not one of those** — it is a real object with a real class — and routing it
+with them replaced `s.WordCount(...)`'s "no such method" with a sentence about computed
+receivers, which is a worse answer to a different question.
+
+**Extension methods now refuse with C#'s own CS1061, clause included.**
+`lists.ElementAt(0)` says the type "does not contain a definition for 'ElementAt' and no
+accessible extension method 'ElementAt' accepting a first argument of type
+'System.Collections.Generic.List<string>' could be found". The clause is not decoration: an
+extension method is a static method of some other class entirely, and finding one is a scan
+of every `[Extension]` type in scope, which is M3b. netcoredbg answers the same call with
+`error: 0xADDR`.
+
+**Two message defects of our own, both caught by this triage rather than by reading the
+code.** `Value::Str` put a Rust enum name in a user's watch window — "reading a field of a
+Str on the stack" — which is the defect M2a recorded from the other end, where a `Debug` of
+a decoded instruction leaked and `Instr::mnemonic` was written because of it.
+`ValueKind::describe` exists now, and its test asserts the `Debug` form is *absent* rather
+than that the readable form is present, because the next leak will be a different variant.
+And "no overload for 'X' takes arguments of these types" is true and useless; it is C#'s
+CS1503 now, naming which argument failed and both types.
+
+**A process failure worth recording, because the harness caught it and a person would not
+have.** `difftest`'s hexdbg adapter warns when the release binary is older than the
+sources. A source file was edited *while a dump was in flight* — not built, only edited —
+and the warning fired mid-run and was **captured into a recorded value**, where it showed
+up in triage as a divergence in `nc-nojmcexceptionbreakpoint`. No captures were mixed,
+because nothing was built; but the rule in `NEXT.md` that says "do not build while a dump is
+in flight" has a second half: **do not edit either.** The run was discarded and re-taken.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

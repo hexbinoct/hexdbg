@@ -178,6 +178,29 @@ impl Modules {
         Ok((idx, module, token))
     }
 
+    /// The module that *declares* a type, by its full metadata name.
+    ///
+    /// A `TypeRef` names a type in another assembly and carries no pointer to it, so the
+    /// only way across is by name over the modules the runtime has actually loaded. That
+    /// is honest rather than merely convenient: a type nobody has loaded is a type with no
+    /// storage in the debuggee, and a resolution that invented one would be answering
+    /// about a program that is not running.
+    ///
+    /// The user's own modules are searched first, so a type the debuggee redefines wins
+    /// over a framework type of the same name.
+    pub fn find_type(&self, full_name: &str) -> Option<(usize, &Module, u32)> {
+        let mut fallback = None;
+        for (i, m) in self.list.iter().enumerate() {
+            if let Some(td) = m.metadata.find_type_def(full_name, 0) {
+                if m.is_user_code() {
+                    return Some((i, m, td));
+                }
+                fallback.get_or_insert((i, m, td));
+            }
+        }
+        fallback
+    }
+
     /// Every (module, document) pair whose document is `path`.
     pub fn find_document(&self, path: &str) -> Vec<(usize, usize)> {
         let mut out = Vec::new();

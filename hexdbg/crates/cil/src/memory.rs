@@ -134,6 +134,41 @@ pub trait Memory {
     fn type_of(&mut self, obj: Ref) -> Result<TypeId, Self::Error>;
     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> Result<bool, Self::Error>;
 
+    /// A method's name, for a message a person reads.
+    ///
+    /// The interpreter holds a [`MethodId`] and nothing else; only the implementation can
+    /// turn one into something a reader recognises. It matters where a refusal is about a
+    /// method the user did *not* name: `error.GetType()` fails inside
+    /// `RuntimeHelpers.GetMethodTable`, and a message that says "this method" leaves the
+    /// reader believing it was `GetType`.
+    fn describe(&mut self, method: MethodId) -> String {
+        format!("method {:#010x}", method.0)
+    }
+
+    /// An answer this implementation can compute **without running the method at all**.
+    ///
+    /// `Some(value)` short-circuits the call; `None` means "not one of mine, run the IL".
+    /// It is asked *before* [`Memory::method_body`], which is the whole point: the two
+    /// methods that forced this to exist — `System.String::Concat` and
+    /// `System.Int32::ToString` — both have perfectly good IL in CoreLib, so a hook hung
+    /// off [`Memory::call_out`] would never fire for either. Interpreting their bodies
+    /// ends at an allocation and at an internal call respectively, which is to say at a
+    /// func-eval, which gives up the argument this whole phase is built on.
+    ///
+    /// **It lives on the trait rather than in the interpreter** because recognising
+    /// `System.String::Concat` is a metadata question, and `cil` deliberately cannot see
+    /// metadata. [`crate::Arena`] answers `None` to everything, so an arena test that
+    /// passes is a test of the opcodes and not of somebody's shortcut.
+    ///
+    /// **The rule for what may be one, so the list cannot grow into a re-implementation of
+    /// CoreLib:** the result must be a pure function of values already in hand, fixed by
+    /// the language or by a documented BCL contract. Formatting an `int`, concatenating
+    /// strings, and `Object.ToString()` naming the runtime type all qualify. Anything that
+    /// reads mutable program state does not.
+    fn intrinsic(&mut self, _method: MethodId, _args: &[Value]) -> Result<Option<Value>, Self::Error> {
+        Ok(None)
+    }
+
     /// The fallback: a real func-eval. Everything the interpreter refuses to do itself —
     /// a native method, an allocation, a static constructor — arrives here, and the
     /// implementation decides whether to allow it.

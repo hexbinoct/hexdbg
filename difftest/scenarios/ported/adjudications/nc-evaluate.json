@@ -640,6 +640,14 @@
       "right": "\"error: Operator '??' cannot be applied to operands of type 'coalesce_test_A' and 'int'\"",
       "verdict": "gap"
     },
+    "0bbb2345792cb515": {
+      "left": "'error: 0xADDR'",
+      "note": "A static method named through an instance is CS0176, and both arms refuse it. hexdbg names the member and says to qualify it with a type name; netcoredbg answers error: 0xADDR. This class is worth its own note because the first M3a binder *answered* these -- this.Calc1() came back 15 -- and the only reason it was caught is that the diff was read in the direction where hexdbg succeeds and netcoredbg fails. A permissive binder produces a plausible number rather than an error, so it can never show up as a gap. gap on netcoredbg's message quality.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.MethodCallTest?.Calc1().message",
+      "right": "\"Member 'VSCodeTestEvaluate.MethodCallTest1.Calc1()' cannot be accessed with an instance reference; qualify it with a type name instead\"",
+      "verdict": "gap"
+    },
     "0bd22aef77f07b8e": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1296,6 +1304,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "16d512fd392226e0": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'int' and 'string'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.1??A_string.ToString().message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'int' and 'string'\"",
+      "verdict": "gap"
+    },
     "16e68a8cdfee4e92": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -1318,6 +1334,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].evaluate.methodCallTest1Null?.Calc2().type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "173b0b34c24c617f": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'int'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.A_string.ToString()??1.message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'string' and 'int'\"",
       "verdict": "gap"
     },
     "173c7f4b0342470a": {
@@ -1808,6 +1832,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "20ea62f907a8506d": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms refuse, for reasons hexdbg states and netcoredbg does not: a field that does not exist on the type, an instance method named through a type name (CS0120), an instance method called with no receiver. netcoredbg answers error: 0xADDR throughout. This is the recorded no-diagnostic class, and these paths joined it at M3a because the expressions now get far enough to have a specific fault rather than being refused on shape. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.test_this_t.Calc2().message",
+      "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestEvaluate.test_this_t.Calc2()'\"",
+      "verdict": "gap"
+    },
     "2107465ad011e384": {
       "left": "'8'",
       "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is.",
@@ -2184,6 +2216,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2a99a294427c48a3": {
+      "left": "<absent>",
+      "note": "The body indexes an int[,] , which the CLR does through System.Array's Get method rather than through ldelem, and Get on a multi-dimensional array type is a MemberRef whose parent is a TypeSpec. Resolving that needs the same type arguments section 8 question 2 refuses to default, so it is M3b and is refused by name. netcoredbg answers 106 by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestArray2Arg(multi_array2, 5).message",
+      "right": "\"'TestArray2Arg(multi_array2, 5)' is not evaluated: 'Get' is a member of a generic instantiation, and that needs the type arguments (M3b)\"",
+      "verdict": "gap"
+    },
     "2a9a8f43825aff2f": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -2382,6 +2422,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[10].evaluate.MethodCallTest?.Calc2().type",
       "right": "'int?'",
+      "verdict": "gap"
+    },
+    "2de61c77941ad9a3": {
+      "left": "'error: 0xADDR'",
+      "note": "A static method named through an instance is CS0176, and both arms refuse it. hexdbg names the member and says to qualify it with a type name; netcoredbg answers error: 0xADDR. This class is worth its own note because the first M3a binder *answered* these -- this.Calc1() came back 15 -- and the only reason it was caught is that the diff was read in the direction where hexdbg succeeds and netcoredbg fails. A permissive binder produces a plausible number rather than an error, so it can never show up as a gap. gap on netcoredbg's message quality.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.MethodCallTest.Calc1().message",
+      "right": "\"Member 'VSCodeTestEvaluate.MethodCallTest1.Calc1()' cannot be accessed with an instance reference; qualify it with a type name instead\"",
       "verdict": "gap"
     },
     "2e02187ed22a1487": {
@@ -3248,6 +3296,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3ef52cf4535af34c": {
+      "left": "<absent>",
+      "note": "member1 is a static field with an initialiser, so its value exists only once MethodCallTest2's type initialiser has run, and at this stop it has not. hexdbg reads the storage as the program has it -- null -- and calling through it is a null reference, which is what it says. netcoredbg forces the .cctor with a func-eval and answers 6. This is EVALUATOR.md section 8 question 3's recorded class reached one level deeper than before: M2a moved it from a field read to a property getter, and M3a moves it again to a method call through that field. The verdict is unchanged and so is the reason -- a reader does expect 6, and the choice not to run user code to produce it is deliberate. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.MethodCallTest2.member1.Calc2().message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "3f06ebdffa56111b": {
       "left": "'3'",
       "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is.",
@@ -3318,6 +3374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "409a68009f339708": {
+      "left": "<absent>",
+      "note": "Calling a method on a null receiver throws. netcoredbg answers success:true with the exception object behind a variablesReference; hexdbg answers success:false with the exception's own sentence. EVALUATOR.md section 8 question 4 settles which is right and it is neither of ours: vsdbg answers success:true, names the expression and the exception type, and sets presentationHint.attributes ['failedEvaluation'], and that is the shape our engine is to take. It is its own item because the response shape is a session change that re-opens every recorded throw, not evaluator work. gap on hexdbg until then.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2.nullMember.Calc2().message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "40b4a31349ca5b19": {
@@ -3496,6 +3560,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "436057692e0f1bd0": {
+      "left": "<absent>",
+      "note": "member1 is a static field with an initialiser, so its value exists only once MethodCallTest2's type initialiser has run, and at this stop it has not. hexdbg reads the storage as the program has it -- null -- and calling through it is a null reference, which is what it says. netcoredbg forces the .cctor with a func-eval and answers 6. This is EVALUATOR.md section 8 question 3's recorded class reached one level deeper than before: M2a moved it from a field read to a property getter, and M3a moves it again to a method call through that field. The verdict is unchanged and so is the reason -- a reader does expect 6, and the choice not to run user code to produce it is deliberate. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.VSCodeTestEvaluate.MethodCallTest2.member1.Calc2().message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "43a6605b4df7b269": {
       "left": "'402'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3518,6 +3590,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.TestArrayArg2(array1, 5).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "440c557089d04750": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms refuse, for reasons hexdbg states and netcoredbg does not: a field that does not exist on the type, an instance method named through a type name (CS0120), an instance method called with no receiver. netcoredbg answers error: 0xADDR throughout. This is the recorded no-diagnostic class, and these paths joined it at M3a because the expressions now get far enough to have a specific fault rather than being refused on shape. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].evaluate.getInt().message",
+      "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestEvaluate.Program.getInt()'\"",
       "verdict": "gap"
     },
     "4440147dc4e95e82": {
@@ -5176,6 +5256,14 @@
       "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2.nested_i'\"",
       "verdict": "expected"
     },
+    "67738c2434c2e8aa": {
+      "left": "'VSCodeTestEvaluate.MethodCallTest1'",
+      "note": "The value agrees -- both arms answer null -- and only the DAP type field differs. C# says the type is int?, because Calc2 returns int and ?. lifts it. netcoredbg answers the *receiver's* type; hexdbg answers object, which is the only name a synthetic null can carry when the method was never bound because the receiver was null. Neither arm is right and ours is the less confident of the two. Naming it properly means binding the method even on the short circuit, which is M3b work alongside the rest of the receiver-typed lookups. gap on both.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2.nullMember?.Calc2().type",
+      "right": "'object'",
+      "verdict": "gap"
+    },
     "6799384df7bee453": {
       "left": "'{string[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -5496,6 +5584,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "6c6f4ce34e26cc14": {
+      "left": "<absent>",
+      "note": "TestVoidReturn's body is a single Console.WriteLine. netcoredbg func-evals it and answers 'Expression has been evaluated and has no value', which means the call ran -- which means System.Console.dll was loaded into the debuggee and its stdout was written to, as a side effect of a watch expression. hexdbg refuses, saying the type declaring WriteLine is not loaded, and that sentence was *measured* rather than assumed: at this stop the process holds three modules, System.Private.CoreLib, VSCodeTestEvaluate and System.Runtime. This is netcoredbg#238's family one level further out -- what changes is the process rather than an object in it. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn().message",
+      "right": "\"'TestVoidReturn()' is not evaluated: the type 'System.Console' declaring 'WriteLine' is not loaded in the debuggee\"",
+      "verdict": "gap"
+    },
     "6c71ee273e5e7f16": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -5606,6 +5702,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.A_class??test_struct.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "6da17cb767489c82": {
+      "left": "'error: 0xADDR'",
+      "note": "A static method named through an instance is CS0176, and both arms refuse it. hexdbg names the member and says to qualify it with a type name; netcoredbg answers error: 0xADDR. This class is worth its own note because the first M3a binder *answered* these -- this.Calc1() came back 15 -- and the only reason it was caught is that the diff was read in the direction where hexdbg succeeds and netcoredbg fails. A permissive binder produces a plausible number rather than an error, so it can never show up as a gap. gap on netcoredbg's message quality.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.this.Calc1().message",
+      "right": "\"Member 'VSCodeTestEvaluate.test_this_t.Calc1()' cannot be accessed with an instance reference; qualify it with a type name instead\"",
       "verdict": "gap"
     },
     "6dbabba85253b9d1": {
@@ -6720,6 +6824,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "836e5b65be18426b": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'int'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.\"first\".ToString()??test_int.message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'string' and 'int'\"",
+      "verdict": "gap"
+    },
     "838e91b0aff8dad0": {
       "left": "'456'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6928,6 +7040,14 @@
       "right": "\"'testStruct2 & testStruct2' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "865a52351828194e": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms refuse, for reasons hexdbg states and netcoredbg does not: a field that does not exist on the type, an instance method named through a type name (CS0120), an instance method called with no receiver. netcoredbg answers error: 0xADDR throughout. This is the recorded no-diagnostic class, and these paths joined it at M3a because the expressions now get far enough to have a specific fault rather than being refused on shape. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.VSCodeTestEvaluate.MethodCallTest1.Calc2().message",
+      "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestEvaluate.MethodCallTest1.Calc2()'\"",
+      "verdict": "gap"
+    },
     "868e9698c51e1086": {
       "left": "'53'",
       "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is.",
@@ -6950,6 +7070,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.test_int??\"first\".ToString().result",
       "right": "\"error: Operator '??' cannot be applied to operands of type 'int' and 'string'\"",
+      "verdict": "gap"
+    },
+    "8723f23295118913": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'decimal'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.A_string.ToString()??test_decimal.message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'string' and 'decimal'\"",
       "verdict": "gap"
     },
     "87248ce551c8b295": {
@@ -6998,6 +7126,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[13].evaluate.A_string.ToString()??str_null??str_null.success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "87c6dca4a77a5135": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'int' and 'string'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.test_int??A_string.ToString().message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'int' and 'string'\"",
       "verdict": "gap"
     },
     "87d1c1ea1231b2b5": {
@@ -7062,6 +7198,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[3].evaluate.1 + TestVoidReturn().result",
       "right": "\"error: Operator '+' cannot be applied to operands of type 'int' and 'void'\"",
+      "verdict": "gap"
+    },
+    "887968d2bf4ecbb9": {
+      "left": "<absent>",
+      "note": "Calling a method on a null receiver throws. netcoredbg answers success:true with the exception object behind a variablesReference; hexdbg answers success:false with the exception's own sentence. EVALUATOR.md section 8 question 4 settles which is right and it is neither of ours: vsdbg answers success:true, names the expression and the exception type, and sets presentationHint.attributes ['failedEvaluation'], and that is the shape our engine is to take. It is its own item because the response shape is a session change that re-opens every recorded throw, not evaluator work. gap on hexdbg until then.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest1Null.Calc2().message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "888998476cb4db2c": {
@@ -7166,6 +7310,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.\"first\".ToString()??test_decimal.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "8ab322d7b7f9a766": {
+      "left": "'error: 0xADDR'",
+      "note": "member1 is a static field with an initialiser, so its value exists only once MethodCallTest2's type initialiser has run, and at this stop it has not. hexdbg reads the storage as the program has it -- null -- and calling through it is a null reference, which is what it says. netcoredbg forces the .cctor with a func-eval and answers 6. This is EVALUATOR.md section 8 question 3's recorded class reached one level deeper than before: M2a moved it from a field read to a property getter, and M3a moves it again to a method call through that field. The verdict is unchanged and so is the reason -- a reader does expect 6, and the choice not to run user code to produce it is deliberate. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.MethodCallTest2.member1.Calc1().message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "8b03b876d4eefb89": {
@@ -7294,6 +7446,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.A_class??test_decimal.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8db882a3ca3136e0": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int' and 'void'\"",
+      "note": "TestVoidReturn's body is a single Console.WriteLine. netcoredbg func-evals it and answers 'Expression has been evaluated and has no value', which means the call ran -- which means System.Console.dll was loaded into the debuggee and its stdout was written to, as a side effect of a watch expression. hexdbg refuses, saying the type declaring WriteLine is not loaded, and that sentence was *measured* rather than assumed: at this stop the process holds three modules, System.Private.CoreLib, VSCodeTestEvaluate and System.Runtime. This is netcoredbg#238's family one level further out -- what changes is the process rather than an object in it. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.1 + TestVoidReturn().message",
+      "right": "\"'TestVoidReturn()' is not evaluated: the type 'System.Console' declaring 'WriteLine' is not loaded in the debuggee\"",
       "verdict": "gap"
     },
     "8df6a93926b79a15": {
@@ -7952,6 +8112,14 @@
       "right": "2",
       "verdict": "gap"
     },
+    "9c81b7242bf0a1f2": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'decimal'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.\"first\".ToString()??test_decimal.message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'string' and 'decimal'\"",
+      "verdict": "gap"
+    },
     "9ca3dbad53977d1f": {
       "left": "4",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -7974,6 +8142,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].evaluate.MethodCallTest2.member1.Calc2().result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9cdd02524f02f3f5": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'decimal' and 'string'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.test_decimal??\"first\".ToString().message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'decimal' and 'string'\"",
       "verdict": "gap"
     },
     "9cf98060763f0566": {
@@ -8496,6 +8672,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "a59b4aabee142771": {
+      "left": "'error: 0xADDR'",
+      "note": "member1 is a static field with an initialiser, so its value exists only once MethodCallTest2's type initialiser has run, and at this stop it has not. hexdbg reads the storage as the program has it -- null -- and calling through it is a null reference, which is what it says. netcoredbg forces the .cctor with a func-eval and answers 6. This is EVALUATOR.md section 8 question 3's recorded class reached one level deeper than before: M2a moved it from a field read to a property getter, and M3a moves it again to a method call through that field. The verdict is unchanged and so is the reason -- a reader does expect 6, and the choice not to run user code to produce it is deliberate. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.VSCodeTestEvaluate.MethodCallTest2.member1.Calc1().message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "a5e9b8ce2300805c": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8888,6 +9072,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "af21d044f1d3d529": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'int' and 'string'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.test_int??\"first\".ToString().message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'int' and 'string'\"",
+      "verdict": "gap"
+    },
     "afab503b28b486fb": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -8934,6 +9126,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.\"first\".ToString()??test_struct.result",
       "right": "\"error: Operator '??' cannot be applied to operands of type 'string' and 'test_struct1_t'\"",
+      "verdict": "gap"
+    },
+    "b0615e70536f5f31": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'decimal' and 'string'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.test_decimal??A_string.ToString().message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'decimal' and 'string'\"",
       "verdict": "gap"
     },
     "b088524caa44147a": {
@@ -9384,6 +9584,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "b7ba6faa3e076ed7": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms refuse, for reasons hexdbg states and netcoredbg does not: a field that does not exist on the type, an instance method named through a type name (CS0120), an instance method called with no receiver. netcoredbg answers error: 0xADDR throughout. This is the recorded no-diagnostic class, and these paths joined it at M3a because the expressions now get far enough to have a specific fault rather than being refused on shape. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2Null.member.Calc2().message",
+      "right": "\"'VSCodeTestEvaluate.MethodCallTest2' does not contain a field named 'member' (properties and methods are not evaluated in Phase 1)\"",
+      "verdict": "gap"
+    },
     "b7c9173d13673843": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -9471,6 +9679,14 @@
       "path": ".stops[13].scopes[0:Locals].variables[7:array2].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "ba16016fbf7756ea": {
+      "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'int'\"",
+      "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].evaluate.A_string.ToString()??test_int.message",
+      "right": "\"Operator '??' cannot be applied to operands of type 'string' and 'int'\"",
+      "verdict": "gap"
     },
     "ba576b0572c0002f": {
       "left": "\"error CS0019: Operator '|' cannot be applied to operands of type 'decimal' and 'decimal'\"",
@@ -10102,6 +10318,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1 >> not_var.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "c746650cc5de912f": {
+      "left": "'error: 0xADDR'",
+      "note": "TestArrayArg2 takes a short[] and is called with an int[]; there is no implicit conversion and C# reports CS1503. hexdbg names which argument failed and both types; netcoredbg answers error: 0xADDR. The first M3a binder said 'no overload takes arguments of these types', which is true and leaves the reader to work out which argument from a list they cannot see -- fixed during this triage. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestArrayArg2(array1, 5).message",
+      "right": "\"'TestArrayArg2(array1, 5)' is not evaluated: argument 1: cannot convert from 'int[]' to 'short[]'\"",
       "verdict": "gap"
     },
     "c746b6d8533b861d": {
@@ -10792,6 +11016,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "d61baf1c3eac8a23": {
+      "left": "'VSCodeTestEvaluate.MethodCallTest2'",
+      "note": "The value agrees -- both arms answer null -- and only the DAP type field differs. C# says the type is int?, because Calc2 returns int and ?. lifts it. netcoredbg answers the *receiver's* type; hexdbg answers object, which is the only name a synthetic null can carry when the method was never bound because the receiver was null. Neither arm is right and ours is the less confident of the two. Naming it properly means binding the method even on the short circuit, which is M3b work alongside the rest of the receiver-typed lookups. gap on both.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest2Null?.member.Calc2().type",
+      "right": "'object'",
+      "verdict": "gap"
+    },
     "d62988e08626d1b9": {
       "left": "\"error: The name 'this.int_i' does not exist in the current context\"",
       "note": "Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
@@ -11120,6 +11352,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "db6568f737b2d71c": {
+      "left": "<absent>",
+      "note": "A struct has no stack type of its own: EVALUATOR.md section 8 question 1 says one on the interpreter's stack is Value::Struct, a copy of the debuggee's bytes that we hold and never write back, and that copy is M3b. mcTest3.Calc1(1.0M) refuses on the argument side, a decimal; point.ToString() refuses on the write side, because $\"({X},{Y})\" has int holes and Roslyn lowers it to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer. That lowering is the whole reason this differs from Shapes.Person.Full, whose holes are strings and which lowers to String.Concat and is answered. netcoredbg answers both by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.mcTest3.Calc1(1.0M).message",
+      "right": "\"'mcTest3.Calc1(1.0M)' is not evaluated: a 'decimal' argument is a struct, and a struct on the interpreter's stack is M3b\"",
+      "verdict": "gap"
+    },
     "db87ebd214cdb136": {
       "left": "\"error: The name 'not_var' does not exist in the current context\"",
       "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
@@ -11416,6 +11656,14 @@
       "right": "\"error: Operator '|' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "verdict": "gap"
     },
+    "e249aa6341ec0ef8": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'void' and 'int'\"",
+      "note": "TestVoidReturn's body is a single Console.WriteLine. netcoredbg func-evals it and answers 'Expression has been evaluated and has no value', which means the call ran -- which means System.Console.dll was loaded into the debuggee and its stdout was written to, as a side effect of a watch expression. hexdbg refuses, saying the type declaring WriteLine is not loaded, and that sentence was *measured* rather than assumed: at this stop the process holds three modules, System.Private.CoreLib, VSCodeTestEvaluate and System.Runtime. This is netcoredbg#238's family one level further out -- what changes is the process rather than an object in it. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn() + 1.message",
+      "right": "\"'TestVoidReturn()' is not evaluated: the type 'System.Console' declaring 'WriteLine' is not loaded in the debuggee\"",
+      "verdict": "gap"
+    },
     "e2796f47809b155e": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -11486,6 +11734,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[5].scopes[0:Locals].variables[23:base_child].children[0:Static members].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "e3252f7e5ad86ab6": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms refuse, for reasons hexdbg states and netcoredbg does not: a field that does not exist on the type, an instance method named through a type name (CS0120), an instance method called with no receiver. netcoredbg answers error: 0xADDR throughout. This is the recorded no-diagnostic class, and these paths joined it at M3a because the expressions now get far enough to have a specific fault rather than being refused on shape. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.MethodCallTest1.Calc2().message",
+      "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestEvaluate.MethodCallTest1.Calc2()'\"",
       "verdict": "gap"
     },
     "e36a244438141aa0": {
@@ -11942,6 +12198,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].evaluate.MethodCallTest?.Calc2().ToString().result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ec7228d14f50ef4d": {
+      "left": "'VSCodeTestEvaluate.MethodCallTest1'",
+      "note": "The value agrees -- both arms answer null -- and only the DAP type field differs. C# says the type is int?, because Calc2 returns int and ?. lifts it. netcoredbg answers the *receiver's* type; hexdbg answers object, which is the only name a synthetic null can carry when the method was never bound because the receiver was null. Neither arm is right and ours is the less confident of the two. Naming it properly means binding the method even on the short circuit, which is M3b work alongside the rest of the receiver-typed lookups. gap on both.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.methodCallTest1Null?.Calc2().type",
+      "right": "'object'",
       "verdict": "gap"
     },
     "ec7b8dd5093539be": {
@@ -12488,6 +12752,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f51d0dc8043e9624": {
+      "left": "'error: 0xADDR'",
+      "note": "TestArrayArg2 takes a short[] and is called with an int[]; there is no implicit conversion and C# reports CS1503. hexdbg names which argument failed and both types; netcoredbg answers error: 0xADDR. The first M3a binder said 'no overload takes arguments of these types', which is true and leaves the reader to work out which argument from a list they cannot see -- fixed during this triage. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestArray2Arg2(multi_array2, 5).message",
+      "right": "\"'TestArray2Arg2(multi_array2, 5)' is not evaluated: argument 1: cannot convert from 'int[,]' to 'short[,]'\"",
+      "verdict": "gap"
+    },
     "f53c307518b893c2": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -12646,6 +12918,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testClass ^ testClass.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f81d9f5cab0c1e86": {
+      "left": "'Evaluation timed out.'",
+      "note": "TestTimeOut is Thread.Sleep(10000) followed by a return, and the corpus plants it to ask what a debugger does with an evaluation that does not come back. netcoredbg func-evals it and stops itself with 'Evaluation timed out.' -- which means the debuggee's thread really did sleep. hexdbg never gets that far: binding the call succeeds and the interpretation halts at a MethodSpec token inside Thread.Sleep, so the budget question this expression exists to ask is not being asked yet on our side. When M3b resolves MethodSpec this row becomes the first real test of cil::Budget's wall clock against a live debuggee, and the reference point is netcoredbg's own message. Recorded now so it re-opens then. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].evaluate.TestTimeOut().message",
+      "right": "\"'TestTimeOut()' is not evaluated: a MethodSpec token (a generic method instantiation) is not resolved yet\"",
       "verdict": "gap"
     },
     "f87463cac4c02438": {

@@ -120,6 +120,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "051557ebbaae4861": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ichofmy.rett(15).message",
+      "right": "\"'ichofmy.rett(15)' is not evaluated: 'VSCodeTestGeneric.Program.CHILDOFMY`1.rett' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
+      "verdict": "gap"
+    },
     "056bdcd0e6620014": {
       "left": "True",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
@@ -158,6 +166,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.static_test2<char>('x').success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "070deeaf38a1b636": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(\"five\").message",
+      "right": "'\\'test1(\"five\")\\' is not evaluated: \\'VSCodeTestGeneric.Program.TestGeneric`2.test1\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
       "verdict": "gap"
     },
     "07467a4d0bce06fe": {
@@ -760,6 +776,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "1b84ee6ddefe28da": {
+      "left": "<absent>",
+      "note": "Object.ToString() on a type that does not override it is GetType().ToString(), and Object.GetType() reaches RuntimeHelpers.GetMethodTable, whose managed body is 'return GetMethodTable(obj);' -- a placeholder the runtime replaces when it compiles the method. So the IL ICorDebugFunction::GetILCode hands us is not the IL that runs. Interpreting it recursed until cil::Budget's frame limit stopped it and reported only that it had; M3a refuses it by name instead, on the exact condition that the call target is the executing frame's own method with the same arguments. This is a boundary on interpreting CoreLib at all rather than one method's quirk. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ichofmy.ToString().message",
+      "right": "\"'ichofmy.ToString()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "1becf02d7f2b5fd9": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -894,6 +918,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.test1(\"five\").result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "21f1769af34e9293": {
+      "left": "'error: 0xADDR'",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(false).message",
+      "right": "\"'test1(false)' is not evaluated: 'VSCodeTestGeneric.Program.TestGeneric`2.test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
       "verdict": "gap"
     },
     "2286f590bb0d665a": {
@@ -1088,6 +1120,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "276ae5d29c155db4": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test1(123).message",
+      "right": "\"'testnested.nested.test1(123)' is not evaluated: 'VSCodeTestGeneric.Program.TestNested`2.Nested`2.test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
+      "verdict": "gap"
+    },
     "27ce63ece40c1567": {
       "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
       "note": "The synthetic 'Static members' child. netcoredbg gives a node whose type has static members an extra child holding them; sharpdbg does not, so the same object expands to a different number of children and a client walking the tree sees a different shape. Same cause as the null-InnerException judgement in the hand-written suite, reached here through an uninitialized local.",
@@ -1126,6 +1166,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.schofmy.ToString().result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2af397380c085b00": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(\"fifteen\").message",
+      "right": "'\\'static_test1(\"fifteen\")\\' is not evaluated: \\'VSCodeTestGeneric.Program.TestGeneric`2.static_test1\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
       "verdict": "gap"
     },
     "2b46d92ef865921e": {
@@ -1174,6 +1222,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.uninitialized?.uninitialized?.test3<string>('c',456,\"cde\").type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2e07805cfbdd1ac9": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test21(\"five\",5).message",
+      "right": "'\\'ttt.test21(\"five\",5)\\' is not evaluated: \\'VSCodeTestGeneric.Program.TestGeneric`2.test21\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
       "verdict": "gap"
     },
     "2e58dbd3b750a525": {
@@ -1600,6 +1656,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "3da77fa00a8a9583": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.ichofmy.rett(15).message",
+      "right": "\"'ichofmy.rett(15)' is not evaluated: 'VSCodeTestGeneric.Program.CHILDOFMY`1.rett' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
+      "verdict": "gap"
+    },
     "3e03d485d57c5abd": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1974,6 +2038,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.test2<string>(\"abc\").result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4b1178fe2a13e329": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test12(5,\"five\").message",
+      "right": "'\\'test12(5,\"five\")\\' is not evaluated: \\'VSCodeTestGeneric.Program.TestGeneric`2.test12\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
       "verdict": "gap"
     },
     "4b8722dd172f3bcf": {
@@ -2408,6 +2480,14 @@
       "right": "'\\'static_test43<char,bool,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
       "verdict": "gap"
     },
+    "59e57031d7e36f98": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test1(\"five\").message",
+      "right": "'\\'ttt.test1(\"five\")\\' is not evaluated: \\'VSCodeTestGeneric.Program.TestGeneric`2.test1\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
+      "verdict": "gap"
+    },
     "59ece76795599c87": {
       "left": "'\"changed2\"'",
       "note": "netcoredbg's response to a property set carries the value from BEFORE the assignment: p_s1 = \"changed_string222\" answers value \"changed2\", the previous assignment, while the read-back shows \"changed_string222\". Every property, 8 of 8 in nc-generic; fields answer correctly. A Nullable<double> local does the same through setExpression (= 3001 answers null, then = null answers 3001). Identical on .NET 10 and .NET 9, which is why the arm-vs-arm differ could not see it and this is judged on the arm's own response-vs-read-back pair. netcoredbg's own suite checks the read-back and never the response. Under ROADMAP 5 this is the worst shape available: a client that believes the response concludes the set did not take. Recorded as gap, value-keyed, so a corrected response re-opens it.",
@@ -2520,6 +2600,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5f95d9ab2a10cb61": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.schofmy.rett(\"abc\").message",
+      "right": "'\\'schofmy.rett(\"abc\")\\' is not evaluated: \\'VSCodeTestGeneric.Program.CHILDOFMY`1.rett\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
+      "verdict": "gap"
+    },
     "5fe157b4e85862ca": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -2614,6 +2702,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test1(15).message",
       "right": "\"'TestGeneric<int,string>.static_test1(15)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "64ba8592ef759469": {
+      "left": "<absent>",
+      "note": "Object.ToString() on a type that does not override it is GetType().ToString(), and Object.GetType() reaches RuntimeHelpers.GetMethodTable, whose managed body is 'return GetMethodTable(obj);' -- a placeholder the runtime replaces when it compiles the method. So the IL ICorDebugFunction::GetILCode hands us is not the IL that runs. Interpreting it recursed until cil::Budget's frame limit stopped it and reported only that it had; M3a refuses it by name instead, on the exact condition that the call target is the executing frame's own method with the same arguments. This is a boundary on interpreting CoreLib at all rather than one method's quirk. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.schofmy.ToString().message",
+      "right": "\"'schofmy.ToString()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "64c1a9c56bff3d74": {
@@ -3048,6 +3144,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7285fcc9c827f51d": {
+      "left": "<absent>",
+      "note": "Object.ToString() on a type that does not override it is GetType().ToString(), and Object.GetType() reaches RuntimeHelpers.GetMethodTable, whose managed body is 'return GetMethodTable(obj);' -- a placeholder the runtime replaces when it compiles the method. So the IL ICorDebugFunction::GetILCode hands us is not the IL that runs. Interpreting it recursed until cil::Budget's frame limit stopped it and reported only that it had; M3a refuses it by name instead, on the exact condition that the call target is the executing frame's own method with the same arguments. This is a boundary on interpreting CoreLib at all rather than one method's quirk. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.ichofmy.ToString().message",
+      "right": "\"'ichofmy.ToString()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "72f51477cce6edb9": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -3192,12 +3296,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "784b793016127e8b": {
+      "left": "<absent>",
+      "note": "Object.ToString() on a type that does not override it is GetType().ToString(), and Object.GetType() reaches RuntimeHelpers.GetMethodTable, whose managed body is 'return GetMethodTable(obj);' -- a placeholder the runtime replaces when it compiles the method. So the IL ICorDebugFunction::GetILCode hands us is not the IL that runs. Interpreting it recursed until cil::Budget's frame limit stopped it and reported only that it had; M3a refuses it by name instead, on the exact condition that the call target is the executing frame's own method with the same arguments. This is a boundary on interpreting CoreLib at all rather than one method's quirk. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.schofmy.ToString().message",
+      "right": "\"'schofmy.ToString()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "7852480aef039296": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.test41<char,bool,string>('a',true,\"string\", 41).message",
       "right": "'\\'test41<char,bool,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "78683e24374c870f": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(15).message",
+      "right": "\"'static_test1(15)' is not evaluated: 'VSCodeTestGeneric.Program.TestGeneric`2.static_test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
       "verdict": "gap"
     },
     "788bb0f812fa8f1b": {
@@ -3560,12 +3680,28 @@
       "right": "\"'TestGeneric<int,string>.static_p_s1' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "8a02da5363418097": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.schofmy.rett(\"abc\").message",
+      "right": "'\\'schofmy.rett(\"abc\")\\' is not evaluated: \\'VSCodeTestGeneric.Program.CHILDOFMY`1.rett\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
+      "verdict": "gap"
+    },
     "8b0182581bb36bf7": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.static_test44<string,char,bool>('a',true,\"string\", 41).result",
       "right": "\"error: Argument 1: cannot convert from 'char' to 'string'; Argument 2: cannot convert from 'bool' to 'char'; Argument 3: cannot convert from 'string' to 'bool'; Argument 4: cannot convert from 'int' to 'T'\"",
+      "verdict": "gap"
+    },
+    "8b64fa8691ebd432": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test1(5).message",
+      "right": "\"'ttt.test1(5)' is not evaluated: 'VSCodeTestGeneric.Program.TestGeneric`2.test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
       "verdict": "gap"
     },
     "8b659aa133a66ba7": {
@@ -3582,6 +3718,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.testnested.nested.test3<string>(false,456,\"cde\").success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "8b72019bda4bbcb1": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(5).message",
+      "right": "\"'test1(5)' is not evaluated: 'VSCodeTestGeneric.Program.TestGeneric`2.test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
       "verdict": "gap"
     },
     "8b9e9c2bf831d9f4": {
@@ -3639,6 +3783,14 @@
       "path": ".breakpoints[2].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "8dabc29605b53da7": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test12(5,\"five\").message",
+      "right": "'\\'ttt.test12(5,\"five\")\\' is not evaluated: \\'VSCodeTestGeneric.Program.TestGeneric`2.test12\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
+      "verdict": "gap"
     },
     "8e282ee92664118c": {
       "left": "True",
@@ -3910,6 +4062,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].set.TestGeneric<int,string>.static_i1 = 777.message",
       "right": "\"Request 'setExpression' is not supported.\"",
+      "verdict": "gap"
+    },
+    "99a1290284b044fd": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test1('a').message",
+      "right": "\"'testnested.nested.test1('a')' is not evaluated: 'VSCodeTestGeneric.Program.TestNested`2.Nested`2.test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
       "verdict": "gap"
     },
     "99a1df3bc5eb2066": {
@@ -4190,6 +4350,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].set.static_p_s1 = \"changed4\".message",
       "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
+      "verdict": "gap"
+    },
+    "a222be10d25f042d": {
+      "left": "<absent>",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test21(\"five\",5).message",
+      "right": "'\\'test21(\"five\",5)\\' is not evaluated: \\'VSCodeTestGeneric.Program.TestGeneric`2.test21\\' is declared by a generic type, and running a body needs its type arguments (M3b)'",
       "verdict": "gap"
     },
     "a247a75ac0628867": {
@@ -4696,6 +4864,14 @@
       "right": "'\"test_string2\"'",
       "verdict": "gap"
     },
+    "bb1af0e17c32fc3c": {
+      "left": "'error: 0xADDR'",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test1(false).message",
+      "right": "\"'ttt.test1(false)' is not evaluated: 'VSCodeTestGeneric.Program.TestGeneric`2.test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
+      "verdict": "gap"
+    },
     "bb9e8459eb5ad3c0": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4910,6 +5086,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test2<string>(\"abc\").message",
       "right": "'\\'ttt.test2<string>(\"abc\")\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "c59ed3e671f607f6": {
+      "left": "'error: 0xADDR'",
+      "note": "A method declared by a generic type cannot be interpreted without the type arguments: EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently. M3a binds the call, finds the method, and refuses by name rather than running it; building an Instantiation from the receiver's ICorDebugType is M3b and is the single change that unlocks the largest remaining slice of the evaluator backlog. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(false).message",
+      "right": "\"'static_test1(false)' is not evaluated: 'VSCodeTestGeneric.Program.TestGeneric`2.static_test1' is declared by a generic type, and running a body needs its type arguments (M3b)\"",
       "verdict": "gap"
     },
     "c5e08c2e139a0d17": {

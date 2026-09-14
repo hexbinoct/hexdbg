@@ -219,6 +219,12 @@ fn run(
             Some(live) => Ok(live.clone()),
             None => Err(Error::Synthetic { value: "null".into(), type_name: declared }),
         },
+        // A string the interpreter built rather than one the debuggee holds: `Person.Full`
+        // is `$"{First} {Last}"`, whose getter ends at `String.Concat`, and M3's intrinsic
+        // answers that in our process. There is no `ICorDebugValue` for it and there must
+        // not be -- making one is an allocation -- so it is rendered as a synthetic, the
+        // same path `array.Length` takes.
+        Value::Str(text) => Err(super::synthetic(&super::primitive::CsValue::String(text))),
         other => match narrow(&other, &declared) {
             Some(cs) => Err(super::synthetic(&cs)),
             None => Err(Error::Unsupported(format!(

@@ -57,6 +57,8 @@ evaluator to invoke the delegate.
 | **`tools/roslyn-oracle`** (M0, 2026-09-12) | Roslyn's reading of an expression as JSON Lines, offline. Its output over the 1,222-expression corpus is committed, so the parser's test needs no .NET SDK. Since M1b it also has `--constants`, which reports the type, value and diagnostic C# gives an expression — the whole specification of primitive evaluation. |
 | **`crates/engine/src/eval/memory.rs`** (M2a, 2026-09-13) | `cil::Memory` over `ICorDebug`: fields, elements, statics, IL bodies, token resolution, virtual dispatch. Its `call_out` **refuses** — the one place a func-eval could enter, held shut, so "this needed none" stays true of the whole path and not just of the arena. |
 | **`crates/engine/src/eval/getter.rs`** (M2a/M2b, 2026-09-13) | Property lookup through the Property table, and the getter run through the interpreter. The field is tried first, so an auto-property keeps its live, expandable value. M2b added `listed_on`, the rows a type contributes to an expansion, and `Asked`, which is why a refusal names the property in a watch window and only the reason in a tree. |
+| **`crates/engine/src/eval/binder.rs`** (M3a, 2026-09-14) | Which method a call names: the chain shape that contains a call, name lookup up the hierarchy and out through the enclosing scopes, C# 12.6.4 overload resolution, argument conversion at the call site, and the run through `Interpreter::invoke`. `Receiver` has three cases because C# treats `x.M()`, a bare `M()` and `T.M()` as three different situations, and collapsing the first two answers CS0176 with a number. |
+| **`crates/engine/src/eval/intrinsic.rs`** (M3a, 2026-09-14) | The methods answered in *our* process instead of the debuggee's, and the rule for what may be one. `String.Concat` allocates and `Int32.ToString` reaches an internal call, so neither can be interpreted and neither should be func-evaled; recognising them is the third way, and it is what closes M2b's `Person.Full` boundary. |
 
 ## 3. Architecture
 
@@ -453,7 +455,153 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
 - **M3 — method calls.** `ToString()`, overload resolution, implicit conversions, `static`
   methods through a type name including generic type names. 767 entries, the widest spread:
   five scenarios, and 261 of them carry generic arguments (`schofmy.retu<string>("abc")`),
-  so the binder's generic inference is not a late refinement here.
+  so the binder's generic inference is not a late refinement here. **Split in two the way
+  M2 was**: M3a is the binder for non-generic calls, M3b is everything that needs an
+  instantiation.
+
+- **M3a — the binder, and the intrinsic boundary. Done, 2026-09-14.** A call is bound to a
+  method by name and argument list, and run through the same interpreter M2 built.
+  `cargo test` 165, from 156.
+
+  **Most of the engine was already there, and the brief said so.** `cil` ran a nested body,
+  dispatched a `callvirt`, and routed a method with no IL to `call_out`; `DebuggeeMemory`
+  read fields, elements, statics and bodies. A method is a getter with arguments and the
+  interpreter does not know the difference. What M3a adds is `binder.rs` — deciding *which*
+  method — plus the four things that turned out to stand between the two.
+
+  **The intrinsic story, decided before binding anything, because the brief said to.**
+  `Memory::intrinsic` is asked before `Memory::method_body`, and either answers a call in
+  our own process or declines. It is on the trait rather than in `cil` because recognising
+  `System.String::Concat` is a metadata question; `Arena` declines everything, so an arena
+  test still tests opcodes and not a shortcut. It is asked **after** virtual dispatch, which
+  is what makes `varClass.ToString()` run the user's `override` and `test_this_t`'s bare
+  `ToString()` reach `System.Object`'s.
+
+  **It had to be there and not at `call_out`**: `String.Concat` and `Int32.ToString` both
+  have perfectly good IL in CoreLib, so a hook hung off the no-IL path would never fire for
+  either — and interpreting their bodies ends at an allocation and at an internal call
+  respectively, which is to say at a func-eval. **The rule that keeps the list from becoming
+  a second CoreLib** is in `eval/intrinsic.rs`: the result must be a pure function of values
+  already in hand, fixed by the language or by a documented BCL contract that does not vary
+  with program state. Three families are in, and what is deliberately out is listed with the
+  reason — `int.Parse` and `string.Format` (culture), `DateTime.Now` (program state),
+  `string.Equals` and every `Math.*` (reachable by interpreting real IL, so an intrinsic
+  could only drift from the runtime).
+
+  **`ToString()` is not the value column's rendering, and assuming it was would have been
+  the plausible wrong answer.** `bool.ToString()` is `"True"` where the value column shows
+  `true`; `char.ToString()` is `"c"` where the column shows `99 'c'`. `float` and `double`
+  *do* agree, and for a stated reason rather than by luck: .NET Core 3.0 moved to the
+  shortest round-tripping form, which is what `float_text` already produced.
+
+  **`Value::Str` is what `ldstr` had been waiting for since M0.** The characters, never a
+  reference: interning a `System.String` in the debuggee is an allocation. It is also what
+  closes M2b's recorded boundary — `Shapes.Person.Full` is `$"{First} {Last}"`, whose getter
+  ends at `String.Concat`, and it is **answered now**, with no allocation, exactly as M2b
+  predicted the way out would look.
+
+  **Cross-assembly `MemberRef` tokens resolve**, the first of the brief's three blockers.
+  The match is by name and by *rendered* signature, not by signature bytes: a blob's tokens
+  are scoped to the module holding it, so the referring module's bytes for `(string, string)`
+  and the declaring module's bytes for the same parameters are different sequences naming
+  the same types. Rendering both through `SigReader` puts them in the one vocabulary two
+  modules share. The other two blockers — `MethodSpec`, and an `Instantiation` built from a
+  receiver's `ICorDebugType` — are M3b, and each is refused by name.
+
+  **Overload resolution, and the corpus was written to catch a binder that guesses.**
+  `MethodCallTest3` declares `Calc2(int,int,int)`, `Calc2(int,int,float)` and
+  `Calc2(float,float,float)`; `Program` declares `TestArrayArg(int[],int)` beside
+  `TestArrayArg(test_array[],int)`. Every one is applicable to at least one call the suite
+  asks, so picking the first applicable answers three of them wrongly and looks right.
+  Applicability and betterness both go through `primitive::implicit_numeric_conversion`, the
+  same table the fold uses, so the binder and the fold cannot drift apart.
+
+  **Seven defects, and the suite found six of them.**
+
+  * **A body in CoreLib that is a placeholder rather than a program.**
+    `RuntimeHelpers.GetMethodTable(object)` is `return GetMethodTable(obj);` — the runtime
+    replaces it when it compiles the method — and `Object.GetType()` reaches it. So the IL
+    `ICorDebugFunction::GetILCode` hands us is **not the IL that runs**, and interpreting it
+    recursed until the frame budget stopped it and reported only `ran out of call frames`.
+    The budget did its job and its message named nothing. A call whose target is the frame's
+    own method with the frame's own arguments is refused by name now: same method, same
+    arguments, and nothing in between that could have changed anything, so it is exact
+    rather than a heuristic. **This is a boundary on interpreting CoreLib at all**, not one
+    method's quirk, and a `[DebuggerTypeProxy]` constructor or a LINQ body may well hit
+    another.
+  * **`this.Calc1()` was answered `15`, and C# forbids it** (CS0176: `Calc1` is static on
+    `test_this_t`). netcoredbg refuses it and the first binder did not. The distinction the
+    check needs is not "is there a receiver" but "did the user *write* one": a bare `Calc1()`
+    inside an instance method has `this` to hand and is still a static call. `Receiver` has
+    three cases for that reason, not two.
+  * **A primitive receiver has no class to dispatch on.** `GetClass` on an `int`'s
+    `ICorDebugType` fails with `CORDBG_E_CLASS_NOT_LOADED` — the runtime saying there is no
+    such thing, not a transient failure — and `intToString.ToString()` is twelve of those in
+    one scenario. A `string` is **not** one of these, though `primitive_of` reports it as a
+    C# primitive: it is a real object with a real class, and routing it with the others cost
+    `s.WordCount(...)` its "no such method" message.
+  * **A base type is nearly always in another assembly.** Every user class extends
+    `System.Object` through a TypeRef, and stopping the hierarchy walk at a non-TypeDef made
+    `ToString()` report that a type "does not contain a definition for 'ToString'" — a false
+    statement about a method every type has. `getter.rs`'s own walk still stops there; that
+    is M2b's recorded behaviour and moving it re-opens entries, so it is left for a session
+    where that re-triage is the task.
+  * **A bare call resolves in the enclosing scopes, not just the frame's class.** An async
+    method's frame belongs to `Program.<FuncAsync>d__6` and a lambda's to
+    `Program.<>c__DisplayClass7_0` — compiler-generated types nested in the class the user
+    wrote. Looking only at the frame's own class reported that `test_funct1()` does not
+    exist, naming a type the user has never seen. `type_static` has walked those scopes for
+    static *fields* since Phase 1.
+  * **`Value::Str` put a Rust enum name in a watch window**: "reading a field of a Str on
+    the stack is not implemented". That is M2a's defect from the other end — a `Debug` of a
+    decoded instruction reached a user, and `Instr::mnemonic` was written because of it —
+    reappearing in a type added by the milestone that recorded it. `ValueKind::describe`
+    exists now, and its test asserts the `Debug` form is **absent** rather than that the
+    readable form is present, because the next leak will be a different variant.
+  * **"No overload for 'X' takes arguments of these types" is true and useless.** It is
+    C#'s CS1503 now — "argument 1: cannot convert from 'int[]' to 'short[]'" — which names
+    which argument failed and both types, where a reader cannot see the overload set.
+
+  **And one distinction the corpus drew for us.** Which interpolated strings are answerable
+  depends on what Roslyn *compiled* them to, and the hole types decide that.
+  `Shapes.Person.Full` is `$"{First} {Last}"` — every hole is a `string`, so Roslyn emits
+  `String.Concat(string, string, string)`, which the intrinsic answers with no allocation.
+  `Point.ToString()` in `generics` is `$"({X},{Y})"` — the holes are `int`, so Roslyn emits
+  a `DefaultInterpolatedStringHandler` held in a local and written through a managed
+  pointer, which is §8 question 1's struct copy and is M3b. Two expressions that look
+  identical in source, and the difference is not that interpolation is hard but which of two
+  lowerings the compiler chose.
+
+  **And one measurement worth keeping, because it is the milestone's argument from a new
+  direction.** netcoredbg answers `TestVoidReturn()` — whose body is a `Console.WriteLine` —
+  with "Expression has been evaluated and has no value". hexdbg refuses it, saying
+  `System.Console` is not loaded in the debuggee, and **that sentence was checked rather
+  than assumed**: at that stop the process has three modules, `System.Private.CoreLib`,
+  `VSCodeTestEvaluate` and `System.Runtime`. So answering the watch expression means loading
+  an assembly into the debuggee *and* writing to its stdout. netcoredbg#238 is a debugger
+  mutating the object it was asked about; this is the same family one level further out.
+
+  **And it evaluates a breakpoint condition the same way.** `nc-breakpoint` puts the
+  condition `method_with_exc()` on a line breakpoint. netcoredbg runs the method, which
+  constructs and throws, and then reports that the condition "must evaluate to a boolean
+  operation, result type is System.Exception". hexdbg binds the call, interprets it, reaches
+  `newobj` and refuses. Both arms fail the condition; only one allocates an object every
+  time that line is reached.
+
+  **The survey says what it was worth, and gives M3b its brief.** Re-run after the milestone
+  as §9 item 1 requires, the M3 evaluator class went from **717 entries to 261** — M3a closed
+  456 — and what is left is exactly the generic slice: 60 expressions, every one carrying
+  type arguments or declared by a generic type. `stale` went from 32 to 324 and `renote` from
+  2 to 166, which is the re-triage list this milestone created rather than a backlog it
+  failed to clear.
+
+  **What M3a hands to M3b, each refused by name in the engine today**: generic methods and
+  methods on generic types (`MethodSpec`, and §8 question 2's instantiation); extension
+  methods, refused with C#'s own CS1061 including its extension-method clause, because an
+  extension method is a static method of some other class entirely and finding one is a scan
+  of every `[Extension]` type in scope; a `decimal` argument or receiver, which is §8
+  question 1's struct copy and arrives with `Value::Struct`; and a multi-dimensional array's
+  `Get`, which is a `MemberRef` on a TypeSpec.
 - **M4 — indexers.** `dict["c"]` through the real indexer with the real comparer (the
   reason `collections.rs` refuses a rendered-key match), `Span<T>` indexing, `this[int]` on
   user types. 697 entries but concentrated: `IndexAsString` 168, `TwoDimInt` 140,

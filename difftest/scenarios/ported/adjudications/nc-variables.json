@@ -632,6 +632,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0b1da85109fcf9e8": {
+      "left": "\"'1.ToString()' cannot be assigned to\"",
+      "note": "Both arms refuse to assign to a method call's result and say so in their own words: netcoredbg \"'1.ToString()' cannot be assigned to\", hexdbg \"'1.ToString()' is not assignable\". It re-opened at M3a only because the left-hand side now parses and binds far enough to be recognised as a call rather than refused on shape. Same verdict, same reason, different sentence; neither is a defect.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.1.ToString() = \"1\".message",
+      "right": "\"'1.ToString()' is not assignable\"",
+      "verdict": "expected"
+    },
     "0b90ab4d062cb144": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -6024,6 +6032,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "6e8be78885885360": {
+      "left": "'\"310\"'",
+      "note": "The two arms are looking at different programs by this stop, and that is the finding. Earlier in the scenario netcoredbg performed sets that go through user-defined implicit conversion operators, which is a func-eval; hexdbg refused them. So netcoredbg's objects hold the written values and hexdbg's hold the originals, and ToString() faithfully reports each. Both arms are right about the debuggee they have. This is the already-recorded divergent-state-after-a-refused-set class, reached through a method call for the first time because M3a made ToString() answerable at all. gap on hexdbg, under the set that caused it rather than the read that shows it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.litClass.ToString().result",
+      "right": "'\"212\"'",
+      "verdict": "gap"
+    },
     "6ead4d2129720e3a": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -9168,6 +9184,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a45ef7cb36f036de": {
+      "left": "'\"120\"'",
+      "note": "The two arms are looking at different programs by this stop, and that is the finding. Earlier in the scenario netcoredbg performed sets that go through user-defined implicit conversion operators, which is a func-eval; hexdbg refused them. So netcoredbg's objects hold the written values and hexdbg's hold the originals, and ToString() faithfully reports each. Both arms are right about the debuggee they have. This is the already-recorded divergent-state-after-a-refused-set class, reached through a method call for the first time because M3a made ToString() answerable at all. gap on hexdbg, under the set that caused it rather than the read that shows it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.varClass2.ToString().result",
+      "right": "'\"312\"'",
+      "verdict": "gap"
+    },
     "a48727209c4e1873": {
       "left": "'6'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -11654,6 +11678,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_prop_i_noset = 3003.readback.value",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ce4d7bde6cee91af": {
+      "left": "'\"11\"'",
+      "note": "The two arms are looking at different programs by this stop, and that is the finding. Earlier in the scenario netcoredbg performed sets that go through user-defined implicit conversion operators, which is a func-eval; hexdbg refused them. So netcoredbg's objects hold the written values and hexdbg's hold the originals, and ToString() faithfully reports each. Both arms are right about the debuggee they have. This is the already-recorded divergent-state-after-a-refused-set class, reached through a method call for the first time because M3a made ToString() answerable at all. gap on hexdbg, under the set that caused it rather than the read that shows it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.varStruct3.ToString().result",
+      "right": "'\"0\"'",
       "verdict": "gap"
     },
     "ce53887c60f1f425": {

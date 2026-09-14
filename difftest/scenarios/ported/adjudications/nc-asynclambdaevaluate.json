@@ -376,6 +376,14 @@
       "right": "\"The name 'scope_i' does not exist in the current context\"",
       "verdict": "expected"
     },
+    "42196808125506a8": {
+      "left": "'error: 0xADDR'",
+      "note": "test_funct2 is an instance method and the frame is a static async state machine, so there is no this to call it on: C# reports CS0120 and hexdbg says so by name, naming the method. netcoredbg reports error: 0xADDR -- a bare HRESULT -- which is the recorded no-diagnostic class seen from hexdbg's side for once. Both arms refuse; the disagreement is entirely about what the client is told. Recorded against hexdbg's pairing so it re-opens if either message changes.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test_funct2().message",
+      "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestAsyncLambdaEvaluate.Program.test_funct2()'\"",
+      "verdict": "gap"
+    },
     "462630ce59193ec7": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -944,6 +952,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "9ea0241d49294570": {
+      "left": "'error: 0xADDR'",
+      "note": "test_funct2 is an instance method and the frame is a static async state machine, so there is no this to call it on: C# reports CS0120 and hexdbg says so by name, naming the method. netcoredbg reports error: 0xADDR -- a bare HRESULT -- which is the recorded no-diagnostic class seen from hexdbg's side for once. Both arms refuse; the disagreement is entirely about what the client is told. Recorded against hexdbg's pairing so it re-opens if either message changes.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.test_funct2().message",
+      "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestAsyncLambdaEvaluate.Program.test_funct2()'\"",
+      "verdict": "gap"
+    },
     "9fa242407194512c": {
       "left": "'1'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1319,6 +1335,14 @@
       "path": ".stops[4].frames[9:System.Threading.Thread.StartCallback()].name",
       "right": "'System.Threading.ThreadPoolWorkQueue.Dispatch()'",
       "verdict": "expected"
+    },
+    "e1a2468b4f506766": {
+      "left": "'error: 0xADDR'",
+      "note": "test_funct2 is an instance method and the frame is a static async state machine, so there is no this to call it on: C# reports CS0120 and hexdbg says so by name, naming the method. netcoredbg reports error: 0xADDR -- a bare HRESULT -- which is the recorded no-diagnostic class seen from hexdbg's side for once. Both arms refuse; the disagreement is entirely about what the client is told. Recorded against hexdbg's pairing so it re-opens if either message changes.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_funct2().message",
+      "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestAsyncLambdaEvaluate.Program.test_funct2()'\"",
+      "verdict": "gap"
     },
     "e3262bf089e584f6": {
       "left": "\"error: The name 'lambda1' does not exist in the current context\"",

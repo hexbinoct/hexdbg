@@ -559,6 +559,102 @@ fn convert_to(value: &CsValue, target: CsType) -> PrimResult<CsValue> {
     }
 }
 
+/// Whether C# defines an implicit numeric conversion from `from` to `to` (§10.2.3).
+///
+/// Public because overload resolution asks exactly this question twice: once for
+/// applicability ("does this argument reach this parameter?") and once for betterness
+/// ("is `int` a better target than `float`?", which is the same table read as a partial
+/// order). Keeping one table for both is what stops the binder and the fold from drifting.
+pub fn implicit_numeric_conversion(from: CsType, to: CsType) -> bool {
+    if from == to {
+        return true;
+    }
+    // `promote_to` is the same relation the fold uses, asked of one pair rather than two.
+    convert_to(&zero_of(from), to).is_ok() && !narrows(from, to)
+}
+
+/// A zero `decimal` that cannot fail to exist, so [`zero_of`] is total.
+const ZERO_DECIMAL: Decimal = Decimal::ZERO;
+
+/// A representative value of the type, so the conversion table can be asked about types
+/// rather than about values. Zero converts wherever the type does.
+fn zero_of(ty: CsType) -> CsValue {
+    match ty {
+        CsType::Bool => CsValue::Bool(false),
+        CsType::Char => CsValue::Char(0),
+        CsType::SByte => CsValue::SByte(0),
+        CsType::Byte => CsValue::Byte(0),
+        CsType::Short => CsValue::Short(0),
+        CsType::UShort => CsValue::UShort(0),
+        CsType::Int => CsValue::Int(0),
+        CsType::UInt => CsValue::UInt(0),
+        CsType::Long => CsValue::Long(0),
+        CsType::ULong => CsValue::ULong(0),
+        CsType::Float => CsValue::Float(0.0),
+        CsType::Double => CsValue::Double(0.0),
+        CsType::Decimal => CsValue::Decimal(Decimal::from_i128(0).unwrap_or(ZERO_DECIMAL)),
+        CsType::String => CsValue::String(String::new()),
+        CsType::Null => CsValue::Null,
+    }
+}
+
+/// The pairs `convert_to` will perform that C# calls *explicit*, which a zero cannot
+/// distinguish because zero fits everywhere.
+///
+/// `convert_to` is written for the fold, where both operands have already been promoted to
+/// a type that holds them, so it never sees a narrowing pair and does not check for one.
+/// Overload resolution does see them — `Calc1(decimal)` against an `int` argument and
+/// `Calc1(int)` against a `decimal` one are both asked — and a `ulong` parameter must not
+/// swallow an `int` argument.
+fn narrows(from: CsType, to: CsType) -> bool {
+    use CsType::*;
+    let rank = |t: CsType| match t {
+        Bool | String | Null => -1,
+        SByte | Byte => 1,
+        Char | Short | UShort => 2,
+        Int | UInt => 3,
+        Long | ULong => 4,
+        Float => 5,
+        Double => 6,
+        Decimal => 7,
+    };
+    if rank(from) < 0 || rank(to) < 0 {
+        return from != to;
+    }
+    // Floating point does not reach `decimal` and `decimal` does not reach floating point;
+    // both directions are explicit in C#.
+    if matches!(from, Float | Double) && to == Decimal {
+        return true;
+    }
+    if from == Decimal && matches!(to, Float | Double) {
+        return true;
+    }
+    // A signed source does not reach an unsigned target, whatever the widths.
+    let unsigned = |t: CsType| matches!(t, Byte | UShort | UInt | ULong | Char);
+    if !unsigned(from) && from != Char && unsigned(to) {
+        return true;
+    }
+    // `char` is unsigned and reaches every wider numeric type; nothing reaches `char`.
+    if to == Char {
+        return true;
+    }
+    rank(to) < rank(from)
+}
+
+/// The implicit numeric conversion applied to a value, for an argument reaching a
+/// parameter of a different type. The fold's own conversion, made public: the call site
+/// converts, exactly as C# does, so the callee's IL sees the stack types its body expects.
+pub fn convert(value: &CsValue, target: CsType) -> PrimResult<CsValue> {
+    convert_to(value, target)
+}
+
+/// Whether a *constant* of this value's type reaches `target` under §10.2.11. Public for
+/// the same reason as [`implicit_numeric_conversion`]: an overload taking `byte` is
+/// applicable to the literal `1` and not to an `int` local holding 1.
+pub fn constant_converts(value: &CsValue, target: CsType) -> bool {
+    constant_converts_to(&Operand::constant(value.clone()), target)
+}
+
 /// §10.2.11, the implicit **constant expression** conversion: a constant of type `int`
 /// converts to any integral type that holds its value, and a constant of type `long`
 /// converts to `ulong`. Nothing else does.

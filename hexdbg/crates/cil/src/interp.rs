@@ -8,7 +8,7 @@
 
 use crate::memory::{Body, Memory, MethodId, Resolved, Token};
 use crate::opcode::{decode, ConvTo, Instr};
-use crate::value::{Instantiation, Ref, Value};
+use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
 /// What the interpreter is allowed to spend before it gives up.
 ///
@@ -87,12 +87,21 @@ pub struct Frame {
     pub locals: Vec<Option<Value>>,
     pub arguments: Vec<Value>,
     pub stack: Vec<Value>,
+    /// This frame's serial number within one interpretation, stamped into every managed
+    /// pointer `ldloca`/`ldarga` hands out. See [`crate::value::ManagedPtr`]: without it,
+    /// a pointer to a caller's local dereferenced in a callee reads the callee's slot of
+    /// the same number and answers confidently.
+    pub id: u32,
 }
 
 impl Frame {
     pub fn new(method: MethodId, body: Body, instantiation: Instantiation, arguments: Vec<Value>) -> Frame {
+        Frame::with_id(method, body, instantiation, arguments, 0)
+    }
+
+    pub fn with_id(method: MethodId, body: Body, instantiation: Instantiation, arguments: Vec<Value>, id: u32) -> Frame {
         let locals = vec![None; body.locals.len()];
-        Frame { method, instantiation, body, ip: 0, locals, arguments, stack: Vec::new() }
+        Frame { method, instantiation, body, ip: 0, locals, arguments, stack: Vec::new(), id }
     }
 }
 
@@ -104,11 +113,14 @@ pub struct Interpreter {
     /// what stops a recursive getter from taking the *host's* stack down with it: the
     /// budget is checked before the recursion, not after.
     depth: u32,
+    /// Hands out [`Frame::id`]. Monotonic within one interpretation, so two frames never
+    /// share a number even after the first has returned.
+    frames: u32,
 }
 
 impl Interpreter {
     pub fn new(budget: Budget) -> Interpreter {
-        Interpreter { budget, spent: 0, started: None, depth: 0 }
+        Interpreter { budget, spent: 0, started: None, depth: 0, frames: 0 }
     }
 
     pub fn instructions_spent(&self) -> u64 {
@@ -137,7 +149,8 @@ impl Interpreter {
         // Without `.locals init` the CLR does not zero them, so an unwritten local holds
         // whatever was on the stack. The frame still runs; it is the *read* of an unwritten
         // local that refuses, rather than inventing a zero.
-        let mut frame = Frame::new(method, body, instantiation, arguments);
+        self.frames += 1;
+        let mut frame = Frame::with_id(method, body, instantiation, arguments, self.frames);
         self.run_frame(memory, &mut frame)
     }
 
@@ -175,12 +188,48 @@ impl Interpreter {
                 Instr::LdcR4(v) => frame.stack.push(Value::F(v as f64)),
                 Instr::LdcR8(v) => frame.stack.push(Value::F(v)),
                 Instr::LdNull => frame.stack.push(Value::Obj(Ref::NULL)),
+                // The characters, not a reference: interning a `System.String` in the
+                // debuggee is an allocation. `Resolved::String` has been shaped for this
+                // since M0 and had nowhere to land until `Value::Str` existed.
+                Instr::LdStr(token) => {
+                    let text = self.string(memory, frame.method, token)?;
+                    frame.stack.push(Value::Str(text));
+                }
 
                 Instr::LdArg(i) => {
                     let value = frame.arguments.get(i as usize).cloned().ok_or_else(|| {
                         ExecError::Invalid(format!("ldarg {i} but the method has {} arguments", frame.arguments.len()))
                     })?;
                     frame.stack.push(value);
+                }
+                // The address-of family. A managed pointer is not dereferenced here: what
+                // consumes one is a call whose receiver is a value type, and the deref
+                // happens at that call against the frame that made the pointer.
+                Instr::LdLocA(i) => {
+                    if frame.locals.len() <= i as usize {
+                        return Err(ExecError::Invalid(format!("ldloca of slot {i}, which this method does not have")));
+                    }
+                    frame.stack.push(Value::ByRef(ManagedPtr::Local { frame: frame.id, slot: i }));
+                }
+                Instr::LdArgA(i) => {
+                    if frame.arguments.len() <= i as usize {
+                        return Err(ExecError::Invalid(format!("ldarga of argument {i}, which this method does not have")));
+                    }
+                    frame.stack.push(Value::ByRef(ManagedPtr::Argument { frame: frame.id, slot: i }));
+                }
+                Instr::LdFldA(token) => {
+                    let obj = self.pop(frame)?;
+                    let field = self.field(memory, frame.method, token)?;
+                    match obj {
+                        Value::Obj(r) if r.is_null() => return Err(self.null_reference("the address of a field of")),
+                        Value::Obj(r) => frame.stack.push(Value::ByRef(ManagedPtr::Field { obj: r, field })),
+                        other => {
+                            return Err(ExecError::Unsupported(format!(
+                                "taking the address of a field of a {} on the stack is not implemented",
+                                other.kind().describe()
+                            )))
+                        }
+                    }
                 }
                 Instr::LdLoc(i) => {
                     let slot = frame.locals.get(i as usize).ok_or_else(|| {
@@ -231,8 +280,8 @@ impl Interpreter {
                         Value::Obj(r) => memory.read_field(r, field).map_err(ExecError::Memory)?,
                         other => {
                             return Err(ExecError::Unsupported(format!(
-                                "reading a field of a {:?} on the stack is not implemented",
-                                other.kind()
+                                "reading a field of a {} on the stack is not implemented",
+                                other.kind().describe()
                             )))
                         }
                     };
@@ -249,8 +298,8 @@ impl Interpreter {
                         }
                         other => {
                             return Err(ExecError::Unsupported(format!(
-                                "writing a field of a {:?} on the stack is not implemented",
-                                other.kind()
+                                "writing a field of a {} on the stack is not implemented",
+                                other.kind().describe()
                             )))
                         }
                     }
@@ -271,8 +320,8 @@ impl Interpreter {
                         }
                         other => {
                             return Err(ExecError::Invalid(format!(
-                                "ldlen on a {:?}, which is not an array",
-                                other.kind()
+                                "ldlen on a {}, which is not an array",
+                                other.kind().describe()
                             )))
                         }
                     }
@@ -298,8 +347,8 @@ impl Interpreter {
                         }
                         other => {
                             return Err(ExecError::Invalid(format!(
-                                "ldelem on a {:?}, which is not an array",
-                                other.kind()
+                                "ldelem on a {}, which is not an array",
+                                other.kind().describe()
                             )))
                         }
                     }
@@ -325,8 +374,8 @@ impl Interpreter {
                         Value::F(a) => Value::F(-a),
                         other => {
                             return Err(ExecError::Invalid(format!(
-                                "neg on a {:?}",
-                                other.kind()
+                                "neg on a {}",
+                                other.kind().describe()
                             )))
                         }
                     };
@@ -339,7 +388,7 @@ impl Interpreter {
                         Value::I64(a) => Value::I64(!a),
                         Value::NativeInt(a) => Value::NativeInt(!a),
                         other => {
-                            return Err(ExecError::Invalid(format!("not on a {:?}", other.kind())))
+                            return Err(ExecError::Invalid(format!("not on a {}", other.kind().describe())))
                         }
                     };
                     frame.stack.push(out);
@@ -486,6 +535,52 @@ impl Interpreter {
         }
     }
 
+    fn string<M: Memory>(
+        &self,
+        memory: &mut M,
+        scope: MethodId,
+        token: Token,
+    ) -> Exec<String, M::Error> {
+        match memory.resolve(token, scope).map_err(ExecError::Memory)? {
+            Resolved::String(text) => Ok(text),
+            other => Err(ExecError::Invalid(format!(
+                "token 0x{:08x} is {other:?}, not a string",
+                token.0
+            ))),
+        }
+    }
+
+    /// Read through a managed pointer, for the one place a pointer is consumed: the
+    /// receiver of a call on a value type.
+    ///
+    /// A pointer into a frame is only readable *in* that frame, which is what
+    /// [`ManagedPtr`]'s frame number is for. Crossing one is refused rather than answered
+    /// against the wrong slot.
+    fn deref<M: Memory>(&self, memory: &mut M, frame: &Frame, ptr: &ManagedPtr) -> Exec<Value, M::Error> {
+        match ptr {
+            ManagedPtr::Field { obj, field } => {
+                memory.read_field(*obj, *field).map_err(ExecError::Memory)
+            }
+            ManagedPtr::Element { array, index } => {
+                memory.read_element(*array, &[*index]).map_err(ExecError::Memory)
+            }
+            ManagedPtr::Local { frame: id, slot } if *id == frame.id => frame
+                .locals
+                .get(*slot as usize)
+                .cloned()
+                .flatten()
+                .ok_or_else(|| ExecError::Refused(format!("local {slot} has not been written"))),
+            ManagedPtr::Argument { frame: id, slot } if *id == frame.id => frame
+                .arguments
+                .get(*slot as usize)
+                .cloned()
+                .ok_or_else(|| ExecError::Invalid(format!("argument {slot} does not exist"))),
+            ManagedPtr::Local { .. } | ManagedPtr::Argument { .. } => Err(ExecError::Refused(
+                "a managed pointer into another method's frame is not followed".to_string(),
+            )),
+        }
+    }
+
     fn method<M: Memory>(
         &self,
         memory: &mut M,
@@ -522,12 +617,15 @@ impl Interpreter {
     ) -> Exec<Option<Value>, M::Error> {
         let method = self.method(memory, frame.method, token)?;
         // The instantiation is the caller's for now: a generic callee written with its own
-        // type arguments is M3's, and reaching one here would mean running a body under the
-        // wrong instantiation, which reads the wrong field offsets and answers confidently.
+        // type arguments is M3b's, and reaching one here would mean running a body under
+        // the wrong instantiation, which reads the wrong field offsets and answers
+        // confidently.
         let instantiation = frame.instantiation.clone();
-        let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
-
-        let count = body.arguments.len();
+        let count = memory
+            .method_body(method, &instantiation)
+            .map_err(ExecError::Memory)?
+            .arguments
+            .len();
         if frame.stack.len() < count {
             return Err(ExecError::Invalid(format!(
                 "calling a method that takes {count} argument(s) with {} value(s) on the stack",
@@ -535,6 +633,66 @@ impl Interpreter {
             )));
         }
         let arguments: Vec<Value> = frame.stack.split_off(frame.stack.len() - count);
+
+        // A managed pointer is dereferenced **only for the intrinsic question**:
+        // `data.ToString()` on an `int` field arrives as `ldflda` + `call`, so the receiver
+        // is a `&` and the intrinsic wants the `int`. The frame's own copy is left alone,
+        // because a real byref parameter of a real method must stay a byref.
+        let asked: Option<Vec<Value>> = if arguments.iter().any(|a| matches!(a, Value::ByRef(_))) {
+            let mut out = Vec::with_capacity(arguments.len());
+            let mut ok = true;
+            for a in &arguments {
+                match a {
+                    Value::ByRef(ptr) => match self.deref(memory, frame, ptr) {
+                        Ok(v) => out.push(v),
+                        // Not readable here: no intrinsic can apply, and the real call
+                        // below still gets the pointer it was given.
+                        Err(_) => {
+                            ok = false;
+                            break;
+                        }
+                    },
+                    other => out.push(other.clone()),
+                }
+            }
+            ok.then_some(out)
+        } else {
+            None
+        };
+
+        self.invoke_with(memory, method, instantiation, arguments, virtual_dispatch, asked, Some(frame))
+    }
+
+    /// Everything a `call`/`callvirt` does once its arguments are in hand: the null check,
+    /// virtual dispatch, the intrinsic question, and then the body or [`Memory::call_out`].
+    ///
+    /// Public because **the binder has to emit exactly what a `callvirt` emits.** M3's
+    /// binder resolves a method from a name and an argument list rather than from a token,
+    /// and if it called [`Interpreter::run`] straight it would skip dispatch (running
+    /// `Object.ToString` where the receiver overrides it) and skip the intrinsic. Two paths
+    /// into a call is two places for that to be got wrong; this is one.
+    pub fn invoke<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        method: MethodId,
+        instantiation: Instantiation,
+        arguments: Vec<Value>,
+        virtual_dispatch: bool,
+    ) -> Exec<Option<Value>, M::Error> {
+        self.invoke_with(memory, method, instantiation, arguments, virtual_dispatch, None, None)
+    }
+
+    fn invoke_with<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        method: MethodId,
+        instantiation: Instantiation,
+        arguments: Vec<Value>,
+        virtual_dispatch: bool,
+        asked: Option<Vec<Value>>,
+        caller: Option<&Frame>,
+    ) -> Exec<Option<Value>, M::Error> {
+        let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
 
         // `callvirt` null-checks its receiver before anything else (III.4.2), and C# emits
         // it for every instance call whether or not the method is virtual -- which is the
@@ -566,14 +724,51 @@ impl Interpreter {
             _ => (method, body),
         };
 
+        // An answer the implementation can compute without running anything, asked before
+        // the body is looked at and **after** dispatch has chosen the target, so an
+        // override runs and only an unoverridden `Object.ToString` reaches the intrinsic.
+        // `String.Concat` and `Int32.ToString` both have IL, and interpreting either ends
+        // at an allocation or an internal call -- which is to say at a func-eval. See
+        // `Memory::intrinsic` for the rule that keeps that list from becoming a second
+        // CoreLib.
+        let asked = asked.unwrap_or_else(|| arguments.clone());
+        if asked.len() == arguments.len() {
+            if let Some(value) = memory.intrinsic(method, &asked).map_err(ExecError::Memory)? {
+                return Ok(Some(value));
+            }
+        }
+
         if body.il.is_empty() {
             return memory.call_out(method, &arguments).map(Some).map_err(ExecError::Memory);
+        }
+
+        // **A body that calls itself unchanged is a placeholder, not a program.**
+        //
+        // CoreLib writes some of its JIT intrinsics this way: the managed body of
+        // `RuntimeHelpers.GetMethodTable(object)` is `return GetMethodTable(obj);`, with a
+        // comment saying the runtime replaces it, and `Object.GetType()` reaches it. So the
+        // IL `ICorDebugFunction::GetILCode` hands us is not the IL that runs, and
+        // interpreting it recurses until a budget stops it -- which is what the frame
+        // budget did, reporting only that it had run out.
+        //
+        // The check is exact rather than a heuristic: same method, same arguments, and
+        // nothing in between that could have changed anything, so the next iteration is
+        // identical to this one and every one after it. A genuinely recursive method that
+        // reached this state would not terminate either.
+        if let Some(caller) = caller {
+            if method == caller.method && arguments == caller.arguments {
+                let name = memory.describe(method);
+                return Err(ExecError::Refused(format!(
+                    "the IL body of '{name}' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret"
+                )));
+            }
         }
 
         if self.depth + 1 > self.budget.max_frames {
             return Err(ExecError::Budget("call frames"));
         }
-        let mut callee = Frame::new(method, body, instantiation, arguments);
+        self.frames += 1;
+        let mut callee = Frame::with_id(method, body, instantiation, arguments, self.frames);
         self.depth += 1;
         let result = self.run_frame(memory, &mut callee);
         self.depth -= 1;
@@ -593,9 +788,9 @@ impl Interpreter {
             (Value::F(x), Value::F(y)) => Value::F(float_op(*x, *y, op)),
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "{op} on {:?} and {:?}, which the CLR's stack types do not mix",
-                    a.kind(),
-                    b.kind()
+                    "{op} on {} and {}, which the CLR's stack types do not mix",
+                    a.kind().describe(),
+                    b.kind().describe()
                 )))
             }
         };
@@ -619,9 +814,9 @@ impl Interpreter {
             }),
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "{op} on {:?} and {:?}",
-                    a.kind(),
-                    b.kind()
+                    "{op} on {} and {}",
+                    a.kind().describe(),
+                    b.kind().describe()
                 )))
             }
         };
@@ -654,7 +849,7 @@ impl Interpreter {
                 })
             }
             other => {
-                return Err(ExecError::Invalid(format!("{op} on a {:?}", other.kind())))
+                return Err(ExecError::Invalid(format!("{op} on a {}", other.kind().describe())))
             }
         };
         frame.stack.push(out);
@@ -701,9 +896,9 @@ impl Interpreter {
             },
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "comparing a {:?} with a {:?}",
-                    a.kind(),
-                    b.kind()
+                    "comparing a {} with a {}",
+                    a.kind().describe(),
+                    b.kind().describe()
                 )))
             }
         };

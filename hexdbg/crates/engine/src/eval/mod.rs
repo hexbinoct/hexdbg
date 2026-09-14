@@ -20,9 +20,11 @@
 //! what it hands back that is not a chain of member accesses and integer indexes is
 //! refused here, by name, as unfinished evaluator work rather than as a syntax error.
 
+pub mod binder;
 pub mod decimal;
 pub mod fold;
 pub mod getter;
+pub mod intrinsic;
 pub mod memory;
 pub mod primitive;
 
@@ -167,7 +169,14 @@ fn evaluate_in(
         return evaluate_chain(tree, source, frame, modules);
     }
 
-    // Not a chain: a primitive expression, or nothing this evaluator can do.
+    // Not a chain. A call next, because M3's binder answers shapes the fold cannot see
+    // into at all -- and before the fold, because `mcTest3.Calc2(1, 2, 3)` has no primitive
+    // reading and `fold` would refuse it with a sentence about operators.
+    if let Some(result) = binder::evaluate(tree, source, frame, modules) {
+        return result;
+    }
+
+    // A primitive expression, or nothing this evaluator can do.
     let mut leaves = DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(tree, &mut leaves) {
         Ok(operand) => Err(synthetic(&operand.value)),
@@ -175,6 +184,19 @@ fn evaluate_in(
         Err(FoldError::Leaf(message)) => Err(Error::Message(message)),
         Err(FoldError::NotPrimitive) => Err(unsupported(quoted)),
     }
+}
+
+/// The Phase 1 chain walk, for a caller outside this module. The binder evaluates a call's
+/// *arguments* through it, so `TestArrayArg(array1, 5)` passes the live `int[]` rather than
+/// a rendering of one.
+pub(super) fn evaluate_chain_public(
+    tree: &Expr,
+    expr: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<ComPtr<ICorDebugValue>> {
+    phase1_chain(tree, expr)?;
+    evaluate_chain(tree, expr, frame, modules)
 }
 
 /// The Phase 1 chain walk, unchanged: an identifier at the root and member accesses and
@@ -270,12 +292,12 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
 /// A leaf is **never** a constant expression, however constant it looks: `1u + i` is a
 /// `long` where `1u + 1` is a `uint`, and the difference is exactly that `i` was read out
 /// of a running program (§10.2.11). [`Operand::live`] is what records that.
-struct DebuggeeLeaves<'a> {
+pub(super) struct DebuggeeLeaves<'a> {
     /// The whole expression, so a leaf's own text can be sliced out of it by span — the
     /// chain walk's messages quote what the user wrote.
-    text: &'a str,
-    frame: &'a FrameInfo,
-    modules: &'a Modules,
+    pub(super) text: &'a str,
+    pub(super) frame: &'a FrameInfo,
+    pub(super) modules: &'a Modules,
 }
 
 impl Leaves for DebuggeeLeaves<'_> {
@@ -285,7 +307,16 @@ impl Leaves for DebuggeeLeaves<'_> {
         // generic name — is M2's or M3's and hands back, so the whole expression keeps the
         // one refusal sentence rather than acquiring a confusing one about its operand.
         if phase1_chain(expr, text).is_err() {
-            return Err(FoldError::NotPrimitive);
+            // A call is a leaf the fold can use as an operand: `A_string.ToString() ??
+            // str_null` is four of these in the corpus. Everything else that is not a
+            // chain hands back, so the whole expression keeps one refusal sentence rather
+            // than acquiring a confusing one about its operand.
+            return match binder::evaluate_as_value(expr, self.text, self.frame, self.modules) {
+                Some(Ok(value)) => Ok(Operand::live(value)),
+                Some(Err(Error::Unsupported(m))) if m.is_empty() => Err(FoldError::NotPrimitive),
+                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                None => Err(FoldError::NotPrimitive),
+            };
         }
         let described = match evaluate_chain(expr, text, self.frame, self.modules) {
             Ok(value) => primitive_of(&value, self.modules, self.frame),
@@ -306,7 +337,7 @@ impl Leaves for DebuggeeLeaves<'_> {
 /// value and a displayed one can never disagree about what the debuggee holds — the
 /// rendering is the engine's single source for that, and `float_text`'s shortest
 /// round-trip means parsing it back is exact.
-fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInfo) -> Option<CsValue> {
+pub(super) fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &FrameInfo) -> Option<CsValue> {
     let described = values::describe(value, modules, Some(&frame.frame)).ok()?;
     // A null string is still a string, and `testString1 + testString2` with a null
     // `testString1` is "test" — so this one null has to come through.
@@ -326,7 +357,7 @@ fn primitive_of(value: &ComPtr<ICorDebugValue>, modules: &Modules, frame: &Frame
     parse_primitive(&described.value, &described.type_name)
 }
 
-fn parse_primitive(text: &str, type_name: &str) -> Option<CsValue> {
+pub(super) fn parse_primitive(text: &str, type_name: &str) -> Option<CsValue> {
     Some(match type_name {
         "bool" => CsValue::Bool(text == "true"),
         // `50689 '영'`: the code point comes first, and it is the part that is a value.
@@ -361,7 +392,7 @@ fn parse_float(text: &str) -> Option<f64> {
 /// so `-intUnary` answering `7` where the local `intUnary` reads `-7` has to be the same
 /// kind of `7` — same char form, same float shortest-round-trip, same quoting — or two
 /// values that are equal would be recorded as a divergence.
-fn synthetic(value: &CsValue) -> Error {
+pub(super) fn synthetic(value: &CsValue) -> Error {
     let (text, type_name) = match value {
         CsValue::Bool(b) => (b.to_string(), "bool"),
         CsValue::Char(c) => (values::char_text(*c), "char"),
@@ -389,16 +420,29 @@ fn synthesize_int(n: i32, _frame: &FrameInfo, _modules: &Modules, _from: &ComPtr
     Err(Error::Synthetic { value: n.to_string(), type_name: "int".into() })
 }
 
-/// A leading dotted chain that names a non-generic type of the frame's module, then a
-/// static member of it. C# lookup order for the first segment: a type nested in the
+/// What a leading dotted chain turned out to name.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum TypePrefix {
+    /// A type, and the index of the first segment after it.
+    Found { td: u32, next: usize },
+    /// The whole chain is a type with nothing left over, which is a different mistake from
+    /// naming no type at all and gets its own sentence.
+    WholeChainIsAType(String),
+    None,
+}
+
+/// The type a leading dotted chain names, in C#'s lookup order: a type nested in the
 /// frame's class or one enclosing it, a type in the frame's namespace or one of its
-/// parents, then the chain read as `Namespace.Type` (any number of namespace segments).
-/// Every segment after the type that names a nested type is taken as one; the first that
-/// does not is the member. Returns the member's value and how many chain segments were
-/// used (type segments plus the member). Generic types need their arguments to make an
-/// `ICorDebugType`; Phase 3.
-fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(ComPtr<ICorDebugValue>, usize)>> {
-    let Some(module_idx) = frame.module else { return Ok(None) };
+/// parents, then the chain read as `Namespace.Type` with any number of namespace segments.
+/// Every segment after that which names a nested type is taken as one; the first that does
+/// not is left for the caller, which is the member or the method.
+///
+/// Split out of [`type_static`] at M3 because a static *method* call needs exactly the same
+/// question answered and nothing else — `VSCodeTestEvaluate.MethodCallTest1.Calc1()` walks
+/// two namespace segments, a type and a method. It is one function rather than two so a
+/// type that resolves for a field cannot fail to resolve for a call.
+pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<TypePrefix> {
+    let Some(module_idx) = frame.module else { return Ok(TypePrefix::None) };
     let module = modules.get(module_idx).unwrap();
     let meta = &module.metadata;
     let props = meta.method_props(frame.method_token)?;
@@ -446,10 +490,10 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
             let name = chain.join(".");
             let qualified = if ns.is_empty() { name } else { format!("{ns}.{name}") };
             if meta.find_type_def(&qualified, 0).is_some() {
-                return Err(Error::Message(format!("'{qualified}' is a type, which is not valid in the given context")));
+                return Ok(TypePrefix::WholeChainIsAType(qualified));
             }
         }
-        return Ok(None);
+        return Ok(TypePrefix::None);
     };
     while next + 1 < chain.len() {
         match meta.find_type_def(&chain[next], td) {
@@ -460,6 +504,28 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
             None => break,
         }
     }
+    Ok(TypePrefix::Found { td, next })
+}
+
+/// A leading dotted chain that names a non-generic type of the frame's module, then a
+/// static member of it. C# lookup order for the first segment: a type nested in the
+/// frame's class or one enclosing it, a type in the frame's namespace or one of its
+/// parents, then the chain read as `Namespace.Type` (any number of namespace segments).
+/// Every segment after the type that names a nested type is taken as one; the first that
+/// does not is the member. Returns the member's value and how many chain segments were
+/// used (type segments plus the member). Generic types need their arguments to make an
+/// `ICorDebugType`; Phase 3.
+fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(ComPtr<ICorDebugValue>, usize)>> {
+    let Some(module_idx) = frame.module else { return Ok(None) };
+    let module = modules.get(module_idx).unwrap();
+    let meta = &module.metadata;
+    let (td, next) = match type_prefix(chain, frame, modules)? {
+        TypePrefix::Found { td, next } => (td, next),
+        TypePrefix::WholeChainIsAType(qualified) => {
+            return Err(Error::Message(format!("'{qualified}' is a type, which is not valid in the given context")))
+        }
+        TypePrefix::None => return Ok(None),
+    };
     let member = &chain[next];
     let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
     if let Some(v) = values::static_of_class(&class, member, modules, Some(&frame.frame))? {
@@ -490,7 +556,7 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
 
 /// An identifier that is not a local: a member of `this` (an instance field, or a static
 /// through it), else a static field of the method's declaring class.
-fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>)], frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>)], frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let not_found = || Error::Message(format!("The name '{name}' does not exist in the current context"));
     if let Some((_, this)) = locals.iter().find(|(n, _)| n == "this") {
         if let Ok(v) = values::member(this, name, modules, Some(&frame.frame)) {

@@ -250,16 +250,36 @@ fn an_unimplemented_opcode_names_itself_rather_than_answering_wrongly() {
 
 #[test]
 fn an_opcode_that_decodes_but_is_not_interpreted_names_itself_too() {
-    // ldstr: it decodes (M0 carries it) and the loop has no arm for it. This is the one
-    // that actually leaked -- `Shapes.Person.Full`'s getter concatenates strings, and the
-    // first refusal a user saw for it read `LdStr(Token(1879048261)) at IL_0006`.
+    // `box`: it decodes (the token is read) and the loop has no arm for it. The opcode
+    // this test used to use was `ldstr`, which is the one that actually leaked -- the
+    // first refusal a user saw for `Shapes.Person.Full` read `LdStr(Token(1879048261)) at
+    // IL_0006` -- and M3 gave `ldstr` an arm, so the example moved rather than the rule.
+    let mut il = vec![0x8C];
+    il.extend_from_slice(&0x0100_0001u32.to_le_bytes());
+    il.push(0x2A);
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("box"), "{err}");
+    assert!(!err.contains("Box("), "the Rust Debug form must not reach a user: {err}");
+}
+
+/// `ldstr` pushes the *characters*, never a reference.
+///
+/// Interning a `System.String` in the debuggee is an allocation, so `Resolved::String`
+/// hands the text over already read and `Value::Str` holds it. This is what M2b's
+/// `String.Concat` boundary was waiting on: a string the interpreter can carry without the
+/// debuggee having one.
+#[test]
+fn ldstr_pushes_characters_rather_than_allocating() {
     let mut il = vec![0x72];
     il.extend_from_slice(&0x7000_0005u32.to_le_bytes());
     il.push(0x2A);
     let mut arena = Arena::new();
-    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
-    assert!(err.contains("ldstr"), "{err}");
-    assert!(!err.contains("LdStr"), "the Rust Debug form must not reach a user: {err}");
+    arena.map_token(Token(0x7000_0005), Resolved::String("hello".to_string()));
+    let value = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(value, Some(Value::Str("hello".to_string())));
+    // And the whole point: nothing was asked of a func-eval to produce it.
+    assert!(arena.call_outs.is_empty(), "{:?}", arena.call_outs);
 }
 
 #[test]
@@ -372,14 +392,72 @@ fn recursion_runs_out_of_frames_rather_than_out_of_the_hosts_stack() {
     // recursive call, because a nested call is a recursive `run_frame` and the failure
     // this bounds would otherwise be a stack overflow of the debugger's own process --
     // which aborts rather than returning a message a user can read.
+    // ldarg.0; ldc.i4.1; add; call 0x0A000001; ret -- genuine recursion, one deeper each
+    // time. The argument has to *change*, or the placeholder rule below catches it first.
     let mut arena = Arena::new();
-    let mut il = vec![0x28];
+    let mut il = vec![0x02, 0x17, 0x58, 0x28];
     il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
     il.push(0x2A);
     arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
-    arena.define(MethodId(2), body(il.clone(), 0));
-    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    let mut callee = body(il.clone(), 0);
+    callee.arguments = vec![TypeId(0)];
+    arena.define(MethodId(2), callee);
+    let mut entry = body(il, 0);
+    entry.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, entry, vec![Value::I32(0)]).unwrap_err();
     assert!(err.contains("call frames"), "{err}");
+}
+
+/// A method whose body calls itself with the arguments it was given is a *placeholder*,
+/// not a program.
+///
+/// CoreLib writes some JIT intrinsics this way -- `RuntimeHelpers.GetMethodTable(object)`
+/// is `return GetMethodTable(obj);`, with a comment saying the runtime replaces it -- and
+/// `Object.GetType()` reaches it, so `x.ToString()` on a type that does not override it
+/// used to recurse until the frame budget stopped it and reported only that it had. The IL
+/// `ICorDebugFunction::GetILCode` hands back is not the IL that runs.
+/// A refusal never spells a value's kind with Rust's name for it.
+///
+/// M2a recorded this defect from the other end: a `Debug` of a decoded instruction reached
+/// a user's watch window, and `Instr::mnemonic` exists because of it. `Value::Str` put a
+/// second one in reach — "reading a field of a Str on the stack" — so the same guard is
+/// written here as an assertion that the `Debug` form is *absent*, because the next leak
+/// will be a different variant.
+#[test]
+fn a_refusal_describes_a_value_rather_than_naming_our_enum() {
+    // ldstr; ldfld 0x0A000001; ret -- a field read of a string we built, which has none.
+    let mut arena = Arena::new();
+    let mut il = vec![0x72];
+    il.extend_from_slice(&0x7000_0005u32.to_le_bytes());
+    il.push(0x7B);
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.push(0x2A);
+    arena.map_token(Token(0x7000_0005), Resolved::String("hello".to_string()));
+    arena.map_token(Token(0x0A00_0001), Resolved::Field(FieldId(1)));
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("a string this evaluation built"), "{err}");
+    assert!(!err.contains("Str"), "the Rust name of the variant must not reach a user: {err}");
+}
+
+#[test]
+fn a_body_that_calls_itself_unchanged_is_named_rather_than_run_until_a_budget_stops_it() {
+    // ldarg.0; call 0x0A000001; ret, with the token mapped to this same method.
+    let mut arena = Arena::new();
+    let mut il = vec![0x02, 0x28];
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.push(0x2A);
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(1)));
+    let mut entry = body(il, 0);
+    entry.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, entry, vec![Value::Obj(cil::Ref(7))]).unwrap_err();
+    assert!(err.contains("placeholder"), "{err}");
+    // The method is *named*, because the one this fires on in the wild is not the method
+    // the user typed: `error.GetType()` fails inside `RuntimeHelpers.GetMethodTable`, and
+    // "this method" would leave the reader believing it was `GetType`.
+    assert!(err.contains("method 0x"), "the refusal must name the method: {err}");
+    // And it says so *before* a budget runs out, which is the whole point: "ran out of
+    // call frames" names nothing a reader can act on.
+    assert!(!err.contains("call frames"), "{err}");
 }
 
 #[test]

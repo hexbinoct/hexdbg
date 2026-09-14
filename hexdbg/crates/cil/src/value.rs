@@ -52,6 +52,16 @@ pub enum Value {
     F(f64),
     /// O: an object reference, or null.
     Obj(Ref),
+    /// A `System.String` that **does not exist in the debuggee**: the text of an `ldstr`,
+    /// or the result of an intrinsic that built one.
+    ///
+    /// The CLR's stack type for this is O, and on a real stack it would be a reference to
+    /// an interned string object. We keep the characters instead, because materialising a
+    /// `System.String` in the debuggee is an allocation and [`crate::Memory`] does not
+    /// allocate. Everything that follows from that is deliberate: a `Str` cannot be
+    /// stored into a field, cannot be compared by reference, and is never handed back as
+    /// a live value — it is rendered, as `EVALUATOR.md` calls a synthetic.
+    Str(String),
     /// A value type held by value, with the bytes the debuggee has. `EVALUATOR.md` §8
     /// question 1 is what happens when a getter runs against one of these.
     Struct { ty: crate::memory::TypeId, bytes: Vec<u8> },
@@ -59,12 +69,19 @@ pub enum Value {
     ByRef(ManagedPtr),
 }
 
+/// A managed pointer, `&`.
+///
+/// **A pointer into a frame carries which frame**, and that is not bookkeeping. A
+/// `ldloca` hands out a pointer to slot 3 of *this* frame; passing it to a callee and
+/// dereferencing it there would read slot 3 of the *callee's* frame and answer
+/// confidently with an unrelated value. The frame's serial number makes that case
+/// detectable, so it is refused by name instead.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ManagedPtr {
     Field { obj: Ref, field: crate::memory::FieldId },
     Element { array: Ref, index: u32 },
-    Local(u16),
-    Argument(u16),
+    Local { frame: u32, slot: u16 },
+    Argument { frame: u32, slot: u16 },
 }
 
 /// The stack type, for the checks the interpreter does before an operation.
@@ -75,8 +92,33 @@ pub enum ValueKind {
     NativeInt,
     F,
     Obj,
+    Str,
     Struct,
     ByRef,
+}
+
+impl ValueKind {
+    /// What this is, for a message a person reads.
+    ///
+    /// The derived `Debug` spells these `I32`, `Obj`, `ByRef` and `Str`, which are Rust's
+    /// names for our own enum and mean nothing to someone reading a watch window. M2a
+    /// recorded the same defect from the other end — a `Debug` of a decoded instruction
+    /// reached a user, and `Instr::mnemonic` exists because of it — and M3's `Value::Str`
+    /// put a second one in reach: "reading a field of a Str on the stack".
+    pub fn describe(self) -> &'static str {
+        match self {
+            ValueKind::I32 => "a 32-bit integer",
+            ValueKind::I64 => "a 64-bit integer",
+            ValueKind::NativeInt => "a native-sized integer",
+            ValueKind::F => "a floating-point number",
+            ValueKind::Obj => "an object reference",
+            // The one that needs saying rather than naming: it is a string, but not one the
+            // debuggee has, so it has no fields to read and no identity to compare.
+            ValueKind::Str => "a string this evaluation built rather than one the debuggee holds",
+            ValueKind::Struct => "a value type held by value",
+            ValueKind::ByRef => "a managed pointer",
+        }
+    }
 }
 
 impl Value {
@@ -87,6 +129,7 @@ impl Value {
             Value::NativeInt(_) => ValueKind::NativeInt,
             Value::F(_) => ValueKind::F,
             Value::Obj(_) => ValueKind::Obj,
+            Value::Str(_) => ValueKind::Str,
             Value::Struct { .. } => ValueKind::Struct,
             Value::ByRef(_) => ValueKind::ByRef,
         }
@@ -114,6 +157,16 @@ impl Value {
         }
     }
 
+    /// The text of a string this interpreter is holding. `None` for a debuggee string:
+    /// reading one of those is a [`crate::Memory`] call, because only the implementation
+    /// can see the characters.
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Value::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
     pub fn as_ref(&self) -> Option<Ref> {
         match self {
             Value::Obj(r) => Some(*r),
@@ -128,6 +181,10 @@ impl Value {
             Value::I64(v) | Value::NativeInt(v) => *v != 0,
             Value::F(v) => *v != 0.0,
             Value::Obj(r) => !r.is_null(),
+            // A synthetic string is a live reference as far as the program is concerned:
+            // `s != null` on a string we built has to be true, or `_message ?? <build>`
+            // takes the wrong branch on the way back out.
+            Value::Str(_) => true,
             Value::Struct { .. } => true,
             Value::ByRef(_) => true,
         }
