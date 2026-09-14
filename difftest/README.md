@@ -1831,15 +1831,28 @@ every arm reads a different address on another machine. 444 of the 548, judged b
 `_watsonBuckets` is a `byte[5616]` on Windows and null on macOS, `SerializationWatsonBuckets`
 follows it. The runtime fills the field on Windows only; every debugger reads it as it is.
 
-**sharpdbg's decompiled CoreLib lines are the patch axis, most likely** (39 entries,
-`expected`, `nc-nojmcasyncstepping` steps 7 to 13). The versions were checked before
-judging: the office box runs `Microsoft.NETCore.App` 10.0.1, the Mac 10.0.11, and
-`RunInternal`, `Dispatch`, `WorkerThreadStart` and `StartCallback` differ by a handful of
-lines and one column, which is a source change between patches. The landings agree at
-every step. Value-keyed, so when either box moves to the other's patch the entries go
-stale if the lines then agree and re-open if they do not; only then is it a platform
-finding. `_meta.json` records the runtimes from now on so the next report can say this
-itself.
+**sharpdbg's decompiled CoreLib lines are the platform, measured** (39 entries win-vs-osx and
+21 osx-vs-linux, `expected`, `nc-nojmcasyncstepping`). This paragraph used to say "the patch
+axis, most likely": the office box runs `Microsoft.NETCore.App` 10.0.1, the Mac 10.0.11, the
+container 10.0.12, and `RunInternal`, `Dispatch`, `WorkerThreadStart` and `StartCallback`
+differ by a handful of lines and one column, so a source change between patches was the
+natural reading. Checked on 2026-09-14 (Mac) by decompiling the four types from the shipped
+CoreLibs with ilspycmd 11.0.0.9375, the `ICSharpCode.Decompiler` version sharpdbg pins, it
+does not hold. Linux 10.0.11 against Linux 10.0.12 decompiles all four types identically
+(one generator version stamp differs, on the same line), so the patch moved nothing in the
+osx-vs-linux class. macOS 10.0.11 against Linux 10.0.11 moves `StartCallback` by 15 lines
+and adds a `DispatchItemWithAutoreleasePool` branch before `Dispatch`, and every differing
+line is macOS-only CoreLib code: the `FEATURE_OBJCMARSHAL` autorelease pool and the
+`TARGET_OSX` block that names the native thread. `ExecutionContext` and `PortableThreadPool`
+are identical on every axis, which is why no osx-vs-linux entry names them. Windows is the
+same finding with one exception: `ThreadPoolWorkQueue` did change by 81 decompiled lines
+between 10.0.1 and 10.0.11 on Windows, before `Dispatch`, so the win-vs-osx `Dispatch`
+entries carry both axes; `Thread` and `ExecutionContext` did not change between those
+patches on either OS. The landings agree at every step. Value-keyed, and they will *not*
+go stale when the boxes are aligned; the notes on the entries say so now. The lesson is
+the one `crossdiff.py` already prints: a pairing confounds the two axes, and a story that
+fits the numbers is not a measurement. `_meta.json` records the runtimes so the next
+report can say this itself.
 
 **netcoredbg drops a pool-thread frame on macOS** (6 entries, `gap`): at `nc-asyncstepping`
 steps 34 and 35 it omits `Task.ExecuteWithThreadLocal()`, 10 frames against 11 on Windows.

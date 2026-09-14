@@ -1,6 +1,8 @@
 # Resume here
 
-Last session: 2026-09-14, Windows. Before that 2026-09-13 Windows (evening), 2026-09-13 Mac
+Last session: 2026-09-14, Mac (night, interrupted for sleep; **resume with "The job, written
+2026-09-14 (Mac, night)" under "Resuming on the Mac"** — three mechanical steps are left).
+Before that 2026-09-14 Windows, 2026-09-13 Windows (evening), 2026-09-13 Mac
 (evening), 2026-09-13 office (Windows), 2026-09-12 (Windows, two sittings), 2026-09-10
 (Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`.
@@ -318,7 +320,8 @@ patches apart and show zero frame-count divergence** in these scenarios, while l
 patch from osx shows the extra frame in all of them. Frames are the platform. **Line
 numbers are not**: `nc-nojmcasyncstepping` sharpdbg's 21 divergences are the same method
 `Thread.StartCallback()` at line 485/col 3 on macOS and 473/col 2 on Linux — CoreLib moved
-between 10.0.11 and 10.0.12. Recorded `expected` with the note saying plainly that it is
+between 10.0.11 and 10.0.12. **Checked 2026-09-14 on the Mac and wrong: it is the platform,
+see "The patch explanation, checked" under "Resuming on the Mac".** Recorded `expected` with the note saying plainly that it is
 the patch and must not be read as a platform finding; being value-fingerprinted, those
 entries re-open by themselves once the boxes are aligned.
 
@@ -681,6 +684,8 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    as the whole probe method.
 
    **One recorded finding now looks doubtful, and it is flagged rather than changed.**
+   *(Checked on the Mac 2026-09-14: the doubt was right, the cause is the platform, and the
+   notes are corrected — "The patch explanation, checked" under "Resuming on the Mac".)*
    This file explains `nc-nojmcasyncstepping`'s 21 sharpdbg divergences — `Thread.
    StartCallback()` at line 485/col 3 on macOS against 473/col 2 on Linux — by saying
    "CoreLib moved between 10.0.11 and 10.0.12", and those entries are recorded `expected`
@@ -1963,7 +1968,98 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
-### The job, written 2026-09-13 (Windows, evening), after M2a and M2b — **THIS IS THE CURRENT ONE**
+### The job, written 2026-09-14 (Mac, night) — **THIS IS THE CURRENT ONE**
+
+The 2026-09-13 job below was run tonight through step 5 and the second-platform checks,
+and stopped at step 6 for sleep. **What is left is mechanical, in this order, and nothing
+else should be started before it is done:**
+
+1. `open -a Docker`, wait for `docker info` to answer, then
+   `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"` and
+   `python3 tools/ci_local.py --docker`. The image is cached, so it is ~20 minutes, not an
+   hour. It writes straight into `difftest/captures-linux-arm64` scenario by scenario —
+   which is why tonight's interrupted run (12 of 37 re-taken) was **restored from
+   `captures-linux-arm64.zip`, the 2026-09-13 run**, rather than left mixed. Verify the
+   result by content before going on: 37 directories, every `_meta.json` `taken` on
+   2026-09-15, runtimes ending `10.0.12`.
+2. `cd difftest && python3 -m difftest.stale captures-win-x64 captures-osx-arm64 captures-linux-arm64`.
+   The first line must say three platforms. **Expect more than 162.** A preview tonight
+   with the *old* Linux archive said 162 (156 of them M2b's `$exception` refusal rows in
+   `nc-exceptionbreakpoint` and `nc-nojmcexceptionbreakpoint` whose text M3a changed, plus
+   1 in `nc-evalarraysindexers`); the old archive still matched M3a's own stale set, so the
+   real number is that plus what only a fresh Linux archive releases. Read the classes.
+   Then the same command with `--prune`, and `python3 tests/test_diffing.py`.
+3. Commit the pruned files and push, then check `git log origin/main..main` is empty (the
+   pre-push hook has blocked a push here before). Then re-pack the two archives the other
+   boxes carry: `captures-osx-arm64.zip` and `captures-linux-arm64.zip` (`--pack` overwrites).
+
+**Done tonight, so it is not re-done.** `git pull` (already at `6470c5e`); both new fetch
+steps — `fetch_idl.py` needed the `certifi` bundle on this box (`SSL_CERT_FILE=$(python3 -c
+"import certifi;print(certifi.where())")`; python.org's 3.14 ships no system certs), and
+the pin warned as designed, naming 10.0.11 once `dotnet` was on PATH (with it off PATH the
+warning says "this box has no 10.x", which is the tool being literal, not a bug);
+`runtime-v10.0.11` fetched beside the pin. sharpdbg rebuilt in place at `293d77f` without
+`--update`. `cargo build --release` and `cargo test` **166**, the Windows number exactly.
+`captures-win-x64.zip` verified by content (37 scenarios, `asynciter` taken
+`2026-09-14T05:39:35Z`, runtimes ending `10.0.1`) and unpacked over `captures-win-x64`.
+**The suite re-dumped to `captures-osx-arm64`: 37 of 37 green, zero untriaged, zero
+re-openings**, all four arms in every scenario, `net9.0` present, taken
+`2026-09-14T17:27Z`–`17:43Z`.
+
+**Both second-platform checks pass, and they are the argument M2 and M2b wanted.** On
+macOS/arm64 with CoreLib 10.0.11, `nc-evaluate`'s `static_i_p_parent` and
+`static_i_p_child` agree with netcoredbg (`302`, `402`, through both spellings). And
+`System.Exception`'s six interpreted rows agree with netcoredbg on **exactly the rows they
+agree on under Windows 10.0.1**: `graphs` 12 of 12, `nc-exceptionbreakpoint` 215 of 228,
+`nc-nojmcexceptionbreakpoint` 166 of 174, and the refusals fall at the same stops with the
+same reasons on both boxes. A getter interpreted from a different patch's IL on a
+different architecture gives the same answers.
+
+**The patch explanation, checked — and it was wrong.** Resume item 6 flagged that this
+file's reading of `nc-nojmcasyncstepping`'s sharpdbg line divergences ("CoreLib moved
+between 10.0.11 and 10.0.12") did not survive a source diff. The recorded numbers are not
+source lines at all: sharpdbg attributes a line and column in its *own decompilation* of
+the CoreLib type to a framework frame (`PortablePdbWriter2`, one file per top-level type),
+so the question is whether the decompiled type moves with the patch or with the platform.
+Measured with `ilspycmd 11.0.0.9375` — the exact `ICSharpCode.Decompiler` version sharpdbg
+pins — over five shipped CoreLibs (this box's osx-arm64 10.0.11, the container's
+linux-arm64 10.0.12, and the linux-arm64 10.0.11, win-x64 10.0.1 and win-x64 10.0.11
+runtime packs from NuGet), four types each:
+
+| axis | `Thread` | `ThreadPoolWorkQueue` | `ExecutionContext` | `PortableThreadPool` |
+|---|---|---|---|---|
+| patch only, linux 10.0.11 → 10.0.12 | identical (stamp only); `StartCallback` 427 → 427 | identical | identical | identical |
+| platform only, osx → linux, both 10.0.11 | 25 lines; `StartCallback` 442 → 427 | 27 lines, `DispatchItemWithAutoreleasePool` | identical | identical |
+| patch only, win 10.0.1 → 10.0.11 | identical (stamp only) | **81 lines, before `Dispatch`** | identical | identical |
+| win 10.0.1 vs osx 10.0.11 | 381 lines; `StartCallback` 730 vs 442 | 130 lines | identical | 301 lines |
+
+Every differing line on the platform-only row is macOS-only CoreLib code: the
+`FEATURE_OBJCMARSHAL` autorelease pool around the thread start and around `Dispatch`, and
+the `TARGET_OSX` block that names the native thread (`Thread.cs` line 75 at v10.0.11). The
+two methods it moves are the only two the osx-vs-linux class names, and the two types it
+leaves identical are the two that class never mentions. **So it is the platform, and
+aligning the three boxes' patches will not make those entries stale.** Windows is the same
+finding with one honest exception: `ThreadPoolWorkQueue` did change between 10.0.1 and
+10.0.11, before `Dispatch`, so the win-vs-osx `Dispatch` entries carry both axes. And
+`ExecutionContext` decompiles identically everywhere yet the win-vs-osx class records a
+different line *and column* in it, so that frame is stopped at a different statement of
+the same method — the Windows thread pool dispatching the continuation differently — and
+was not separated further. **Acted on as per-class triage, not a bulk change**: the two
+notes (21 entries darwin-vs-linux, 39 win-vs-osx, all `expected`, verdicts untouched) now
+say this, the README passage that said "the patch axis, most likely" is corrected, and the
+sentence at "Line numbers are not" above this section is now wrong on its face and points
+here. Verdicts stay `expected` because neither debugger is wrong about its own CoreLib.
+Absolute line numbers differ from sharpdbg's (485 vs 442) because its file has a header
+and `using` block; the deltas are what was compared. `python3 tests/test_diffing.py` green.
+
+**Two small things for Windows, not touched here because both change recorded values
+during a prune.** hexdbg's refusal "reading a field of a a string this evaluation built…"
+doubles the article: `interp.rs` says "a field of a {}" and `ValueKind::describe` already
+starts with "a". One word, and every entry carrying the text re-opens when it changes, so
+it belongs with M3b's triage. And the `get_runtime_src.py` warning reads "this box has no
+10.x" whenever `dotnet` is simply not on PATH; naming the reason would save a minute.
+
+### The job, written 2026-09-13 (Windows, evening), after M2a and M2b — **run through step 5 on 2026-09-14; the rest is the section above**
 
 **It is the same shape as the job below, for the same reason, and the steps below still
 apply verbatim — only the milestone has moved.** M2a and M2b both landed on Windows the
