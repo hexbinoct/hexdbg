@@ -262,27 +262,48 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
     `false && (1 / 0 == 0)` a `false` rather than a division by zero. Separating those two
     is why the fold does not simply return early.
 
-  **The four deliberate divergences from Roslyn are listed and asserted, not tolerated.**
-  Each is a decision about what a *debugger* should do, and the test fails if one of them
-  stops happening as loudly as if a new one appeared:
+  **The four places we do not follow Roslyn's answer are listed and asserted, not tolerated**,
+  and the test fails if one of them stops happening as loudly as if a new one appeared. They
+  are **not the same kind of thing**, and calling them all "divergences from Roslyn" flattened
+  a distinction worth keeping: two are our own scope decisions, one is Roslyn answering a
+  different question from the one a debugger asks, and one is a case the language does not
+  specify at all.
 
-  * **A watch expression is not a constant expression** (85 cases). C# evaluates constant
-    expressions in a checked context whether or not they say so, so Roslyn answers
-    `2147483647 + 1` with CS0220 — but the same text in ordinary code wraps to
-    `-2147483648`, and a watch window is ordinary code. The oracle therefore emits a second
-    column, the same expression folded inside `unchecked(...)`, and that is the column we
-    follow. This is a divergence from Roslyn's *constant folding*, not from C#.
-  * **Nullable types are out of the subset** (216 cases). `3 + null` is an `int?` by a
-    lifted operator. Handed back rather than answered — but `x == null`, `x != null` and
-    `s + null` *are* answered, because they are what a watch on a possibly-null field
-    actually asks, and `testString1 + testString2` with a null `testString1` is "test"
-    rather than a null reference.
-  * **Float-to-integral saturates** (18 cases). Roslyn's constant folding answers an
-    out-of-range conversion with 0; every .NET Core runtime since 3.0 saturates, and the
-    debuggee is a runtime rather than a compiler.
-  * **`checked(x)` is refused** (1 case). It must throw where the unchecked form wraps, and
-    answering it as if it were unchecked would be a wrong answer dressed as a right one.
+  * **A watch expression is not a constant expression** (85 cases). *Roslyn is answering a
+    different question.* C# evaluates constant expressions in a checked context whether or
+    not they say so, so Roslyn answers `2147483647 + 1` with CS0220 — but the same text in
+    ordinary code wraps to `-2147483648`, and a watch window is ordinary code. The oracle
+    therefore emits a second column, the same expression folded inside `unchecked(...)`, and
+    that is the column we follow. A divergence from Roslyn's *constant folding*, not from C#.
+  * **Nullable types are out of the subset** (216 cases). *Our scope decision.* `3 + null` is
+    an `int?` by a lifted operator. Handed back rather than answered — but `x == null`,
+    `x != null` and `s + null` *are* answered, because they are what a watch on a
+    possibly-null field actually asks, and `testString1 + testString2` with a null
+    `testString1` is "test" rather than a null reference.
+  * **Float-to-integral saturates** (18 cases). ***Nobody* specifies this, and that is the
+    point.** C#'s explicit numeric conversions (§10.3.2) say an out-of-range conversion in an
+    unchecked context yields "an unspecified value of the destination type", and ECMA-335's
+    `conv.<to type>` (III.3.27) says the same of the IL. So the standard hands the decision
+    to the implementation, and two implementations made different choices: Roslyn's constant
+    folder answers `0`, and every .NET Core runtime since 3.0 saturates — a documented
+    breaking change, where before 3.0 the result was platform-dependent. We follow the
+    runtime, because the debuggee *is* a runtime. **Roslyn is not wrong here**; it picked a
+    value for a case left open, and so did the CLR, and only one of them is executing the
+    program under the debugger.
+  * **`checked(x)` is refused** (1 case). *Our scope decision.* It must throw where the
+    unchecked form wraps, and answering it as if it were unchecked would be a wrong answer
+    dressed as a right one.
 
+  **The rule those four teach, and it outlives M1b.** A question about the evaluator has one
+  of three authorities and it is worth knowing which before reaching for an oracle.
+  **Specified** — CIL semantics, C#'s binder rules, metadata layout — is settled by ECMA-335
+  and the C# spec, cited chapter and verse, and does not move between runtimes.
+  **Specified as unspecified**, as saturation is, is settled by the runtime, which makes the
+  answer *versioned*: it belongs with a pinned source rather than in a memory.
+  **Not specified at all** — an implementation's internals, such as a CoreLib body that turns
+  out to be a JIT placeholder — is settled by the runtime's source, or by measurement where
+  it is a fact about a running process rather than about code. `NEXT.md` resume item 6 is
+  about holding the second and third of those, which today we do not.
   **What it deliberately will not answer.** A user-defined `operator +` is a *method call*,
   so it is M3's. `testStruct + 1` is the trap the corpus pins: `TestOperators3` defines
   `operator +(TestOperators3, int)` returning 555 **and** an implicit conversion to `int`
