@@ -29,6 +29,10 @@ python tools/get_runtime_src.py    # CoreLib and coreclr/debug source, to read; 
 `tools/runtime_pin.py` is the single pin the last two share, and it must match the runtime
 the debuggee executes: reading a CoreLib that is not the CoreLib in the process is a trap
 that reads as certainty. Both tools warn when this box's `dotnet` disagrees with the pin.
+**The three machines run three different patches** (win 10.0.1, osx 10.0.11, linux 10.0.12),
+so on two of them that warning is expected: read your own with `python
+tools/get_runtime_src.py --version 10.0.11`, and **do not bump the shared pin to silence
+it** — it also governs `fetch_idl.py` and therefore the committed `bindings.rs`.
 **Source is for knowing what to expect; the harness is for confirming what the program
 does.** When a CoreLib body turns out to be a placeholder the JIT rewrites — and several
 are — the right answer is to refuse and say so, not to reimplement what the JIT would have

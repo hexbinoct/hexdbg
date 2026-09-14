@@ -93,11 +93,15 @@ showed that `bindings.rs` had been generated from headers ahead of the shipped r
 
 **`runtime_pin.py`** — the one place `dotnet/runtime` is pinned, shared by the two tools
 that read from it. It must match the runtime the debuggee executes; both tools say so out
-loud when this box's `dotnet` disagrees.
+loud when this box's `dotnet` disagrees. **The three machines are on three different
+patches** (win 10.0.1, osx 10.0.11, linux 10.0.12), so the pin is exact on one and close on
+the others; the warning is not a request to bump it, because it also governs what is
+generated. Read another box's patch with `get_runtime_src.py --version 10.0.11`, which
+lands in its own directory.
 
 **`get_runtime_src.py`** — a shallow, sparse, pinned checkout of `System.Private.CoreLib`
 (both halves) and `src/coreclr/debug` into `refs/runtime`, with `--grep RE` for asking it
-questions. It exists because the project held interface *declarations* and no bodies, so
+questions and `--version X.Y.Z` for reading a patch other than the pinned one. It exists because the project held interface *declarations* and no bodies, so
 "what does this CoreLib method say" was answered by running the debugger and reading what
 came back — the right instrument for what a program is doing, the wrong one for what a
 method says. **Source is for knowing what to expect; the harness is for confirming what the

@@ -1,8 +1,9 @@
 """Fetch `dotnet/runtime` source we need to *read*, pinned, shallow and sparse.
 
-    python tools/get_runtime_src.py            # fetch, or report what is already there
-    python tools/get_runtime_src.py --force    # re-fetch from scratch
-    python tools/get_runtime_src.py --grep RE  # grep the checkout, with the pin printed
+    python tools/get_runtime_src.py                 # fetch, or report what is already there
+    python tools/get_runtime_src.py --force         # re-fetch from scratch
+    python tools/get_runtime_src.py --grep RE       # grep the checkout, with the pin printed
+    python tools/get_runtime_src.py --version 10.0.11 --grep RE   # read another box's patch
 
 WHY THIS EXISTS. Until 2026-09-14 the only .NET source this project held was interface
 *declarations* -- `refs/coreclr-inc` is `cor.h`, `cordebug.idl` and `corhdr.h`, 460K of
@@ -30,6 +31,16 @@ THE PIN. `tools/runtime_pin.py`, shared with `tools/fetch_idl.py`. It must match
 the debuggee executes; reading a CoreLib that is not the CoreLib in the debuggee is its own
 trap, and it is the kind that reads as certainty. The checkout records its pin in
 `refs/runtime-version.txt` beside `refs/sharpdbg-version.txt`, and a pin change re-fetches.
+
+AND THE BOXES DO NOT AGREE. win runs 10.0.1, osx 10.0.11, linux 10.0.12, and the suite has
+already recorded a divergence caused by precisely that gap: `nc-nojmcasyncstepping` puts
+`Thread.StartCallback()` at line 485 on macOS and 473 on Linux, because CoreLib moved
+between those two patches. So one global pin is correct on one machine of three, and on the
+others it hands back a body that is *nearly* the body running -- the worst kind of wrong for
+a reference. `--version 10.0.11` fetches that patch into its own directory
+(`refs/runtime-v10.0.11`) and every printed line names the tag, so the two can never be
+mistaken for each other. The shared pin still governs what is *generated* (`bindings.rs`);
+`--version` is for reading only.
 """
 
 from __future__ import annotations
@@ -44,8 +55,12 @@ import sys
 import runtime_pin
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEST = ROOT / "refs" / "runtime"
-PIN_FILE = ROOT / "refs" / "runtime-version.txt"
+REFS = ROOT / "refs"
+
+# The checkout for the shared pin. `--version X` puts its checkout in `refs/runtime-vX`
+# instead, so the two can never be confused for one another -- see `resolve()`.
+DEST = REFS / "runtime"
+PIN_FILE = REFS / "runtime-version.txt"
 
 # Sparse paths, and why each one earns its download.
 #
@@ -173,15 +188,62 @@ def report() -> None:
         print(f"  {mark} {path}")
 
 
+def resolve(version: str) -> None:
+    """Point this run at a runtime patch other than the shared pin.
+
+    WHY THIS EXISTS. The three boxes are not on the same .NET patch -- win 10.0.1, osx
+    10.0.11, linux 10.0.12 -- and the suite has already recorded a divergence caused by
+    exactly that (`nc-nojmcasyncstepping`, where `Thread.StartCallback()` is at line 485 on
+    macOS and 473 on Linux because CoreLib moved between 10.0.11 and 10.0.12). One global
+    pin therefore makes this tool correct on one machine of three, and on the other two it
+    would hand back a body that is *nearly* the body running, which is the worst kind of
+    wrong for a reference. `--version 10.0.11` reads the CoreLib the Mac actually executes.
+
+    The checkout goes in its own directory, and every line this tool prints names the tag,
+    so a reading can never be quoted without the build it came from. The shared pin still
+    governs `bindings.rs` and everything generated: this flag is for *reading*, not for
+    changing what the project is built against.
+    """
+    global DEST, PIN_FILE
+
+    tag = version if version.startswith("v") else "v" + version
+    DEST = REFS / f"runtime-{tag}"
+    PIN_FILE = REFS / f"runtime-version-{tag}.txt"
+
+    done = subprocess.run(
+        ["git", "ls-remote", "--tags", runtime_pin.REPO, f"refs/tags/{tag}"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    line = done.stdout.splitlines()[0].strip() if done.returncode == 0 and done.stdout.strip() else ""
+    if not line:
+        print(f"ERROR dotnet/runtime has no tag {tag}")
+        print("ERROR `git ls-remote --tags https://github.com/dotnet/runtime.git \"v10.0.*\"` lists them")
+        sys.exit(1)
+
+    runtime_pin.TAG = tag
+    runtime_pin.COMMIT = line.split()[0]
+    runtime_pin.RUNTIME_VERSION = tag.lstrip("v")
+    print(f"note  reading {tag} ({runtime_pin.COMMIT[:12]}), NOT the shared pin -- into {DEST.name}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--force", action="store_true", help="re-fetch even if the pin matches")
     ap.add_argument("--grep", metavar="RE", help="grep the checkout (git grep), pin printed first")
+    ap.add_argument(
+        "--version",
+        metavar="X.Y.Z",
+        help="read this runtime patch instead of the shared pin, into its own directory "
+             "(the boxes are on different patches; see resolve())",
+    )
     args = ap.parse_args()
 
     if shutil.which("git") is None:
         print("ERROR no `git` on PATH; this fetch is a sparse checkout, not a download")
         return 1
+
+    if args.version:
+        resolve(args.version)
 
     have = current_commit()
     if args.force or have != runtime_pin.COMMIT:
@@ -196,7 +258,8 @@ def main() -> int:
         git("-C", str(DEST), "sparse-checkout", "set", *SPARSE)
         write_pin()
     report()
-    runtime_pin.check_installed()
+    if not args.version:
+        runtime_pin.check_installed()
 
     if args.grep:
         print(f"\ngrep  {args.grep!r} in {runtime_pin.TAG}\n")

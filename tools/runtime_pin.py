@@ -11,12 +11,21 @@ WHAT THE PIN MUST MATCH. The runtime the suite's debuggees actually run on. Read
 CoreLib that is not the CoreLib in the debuggee is its own trap, and it is the kind that
 reads as certainty: the body you are looking at is not the body the process is executing.
 `check_installed()` says so out loud when the box disagrees with the pin; it warns rather
-than fails, because a fresh patch release on one machine is normal and the right response
-is to bump the pin deliberately, not to have a tool refuse to run.
+than fails, because the three machines here are genuinely on different patches and a tool
+that refused to run on two of them would just get its pin bumped without anyone thinking
+about the diff.
 
-BUMPING IT. Change RUNTIME_VERSION, TAG and COMMIT together, re-run
-`python tools/get_runtime_src.py --force` and `python tools/fetch_idl.py --force`, and say
-in the commit message which runtime the box is on. `git ls-remote --tags
+THE WARNING IS NOT A REQUEST TO BUMP THE PIN. On a box that runs a different patch, the
+answer is `get_runtime_src.py --version <that patch>`, which reads it into its own
+directory. This pin governs what is GENERATED -- `fetch_idl.py`, and therefore the committed
+`bindings.rs` -- so moving it to suit whichever machine is in front of you is the same drift
+that pinning was introduced to stop. See PER_BOX_VERSIONS below.
+
+BUMPING IT, when that really is what you want. Change RUNTIME_VERSION, TAG and COMMIT
+together, re-run `python tools/get_runtime_src.py --force` and `python tools/fetch_idl.py`,
+then `python tools/gen_cordebug.py --check` and regenerate if it is stale -- that check is
+the point of bumping and it has gone stale once already. Say in the commit message which
+runtime the box is on. `git ls-remote --tags
 https://github.com/dotnet/runtime.git "v10.0.*"` lists the tags and their commits.
 """
 
@@ -36,6 +45,19 @@ COMMIT = "138d5fe8f32e954a3a834be6360a834688130d4f"
 # turns out to be about the net9.0 arm specifically, fetch a second checkout rather than
 # assuming the 10.x body answers it.
 SECOND_ARM_VERSION = "9.0"
+
+# AND THE THREE BOXES DISAGREE, which is why one pin is not the whole story. win runs
+# 10.0.1, osx 10.0.11, linux 10.0.12 -- NEXT.md records a divergence attributed to exactly
+# that gap. So this pin is correct on Windows and merely *close* on the other two, and close
+# is the worst kind of wrong for a reference. `get_runtime_src.py --version 10.0.11` reads
+# another box's patch into its own directory without touching this pin.
+#
+# Why not pin per host? Because this pin also governs `fetch_idl.py`, and therefore the
+# committed `bindings.rs`: a per-host pin would mean the generated bindings depend on who
+# ran the generator, which is precisely the drift pinning was introduced to stop. One pin
+# for what is GENERATED, an explicit `--version` for what is READ. Aligning the three boxes'
+# patches is the real fix and has never been done.
+PER_BOX_VERSIONS = {"win": "10.0.1", "osx": "10.0.11", "linux": "10.0.12"}
 
 REPO = "https://github.com/dotnet/runtime.git"
 
@@ -87,7 +109,15 @@ def check_installed(quiet=False):
         f"{', '.join(same_major) or 'no ' + RUNTIME_VERSION.split('.')[0] + '.x'}."
     )
     print(
-        "WARN  source read from the pin is NOT the source the debuggee executes. Bump the "
-        "pin in tools/runtime_pin.py, or accept the mismatch knowingly."
+        "WARN  source read from the pin is NOT the source the debuggee executes."
+    )
+    print(
+        f"WARN  to read this box's own patch: get_runtime_src.py --version {same_major[0]}"
+        if same_major else
+        "WARN  no matching major on this box; read the pin knowingly or install the runtime."
+    )
+    print(
+        "WARN  do NOT bump the pin to silence this -- it also governs fetch_idl.py and the "
+        "committed bindings.rs. See PER_BOX_VERSIONS in tools/runtime_pin.py."
     )
     return False

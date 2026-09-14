@@ -5,9 +5,20 @@ Last session: 2026-09-14, Windows. Before that 2026-09-13 Windows (evening), 202
 (Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`.
 
-**If you are the Mac: pull, re-dump, and the prune is yours again** — see "Resuming on the
-Mac" below. M2a, M2b and now M3a have each made entries stale on this box and none of them
-can be pruned from one platform's view.
+**If you are the Mac — and the 2026-09-14 evening handover says you are — pull, re-dump,
+and the prune is yours again**; see "Resuming on the Mac" below. M2a, M2b and now M3a have
+each made entries stale on this box and none of them can be pruned from one platform's view.
+**Two new fetch steps before anything else**: `python tools/get_runtime_src.py` (39 MB,
+needs `git`) and `python tools/fetch_idl.py`, which will re-fetch because the pin changed.
+Nothing is built from either; `bindings.rs` is committed already regenerated.
+
+**And the pin will warn at you, correctly.** `tools/runtime_pin.py` is pinned to the runtime
+*this* box runs, 10.0.1, and you run 10.0.11. That warning is the tool working: the source
+it fetched is not the CoreLib your debuggee executes. Use `--version 10.0.11` to read yours,
+which lands in its own directory so the two can never be confused. **Do not bump the shared
+pin to make the warning go away** — it governs `fetch_idl.py` and therefore `bindings.rs`,
+and bumping it on the Mac would regenerate those against a runtime Windows does not run.
+Aligning the three boxes' patches is the real fix and has never been done.
 
 **If you are Windows: M3a and resume item 6 are both done. Next is M3b, item 7.**
 
@@ -668,6 +679,26 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    alone on its own line, because the prelude's header comment says the word `/*SNIPPET*/`
    while explaining it, which made a plain `IndexOf` find line 1 and every answer come back
    as the whole probe method.
+
+   **One recorded finding now looks doubtful, and it is flagged rather than changed.**
+   This file explains `nc-nojmcasyncstepping`'s 21 sharpdbg divergences — `Thread.
+   StartCallback()` at line 485/col 3 on macOS against 473/col 2 on Linux — by saying
+   "CoreLib moved between 10.0.11 and 10.0.12", and those entries are recorded `expected`
+   on that reading. With the new tool it is a two-minute check, and it does not hold up:
+   fetching both patches and diffing their whole `src/` trees, **`Thread.CoreCLR.cs` is
+   byte-identical between v10.0.11 and v10.0.12** (`StartCallback` is at source line 102 in
+   both), and the only file that differs anywhere in the sparse set is
+   `src/libraries/pretest.proj`. Neither reported line is near 102 either, so whatever those
+   numbers are, they are probably not source lines in this file.
+
+   **This is evidence, not proof, and it is deliberately not acted on here.** The repo tag
+   `v10.0.N` need not be the exact tree a shipped patch was serviced from, and the reported
+   line could come from a different assembly or a different sequence-point mapping
+   altogether. The rule in `CLAUDE.md` is to start from the record and check deliberately
+   rather than re-derive in passing, and those entries are value-fingerprinted, so they
+   re-open by themselves once the boxes are aligned. **The right session for this is one
+   with both platforms in reach**, which is the Mac's. Worth noting that this is the first
+   question the reference checkout has answered that the harness could not.
 
    **What it answers, in one line each, that no session had asked before.** `grid[i, j]` is
    `call int[,]::Get(int,int)` — an array-class method, not an opcode. `n ?? 0` is
@@ -1951,6 +1982,22 @@ it because the total looks big.
 
 **Do steps 1-6 below exactly as written** (the sharpdbg pin note still applies), then run
 `python -m difftest.stale` across all three archives. Expect it to prune far fewer than 546.
+
+**Two fetch steps were added on 2026-09-14 and a fresh pull needs them**: `python
+tools/get_runtime_src.py` (a pinned sparse checkout of CoreLib and `coreclr/debug`, 39 MB,
+needs `git`) and `python tools/fetch_idl.py`, which re-fetches by itself because the IDL is
+pinned now where it used to read `main`. Neither is built from, so neither blocks the dump;
+`bindings.rs` is committed already regenerated at the pin. **Expect the pin to warn**: it
+names 10.0.1 and you run 10.0.11, which is the tool saying the source it holds is not the
+CoreLib your debuggee runs. `--version 10.0.11` reads yours into its own directory. Do not
+bump the shared pin to silence it — see the header for why.
+
+**And there is a two-platform question waiting for you that only the Mac can settle**, now
+that reading CoreLib source is possible: resume item 6 records that this file's explanation
+for `nc-nojmcasyncstepping`'s 21 sharpdbg divergences ("CoreLib moved between 10.0.11 and
+10.0.12") does not survive a diff of the two trees, which are identical in `Thread.CoreCLR.cs`.
+Those entries are recorded `expected` on that reading. Check it deliberately rather than
+re-deriving it in passing, and do not bulk-change anything on my say-so.
 
 **Also worth checking while you are there, and it needs a second platform to be worth
 anything:** M2 runs real debuggee IL for the first time, so the getter path has never been
