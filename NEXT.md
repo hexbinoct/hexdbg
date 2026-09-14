@@ -258,7 +258,8 @@ ignored; the only `cfg(not(windows))` item in the engine is `exit_code`, not a t
 this looks like the recorded number being one behind rather than a platform difference.
 
 **Everything in this file is pushed to `origin/main`** (2026-09-13 evening, through
-`4a9fb5c`, which is M2b). A fresh clone plus the fetch steps under "Resuming on Windows"
+`0924d61`, which is M2b plus the catch-up it needed in `ROADMAP.md`, `hexdbg/DESIGN.md`
+and `difftest/README.md`). A fresh clone plus the fetch steps under "Resuming on Windows"
 reproduces it, and the Mac can pull Phase 3's M0, M1, M1b and M2a, and its job list below,
 whenever it next runs.
 
