@@ -19,7 +19,7 @@ went.
 | `ROADMAP.prev.md` | Previous revision, kept for diffing decisions. Superseded by git history; safe to retire. | tracked |
 | `tools/` | Small cross-project utilities. Not a product. | tracked |
 | `tools/netcoredbg/` | netcoredbg 3.2.0-1092: the S0 control and the first differential oracle. Restored by `tools/get_netcoredbg.py`, which picks the build for the host (win64, osx-arm64, linux-amd64, linux-arm64) and pins the version. | ignored |
-| `refs/` | Upstream headers fetched for reference (`cordebug.idl`, `cor.h`, `corhdr.h`). Restored by `tools/fetch_idl.py`. | ignored |
+| `refs/` | Upstream source fetched for reference, never built against: the CoreCLR debugging headers (`tools/fetch_idl.py`) and a shallow sparse checkout of `dotnet/runtime`'s CoreLib and `coreclr/debug` (`tools/get_runtime_src.py`). Both pinned by `tools/runtime_pin.py` to the runtime the debuggee runs. | ignored |
 | `difftest/` | **Phase 0 differential correctness harness** (`ROADMAP.md` §6.1). Diffs DAP responses between independent debuggers over DAP; netcoredbg and sharpdbg are the oracles, and `hexdbg` is the third arm. The thing that makes model-assisted development safe. | tracked |
 | `hexdbg/` | **The engine (Phase 1), Rust.** Cargo workspace: `icordebug` (bindings generated from the IDL, dbgshim, the managed-callback object), `ppdb` (portable PDB reader), `engine`, and the `hexdbg` DAP binary. `hexdbg/DESIGN.md` records the decisions. Milestones 1-3 delivered 2026-09-01; **Phase 1 is finished and Phase 2 (value presentation) has landed `$exception`, `DebuggerDisplay`, `DebuggerBrowsable` and collection views.** The engine is an arm in all 37 difftest scenarios, green. | tracked |
 | `spike-s0/` | Language decision spike: C# vs Rust, measured on FFI-saturated object-graph expansion. Both arms built and measured; results in `spike-s0/RESULTS.md`. See `WHY-RUST.md` for the conclusion. **`mac-smoke.sh` ran on the M4 on 2026-08-31 and the arm64 ABI question is answered** — same checksum as Windows and Linux; see `NEXT.md` and `ROADMAP.md` §6.9. | tracked |
@@ -87,7 +87,34 @@ environment's?) and it is the seed of the differential oracle in ROADMAP §6.1. 
 debugger bug resists more than two or three hypotheses, run this before guessing again.
 
 **`fetch_idl.py`** — downloads the CoreCLR debugging headers (`cordebug.idl`, `cor.h`,
-`corhdr.h`) into `refs/coreclr-inc/`. Fetched, never committed.
+`corhdr.h`) into `refs/coreclr-inc/`. Fetched, never committed, and pinned to an exact
+commit by `runtime_pin.py`: it read `main` until 2026-09-14, and pinning it immediately
+showed that `bindings.rs` had been generated from headers ahead of the shipped runtime.
+
+**`runtime_pin.py`** — the one place `dotnet/runtime` is pinned, shared by the two tools
+that read from it. It must match the runtime the debuggee executes; both tools say so out
+loud when this box's `dotnet` disagrees.
+
+**`get_runtime_src.py`** — a shallow, sparse, pinned checkout of `System.Private.CoreLib`
+(both halves) and `src/coreclr/debug` into `refs/runtime`, with `--grep RE` for asking it
+questions. It exists because the project held interface *declarations* and no bodies, so
+"what does this CoreLib method say" was answered by running the debugger and reading what
+came back — the right instrument for what a program is doing, the wrong one for what a
+method says. **Source is for knowing what to expect; the harness is for confirming what the
+program does.** MIT: read freely, attribute anything copied, and when a body turns out to be
+a placeholder the JIT rewrites, refuse and say so rather than reimplementing the JIT.
+
+**`lowering-oracle/`** — a C# snippet in, its IL out, offline. The only oracle here that is
+predictive rather than forensic: it says what to build a binder for, instead of scoring one
+already built.
+
+```
+dotnet run --project tools/lowering-oracle -- --ask 'dict["c"]'
+# callvirt Dictionary<string,int>::get_Item(!0)
+```
+
+A 79-construct corpus of what Phase 3's remaining milestones will meet is committed with its
+answers (`corpus/lowering.jsonl`), so they read on a machine with no .NET SDK.
 
 **`idl_vtable.py`** / **`idl_sig.py`** — print COM vtable slot order and full method
 signatures for named interfaces, read from those headers.

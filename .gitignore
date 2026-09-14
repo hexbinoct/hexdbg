@@ -27,3 +27,8 @@ tools/pdbdump/obj/
 # on a machine with no .NET SDK; only the build artefacts are ignored.
 tools/roslyn-oracle/bin/
 tools/roslyn-oracle/obj/
+
+# tools/lowering-oracle, same rule and for the same reason: corpus/lowering.jsonl is
+# committed so the answers are readable without an SDK, and only the build output is ignored.
+tools/lowering-oracle/bin/
+tools/lowering-oracle/obj/

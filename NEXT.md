@@ -9,10 +9,24 @@ Last session: 2026-09-14, Windows. Before that 2026-09-13 Windows (evening), 202
 Mac" below. M2a, M2b and now M3a have each made entries stale on this box and none of them
 can be pruned from one platform's view.
 
-**If you are Windows: M3a is done. Resume item 6 (two reference sources we do not have) is
-deliberately ahead of M3b, which is item 7.**
+**If you are Windows: M3a and resume item 6 are both done. Next is M3b, item 7.**
 
-**Done 2026-09-14 (Windows, LATEST): Phase 3's M3a — method calls, the binder half. 37 of
+**Done 2026-09-14 (Windows, LATEST, second sitting): resume item 6 — the two reference
+sources, and the pin discipline gap found while checking it. No engine change; `cargo test`
+166, unchanged. Item 6 itself has the detail, including what the pin caught.**
+
+Three tools, one pin. `tools/runtime_pin.py` pins `dotnet/runtime` to the runtime the
+debuggee actually runs (10.0.1, `v10.0.1`, `138d5fe8`), and both fetchers read it.
+`tools/get_runtime_src.py` gives us CoreLib and `coreclr/debug` to *grep* — the
+`RuntimeHelpers.GetMethodTable` placeholder that cost fifteen minutes of instrumenting the
+engine is now one line, `[Intrinsic] ... => GetMethodTable(obj)`, an infinitely recursive
+body the JIT replaces. `tools/lowering-oracle/` asks the C# compiler what a construct
+*lowers to*, which is the first oracle here that says what to build rather than scoring what
+was built. **And pinning `fetch_idl.py` immediately caught that `bindings.rs` had been
+generated from a `main` ahead of the shipped runtime** — harmless, because nothing used the
+interfaces that moved, but harmless by luck.
+
+**Done 2026-09-14 (Windows): Phase 3's M3a — method calls, the binder half. 37 of
 37 green after 247 divergences triaged into 22 classes; `cargo test` 166, from 156.**
 
 **What it is.** A call is bound to a method by name and argument list and run through the
@@ -574,7 +588,10 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    and `Interpreter::invoke` so a bound call emits exactly what a `callvirt` emits. The
    header has what it found. **What is left is M3b**, below.
 
-6. **Two reference sources we do not have, and should, before M3b.** Decided 2026-09-14
+6. ~~**Two reference sources we do not have, and should, before M3b.**~~ **Done 2026-09-14
+   (Windows), all three parts, and the pin found a real drift on the way in.** The brief is
+   kept below because its reasoning is still the rule; what changed is at the end of it.
+   Decided 2026-09-14
    after M3a, from a specific cost: the `RuntimeHelpers.GetMethodTable` placeholder took
    about fifteen minutes of instrumenting the engine and re-running a scenario to find, and
    the fact is written in `dotnet/runtime` **with a comment saying the JIT replaces the
@@ -618,9 +635,61 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    so, not to reimplement what the JIT would have done.** `vsdbg` stays out of scope on both
    counts: its EULA is not MIT and it is not to be decompiled under any reading.
 
+   **What it is, now that it is built.** `tools/runtime_pin.py` holds the pin — runtime
+   10.0.1, tag `v10.0.1`, commit `138d5fe8` — and both fetchers read it, so there is one
+   commit to bump and one place that says why. `tools/get_runtime_src.py` is a shallow,
+   sparse checkout into `refs/runtime` (gitignored, 2,217 files, 39 MB) and carries
+   `--grep RE`, which prints the pin first so an answer is never quoted without the build it
+   came from. `tools/lowering-oracle/` is the predictive one: `--ask 'dict["c"]'` answers
+   `callvirt Dictionary<string,int>::get_Item(!0)`, and a 79-line corpus of the constructs
+   M4 and M5 will meet is committed with its answers in `corpus/lowering.jsonl`, readable
+   with no SDK. Both tools warn when this box's `dotnet` disagrees with the pin.
+
+   **The pin found a real drift, which is the whole argument for pinning.** `fetch_idl.py`
+   had been reading `dotnet/runtime/main`, and the committed `bindings.rs` had been
+   generated from a `main` that is *ahead* of the runtime the debuggee runs:
+   `gen_cordebug.py --check` went stale the moment the pin landed. At v10.0.1 the IDL
+   declares `ICorDebugProcess11` and `ICorDebugMemoryRangeEnum`; the `main` we had been
+   reading has replaced them with `ICorDebugProcess12::GetAsyncStack`, and had also gained
+   `tdExtendedLayout` and `COR_ILEXCEPTION_CLAUSE_R2R_SYSTEM_EXCEPTION`. **Nothing outside
+   `bindings.rs` used any of them**, so nothing was broken and nothing needs re-triage —
+   `cargo test` is 166, unchanged, and the suite is unchanged. But that is luck, not
+   design: an interface swapped at the same position is exactly the shape that puts a call
+   in the wrong slot, which is hard-won fact 4's failure with no symptom. `bindings.rs` is
+   regenerated at the pin and committed.
+
+   **Three things learned building it, each of which had cost an answer first.** The sparse
+   set needed `src/coreclr/System.Private.CoreLib` as well as the libraries half — the
+   motivating `GetMethodTable` is declared in the *CoreCLR* tree, so the first checkout
+   found its callers and not its body, and an absent tree greps exactly like absent code.
+   `git -C refs/runtime rev-parse HEAD` on a half-made checkout answers with
+   **hexdbgProject's own HEAD**, because git discovery walks up; the tool now insists the
+   work tree is where it thinks it is. And the lowering oracle's splice marker has to be
+   alone on its own line, because the prelude's header comment says the word `/*SNIPPET*/`
+   while explaining it, which made a plain `IndexOf` find line 1 and every answer come back
+   as the whole probe method.
+
+   **What it answers, in one line each, that no session had asked before.** `grid[i, j]` is
+   `call int[,]::Get(int,int)` — an array-class method, not an opcode. `n ?? 0` is
+   `Nullable<int>::GetValueOrDefault()`. `d + 1` is `decimal::op_Addition` against
+   `decimal::One`. And the Phase 3 gate, `people.Where(...).Select(...).ToList()`, is three
+   `Enumerable` calls over a cached-delegate `<>c` display class whose four generated bodies
+   the tool prints beside it.
+
 7. **M3b — everything generic, and the three things M3a refuses by name.** The order is the
    order the refusals already sit in, because each one is a recorded entry saying what is
-   missing:
+   missing. **Item 6's tools are for this, and the first question is already answered.**
+   `python tools/get_runtime_src.py --grep 'virtual string. Source'` reads the getter that
+   the `MethodSpec` bullet below refuses on, and it is one line:
+
+       get => _source ??= HasBeenThrown
+           ? (TargetSite?.Module.Assembly.GetName().Name ?? "<unknown>")
+           : null;
+
+   So the refusal is not really about `MethodSpec` in the abstract — it is about a body that
+   walks `TargetSite` into reflection. Worth knowing *before* implementing `MethodSpec` and
+   finding out this row still does not close, which is exactly the fifteen minutes item 6
+   was built to stop spending.
 
    * **`MethodSpec` tokens (`0x2b`)**, a generic method instantiation. `System.Exception`'s
      `Source` getter now refuses on exactly this — M2b refused it earlier, at `ldloca`,

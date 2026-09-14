@@ -1,0 +1,117 @@
+# What the C# compiler emits, construct by construct. One line per question.
+#
+# The answers are committed beside this file as lowering.jsonl, so they are readable on a
+# machine with no .NET SDK. Regenerate with:
+#
+#     dotnet run --project tools/lowering-oracle -- \
+#       tools/lowering-oracle/corpus/lowering.txt tools/lowering-oracle/corpus/lowering.jsonl
+#
+# A line that parses as one whole expression is spliced in as `var __r = (<line>);`;
+# anything else is spliced in as statements, as written. Roslyn decides which.
+# Every name used here is declared in prelude.cs -- add a local there rather than declaring
+# one inline, so the entry stays a question about the construct and not about the setup.
+#
+# WHAT BELONGS IN THIS FILE: a construct a watch expression can contain and a milestone will
+# have to bind. Not a tour of C#. Each line should be one a binder author would otherwise
+# have found out by watching the interpreter refuse.
+
+# --- M3's lesson, the one that paid for the tool. Same syntax, two lowerings.
+p.Full
+$"{p.First} {p.Last}"
+$"({pt.X},{pt.Y})"
+$"{i}"
+"a" + "b"
+s + i
+s + p
+
+# --- M4: indexers. The question the tool was built to answer before the binder exists.
+dict["c"]
+list[0]
+list[i]
+bag[0]
+bag["c"]
+arr[i]
+arr[i + j]
+grid[i, j]
+jagged[i][j]
+span[i]
+s[i]
+
+# --- M4: the collection surface a watch expression actually reaches for
+list.Count
+dict.Count
+arr.Length
+grid.Length
+s.Length
+dict.ContainsKey("c")
+dict.TryGetValue("c", out j)
+list.Contains(1)
+
+# --- M1's chain work: null-conditional and null-coalescing, which M3a did only half of
+maybe?.First
+maybe?.Manager?.First
+maybe?.Full
+maybe?.First?.Length
+s ?? "fallback"
+n ?? 0
+maybe?.Id ?? 0
+
+# --- Nullable<T>, which is a struct the interpreter has to copy (section 8, question 1)
+n.HasValue
+n.Value
+n + 1
+n == null
+
+# --- M3b: a struct receiver, and a call that writes into our bytes
+pt.ToString()
+pt.X
+d + 1
+d.ToString()
+i.ToString()
+o.ToString()
+o.GetType()
+
+# --- M3b: generics and instantiation, where the refusals already sit
+list.ElementAt(0)
+s.WordCount(1)
+people.Count
+Enumerable.Empty<int>()
+default(Point)
+typeof(Person)
+sizeof(int)
+nameof(people)
+
+# --- M5: the Phase 3 gate, both spellings of it
+people.Where(x => x.Id > 5).Select(x => x.Name).ToList()
+people.Select(x => x.Name)
+people.Where(x => x.Id > i)
+people.Any()
+people.First()
+query.Count()
+
+# --- Casts, conversions and tests: cheap to get subtly wrong, cheap to look up
+(int)f
+(double)i
+(Person)o
+o as Person
+o is Person
+o is int
+o is Person q
+i is > 5
+
+# --- Operators the binder has to route rather than fold
+bag + 1
+i << 2
+i / j
+-i
+!b
+b && n.HasValue
+i == j ? 1 : 2
+
+# --- Allocation shapes, which the interpreter refuses on purpose but must recognise
+new Point()
+new Person()
+new int[3]
+new int[] { 1, 2, 3 }
+new List<int> { 1, 2 }
+(i, j)

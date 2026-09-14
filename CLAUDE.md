@@ -23,7 +23,16 @@ python tools/get_netcoredbg.py     # first oracle; picks the build for the host
 python tools/get_sharpdbg.py       # second oracle; builds from source, needs a .NET 10 SDK
 git clone --depth 1 https://github.com/Samsung/netcoredbg.git refs/netcoredbg   # porter only
 python tools/fetch_idl.py          # ICorDebug headers, for the spike's vtable tooling
+python tools/get_runtime_src.py    # CoreLib and coreclr/debug source, to read; ~39 MB
 ```
+
+`tools/runtime_pin.py` is the single pin the last two share, and it must match the runtime
+the debuggee executes: reading a CoreLib that is not the CoreLib in the process is a trap
+that reads as certainty. Both tools warn when this box's `dotnet` disagrees with the pin.
+**Source is for knowing what to expect; the harness is for confirming what the program
+does.** When a CoreLib body turns out to be a placeholder the JIT rewrites — and several
+are — the right answer is to refuse and say so, not to reimplement what the JIT would have
+done.
 
 `refs/` and `tools/netcoredbg/` are gitignored. The corpus multi-targets `net10.0;net9.0`,
 so the `net9.0` arm needs the .NET 9 **runtime** as well as the .NET 10 SDK — without it

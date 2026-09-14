@@ -696,7 +696,6 @@ pub const tdLayoutMask: CorTypeAttr = 0x18;
 pub const tdAutoLayout: CorTypeAttr = 0x0;
 pub const tdSequentialLayout: CorTypeAttr = 0x8;
 pub const tdExplicitLayout: CorTypeAttr = 0x10;
-pub const tdExtendedLayout: CorTypeAttr = 0x18;
 pub const tdClassSemanticsMask: CorTypeAttr = 0x20;
 pub const tdClass: CorTypeAttr = 0x0;
 pub const tdInterface: CorTypeAttr = 0x20;
@@ -1044,7 +1043,6 @@ pub const COR_ILEXCEPTION_CLAUSE_FINALLY: CorExceptionFlag = 0x2;
 pub const COR_ILEXCEPTION_CLAUSE_FAULT: CorExceptionFlag = 0x4;
 pub const COR_ILEXCEPTION_CLAUSE_DUPLICATED: CorExceptionFlag = 0x8;
 pub const COR_ILEXCEPTION_CLAUSE_SAMETRY: CorExceptionFlag = 0x10;
-pub const COR_ILEXCEPTION_CLAUSE_R2R_SYSTEM_EXCEPTION: CorExceptionFlag = 0x20;
 
 /// corhdr.h
 pub type CorILMethodFlags = u32;
@@ -1259,6 +1257,13 @@ pub struct COR_FIELD {
     pub offset: u32,
     pub id: COR_TYPEID,
     pub fieldType: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct COR_MEMORY_RANGE {
+    pub start: u64,
+    pub end: u64,
 }
 
 #[repr(C)]
@@ -1919,15 +1924,25 @@ const _: () = assert!(std::mem::size_of::<ICorDebugProcess10Vtbl>() == (3 + 1) *
 pub const IID_ICorDebugProcess10: Guid = Guid::new(0x8f378f6f, 0x1017, 0x4461, [0x98, 0x90, 0xec, 0xf6, 0x4c, 0x54, 0x07, 0x9f]);
 com_interface!(ICorDebugProcess10, ICorDebugProcess10Vtbl, IID_ICorDebugProcess10);
 
-/// cordebug.idl: `ICorDebugProcess12 : IUnknown`, 1 own slot(s).
+/// cordebug.idl: `ICorDebugMemoryRangeEnum : ICorDebugEnum`, 1 own slot(s).
 #[repr(C)]
-pub struct ICorDebugProcess12Vtbl {
-    pub base: IUnknownVtbl,
-    pub GetAsyncStack: unsafe extern "system" fn(this: *mut c_void, continuationAddress: u64, ppStackWalk: *mut *mut c_void) -> Hresult,
+pub struct ICorDebugMemoryRangeEnumVtbl {
+    pub base: ICorDebugEnumVtbl,
+    pub Next: unsafe extern "system" fn(this: *mut c_void, celt: u32, objects: *mut COR_MEMORY_RANGE, pceltFetched: *mut u32) -> Hresult,
 }
-const _: () = assert!(std::mem::size_of::<ICorDebugProcess12Vtbl>() == (3 + 1) * std::mem::size_of::<usize>());
-pub const IID_ICorDebugProcess12: Guid = Guid::new(0x4dcd6fb9, 0x3cf0, 0x43f0, [0x9e, 0xdf, 0xe8, 0x33, 0x07, 0x0f, 0xe6, 0x44]);
-com_interface!(ICorDebugProcess12, ICorDebugProcess12Vtbl, IID_ICorDebugProcess12);
+const _: () = assert!(std::mem::size_of::<ICorDebugMemoryRangeEnumVtbl>() == (3 + 5) * std::mem::size_of::<usize>());
+pub const IID_ICorDebugMemoryRangeEnum: Guid = Guid::new(0xd1a0bcfc, 0x5865, 0x4437, [0xbe, 0x3f, 0x36, 0xf0, 0x22, 0x95, 0x1f, 0x8a]);
+com_interface!(ICorDebugMemoryRangeEnum, ICorDebugMemoryRangeEnumVtbl, IID_ICorDebugMemoryRangeEnum);
+
+/// cordebug.idl: `ICorDebugProcess11 : IUnknown`, 1 own slot(s).
+#[repr(C)]
+pub struct ICorDebugProcess11Vtbl {
+    pub base: IUnknownVtbl,
+    pub EnumerateLoaderHeapMemoryRegions: unsafe extern "system" fn(this: *mut c_void, ppRanges: *mut *mut c_void) -> Hresult,
+}
+const _: () = assert!(std::mem::size_of::<ICorDebugProcess11Vtbl>() == (3 + 1) * std::mem::size_of::<usize>());
+pub const IID_ICorDebugProcess11: Guid = Guid::new(0x344b37aa, 0xf2c0, 0x4d3b, [0x99, 0x09, 0x91, 0xcc, 0xf7, 0x87, 0xda, 0x8c]);
+com_interface!(ICorDebugProcess11, ICorDebugProcess11Vtbl, IID_ICorDebugProcess11);
 
 /// cordebug.idl: `ICorDebugModuleDebugEvent : ICorDebugDebugEvent`, 1 own slot(s).
 #[repr(C)]

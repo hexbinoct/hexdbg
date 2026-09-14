@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The lowering oracle (NEXT.md resume item 6). A C# snippet in, its IL out.
+
+    It runs OFFLINE, never inside the debugger and never at evaluation time, exactly like
+    tools/roslyn-oracle: Phase 3 deliberately does not carry a managed sidecar. The
+    difference between the two is which way they point in time. roslyn-oracle is forensic:
+    it says what Roslyn read an expression as, so a Rust test can diff a tree we already
+    built. This one is PREDICTIVE: it says what the compiler will have emitted for a
+    construct, so a binder can be built against the answer rather than discovered by
+    refusal. M3a learned by refusal that `$"{First} {Last}"` lowers to String.Concat while
+    `$"({X},{Y})"` lowers to a DefaultInterpolatedStringHandler; M4 should be able to ask
+    what `dict["c"]` and `span[i]` lower to before building a binder for them.
+
+    TargetFramework is net10.0 on purpose, and it is load-bearing rather than incidental:
+    the reference set is this process's own runtime (Program.cs, References), so the IL
+    reported is the IL for the runtime pinned in tools/runtime_pin.py, which is the runtime
+    the corpus's net10.0 arm executes. Answering from a different framework's BCL would be
+    the same trap tools/get_runtime_src.py exists to close.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>lowering-oracle</AssemblyName>
+    <RootNamespace>LoweringOracle</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Same pin as tools/roslyn-oracle: the two oracles must read the same C#. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The prelude is data the tool reads, not code it compiles: it is the context every
+         snippet is spliced into, and the compiler that reads it is Roslyn at run time.
+         `None` rather than `Compile` so the build does not try to build it as part of this
+         project, where its `Probe.Run` would be a second entry point with a /*SNIPPET*/
+         marker in the middle of it. -->
+    <Compile Remove="corpus/**" />
+    <None Include="corpus/prelude.cs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
