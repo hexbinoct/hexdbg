@@ -708,10 +708,20 @@ interpreter over debuggee memory for methods that already exist in the debuggee,
 as the fallback; the user's expression walked as our own AST, nothing compiled. Plan,
 milestones and the fan-out rule in `hexdbg/EVALUATOR.md`. Gate on the lambda / LINQ
 watch-expression test in §4B. **Kick-off 2026-09-11. M0, M1 (parser) and M1b (primitive
-evaluation) done 2026-09-12**; the two crates exist, the parser agrees with Roslyn over
-1,393 expressions, the primitive evaluator agrees with it over 5,110, and the engine
-answers literals, operators, casts and `sizeof` without a func-eval. M2 (properties) is
-next and is where the CIL interpreter first runs debuggee IL.
+evaluation) done 2026-09-12; M2 (properties) done 2026-09-13, both halves**; the two crates
+exist, the parser agrees with Roslyn over 1,393 expressions, the primitive evaluator agrees
+with it over 5,110, and the engine answers literals, operators, casts and `sizeof` without a
+func-eval. **M2 is where the CIL interpreter first runs debuggee IL, and it runs it with no
+func-eval, no allocation and no type initializer forced** — `DebuggeeMemory::call_out`, the
+one door a real `ICorDebugEval` could come through, refuses and names the method it would
+have had to run. M2a answers a property named in an expression; M2b puts a row on every
+object expansion, where `System.Exception`'s six computable properties agree with netcoredbg
+while the five that would allocate or call native code are listed and refused. That is the
+phase's whole argument in one object: netcoredbg fills the same rows by func-eval and its
+own capture shows `_source`, `_data` and `_exceptionMethod` holding values the program never
+computed. **M3 (method calls) is next**, and the decision to settle before binding anything
+is the intrinsic story for `String.Concat` — a method whose whole job is to allocate cannot
+be interpreted and must not be func-evaled.
 
 **Phase 4 — Agent surface.** §5. In-process host, token-budgeted rendering,
 trace-collect. Only meaningful after Phases 2–3; shipping it earlier means shipping

@@ -1963,6 +1963,20 @@ debuggee's state while inspecting it is the worse side; `gap` on netcoredbg, 309
 across the three scenarios. A `_ipForWatsonBuckets` address rule now exists for the hexdbg
 pairing in the two ported files, whose rules are pair-scoped.
 
+**Stronger evidence for the same finding, 2026-09-13, from M2b.** Two things this pass could
+not see. **The mutation accumulates across stops**: in `graphs` netcoredbg's own tree shows
+`_source` null *and* `Source` computed, because the field row serialises before the property
+row that writes it, but in `nc-exceptionbreakpoint`, where the suite stops repeatedly on the
+same exception object, `_source` already holds the written value when the field is captured
+-- the write from an earlier stop is still there, so the object stays changed for everything
+that looks at it afterwards. And **`Data` does not merely read, it allocates**: its getter
+news up a `ListDictionaryInternal` when `_data` is null, and expanding that row in
+netcoredbg's tree shows the `head`/`version`/`count` of an object that did not exist until
+the debugger asked. hexdbg now lists the same eleven property rows and answers six of them
+by interpreting the IL -- agreeing with netcoredbg on every one -- while refusing the five
+that would allocate or call native code, so the two arms can be compared row for row rather
+than present-versus-absent.
+
 Not done: `$exception` in `evaluate` (netcoredbg's evaluator accepts the name; hexdbg's
 Phase 1 evaluator does not know it yet), and everything else on the Phase 2 list:
 `DebuggerDisplay`, collection views, `Static members`, `$returnValue`.
@@ -2681,6 +2695,16 @@ interpretation plus M3's overload resolution, and building it first builds both 
 `python -m difftest.stale captures-win --only nc-evalarraysindexers` counts 84 stale in that
 file. They are not pruned - only the Windows archive is current, and pruning against an
 archive older than the engine is the recorded trap that nearly cost the Phase 2 judgements.
+
+**Re-measured 2026-09-13, after M1b and M2.** The table above is kept as it was measured;
+these are the numbers that replaced it. M1 fell 1,000 -> 420 when M1b landed, and **M2 is
+now 0**: its evaluator class went 32 -> 0 with M2a and its ~315 object-expansion entries
+went stale with M2b, replaced by thirteen classes of finer-grained judgement. M3 (767) and
+M4 (688) are unchanged and M3 is next. Two cautions the tool now prints itself: it
+overstates M1 and understates M3 by ~168 entries, because a user-defined `operator +` is a
+method call and the classifier reads syntax; and its "rest of the backlog" section groups by
+*note text*, so an entry whose note went stale still appears there until the prune runs.
+Read the stale report beside it.
 
 ## Known limits
 
