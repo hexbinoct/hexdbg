@@ -2288,6 +2288,36 @@ who is waiting for whom when a stop never arrives.
 
 ## Resuming on Windows
 
+### Written 2026-09-15 on the Mac — **THIS IS THE CURRENT ONE; the lists below it are history**
+
+"Let's resume" on Windows means this, in order. Nothing has to be carried by hand: the
+prune is in git, and `difftest/captures-win-x64` on that box is already the current
+archive (taken 2026-09-14, post-M3a).
+
+1. `git pull`. You are getting three Mac commits: the CoreLib line finding (`691d0a2`), the
+   sharpdbg pin (`fad1f5f`) and the prune (`9ab254e`). Nothing under `hexdbg/` changed, so
+   the engine there is current; `cargo build --release && cargo test` should still be 166.
+2. `python tools/get_sharpdbg.py`, once. It now checks the checkout out at the committed
+   `PIN` instead of trusting `refs/sharpdbg-version.txt`, and must print
+   `sharpdbg: 293d77f008e3… 2026-09-02 ⬆️ Bump version`. If it moves the checkout, that
+   is the tool doing its job; do not run `--update`.
+3. `cd difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json --from-dump captures-win-x64`
+   should be 37 green with the pruned files, the way it is here from all three archives.
+   A live run is not needed before starting work.
+4. **Then M3b, item 7 under "Do these next".** Two one-line fixes go into its first
+   triage, because each changes a recorded value: hexdbg's refusal "reading a field of a
+   a string this evaluation built…" doubles the article (`crates/cil/src/interp.rs` says
+   "a field of a {}" and `ValueKind::describe` already starts with "a"), and
+   `get_runtime_src.py`'s warning says "this box has no 10.x" whenever `dotnet` is merely
+   off PATH.
+
+**Zips: none needed on Windows now.** The Mac holds `captures-osx-arm64.zip` (asynciter
+taken `2026-09-14T17:27:01Z`, runtimes ending 10.0.11) and `captures-linux-arm64.zip`
+(`2026-09-15T01:58:28Z`, 10.0.12), both on the M3a engine, if a crossdiff against them is
+ever wanted. **The next prune — after M3b lands — needs all three archives re-dumped on
+the M3b engine again**, so that will be the Mac's job once more and the Windows zip will
+travel then, not now.
+
 **The 2026-09-03 office session did the four steps that used to be listed here** (pull,
 rebuild and test, the complete `captures-win` refresh, the eight remaining arms), and the
 2026-09-04 session did function breakpoints; the summary at the top has the results.
