@@ -1,20 +1,84 @@
 # Resume here
 
-Last session: 2026-09-15, Mac (morning), finishing 2026-09-14 Mac (night). Before that
-2026-09-14 Windows, 2026-09-13 Windows (evening), 2026-09-13 Mac
+Last session: 2026-09-15, Windows (day), after 2026-09-15 Mac (morning) and 2026-09-14
+Mac (night). Before that 2026-09-14 Windows, 2026-09-13 Windows (evening), 2026-09-13 Mac
 (evening), 2026-09-13 office (Windows), 2026-09-12 (Windows, two sittings), 2026-09-10
 (Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`.
 
-**The Mac's job is done (2026-09-15): all three archives re-dumped on the M3a engine, 822
-stale entries pruned, 0 stale left, 16 stale rules for a person, and one harness gap closed
-on the way** — the container's sharpdbg was never pinned; see "Resuming on the Mac". **If
-you are Windows: pull, run `python tools/get_sharpdbg.py` once (it now checks the pin out
-rather than trusting the version file), then M3b, item 7.** M2a, M2b and now M3a have
-each made entries stale on this box and none of them can be pruned from one platform's view.
-**Two new fetch steps before anything else**: `python tools/get_runtime_src.py` (39 MB,
-needs `git`) and `python tools/fetch_idl.py`, which will re-fetch because the pin changed.
-Nothing is built from either; `bindings.rs` is committed already regenerated.
+**Done 2026-09-15 (Windows, LATEST): Phase 3's M3b — everything generic. 37 of 37 green
+after 264 divergences triaged into 20 classes
+(`difftest/tools/triage_classes_m3b.json`); `cargo test` 171, from 166.** The paragraphs
+below the Mac note say what it found. **If you are the Mac: the job is the M3b re-dump and
+prune, "Resuming on the Mac", and this time the Windows zip travels** — `captures-win-x64`
+on this box was re-taken on the M3b engine and packed. **If you are Windows: item 8 under
+"Do these next".**
+
+**The Mac's job before that was done (2026-09-15 morning): all three archives re-dumped
+on the M3a engine, 822 stale entries pruned, 0 stale left, 16 stale rules for a person,
+and one harness gap closed on the way** — the container's sharpdbg was never pinned; see
+"Resuming on the Mac". M3b has since made a new set of entries stale on this box, and the
+standing rule has not changed: none of them can be pruned from one platform's view.
+**Two fetch steps on a fresh clone before anything else**: `python tools/get_runtime_src.py`
+(39 MB, needs `git`) and `python tools/fetch_idl.py`. Nothing is built from either;
+`bindings.rs` is committed already regenerated.
+
+**What M3b is.** An instantiation from each of §8 question 2's three sources — the
+receiver's own type, the type arguments the user wrote (`test2<MY>(my)`,
+`TestGeneric<int, string>.static_i1`, `TestNested<int,string>.Nested<char,bool>.
+static_test1('a')`), and inference of the narrow kind — and the tokens that carry one:
+`MethodSpec`, `TypeSpec`, and the TypeSpec-parented `MemberRef` C# spells *every* member
+of a generic type with, its own included. `eval/instantiate.rs` builds the types;
+`Memory::resolve` takes the frame's instantiation; `Resolved::Instantiated` carries a
+callee's; `virtual_target` hands back the override's, because `Box<int>.ToString()` runs
+under the receiver's arguments. Getters on generic types run, in expressions and as rows.
+Extension methods are a scan of every `[Extension]` type in every loaded module.
+`Object.ToString()` on a generic type answers with `Type.ToString()`'s spelling.
+`Array.Length` is an intrinsic. `newarr` is refused as an allocation, in `newobj`'s words.
+`hexdbg/EVALUATOR.md`'s M3b entry has the full account.
+
+**The number that says what it was worth.** `nc-generic` went from 261 refusals to
+103 agreements out of 143 expressions, and what is left in it is two classes
+recorded against netcoredbg: its `error: 0xADDR` where hexdbg says C#'s CS1503, and two
+calls it refuses that are valid C# (`char` converts to `int`; a null member of a null is a
+throw, not a missing name).
+
+**Three wrong answers found and fixed before triage, and none of them was a generics
+bug.** `linked.head.Previous` read as an object where the program has null — the getter
+compares `this == list.head`, and two interpreter handles to the same object compared
+unequal; handles are keyed by object address now. A `Lazy<int>` row refused with
+`fe-prefixed (0xADDR)`, an unnamed opcode whose byte the normaliser masked; it was
+`volatile.`, every `FE`-prefixed opcode is named now, and three of the four rows agree.
+And a static read through the `TestGeneric<int, string>` this engine builds came back
+typed `VALUETYPE` of `System.Int32` rather than `I4` — the runtime's debugger side does
+that for any type built by `GetParameterizedType`, which is the only way the API offers
+to spell `int` — so it rendered `{int}` and refused a `set` as a struct; the value layer
+recognises a primitive by its class now. One more was caught by a probe and never
+reached a run: the enum-to-integer mapping the interpreter's stack needs must not reach
+the renderer.
+
+**One pre-existing hole the generic rows made visible, closed — and closing it opened a
+worse one, caught by the same run.** Expanding a property row re-read it by *field* name
+only, so `linked.First`'s children were one `<error>` row; M2b's rows on non-generic types
+had the same hole. The session falls back to the getter for a read now. The first build
+let that fallback serve `setVariable` too, and a set on a get-only property row answered
+`5002` — the getter's value — where it must refuse; worse, a set through a value a getter
+*returned* would have written the field it happened to read. A write target resolves as a
+field only now, on the tree path and the expression path (`eval::evaluate_target`), and a
+property there is refused by what it is.
+
+**The archive on this box.** `captures-win-x64` is M3b's: a full run on the engine with
+every fix above but the write-target one, then `basics`, `views`, `nc-generic` and
+`nc-variables` — the four scenarios that perform sets, which is the only thing that fix
+changes — re-taken on the final binary. Every `_meta.json` says 2026-09-15. **872 entries
+read stale from this box**, not pruned, same rule as always: the osx and linux archives
+are M3a's, and a prune from one platform's view deletes the other platform's judgements.
+
+**Deferred, with the number attached: `Value::Struct`.** The brief listed it as M3b's
+third piece. Measured against the corpus it closes one expression, `mcTest3.Calc1(1.0M)`,
+and that one also needs `Decimal.op_Addition` answered in-process because `DecCalc` is
+unsafe pointer code. It is item 8's first half now, with `ref T` returns and `initobj`
+on a `Nullable<T>` local, which the new generic rows in `views` and `members` measure.
 
 **And the pin will warn at you, correctly.** `tools/runtime_pin.py` is pinned to the runtime
 *this* box runs, 10.0.1, and you run 10.0.11. That warning is the tool working: the source
@@ -24,9 +88,7 @@ pin to make the warning go away** — it governs `fetch_idl.py` and therefore `b
 and bumping it on the Mac would regenerate those against a runtime Windows does not run.
 Aligning the three boxes' patches is the real fix and has never been done.
 
-**If you are Windows: M3a and resume item 6 are both done. Next is M3b, item 7.**
-
-**Done 2026-09-14 (Windows, LATEST, second sitting): resume item 6 — the two reference
+**Done 2026-09-14 (Windows, second sitting): resume item 6 — the two reference
 sources, and the pin discipline gap found while checking it. No engine change; `cargo test`
 166, unchanged. Item 6 itself has the detail, including what the pin caught.**
 
@@ -714,7 +776,11 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    `Enumerable` calls over a cached-delegate `<>c` display class whose four generated bodies
    the tool prints beside it.
 
-7. **M3b — everything generic, and the three things M3a refuses by name.** The order is the
+7. ~~**M3b — everything generic, and the three things M3a refuses by name.**~~ **Done
+   2026-09-15 (Windows), all but the struct copy, which is item 8 with its payoff measured.**
+   The header has what it found; the brief is kept below because its reasoning is the
+   record, and its first prediction — that `Source` walks into `TargetSite` — held exactly.
+   The order is the
    order the refusals already sit in, because each one is a recorded entry saying what is
    missing. **Item 6's tools are for this, and the first question is already answered.**
    `python tools/get_runtime_src.py --grep 'virtual string. Source'` reads the getter that
@@ -765,6 +831,28 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    is squarely inside the rule `eval/intrinsic.rs` states — a pure function of a value
    already in hand — and `Memory::array_length` already computes it. That row may close
    without resolving a `MethodSpec` at all, and it is the cheapest thing on this list.
+
+8. **M3c — the struct copy, §8 question 1's answer built.** `Value::Struct { ty, bytes }`
+   on the interpreter's stack, `ldfld`/`stfld` through a managed pointer into *our* bytes,
+   `initobj`, and a rendering for a `ref T` return. The corpus measures it in five places,
+   each recorded under its own note in `triage_classes_m3b.json`: `mcTest3.Calc1(1.0M)` (a
+   `decimal` argument; closes only with a `Decimal.op_Addition` intrinsic beside it, because
+   `DecCalc` is unsafe pointer code — inside the intrinsic rule, since the fold already
+   trusts `decimal.rs` for the same arithmetic), `point.ToString()` (does not close: its
+   `DefaultInterpolatedStringHandler` allocates), `SortedSet<KeyValuePair<..>>.Min` and its
+   siblings (a struct *return*, the cheapest), `LinkedListNode<T>.ValueRef` (a `ref T`
+   return), and `Lazy<T>.Mode` (`initobj` on a `Nullable<T>` local). **The payoff is small
+   and the piece is load-bearing for M4**: `Span<T>` indexing and `dict["c"]` through the
+   real comparer both hold a struct on the stack. Do it as M4's first step rather than as
+   its own session, unless the row count says otherwise by then.
+
+9. **M4 — indexers.** `EVALUATOR.md` §5: M2's getter interpretation plus M3's argument
+   binding, and the survey's 688 entries, 640 of them in `nc-evalarraysindexers` under a
+   dozen spellings each. The lowering oracle has already answered what `dict["c"]` and
+   `grid[i, j]` compile to (item 6). Also the array-type `Get` that `TestArray2Arg` reaches
+   (`int[,]::Get(int, int)` is a `MemberRef` on an array `TypeSpec`; M3b names it and M4
+   reads it through `Memory::read_element`), and the indexer *row* on an expansion, which
+   is now the one member left disagreeing on every generic collection in `views`.
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
 have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression, nor, as
@@ -1970,6 +2058,34 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
+### The job, written 2026-09-15 on Windows, after M3b — **THIS IS THE CURRENT ONE**
+
+The same job as last time, one engine later: M3b changes answers across every scenario
+that expands a generic type, so the osx and linux archives are older than the engine again
+and this box's stale count cannot be read from one platform. **This time the Windows
+archive travels**: `difftest/captures-win-x64.zip` on this box was packed from the M3b
+re-dump (every `_meta.json` `taken` on 2026-09-15, runtime 10.0.1), and the Mac's
+`captures-win-x64` is the M3a one, so unpack it over.
+
+1. `git pull`. Everything under `hexdbg/` changed; `cd hexdbg && cargo build --release &&
+   cargo test` must be **171**. `--release`, not plain.
+2. Unpack the carried `captures-win-x64.zip` over `difftest/captures-win-x64`, and check by
+   content: 37 directories, `_meta.json` `taken` 2026-09-15, runtimes ending `10.0.1`.
+3. `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"`, then
+   `cd difftest && python3 -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-osx-arm64`.
+   Expect untriaged rows: the platform axis has never been triaged and M3b's new generic
+   rows will show it in new places. **Triage per class**, one note each, as on Windows;
+   `tools/triage_classes_m3b.json` is the Windows table and most of its classes will match
+   by value on the Mac — read `tools/triage_coverage.py`'s report before accepting any.
+4. `open -a Docker`, wait for `docker info`, `python3 tools/ci_local.py --docker` for the
+   `linux-arm64` arm (~20 minutes, cached image). Verify by content as in step 2.
+5. `python3 -m difftest.stale captures-win-x64 captures-osx-arm64 captures-linux-arm64`;
+   the first line must say three platforms. Read the classes — expect M3b's own "generic
+   calls need their type arguments" and "Phase 1 refuses a generic name" notes to be the
+   bulk, all correctly stale — then `--prune`, then `python3 tests/test_diffing.py`.
+6. Commit the pruned files and the osx/linux adjudications, push, check
+   `git log origin/main..main` is empty. Re-pack both zips as last time.
+
 ### The job, written 2026-09-14 (Mac, night) — **DONE 2026-09-15 (Mac, morning)**
 
 **Finished 2026-09-15 morning, in the order below.** Step 1 went red for a reason that
@@ -2288,7 +2404,20 @@ who is waiting for whom when a stop never arrives.
 
 ## Resuming on Windows
 
-### Written 2026-09-15 on the Mac — **THIS IS THE CURRENT ONE; the lists below it are history**
+### Written 2026-09-15 on Windows, after M3b — **THIS IS THE CURRENT ONE; the lists below it are history**
+
+1. `git pull`; if the Mac has pushed its prune, `python -m difftest.run scenarios/*.json
+   scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be 37 green
+   with the pruned files. `captures-win-x64` on this box is current as of M3b (taken
+   2026-09-15); do not re-dump before reading it.
+2. `cargo build --release && cargo test` in `hexdbg/`: 171. Only if something under
+   `hexdbg/` changed on the Mac.
+3. **Item 8 under "Do these next"**, the struct copy, as M4's first step — or item 9
+   straight away if the row count has not moved. Re-run
+   `python difftest/tools/survey_evaluator_gaps.py --captures captures-win-x64` first: it is
+   the brief, and after M3b its M3 row should read the struct rows and nothing else.
+
+### Written 2026-09-15 on the Mac — done that day on Windows; kept as history
 
 "Let's resume" on Windows means this, in order. Nothing has to be carried by hand: the
 prune is in git, and `difftest/captures-win-x64` on that box is already the current

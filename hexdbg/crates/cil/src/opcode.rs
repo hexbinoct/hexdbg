@@ -81,6 +81,9 @@ pub enum Instr {
     Call(Token),
     CallVirt(Token),
     NewObj(Token),
+    /// Decoded so the interpreter can refuse it *as an allocation*, the same rule as
+    /// `newobj`, rather than as an opcode it has not built.
+    NewArr(Token),
     Ret,
 
     Conv(ConvTo),
@@ -101,6 +104,11 @@ pub enum Instr {
     EndFinally,
 
     Constrained(Token),
+    /// The prefixes an interpreter steps over: hints to a JIT, not semantics.
+    Unaligned(u8),
+    Volatile,
+    Tail,
+    Readonly,
 
     /// An opcode this interpreter does not implement. Carries what it read so the refusal
     /// can name it.
@@ -176,6 +184,7 @@ impl Instr {
             Instr::Call(_) => "call",
             Instr::CallVirt(_) => "callvirt",
             Instr::NewObj(_) => "newobj",
+            Instr::NewArr(_) => "newarr",
             Instr::Ret => "ret",
             Instr::Conv(_) => "conv",
             Instr::Box(_) => "box",
@@ -193,6 +202,10 @@ impl Instr {
             Instr::Leave(_) => "leave",
             Instr::EndFinally => "endfinally",
             Instr::Constrained(_) => "constrained.",
+            Instr::Unaligned(_) => "unaligned.",
+            Instr::Volatile => "volatile.",
+            Instr::Tail => "tail.",
+            Instr::Readonly => "readonly.",
             Instr::Unsupported { name, .. } => name,
         }
     }
@@ -332,7 +345,7 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
         0x80 => Instr::StSFld(r.token()?),
         0x81 => Instr::StObj(r.token()?),
         0x8C => Instr::Box(r.token()?),
-        0x8D => Instr::Unsupported { byte: 0x8D, name: "newarr" },
+        0x8D => Instr::NewArr(r.token()?),
         0x8E => Instr::LdLen,
         0x8F => Instr::LdElemA(r.token()?),
         0x90..=0x98 => Instr::LdElem(None),
@@ -375,6 +388,29 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
                 0x16 => Instr::Constrained(r.token()?),
                 0x1A => Instr::Rethrow,
                 0x1C => Instr::SizeOf(r.token()?),
+                // The prefixes that change nothing for an interpreter: a memory-ordering
+                // hint, an alignment hint, a tail-call hint, and a read-only array
+                // address. Each is decoded so the instruction it prefixes is still read
+                // at the right offset, and the loop steps over it.
+                0x12 => Instr::Unaligned(r.u8()?),
+                0x13 => Instr::Volatile,
+                0x14 => Instr::Tail,
+                0x1E => Instr::Readonly,
+                // Named, every one, because `fe-prefixed (0xfe16)` reached a user's
+                // watch window through a `Lazy<T>` getter and its hex is masked in a
+                // capture, so the recorded refusal could not even say which opcode.
+                0x00 => Instr::Unsupported { byte: 0xFE00, name: "arglist" },
+                0x06 => Instr::Unsupported { byte: 0xFE06, name: "ldftn" },
+                0x07 => Instr::Unsupported { byte: 0xFE07, name: "ldvirtftn" },
+                0x0F => Instr::Unsupported { byte: 0xFE0F, name: "localloc" },
+                0x11 => Instr::Unsupported { byte: 0xFE11, name: "endfilter" },
+                0x17 => Instr::Unsupported { byte: 0xFE17, name: "cpblk" },
+                0x18 => Instr::Unsupported { byte: 0xFE18, name: "initblk" },
+                0x19 => {
+                    r.u8()?;
+                    Instr::Unsupported { byte: 0xFE19, name: "no." }
+                }
+                0x1D => Instr::Unsupported { byte: 0xFE1D, name: "refanytype" },
                 other => Instr::Unsupported { byte: 0xFE00 | other as u16, name: "fe-prefixed" },
             }
         }

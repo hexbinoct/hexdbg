@@ -143,6 +143,54 @@ pub(crate) fn element_type(v: &ComPtr<ICorDebugValue>) -> Result<u32> {
     Ok(et)
 }
 
+/// A peeled value's element type, with a primitive recognised by its class where the
+/// type was built by this engine rather than read off the runtime — see
+/// `types::primitive_element_type` for the one way that happens.
+pub(crate) fn effective_element_type(peeled: &Peeled, modules: &Modules) -> Result<u32> {
+    let mut et = 0u32;
+    com_call!(peeled.ty, GetType, &mut et)?;
+    if et != ELEMENT_TYPE_VALUETYPE {
+        return Ok(et);
+    }
+    let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return Ok(et) };
+    let Ok((module, token)) = modules.for_class(&class) else { return Ok(et) };
+    let Ok(full) = module.metadata.type_def_full_name(token) else { return Ok(et) };
+    Ok(crate::types::primitive_element_type(&full).unwrap_or(et))
+}
+
+/// The element type a peeled value has *on the evaluation stack*: everything
+/// `effective_element_type` says, and an enum as its underlying integer (III.1.1: an enum
+/// has no stack type of its own), so `Color == NodeColor.Black` inside a getter compares
+/// two int32s. Only the interpreter's `to_stack` asks this; the rendering must not, or
+/// `enumUnary` reads `1` where the value column names it -- which it did, for one probe.
+pub(crate) fn stack_element_type(peeled: &Peeled, modules: &Modules) -> Result<u32> {
+    let et = effective_element_type(peeled, modules)?;
+    if et != ELEMENT_TYPE_VALUETYPE {
+        return Ok(et);
+    }
+    let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return Ok(et) };
+    let Ok((module, token)) = modules.for_class(&class) else { return Ok(et) };
+    if is_enum(module, token).unwrap_or(false) {
+        if let Some(underlying) = enum_underlying_element_type(module, token) {
+            return Ok(underlying);
+        }
+    }
+    Ok(et)
+}
+
+/// The element type of an enum's `value__` field: what its values are on the stack.
+fn enum_underlying_element_type(module: &Module, token: u32) -> Option<u32> {
+    for fd in module.metadata.enum_fields(token).ok()? {
+        let f = module.metadata.field_props(fd).ok()?;
+        if f.attrs & fdStatic == 0 && f.attrs & fdLiteral == 0 {
+            // II.23.2.4: FIELD (0x06), then the type.
+            let et = u32::from(*f.signature.get(1)?);
+            return crate::types::is_primitive(et).then_some(et);
+        }
+    }
+    None
+}
+
 pub(crate) fn peel(original: &ComPtr<ICorDebugValue>) -> Result<Peeled> {
     let mut v = original.clone();
     loop {
@@ -200,8 +248,7 @@ pub(crate) fn describe_nested(
             indexed: None,
         });
     }
-    let mut et = 0u32;
-    com_call!(peeled.ty, GetType, &mut et)?;
+    let et = effective_element_type(&peeled, modules)?;
 
     if is_primitive(et) {
         return Ok(Described { value: primitive_text(&peeled.value, et)?, type_name: tname, expand: Expand::No, named: None, indexed: None });
@@ -869,7 +916,7 @@ fn unreadable(name: String, why: &str) -> Variable {
 fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
     let Ok(chain) = hierarchy(ty, modules) else { return 0 };
     let mut n = 0;
-    for (_, _, module_idx, token) in chain {
+    for (t, _, module_idx, token) in chain {
         let module = modules.get(module_idx).unwrap();
         let Ok(fields) = module.metadata.enum_fields(token) else { continue };
         let mut shown: Vec<String> = Vec::new();
@@ -884,7 +931,7 @@ fn static_field_count(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> u32 {
                 }
             }
         }
-        n += crate::eval::getter::listed_on(module, module_idx, token, &shown, true).len() as u32;
+        n += crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, true).len() as u32;
     }
     n
 }
@@ -941,7 +988,7 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
         // A static property has no receiver, so its getter is run with none. The unrun
         // `.cctor` case lives entirely underneath this: the getter reads the storage as it
         // is, and `read_static` never forces an initializer to make the number look right.
-        for listed in crate::eval::getter::listed_on(module, module_idx, token, &shown, true) {
+        for listed in crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, true) {
             let name = listed.name.clone();
             out.push(property_row(&listed, &name, None, source, modules, table, frame));
         }
@@ -1183,7 +1230,7 @@ pub(crate) fn hierarchy(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> Result
 /// the value and not only the type.
 fn instance_child_count(object: Option<&ComPtr<ICorDebugObjectValue>>, ty: &ComPtr<ICorDebugType>, modules: &Modules, depth: usize) -> Result<u32> {
     let mut n = 0u32;
-    for (_, class, module_idx, token) in hierarchy(ty, modules)? {
+    for (t, class, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
         let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
@@ -1212,7 +1259,7 @@ fn instance_child_count(object: Option<&ComPtr<ICorDebugObjectValue>>, ty: &ComP
         // getter**: which rows exist is a metadata question, and only their values are not.
         // That is what keeps `namedVariables` honest without an expansion costing an
         // interpretation of every property on the type just to produce a number.
-        n += crate::eval::getter::listed_on(module, module_idx, token, &shown, false).len() as u32;
+        n += crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, false).len() as u32;
     }
     Ok(n)
 }
@@ -1246,7 +1293,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
     // Every row name emitted so far, across the whole hierarchy, so a property a base type
     // re-declares can be told apart from the one already listed.
     let mut emitted: Vec<String> = Vec::new();
-    for (_, class, module_idx, token) in hierarchy(ty, modules)? {
+    for (t, class, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
         let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
@@ -1283,7 +1330,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
         // Then the properties this type declares that no field above already stands for.
         // Running a getter is the last thing done for a type, after every field of it, so
         // the cheap rows are built even if an expensive one refuses.
-        for listed in crate::eval::getter::listed_on(module, module_idx, token, &shown, false) {
+        for listed in crate::eval::getter::listed_on(module, module_idx, token, &t, &shown, false) {
             // `System.MulticastDelegate` and `System.Delegate` both declare
             // `HasSingleTarget`, so a delegate's expansion would otherwise carry two rows
             // with the same name and no way for a reader -- or a client keying on it -- to
@@ -1576,6 +1623,27 @@ pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Mod
     }
 }
 
+/// A static field of an *instantiated* type, read through the type rather than the class:
+/// `ICorDebugType::GetStaticFieldValue` is the generic-aware call, and
+/// `TestGeneric<int, string>.static_i1` has no storage under the open class at all.
+/// Bases come from `GetBase`, already instantiated, so the walk crosses a `TypeSpec` base
+/// and an assembly boundary where `static_of_class`'s `extends` walk stops.
+pub fn static_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let mut current = Some(ty.clone());
+    while let Some(t) = current {
+        let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { return Ok(None) };
+        let (module, token) = modules.for_class(&class)?;
+        for fd in module.metadata.enum_fields(token)? {
+            let f = module.metadata.field_props(fd)?;
+            if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
+                return Ok(Some(static_field_value(&t, fd, frame)?));
+            }
+        }
+        current = com_get!(t, GetBase => ICorDebugType).ok();
+    }
+    Ok(None)
+}
+
 /// Whether a type (or a base of it in the same module) declares a property or method of
 /// this name: the difference between "that is Phase 3" and "no such name".
 pub fn class_has_accessor(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules) -> bool {
@@ -1702,8 +1770,24 @@ pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &M
 pub fn assign(v: &ComPtr<ICorDebugValue>, text: &str, modules: &Modules) -> Result<()> {
     let text = text.trim();
     let peeled = peel(v)?;
+    // A primitive by its class as well as by its element type: a static of
+    // `TestGeneric<int, string>` reached through the type this engine built arrives typed
+    // `VALUETYPE` of `System.Int32`, and refusing to assign `777` to it as "a struct" was
+    // the recorded wrong answer. Enums stay enums here: `enum_literal_bytes` wants the
+    // names, so the underlying-type mapping is left to the interpreter's path.
     let mut et = 0u32;
     com_call!(peeled.ty, GetType, &mut et)?;
+    if et == ELEMENT_TYPE_VALUETYPE {
+        if let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) {
+            if let Ok((module, token)) = modules.for_class(&class) {
+                if let Ok(full) = module.metadata.type_def_full_name(token) {
+                    if let Some(primitive) = crate::types::primitive_element_type(&full) {
+                        et = primitive;
+                    }
+                }
+            }
+        }
+    }
     let tname = type_name(&peeled.ty, modules).unwrap_or_default();
 
     if is_primitive(et) {

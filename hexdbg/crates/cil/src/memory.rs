@@ -68,6 +68,13 @@ pub enum Resolved {
     Type(TypeId),
     Field(FieldId),
     Method(MethodId),
+    /// A method together with the instantiation its body must run under: a `MethodSpec`
+    /// (`retu<int>`), or a member of a generic instantiation (`TestGeneric<int,
+    /// string>::test1`). Kept apart from [`Resolved::Method`] rather than folded into it
+    /// because the instantiation is *not* the caller's — `EVALUATOR.md` §8 question 2 is
+    /// that a body run under the wrong one reads the wrong field offsets and answers
+    /// confidently, and a token that says which one it wants is the only safe source.
+    Instantiated(MethodId, Instantiation),
     /// A `ldstr` token: the string is handed over already read, because materialising a
     /// `System.String` in the debuggee is an allocation and the interpreter does not
     /// allocate.
@@ -117,7 +124,8 @@ pub trait Memory {
     fn method_body(&mut self, method: MethodId, inst: &Instantiation)
         -> Result<Body, Self::Error>;
 
-    /// Which body a `callvirt` on this receiver actually reaches.
+    /// Which body a `callvirt` on this receiver actually reaches, and the instantiation
+    /// it runs under.
     ///
     /// Only the implementation can answer it: the token names a declaration and the
     /// receiver's *runtime* type names the override, and the interpreter deliberately
@@ -125,10 +133,24 @@ pub trait Memory {
     /// the method it was given; one over a real runtime has to walk the hierarchy, and
     /// returning the base declaration where an override exists would run the wrong code
     /// and report the answer as though it were the right one.
-    fn virtual_target(&mut self, method: MethodId, receiver: Ref) -> Result<MethodId, Self::Error>;
+    ///
+    /// The instantiation comes back with the method because an override declared by a
+    /// generic type (`Box<T>.ToString()`) runs under the *receiver's* type arguments,
+    /// which the token that named `Object.ToString()` never carried. `inst` is the
+    /// caller's, so a generic virtual method keeps its own method arguments.
+    fn virtual_target(
+        &mut self,
+        method: MethodId,
+        receiver: Ref,
+        inst: &Instantiation,
+    ) -> Result<(MethodId, Instantiation), Self::Error>;
 
     /// Tokens are module-scoped, so the scope says which module's tables to read.
-    fn resolve(&mut self, token: Token, scope: MethodId) -> Result<Resolved, Self::Error>;
+    ///
+    /// `inst` is the instantiation of the body the token appears in: a `TypeSpec` or
+    /// `MethodSpec` blob names its arguments as `!0` and `!!0`, which mean nothing
+    /// without it.
+    fn resolve(&mut self, token: Token, scope: MethodId, inst: &Instantiation) -> Result<Resolved, Self::Error>;
 
     /// The runtime type of an object, for `callvirt`, `isinst` and `castclass`.
     fn type_of(&mut self, obj: Ref) -> Result<TypeId, Self::Error>;

@@ -96,8 +96,18 @@ def check_installed(quiet=False):
     """
     installed = installed_runtimes()
     if not installed:
+        # Said precisely, because the two cases read the same from here and mean different
+        # things: a box with no `dotnet` on PATH may well run the pinned runtime (the Mac
+        # keeps it in ~/.dotnet and exports it by hand), where a `dotnet` that lists no
+        # Microsoft.NETCore.App at all is an SDK-less or broken install. Neither is "this
+        # box has no 10.x", which is what the WARN below would have said.
         if not quiet:
-            print("note  no `dotnet` on PATH; cannot check the pin against this box")
+            if shutil.which("dotnet") is None:
+                print("note  no `dotnet` on PATH; the pin cannot be checked against this box "
+                      "(export DOTNET_ROOT and PATH, or run with `dotnet` reachable, to check it)")
+            else:
+                print("note  `dotnet --list-runtimes` lists no Microsoft.NETCore.App; the pin "
+                      "cannot be checked against this box")
         return False
     if RUNTIME_VERSION in installed:
         if not quiet:

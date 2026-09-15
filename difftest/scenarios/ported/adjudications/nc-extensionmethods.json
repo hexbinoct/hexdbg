@@ -1,5 +1,13 @@
 {
   "entries": {
+    "009e8dca1a8bead9": {
+      "left": "<absent>",
+      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(4).message",
+      "right": "\"'lists.ElementAt(4)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
+      "verdict": "gap"
+    },
     "014b34a15a2a7d80": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -24,6 +32,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "04bebb57a42969d2": {
+      "left": "<absent>",
+      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(3).message",
+      "right": "\"'lists.ElementAt(3)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
+      "verdict": "gap"
+    },
     "069612c600f99692": {
       "left": "<absent>",
       "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
@@ -38,6 +54,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).message",
       "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
+      "verdict": "gap"
+    },
+    "073778ae2ead77de": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(\"first\").message",
+      "right": "'\\'s.WordCount(\"first\")\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'int\\''",
       "verdict": "gap"
     },
     "0a7b7ec68038e710": {
@@ -80,6 +104,14 @@
       "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
       "verdict": "gap"
     },
+    "160524b000bda0d3": {
+      "left": "<absent>",
+      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(2).message",
+      "right": "\"'lists.ElementAt(2)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
+      "verdict": "gap"
+    },
     "160c33913d0a31ca": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -110,6 +142,30 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:args].value",
       "right": "'string[0]'",
+      "verdict": "gap"
+    },
+    "1d14643d71b6b6a7": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).message",
+      "right": "\"'s.WordCount(1)' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "27e52c361912f3c5": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1, \"first\").message",
+      "right": "'\\'s.WordCount(1, \"first\")\\' is not evaluated: argument 2: cannot convert from \\'string\\' to \\'int\\''",
+      "verdict": "gap"
+    },
+    "2ed015d12d1a3938": {
+      "left": "'error: 0xADDR'",
+      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(1,2).message",
+      "right": "\"'lists.ElementAt(1,2)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
     "2ee20071d4b07a4c": {
@@ -208,6 +264,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4ed798dc06e0617d": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().message",
+      "right": "\"'s.WordCount()' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "4f1bce61d2d7b34a": {
       "left": "'{System.Collections.Generic.List<string>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -240,6 +304,14 @@
       "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
       "verdict": "gap"
     },
+    "52b6c5202865266f": {
+      "left": "'error: 0xADDR'",
+      "note": "s.WordCount(1,1,1): three overloads take a receiver and zero, one or two ints; none takes three. hexdbg says C#'s CS1501, 'No overload for method 'WordCount' takes 3 arguments'; netcoredbg says `error: 0xADDR`. gap on netcoredbg. Reached only because M3b finds extension methods at all -- M3a's message here was CS1061, true of the type and wrong about the language.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1,1).message",
+      "right": "\"No overload for method 'WordCount' takes 3 arguments\"",
+      "verdict": "gap"
+    },
     "565365c8b0d0bc6f": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -270,6 +342,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1).message",
       "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
+      "verdict": "gap"
+    },
+    "5af3ebfcaa894255": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).message",
+      "right": "\"'s.WordCount(1+1)' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "6076e9514fe9770e": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).message",
+      "right": "\"'s.WordCount(1+1,1+1)' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
       "verdict": "gap"
     },
     "64bc4037c72cbc06": {
@@ -312,6 +400,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7067a154a36f49ad": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(\"first\", 1).message",
+      "right": "'\\'s.WordCount(\"first\", 1)\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'int\\''",
+      "verdict": "gap"
+    },
     "73a1a2e1d217fc88": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -326,6 +422,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists.ElementAt(1).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "75da82acc30fc2ec": {
+      "left": "<absent>",
+      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(1).message",
+      "right": "\"'lists.ElementAt(1)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
     "7668962500adff35": {
@@ -366,6 +470,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(\"first\", 1).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "7e05342c6125d754": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).message",
+      "right": "\"'s.WordCount( 1 + 1 )' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
       "verdict": "gap"
     },
     "7f6ff546d507341d": {
@@ -440,6 +552,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "9e0393a86a304976": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).message",
+      "right": "\"'s.WordCount( 1+1 )' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "a000fca5a8865a30": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -486,6 +606,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount( 1+1).result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ac3f3aee4666a7bd": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).message",
+      "right": "\"'s.WordCount(1+1 )' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
       "verdict": "gap"
     },
     "ad55bc0b9da7f042": {
@@ -542,6 +670,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "cbfda2349f8c16a2": {
+      "left": "<absent>",
+      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(0).message",
+      "right": "\"'lists.ElementAt(0)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
     "cd48620c9cd9d889": {
@@ -624,6 +760,14 @@
       "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
       "verdict": "gap"
     },
+    "dfa0ae271f4f5430": {
+      "left": "'error: 0xADDR'",
+      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(\"first\").message",
+      "right": "'\\'lists.ElementAt(\"first\")\\' is not evaluated: The type arguments for method \\'System.Linq.Enumerable.ElementAt\\' cannot be inferred from the usage. Try specifying the type arguments explicitly.'",
+      "verdict": "gap"
+    },
     "e1c8cf9e174ace04": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -678,6 +822,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount().message",
       "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
+      "verdict": "gap"
+    },
+    "ec5b7a8ebdf44225": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).message",
+      "right": "\"'s.WordCount(1,1)' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "edf40eae92aca030": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).message",
+      "right": "\"'s.WordCount( 1+1)' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
       "verdict": "gap"
     },
     "eea630fb8dda68a4": {

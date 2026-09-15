@@ -96,6 +96,14 @@
       "right": "2",
       "verdict": "gap"
     },
+    "6325b02bc80a95c9": {
+      "left": "4",
+      "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].namedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
     "6372e8ed08e651ee": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
@@ -150,6 +158,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.noneInt.HasValue.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "8714d1dcaac391ac": {
+      "left": "5 members; only here: System.Runtime.CompilerServices.ITuple.Item",
+      "note": "netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a tuple, System.Collections.IDictionary.Item on a SortedList), and hexdbg does not. An indexer is a property that takes arguments (get_Item), so the property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. Gap on hexdbg, because the member exists and a reader may want to know the type is indexable, but the fix is M4, not here. Same judgement as M2b recorded for non-generic types; these rows are on generic types (Span<T>, ValueTuple, SortedList<K,V>), whose properties M3b lists for the first time, so every other property on them now agrees and only the indexer is left.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
+      "right": "4 members; Item1, Item2, Item3, System.Runtime.CompilerServices.ITuple.Length",
       "verdict": "gap"
     },
     "89e01890a5f3b044": {
@@ -288,6 +304,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "cd2859fa0b564a44": {
+      "left": "<absent>",
+      "note": "Point.ToString() is $\"({X},{Y})\", which Roslyn lowers to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer -- section 8 question 1's struct copy, deferred out of M3b. Same judgement as M3a's; re-recorded because the refusal's doubled article (\"a field of a a managed pointer\") is fixed. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().message",
+      "right": "\"'point.ToString()' is not evaluated: writing a field of a managed pointer on the stack is not implemented\"",
+      "verdict": "gap"
+    },
     "cd7b1ae3db34e4eb": {
       "left": "<absent>",
       "note": "A struct has no stack type of its own: EVALUATOR.md section 8 question 1 says one on the interpreter's stack is Value::Struct, a copy of the debuggee's bytes that we hold and never write back, and that copy is M3b. mcTest3.Calc1(1.0M) refuses on the argument side, a decimal; point.ToString() refuses on the write side, because $\"({X},{Y})\" has int holes and Roslyn lowers it to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer. That lowering is the whole reason this differs from Shapes.Person.Full, whose holes are strings and which lowers to String.Concat and is answered. netcoredbg answers both by func-eval. gap on hexdbg.",
@@ -376,6 +400,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "ee3899edb899e880": {
+      "left": "4 members; only here: System.Runtime.CompilerServices.ITuple.Item",
+      "note": "netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a tuple, System.Collections.IDictionary.Item on a SortedList), and hexdbg does not. An indexer is a property that takes arguments (get_Item), so the property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. Gap on hexdbg, because the member exists and a reader may want to know the type is indexable, but the fix is M4, not here. Same judgement as M2b recorded for non-generic types; these rows are on generic types (Span<T>, ValueTuple, SortedList<K,V>), whose properties M3b lists for the first time, so every other property on them now agrees and only the indexer is left.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
+      "right": "3 members; Item1, Item2, System.Runtime.CompilerServices.ITuple.Length",
+      "verdict": "gap"
+    },
     "f04b1de6a91c1548": {
       "left": "False",
       "note": "netcoredbg cannot evaluate Nullable<T>.HasValue (the ROADMAP 4B finding, 'does not exist in the current context'); hexdbg answers it from the struct's hasValue field, true for someInt and false for noneInt. Gap on netcoredbg.",
@@ -390,6 +422,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:named].namedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "f347c8d7b486686a": {
+      "left": "5",
+      "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[8:named].namedVariables",
+      "right": "4",
       "verdict": "gap"
     },
     "f78c8df5258cb679": {

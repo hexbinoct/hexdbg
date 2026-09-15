@@ -2697,6 +2697,75 @@ up in triage as a divergence in `nc-nojmcexceptionbreakpoint`. No captures were 
 because nothing was built; but the rule in `NEXT.md` that says "do not build while a dump is
 in flight" has a second half: **do not edit either.** The run was discarded and re-taken.
 
+### Everything generic, and a type the debugger built (2026-09-15, Windows)
+
+Phase 3's M3b: generic instantiation from all three of `EVALUATOR.md` §8 question 2's
+sources, the tokens that carry one, extension methods, and `Object.ToString()`'s
+reflection spelling. 264 divergences on the hexdbg pairing, triaged into
+20 classes (`tools/triage_classes_m3b.json`, every item claimed exactly once), all
+37 scenarios green. `nc-generic` went from 261 refusals to 103 agreements
+out of 143 expressions, and the rest of it is two classes recorded against netcoredbg.
+
+**Reading the diff the other way round found netcoredbg wrong twice, and this time the
+verdicts land on the oracle.** `ttt.test3<char>('a', "string", 'a')` is valid C# — the
+first parameter is `T`, which is `int`, and `char` converts implicitly to `int` — and hexdbg
+answers `'a'` where netcoredbg says `error: 0xADDR`. And
+`uninitialized.uninitialized?.test3<string>(...)`, where the first `uninitialized` is a
+null local, is a `NullReferenceException` in C#; hexdbg says so, netcoredbg says the *name*
+does not exist. M3a found its one wrong answer in this direction; the direction is worth
+reading every time, whichever way it comes out.
+
+**Two engine defects the run found, both wrong answers rather than refusals, both fixed
+before triage.** `linked.head.Previous` read as an object where the program has `null`:
+the getter is `prev == null || this == list.head ? null : prev`, and `this` had one
+interpreter handle while `list.head`, read out of a field, had another, so two references
+to the same object compared unequal. Handles are keyed by object address now — one object,
+one handle — which is the identity the runtime uses. And a `Lazy<int>` row refused with
+`fe-prefixed (0xADDR) at IL_0001`: an unnamed opcode whose byte the capture normaliser had
+masked, so the recorded refusal could not say which opcode it was. It was `volatile.`,
+which an interpreter steps over; every `FE`-prefixed opcode is named now, and
+`ValueForDebugDisplay`, `IsValueCreated` and `IsValueFaulted` agree with netcoredbg.
+
+**The debugger builds `int` as a type, and the runtime then types the value as a struct.**
+`ICorDebugClass2::GetParameterizedType` is the only way the API offers to spell `int` as a
+type argument — `System.Int32`'s class, as a value type, over nothing, which is what
+netcoredbg does too — and a static read through `TestGeneric<int, string>` built that way
+comes back typed `VALUETYPE` of that class rather than `I4`. The bytes are the same. The
+first M3b build rendered `TestGeneric<int, string>.static_i1` as `{int}` and refused to
+assign to it as a struct; the value layer recognises a primitive by its class now. A
+related leak was caught by one probe and never reached a run: mapping an *enum* to its
+underlying integer, which the interpreter's stack needs, must not reach the renderer, or
+`enumUnary` reads `1` where the value column says `TWO`.
+
+**Extension methods are found, and then the body refuses, and the refusal moved from wrong
+to right.** `s.WordCount()` binds to the right one of three overloads with the receiver as
+its first argument, and its body is `str.Split(new char[] {...}, ...).Length` — `newarr` on
+the first line. The class moved from CS1061 ("no accessible extension method", true of the
+type and wrong about the language) to "the interpreter does not allocate", which is the
+rule. `lists.ElementAt(0)` binds to `Enumerable.ElementAt<TSource>` in `System.Linq` and
+refuses with CS0411: inference is deliberately the narrow kind, and walking
+`List<string>`'s interfaces to `IEnumerable<string>` is not in it. netcoredbg answers all
+of these by func-eval.
+
+**`Exception.Source` and `Exception.TargetSite` are one refusal deeper.** M3a stopped
+both at a `MethodSpec`; M3b resolves it and the getters run into the reflection path that
+builds a `RuntimeMethodInfo`, which allocates. Same rows, same verdict, re-noted — and the
+reading `NEXT.md` item 7 predicted from the source, that `Source` walks into `TargetSite`,
+held.
+
+**The property rows on generic types are new, and most of them agree.** `Span<T>`,
+`ValueTuple`, `SortedList<K,V>`, `LinkedList<T>`, `SortedSet<T>`, `Lazy<T>` all list their
+properties for the first time. What is left on them is exactly what `EVALUATOR.md` says is
+left: the indexer row (M4), a getter returning a struct or a `ref T` (§8 question 1's
+copy), and `initobj` on a `Nullable<T>` local (the same copy). One pre-existing hole
+became visible and was closed: expanding a property row re-read it by *field* name only,
+so `linked.First`'s children were one `<error>` row; the session falls back to the getter
+now.
+
+**A struct receiver, a decimal argument, and `point.ToString()` are still owed**, and the
+brief for them is measured rather than assumed: one expression closes with the copy alone,
+and it also needs `Decimal.op_Addition` answered in-process. It is its own item now.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
@@ -2853,6 +2922,15 @@ overstates M1 and understates M3 by ~168 entries, because a user-defined `operat
 method call and the classifier reads syntax; and its "rest of the backlog" section groups by
 *note text*, so an entry whose note went stale still appears there until the prune runs.
 Read the stale report beside it.
+
+**Re-measured 2026-09-15, after M3b.** M3 is **0**, from 261 after M3a and 767 at the
+start; every entry that carried type arguments or was declared by a generic type either
+answers now (`stale` 320, from 324 — the same re-triage list, one milestone on) or is
+refused for a reason the note has to be rewritten to say (`renote` 66). M1 (420) and M4
+(688) are unchanged, and M4 is next. The struct rows M3b left are not in this table at all,
+because the survey reads `.evaluate` paths and they are property rows on an expansion;
+`tools/triage_classes_m3b.json` counts them: 12 in `views` for a getter returning a struct,
+6 for a `ref T`, 2 in `members` for `initobj`, and the one expression, `mcTest3.Calc1(1.0M)`.
 
 ## Known limits
 

@@ -13,11 +13,21 @@
 //! Every one of those is applicable to at least one of the calls the suite asks; picking
 //! the first applicable would answer three of them wrongly and look right.
 //!
-//! **What M3a binds and what it hands to M3b, each refused by name rather than missing.**
-//! A generic method, a method on a generic type, and an extension method all need the
-//! instantiation machinery `EVALUATOR.md` §8 question 2 refuses to default, so they are
-//! refused here with the reason. A `decimal` argument or receiver is a struct, and a struct
-//! on the interpreter's stack is §8 question 1's copy, which arrives with `Value::Struct`.
+//! **M3b is everything generic, and the binder works in two vocabularies to get there.**
+//! Overload resolution works in *names* — a parameter declared `T` on
+//! `TestGeneric<int, string>` is the string `int`, which is the one vocabulary an
+//! argument's described type and `CsType::name` share — while the interpreter needs live
+//! `ICorDebugType`s, which `eval::instantiate` builds from the same three sources §8
+//! question 2 names: the receiver's own type, the arguments the user wrote, and inference.
+//! Inference is deliberately the narrow kind: a method type parameter that *is* a
+//! parameter's whole type is bound to the argument's type, and anything else refuses by
+//! name rather than guessing, because a body run under the wrong instantiation reads the
+//! wrong field offsets and answers confidently.
+//!
+//! **An extension method is a scan, not a lookup**, and it happens only after the receiver's
+//! own hierarchy has nothing: a static method of some other class entirely, marked
+//! `[Extension]`, whose first parameter takes the receiver. C#'s own CS1061 has a clause
+//! for exactly this case and the refusal keeps it.
 //!
 //! **A refusal and a throw are still different answers** (§8 question 4), and a null
 //! receiver is a throw. Phase 1's response shape has nowhere to put one, so today it comes
@@ -26,12 +36,12 @@
 
 use std::cmp::Ordering;
 
-use csharp_expr::ast::{Expr, ExprKind, Literal};
+use csharp_expr::ast::{Expr, ExprKind, Literal, TypeRef};
 use csharp_expr::span::Span;
 use icordebug::*;
 
 use super::primitive::{CsType, CsValue};
-use super::{fold, memory::DebuggeeMemory, primitive, TypePrefix};
+use super::{fold, instantiate, memory::DebuggeeMemory, primitive, TypePrefix};
 use crate::frames::{self, FrameInfo};
 use crate::module::Modules;
 use crate::types;
@@ -39,30 +49,34 @@ use crate::values;
 use crate::{Error, Result};
 
 const MD_STATIC: u32 = 0x0010;
+const EXTENSION_ATTRIBUTE: &str = "System.Runtime.CompilerServices.ExtensionAttribute";
 
 // =========================================================================================
-// The shape: a chain that contains a call
+// The shape: a chain that contains a call, or a generic name
 // =========================================================================================
 
 /// One link of a chain, after the root.
 #[derive(Debug, Clone)]
 enum Link {
-    Member { name: String, null_conditional: bool },
+    /// `.b`, `?.b`, or a generic type segment `.Nested<char, bool>` on the way to a
+    /// static member.
+    Member { name: String, type_args: Vec<TypeRef>, null_conditional: bool },
     Index(Vec<u32>),
-    Call { name: String, args: Vec<Expr>, null_conditional: bool, span: Span },
+    Call { name: String, type_args: Vec<TypeRef>, args: Vec<Expr>, null_conditional: bool, span: Span },
 }
 
 /// What the chain hangs off.
 #[derive(Debug, Clone)]
 enum Root {
-    /// `a`, `this`, `int` — resolved exactly as the Phase 1 walk resolves them.
-    Name(String),
+    /// `a`, `this`, `int` — resolved exactly as the Phase 1 walk resolves them — or a
+    /// generic type name, `TestGeneric<int, string>`, which nothing but a type can be.
+    Name { name: String, type_args: Vec<TypeRef> },
     /// `7.ToString()`, `"string".ToString()`: a literal receiver, which the corpus asks for
     /// in four spellings and which folds in our own process.
     Literal(Literal),
-    /// `Calc1()`, `stGetInt(111)`: the call *is* the root, so the method is looked up in
-    /// the frame's own class rather than on a receiver.
-    BareCall { name: String, args: Vec<Expr>, span: Span },
+    /// `Calc1()`, `stGetInt(111)`, `test2<int>(10)`: the call *is* the root, so the method
+    /// is looked up in the frame's own class rather than on a receiver.
+    BareCall { name: String, type_args: Vec<TypeRef>, args: Vec<Expr>, span: Span },
 }
 
 struct Chain {
@@ -70,30 +84,34 @@ struct Chain {
     links: Vec<Link>,
 }
 
-/// Read the expression as a chain containing at least one call, or hand back.
+/// Read the expression as a chain containing at least one call or one generic name, or
+/// hand back.
 ///
 /// This runs *after* the Phase 1 chain walk has refused, never before it, for the same
 /// reason M1b's fold does: a chain with no call in it must keep coming back as a live
-/// value that expands.
+/// value that expands. A generic *name* is taken here too because Phase 1 refuses one on
+/// its shape, and `TestGeneric<int, string>.static_i1` is a static read that only needs
+/// the type built.
 fn chain_of(expr: &Expr) -> Option<Chain> {
     let mut links = Vec::new();
     let root = walk(expr, &mut links)?;
     links.reverse();
-    // No call anywhere means this is Phase 1's shape and Phase 1 already had its turn.
     let has_call = matches!(root, Root::BareCall { .. })
         || links.iter().any(|l| matches!(l, Link::Call { .. }));
-    has_call.then_some(Chain { root, links })
+    let has_type_args = matches!(&root, Root::Name { type_args, .. } if !type_args.is_empty())
+        || links.iter().any(|l| matches!(l, Link::Member { type_args, .. } if !type_args.is_empty()));
+    (has_call || has_type_args).then_some(Chain { root, links })
 }
 
 fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
     match &expr.kind {
-        ExprKind::Ident { name, type_args } if type_args.is_empty() => Some(Root::Name(name.clone())),
-        ExprKind::This => Some(Root::Name("this".to_string())),
-        ExprKind::PredefinedType(k) => Some(Root::Name(k.text().to_string())),
+        ExprKind::Ident { name, type_args } => Some(Root::Name { name: name.clone(), type_args: type_args.clone() }),
+        ExprKind::This => Some(Root::Name { name: "this".to_string(), type_args: Vec::new() }),
+        ExprKind::PredefinedType(k) => Some(Root::Name { name: k.text().to_string(), type_args: Vec::new() }),
         ExprKind::Literal(lit) => Some(Root::Literal(lit.clone())),
         ExprKind::Paren(inner) => walk(inner, links),
-        ExprKind::Member { receiver, name, type_args, null_conditional } if type_args.is_empty() => {
-            links.push(Link::Member { name: name.clone(), null_conditional: *null_conditional });
+        ExprKind::Member { receiver, name, type_args, null_conditional } => {
+            links.push(Link::Member { name: name.clone(), type_args: type_args.clone(), null_conditional: *null_conditional });
             walk(receiver, links)
         }
         ExprKind::Index { receiver, args, null_conditional: false } if !args.is_empty() => {
@@ -114,17 +132,18 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
             }
             let values: Vec<Expr> = args.iter().map(|a| a.value.clone()).collect();
             match &callee.kind {
-                ExprKind::Member { receiver, name, type_args, null_conditional } if type_args.is_empty() => {
+                ExprKind::Member { receiver, name, type_args, null_conditional } => {
                     links.push(Link::Call {
                         name: name.clone(),
+                        type_args: type_args.clone(),
                         args: values,
                         null_conditional: *null_conditional,
                         span: expr.span,
                     });
                     walk(receiver, links)
                 }
-                ExprKind::Ident { name, type_args } if type_args.is_empty() => {
-                    Some(Root::BareCall { name: name.clone(), args: values, span: expr.span })
+                ExprKind::Ident { name, type_args } => {
+                    Some(Root::BareCall { name: name.clone(), type_args: type_args.clone(), args: values, span: expr.span })
                 }
                 _ => None,
             }
@@ -155,8 +174,8 @@ enum Carried {
 // The entry point
 // =========================================================================================
 
-/// Evaluate an expression that contains a call, or hand back `None` so the caller can go
-/// on to the fold.
+/// Evaluate an expression that contains a call or a generic name, or hand back `None` so
+/// the caller can go on to the fold.
 pub fn evaluate(
     tree: &Expr,
     source: &str,
@@ -214,7 +233,7 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
         ),
         // `Calc1()`, `stGetInt(111)`: looked up in the frame's own class, instance methods
         // through `this` and static ones without.
-        Root::BareCall { name, args, span } => {
+        Root::BareCall { name, type_args, args, span } => {
             let receiver = locals.iter().find(|(n, _)| n == "this").map(|(_, v)| v.clone());
             let quoted = span.slice(source).unwrap_or(name);
             // **The frame's own class, then each type enclosing it.** C# resolves a bare
@@ -224,13 +243,15 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
             // nested in the class the user actually wrote. Looking only at the frame's own
             // class reports that `test_funct1()` does not exist, naming a type the user
             // has never seen. `type_static` has walked these scopes for static *fields*
-            // since Phase 1; this is the same walk for methods.
+            // since Phase 1; this is the same walk for methods -- over *types* now, so a
+            // generic frame's class carries the arguments it is running under.
             let mut last = None;
-            for class in enclosing_classes(frame, modules) {
-                match call_on_class(
-                    &class,
+            for ty in enclosing_types(frame, modules) {
+                match call_on_type(
+                    &ty,
                     Receiver::Implicit(receiver.clone()),
                     name,
+                    type_args,
                     args,
                     quoted,
                     source,
@@ -251,32 +272,57 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                 Error::Message(format!("The name '{name}' does not exist in the current context"))
             }));
         }
-        Root::Name(name) => match locals.iter().find(|(n, _)| *n == *name) {
-            Some((_, v)) => Carried::Live(v.clone()),
-            None => match super::resolve_bare_identifier(name, &locals, frame, modules) {
+        Root::Name { name, type_args } => {
+            let as_local = if type_args.is_empty() {
+                match locals.iter().find(|(n, _)| *n == *name) {
+                    Some((_, v)) => Ok(v.clone()),
+                    None => super::resolve_bare_identifier(name, &locals, frame, modules),
+                }
+            } else {
+                // A name with type arguments is a type or nothing.
+                Err(Error::Message(format!("The name '{name}' does not exist in the current context")))
+            };
+            match as_local {
                 Ok(v) => Carried::Live(v),
                 Err(not_found) => {
-                    // `Ns.Type.Method(...)`: the leading dotted segments name a type and
-                    // the next one is a static method of it. Exactly the question
-                    // `type_prefix` answers for a static *field*.
-                    let mut names = vec![name.clone()];
+                    // `Ns.Type.Method(...)`, `TestGeneric<int, string>.static_i1`: the
+                    // leading dotted segments name a type and the next one is a static
+                    // member of it. Exactly the question `type_prefix` answers for a
+                    // static field, asked with each generic segment under its arity
+                    // suffix, which is how metadata spells it.
+                    let mut segments: Vec<(String, Vec<TypeRef>)> = vec![(name.clone(), type_args.clone())];
                     for link in &chain.links {
                         match link {
-                            Link::Member { name, .. } => names.push(name.clone()),
+                            Link::Member { name, type_args, .. } => segments.push((name.clone(), type_args.clone())),
                             Link::Call { name, .. } => {
-                                names.push(name.clone());
+                                segments.push((name.clone(), Vec::new()));
                                 break;
                             }
                             Link::Index(_) => break,
                         }
                     }
-                    if names.len() < 2 {
+                    if segments.len() < 2 {
                         return Err(not_found);
                     }
+                    let names: Vec<String> = segments
+                        .iter()
+                        .map(|(n, a)| if a.is_empty() { n.clone() } else { format!("{n}`{}", a.len()) })
+                        .collect();
                     match super::type_prefix(&names, frame, modules)? {
                         TypePrefix::Found { td, next } => {
                             let Some(module) = frame.module.and_then(|i| modules.get(i)) else { return Err(not_found) };
                             let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
+                            // The type's arguments are every argument written on the
+                            // segments that named it, outermost first: a nested generic
+                            // type's parameter list is its enclosing type's followed by its
+                            // own, and `TestNested<int,string>.Nested<char,bool>` is four.
+                            let mut args = Vec::new();
+                            for (_, written) in &segments[..next] {
+                                for arg in written {
+                                    args.push(instantiate::type_from_ast(arg, frame, modules)?);
+                                }
+                            }
+                            let ty = instantiate::instantiate(&class, &args, modules)?;
                             // Everything up to and including the type is consumed; the link
                             // at `next - 1` is the static member the chain names next. It is
                             // a *member* as often as a method — `MethodCallTest2.member1
@@ -284,14 +330,14 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                             // and reading only the call shape refused two of those.
                             let start = next - 1;
                             let first = match chain.links.get(start) {
-                                Some(Link::Call { name, args, span, .. }) => {
+                                Some(Link::Call { name, type_args, args, span, .. }) => {
                                     let quoted = span.slice(source).unwrap_or(name);
-                                    call_on_class(&class, Receiver::None, name, args, quoted, source, frame, modules)?
+                                    call_on_type(&ty, Receiver::None, name, type_args, args, quoted, source, frame, modules)?
                                 }
                                 Some(Link::Member { name, .. }) => {
-                                    match values::static_of_class(&class, name, modules, Some(&frame.frame))? {
+                                    match values::static_of_type(&ty, name, modules, Some(&frame.frame))? {
                                         Some(v) => Carried::Live(v),
-                                        None => match super::getter::read_static(&class, name, modules, Some(&frame.frame)) {
+                                        None => match super::getter::read_static_of_type(&ty, name, modules, Some(&frame.frame)) {
                                             Some(read) => Carried::Live(read?),
                                             None => return Err(not_found),
                                         },
@@ -305,8 +351,8 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                         _ => return Err(not_found),
                     }
                 }
-            },
-        },
+            }
+        }
     };
 
     continue_chain(current, chain.links, source, frame, modules)
@@ -322,14 +368,22 @@ fn continue_chain(
     let raw_frame = Some(&frame.frame);
     for link in links {
         match link {
-            Link::Member { name, null_conditional } => {
+            Link::Member { name, type_args, null_conditional } => {
                 let Carried::Live(value) = &current else {
                     return Err(Error::Unsupported(format!(
                         "'{name}' is read from a computed value, and only a live value has members"
                     )));
                 };
+                if !type_args.is_empty() {
+                    return Err(Error::Message(format!(
+                        "'{name}' is a member of a value, and a member cannot take type arguments"
+                    )));
+                }
+                // `a?.b` on a null `a` is null *of a's type*: the live null is handed
+                // back, so the type column says `TestNested<char, int>` rather than
+                // `object`, which is what both oracles print and what the user declared.
                 if null_conditional && values::is_null_reference(value) {
-                    return Ok(Carried::Computed(CsValue::Null));
+                    return Ok(Carried::Live(value.clone()));
                 }
                 if name == "Length" {
                     if let Some(n) = values::array_length(value)? {
@@ -373,7 +427,7 @@ fn continue_chain(
                     values::array_element_at(value, &indices, modules)?
                 });
             }
-            Link::Call { name, args, null_conditional, span } => {
+            Link::Call { name, type_args, args, null_conditional, span } => {
                 let quoted = span.slice(source).unwrap_or(&name);
                 // **A primitive receiver has no class to dispatch on.** `GetClass` on an
                 // `int`'s `ICorDebugType` fails with `CORDBG_E_CLASS_NOT_LOADED`, which is
@@ -400,18 +454,18 @@ fn continue_chain(
                     Carried::Live(value) => {
                         if values::is_null_reference(value) {
                             if null_conditional {
-                                return Ok(Carried::Computed(CsValue::Null));
+                                return Ok(Carried::Live(value.clone()));
                             }
                             return Err(Error::Message(
                                 "Object reference not set to an instance of an object.".to_string(),
                             ));
                         }
                         let peeled = values::peel(value)?;
-                        let class = com_get!(peeled.ty, GetClass => ICorDebugClass)?;
-                        call_on_class(
-                            &class,
+                        call_on_type(
+                            &peeled.ty,
                             Receiver::Instance(value.clone()),
                             &name,
+                            &type_args,
                             &args,
                             quoted,
                             source,
@@ -431,7 +485,7 @@ fn continue_chain(
                                 "Object reference not set to an instance of an object.".to_string(),
                             ));
                         }
-                        match (name.as_str(), args.is_empty()) {
+                        match (name.as_str(), args.is_empty() && type_args.is_empty()) {
                             ("ToString", true) => match super::intrinsic::primitive_to_string(value) {
                                 Some(text) => Carried::Computed(CsValue::String(text)),
                                 None => {
@@ -490,13 +544,30 @@ struct Candidate {
     module_idx: usize,
     token: u32,
     is_static: bool,
-    /// Parameter types as C# names — the one vocabulary shared with an argument's
-    /// `describe`d type and with `CsType::name`.
-    params: Vec<String>,
+    signature: Vec<u8>,
+    /// Parameter types as C# names, with the declaring type's arguments substituted and
+    /// the method's own generic parameters as `!!0`, `!!1`… placeholders — the one
+    /// vocabulary shared with an argument's `describe`d type and with `CsType::name`.
+    shape: Vec<String>,
+    /// The declaring type, spelt the way a message should spell it.
     declaring: String,
-    /// Set when the candidate cannot be *called* even though it is the right name, so the
-    /// refusal can say which of M3's parts is missing rather than "no such method".
-    blocked: Option<String>,
+    /// The declaring type's arguments, live, for the instantiation the body runs under.
+    class_args: Vec<ComPtr<ICorDebugType>>,
+    /// The same as names, for rendering the signature.
+    class_names: Vec<String>,
+    /// How many type parameters the method itself declares.
+    method_arity: usize,
+    /// An `[Extension]` method: static, and the receiver is its first argument.
+    extension: bool,
+}
+
+/// A candidate with its method type arguments settled — written, or inferred — so that
+/// its parameters are concrete names applicability can be asked about.
+struct Bound<'a> {
+    candidate: &'a Candidate,
+    params: Vec<String>,
+    method_args: Vec<ComPtr<ICorDebugType>>,
+    method_names: Vec<String>,
 }
 
 /// One evaluated argument, with everything overload resolution needs to ask about it.
@@ -505,6 +576,9 @@ struct Arg {
     type_name: String,
     /// Its type and every base type, so a parameter declared at a base type is applicable.
     assignable_to: Vec<String>,
+    /// Its live type, for inferring a method type argument from it. `None` for `null`
+    /// and for anything with no type of its own, from which C# cannot infer either.
+    ty: Option<ComPtr<ICorDebugType>>,
     value: Carried,
     /// Whether the argument was written as a constant, which §10.2.11 makes the difference
     /// between `Calc(1)` reaching a `byte` parameter and not.
@@ -512,10 +586,11 @@ struct Arg {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn call_on_class(
-    class: &ComPtr<ICorDebugClass>,
+fn call_on_type(
+    ty: &ComPtr<ICorDebugType>,
     receiver: Receiver,
     name: &str,
+    type_arg_exprs: &[TypeRef],
     arg_exprs: &[Expr],
     quoted: &str,
     source: &str,
@@ -524,23 +599,32 @@ fn call_on_class(
 ) -> Result<Carried> {
     let lead = format!("'{quoted}' is not evaluated: ");
 
-    let candidates = candidates_on_class(class, name, modules);
+    let mut candidates = candidates_on_type(ty, name, modules);
+    // An extension method is looked for only when the type itself has nothing under the
+    // name, which is C#'s order too (§12.8.10.3), and only for a written receiver: a bare
+    // `WordCount()` inside a method has no first argument to hand it.
+    let mut extension_receiver = None;
     if candidates.is_empty() {
-        // **The name the message uses comes from the receiver where there is one.** A class
-        // alone cannot say `List<int>`: its `ICorDebugClass` is the open type and only the
-        // value's `ICorDebugType` carries the arguments, so asking the class gives
-        // `System.Collections.Generic.List` and tells the reader less than they had.
+        if let Receiver::Instance(value) = &receiver {
+            candidates = extension_candidates(name, modules);
+            if !candidates.is_empty() {
+                extension_receiver = Some(argument_of_value(value.clone(), false, frame, modules)?);
+            }
+        }
+    }
+    if candidates.is_empty() {
+        // **The name the message uses comes from the receiver where there is one.** A
+        // value's `ICorDebugType` carries its arguments, so `List<int>` is spelt in full
+        // rather than as the open `System.Collections.Generic.List`.
         let declaring = match &receiver {
             Receiver::Instance(v) | Receiver::Implicit(Some(v)) => values::describe(v, modules, Some(&frame.frame))
                 .map(|d| d.type_name)
-                .unwrap_or_else(|_| class_display_name(class, modules)),
-            _ => class_display_name(class, modules),
+                .unwrap_or_else(|_| type_display_name(ty, modules)),
+            _ => type_display_name(ty, modules),
         };
-        // C#'s own CS1061, extension-method clause included. That clause is the whole of
-        // what `lists.ElementAt(0)` and `s.WordCount(1)` are waiting for: an extension
-        // method is a static method of some other class entirely, found by scanning every
-        // `[Extension]` type in scope, and M3b owns that scan. Saying only "no definition"
-        // would be true of the type and misleading about the language.
+        // C#'s own CS1061, extension-method clause included: the scan above found no
+        // `[Extension]` method of this name in any loaded module, so the clause is now a
+        // measured statement rather than a promise.
         return Err(Error::Message(match receiver {
             Receiver::None => format!("'{declaring}' does not contain a definition for '{name}'"),
             _ => format!(
@@ -549,9 +633,21 @@ fn call_on_class(
         }));
     }
 
-    // The arguments first, because applicability is a question about them and because an
+    // The type arguments the user wrote, before the arguments: `test2<bool>(false)` is
+    // wrong about `bool` before it is wrong about anything else.
+    let mut explicit: Vec<(String, ComPtr<ICorDebugType>)> = Vec::with_capacity(type_arg_exprs.len());
+    for written in type_arg_exprs {
+        let built = instantiate::type_from_ast(written, frame, modules)?;
+        let spelt = types::type_name(&built, modules)?;
+        explicit.push((spelt, built));
+    }
+
+    // The arguments next, because applicability is a question about them and because an
     // argument that cannot be evaluated is a better thing to report than an overload set.
-    let mut args = Vec::with_capacity(arg_exprs.len());
+    let mut args = Vec::with_capacity(arg_exprs.len() + 1);
+    if let Some(receiver_arg) = extension_receiver {
+        args.push(receiver_arg);
+    }
     for expr in arg_exprs {
         args.push(argument(expr, source, frame, modules).map_err(|e| match e {
             Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!(
@@ -562,183 +658,308 @@ fn call_on_class(
         })?);
     }
 
-    let chosen = resolve_overload(&candidates, &args, name, &lead)?;
-    if let Some(why) = &chosen.blocked {
-        return Err(Error::Unsupported(format!("{lead}{why}")));
-    }
+    let chosen = resolve_overload(&candidates, &explicit, &args, name, &lead, modules)?;
     // **A static method is not reachable through an instance** (CS0176), and `this.Calc1()`
     // in the corpus is exactly that: `Calc1` is static on `test_this_t`, netcoredbg refuses
     // it, and the first version of this binder answered 15. The distinction the check needs
     // is not "is there a receiver" but "did the user write one": a bare `Calc1()` inside an
-    // instance method has `this` to hand and is still a static call.
-    match (chosen.is_static, &receiver) {
-        (true, Receiver::Instance(_)) => {
+    // instance method has `this` to hand and is still a static call. An extension method
+    // is static *and* written through an instance, and that is its whole point.
+    match (chosen.candidate.is_static, chosen.candidate.extension, &receiver) {
+        (true, false, Receiver::Instance(_)) => {
             return Err(Error::Message(format!(
                 "Member '{}.{name}()' cannot be accessed with an instance reference; qualify it with a type name instead",
-                chosen.declaring
+                chosen.candidate.declaring
             )))
         }
-        (false, Receiver::None | Receiver::Implicit(None)) => {
+        (false, _, Receiver::None | Receiver::Implicit(None)) => {
             return Err(Error::Message(format!(
                 // C#'s CS0120 verbatim, parentheses included: the member is a method and
                 // the compiler's own message says so by spelling it as a call.
                 "An object reference is required for the non-static field, method, or property '{}.{name}()'",
-                chosen.declaring
+                chosen.candidate.declaring
             )))
         }
         _ => {}
     }
 
-    run_call(chosen, receiver.into_value(), args, &lead, frame, modules)
+    let receiver = if chosen.candidate.extension { None } else { receiver.into_value() };
+    run_call(&chosen, receiver, args, &lead, frame, modules)
 }
 
 /// Every method of this type or a base of it under `name`.
 ///
-/// The walk is most-derived first and a signature already seen is not collected again, so
-/// an `override` hides the declaration it overrides and C#'s `new` hides the method it
-/// shadows — both of which would otherwise show up as a spurious ambiguity between two
-/// identical parameter lists.
-fn candidates_on_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules) -> Vec<Candidate> {
+/// The walk is over `ICorDebugType`s rather than classes, most-derived first, because a
+/// type carries the arguments its class does not: `TestGeneric<int, string>`'s `test1(T)`
+/// and `test1(U)` are `test1(int)` and `test1(string)` only once the arguments are in
+/// hand, and `GetBase` hands back each base already instantiated, which is also what
+/// carries the walk through a `TypeSpec` base and into another assembly. A signature
+/// already seen is not collected again, so an `override` hides the declaration it
+/// overrides and C#'s `new` hides the method it shadows — both of which would otherwise
+/// show up as a spurious ambiguity between two identical parameter lists.
+fn candidates_on_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = Vec::new();
-    let mut class = class.clone();
-    loop {
-        let Ok((module, td)) = modules.for_class(&class) else { return out };
+    let mut current = Some(ty.clone());
+    while let Some(t) = current {
+        let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { break };
+        let Ok((module, td)) = modules.for_class(&class) else { break };
         let Some(module_idx) = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map(|(i, _)| i) else {
-            return out;
+            break;
         };
-        let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
-        let type_generics = module.metadata.generic_param_names(td).unwrap_or_default();
+        let class_args = types::type_parameters(&t).unwrap_or_default();
+        let class_names: Vec<String> = class_args
+            .iter()
+            .map(|a| types::type_name(a, modules).unwrap_or_else(|_| "?".to_string()))
+            .collect();
+        let full = module.metadata.type_def_full_name(td).unwrap_or_default();
+        // A non-generic type keeps its metadata spelling in messages, which is what the
+        // corpus recorded at M3a; a generic one is spelt with its arguments, because
+        // `TestGeneric`2` is the right name in a token table and the wrong one in a watch
+        // window.
+        let declaring = if class_args.is_empty() { full } else { types::type_name(&t, modules).unwrap_or(full) };
         for md in module.metadata.enum_methods(td).unwrap_or_default() {
             let Ok(props) = module.metadata.method_props(md) else { continue };
             if props.name != name {
                 continue;
             }
-            let params = types::method_param_types(&module.metadata, &props.signature, &type_generics, &[]);
-            if out.iter().any(|c| c.params == params) {
+            let arity = types::method_generic_arity(&props.signature);
+            let placeholders = method_placeholders(arity);
+            let shape = types::method_param_types(&module.metadata, &props.signature, &class_names, &placeholders);
+            if out.iter().any(|c| c.shape == shape && c.method_arity == arity) {
                 continue;
             }
-            // Everything M3a does not bind is collected and *blocked* rather than dropped,
-            // so the refusal names the missing machinery instead of claiming the method
-            // does not exist.
-            let blocked = if props.signature.first().is_some_and(|c| c & 0x10 != 0) {
-                Some(format!(
-                    "'{declaring}.{name}' is a generic method, and a method instantiation is M3b"
-                ))
-            } else if !type_generics.is_empty() {
-                Some(format!(
-                    "'{declaring}.{name}' is declared by a generic type, and running a body needs its type arguments (M3b)"
-                ))
-            } else {
-                None
-            };
             out.push(Candidate {
                 module_idx,
                 token: md,
                 is_static: props.attrs & MD_STATIC != 0,
-                params,
+                signature: props.signature,
+                shape,
                 declaring: declaring.clone(),
-                blocked,
+                class_args: class_args.clone(),
+                class_names: class_names.clone(),
+                method_arity: arity,
+                extension: false,
             });
         }
-        let Ok(props) = module.metadata.type_def_props(td) else { return out };
-        // **The base may be in another assembly**, and every user class's is: `class Foo`
-        // extends `System.Object`, a TypeRef into CoreLib. Stopping at a TypeRef is what
-        // made `ToString()` on a plain object report that the type "does not contain a
-        // definition for 'ToString'" -- a false statement about a method every type has.
-        let base = match props.extends >> 24 {
-            0x02 if props.extends & 0x00ff_ffff != 0 => {
-                com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.extends).ok()
+        current = com_get!(t, GetBase => ICorDebugType).ok();
+    }
+    out
+}
+
+/// The `!!0`, `!!1`… a method's own type parameters render as before they are known.
+/// Not `M0`: a user could name a type that, and a placeholder has to be something no C#
+/// type can be spelt as.
+fn method_placeholders(arity: usize) -> Vec<String> {
+    (0..arity).map(|i| format!("!!{i}")).collect()
+}
+
+/// Every `[Extension]` method named `name` in any loaded module, the user's own modules
+/// first so a redefinition wins the way a redefined type does in `Modules::find_type`.
+///
+/// C# scopes the scan by `using` directives, which a debugger does not have; every
+/// loaded module is in scope here, which can find a method the source could not name
+/// and cannot miss one it could.
+fn extension_candidates(name: &str, modules: &Modules) -> Vec<Candidate> {
+    let mut out = Vec::new();
+    let ordered = modules.iter().filter(|(_, m)| m.is_user_code()).chain(modules.iter().filter(|(_, m)| !m.is_user_code()));
+    for (module_idx, module) in ordered {
+        for td in module.metadata.enum_type_defs().unwrap_or_default() {
+            if module.metadata.custom_attribute(td, EXTENSION_ATTRIBUTE).is_none() {
+                continue;
             }
-            0x01 => module
-                .metadata
-                .type_ref_full_name(props.extends)
-                .ok()
-                .and_then(|name| modules.find_type(&name))
-                .and_then(|(_, m, td)| com_get!(m.raw, GetClassFromToken => ICorDebugClass, td).ok()),
-            // A TypeSpec base is a generic instantiation, which M3b owns. Stopping here
-            // loses the base's methods and says so by finding fewer candidates, rather
-            // than running one under no instantiation.
-            _ => None,
-        };
-        match base {
-            Some(base) => class = base,
-            None => return out,
+            let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
+            for md in module.metadata.enum_methods(td).unwrap_or_default() {
+                let Ok(props) = module.metadata.method_props(md) else { continue };
+                if props.name != name || module.metadata.custom_attribute(md, EXTENSION_ATTRIBUTE).is_none() {
+                    continue;
+                }
+                let arity = types::method_generic_arity(&props.signature);
+                let shape = types::method_param_types(&module.metadata, &props.signature, &[], &method_placeholders(arity));
+                out.push(Candidate {
+                    module_idx,
+                    token: md,
+                    is_static: true,
+                    signature: props.signature,
+                    shape,
+                    declaring: declaring.clone(),
+                    class_args: Vec::new(),
+                    class_names: Vec::new(),
+                    method_arity: arity,
+                    extension: true,
+                });
+            }
         }
     }
+    out
+}
+
+/// Settle a candidate's method type arguments, or say why it cannot be called with these.
+///
+/// Three cases, in C#'s order. A non-generic method takes no type arguments (CS0308). A
+/// generic one takes exactly as many as it declares (CS0305). And with none written,
+/// inference — the narrow kind this file's header describes: a parameter that *is* a
+/// method type parameter binds it to the argument's type; a parameter that merely
+/// contains one (`IEnumerable<T>`) is not walked, so `lists.ElementAt(0)` refuses with
+/// CS0411 rather than guessing `string` from a `List<string>` it has not looked inside.
+fn bind<'a>(
+    candidate: &'a Candidate,
+    explicit: &[(String, ComPtr<ICorDebugType>)],
+    args: &[Arg],
+    name: &str,
+    modules: &Modules,
+) -> std::result::Result<Bound<'a>, String> {
+    let module = modules.get(candidate.module_idx).ok_or_else(|| "module went away".to_string())?;
+    if candidate.method_arity == 0 {
+        if !explicit.is_empty() {
+            return Err(format!(
+                "The non-generic method '{}.{name}' cannot be used with type arguments",
+                candidate.declaring
+            ));
+        }
+        return Ok(Bound { candidate, params: candidate.shape.clone(), method_args: Vec::new(), method_names: Vec::new() });
+    }
+    let (method_names, method_args): (Vec<String>, Vec<ComPtr<ICorDebugType>>) = if !explicit.is_empty() {
+        if explicit.len() != candidate.method_arity {
+            return Err(format!(
+                "Using the generic method '{}.{name}' requires {} type arguments",
+                candidate.declaring, candidate.method_arity
+            ));
+        }
+        explicit.iter().cloned().unzip()
+    } else {
+        let cannot = || {
+            format!(
+                "The type arguments for method '{}.{name}' cannot be inferred from the usage. Try specifying the type arguments explicitly.",
+                candidate.declaring
+            )
+        };
+        if candidate.shape.len() != args.len() {
+            return Err(cannot());
+        }
+        let mut inferred: Vec<Option<(String, ComPtr<ICorDebugType>)>> = vec![None; candidate.method_arity];
+        for (param, arg) in candidate.shape.iter().zip(args) {
+            let Some(index) = param.strip_prefix("!!").and_then(|n| n.parse::<usize>().ok()) else {
+                if param.contains("!!") {
+                    return Err(cannot());
+                }
+                continue;
+            };
+            let Some(ty) = &arg.ty else { return Err(cannot()) };
+            match &inferred[index] {
+                Some((seen, _)) if *seen != arg.type_name => return Err(cannot()),
+                Some(_) => {}
+                None => inferred[index] = Some((arg.type_name.clone(), ty.clone())),
+            }
+        }
+        if inferred.iter().any(Option::is_none) {
+            return Err(cannot());
+        }
+        inferred.into_iter().flatten().unzip()
+    };
+    let params = types::method_param_types(&module.metadata, &candidate.signature, &candidate.class_names, &method_names);
+    Ok(Bound { candidate, params, method_args, method_names })
 }
 
 /// C# 12.6.4: the applicable candidates, then the best of them.
 fn resolve_overload<'a>(
     candidates: &'a [Candidate],
+    explicit: &[(String, ComPtr<ICorDebugType>)],
     args: &[Arg],
     name: &str,
     lead: &str,
-) -> Result<&'a Candidate> {
-    let applicable: Vec<&Candidate> = candidates
-        .iter()
-        .filter(|c| c.params.len() == args.len())
-        .filter(|c| c.params.iter().zip(args).all(|(p, a)| conversion(a, p).is_some()))
+    modules: &Modules,
+) -> Result<Bound<'a>> {
+    let mut bound = Vec::new();
+    let mut unbound: Option<String> = None;
+    for candidate in candidates {
+        match bind(candidate, explicit, args, name, modules) {
+            Ok(b) => bound.push(b),
+            Err(why) => {
+                unbound.get_or_insert(why);
+            }
+        }
+    }
+    // Indices into `bound`, so the chosen one can be moved out at the end.
+    let applicable: Vec<usize> = (0..bound.len())
+        .filter(|&i| bound[i].params.len() == args.len())
+        .filter(|&i| bound[i].params.iter().zip(args).all(|(p, a)| conversion(a, p).is_some()))
         .collect();
 
     match applicable.len() {
         0 => {
-            // **A candidate this milestone cannot bind must be named, not counted out.**
-            // A generic method's parameters render as `M0`, which no argument converts to,
-            // so it drops out of `applicable` and the call reports "no overload takes
-            // arguments of these types" -- true of the rendering and false about the
-            // program. `nc-generic` is 261 entries of exactly this shape.
-            let blocked = candidates
-                .iter()
-                .filter(|c| c.params.len() == args.len())
-                .find_map(|c| c.blocked.as_ref())
-                .or_else(|| candidates.iter().find_map(|c| c.blocked.as_ref()));
-            if let Some(blocked) = blocked {
-                return Err(Error::Unsupported(format!("{lead}{blocked}")));
+            // A candidate that could not even be bound -- wrong number of type arguments,
+            // an inference that did not settle -- is named before an argument mismatch
+            // is, because it is the earlier mistake and C# reports it first.
+            if bound.is_empty() {
+                if let Some(why) = unbound {
+                    return Err(Error::Message(format!("{lead}{why}")));
+                }
             }
             // Two different mistakes, and C# has two different messages for them.
-            if let Some(c) = candidates.iter().find(|c| c.params.len() == args.len()) {
+            if let Some(b) = bound.iter().find(|b| b.params.len() == args.len()) {
                 // CS1503, which names *which* argument and both types. "No overload takes
                 // arguments of these types" is true and leaves the reader to work out
                 // which one, from a list they cannot see.
-                let (i, param) = c
+                let (i, param) = b
                     .params
                     .iter()
                     .enumerate()
                     .find(|(i, p)| conversion(&args[*i], p).is_none())
                     .map(|(i, p)| (i + 1, p.clone()))
                     .unwrap_or((1, String::new()));
+                // An extension method's first argument is the receiver, which the user
+                // did not write as an argument; C# says CS1929 about it. The clause
+                // matches CS1061's so a reader sees the same sentence either way.
+                if b.candidate.extension && i == 1 {
+                    return Err(Error::Message(format!(
+                        "'{}' does not contain a definition for '{name}' and the best extension method overload '{}.{name}({})' requires a receiver of type '{param}'",
+                        args[0].type_name,
+                        b.candidate.declaring,
+                        b.params.join(", ")
+                    )));
+                }
+                let shown = if b.candidate.extension { i - 1 } else { i };
                 Err(Error::Message(format!(
-                    "{lead}argument {i}: cannot convert from '{}' to '{param}'",
+                    "{lead}argument {shown}: cannot convert from '{}' to '{param}'",
                     args[i - 1].type_name
                 )))
             } else {
+                let count = args.len() - usize::from(candidates.iter().any(|c| c.extension));
                 Err(Error::Message(format!(
-                    "No overload for method '{name}' takes {} arguments",
-                    args.len()
+                    "No overload for method '{name}' takes {count} arguments"
                 )))
             }
         }
-        1 => Ok(applicable[0]),
+        1 => Ok(take(bound, applicable[0])),
         _ => {
             // Better than every other, by C# 12.6.4.3: not worse on any argument, and
             // better on at least one.
-            let best = (0..applicable.len()).find(|&i| {
-                (0..applicable.len())
-                    .all(|j| i == j || better(applicable[i], applicable[j], args) == Ordering::Less)
-            }).map(|i| applicable[i]);
+            let best = applicable
+                .iter()
+                .copied()
+                .find(|&i| {
+                    applicable
+                        .iter()
+                        .all(|&j| i == j || better(&bound[i], &bound[j], args) == Ordering::Less)
+                });
             match best {
-                Some(c) => Ok(c),
+                Some(i) => Ok(take(bound, i)),
                 None => Err(Error::Message(format!(
                     "{lead}the call is ambiguous between {}",
                     applicable
                         .iter()
-                        .map(|c| format!("'{}.{name}({})'", c.declaring, c.params.join(", ")))
+                        .map(|&i| format!("'{}.{name}({})'", bound[i].candidate.declaring, bound[i].params.join(", ")))
                         .collect::<Vec<_>>()
                         .join(" and ")
                 ))),
             }
         }
     }
+}
+
+/// Move the chosen binding out of the list it was found in.
+fn take(bound: Vec<Bound<'_>>, index: usize) -> Bound<'_> {
+    bound.into_iter().nth(index).expect("the index came from the same vector")
 }
 
 /// How an argument reaches a parameter, or `None` when it does not reach it at all.
@@ -787,7 +1008,7 @@ fn conversion(arg: &Arg, param: &str) -> Option<Conversion> {
 }
 
 /// Is `a` a better candidate than `b` for these arguments?
-fn better(a: &Candidate, b: &Candidate, args: &[Arg]) -> Ordering {
+fn better(a: &Bound, b: &Bound, args: &[Arg]) -> Ordering {
     let mut any_better = false;
     for ((pa, pb), arg) in a.params.iter().zip(&b.params).zip(args) {
         let (ca, cb) = (conversion(arg, pa), conversion(arg, pb));
@@ -818,40 +1039,43 @@ fn better(a: &Candidate, b: &Candidate, args: &[Arg]) -> Ordering {
     }
 }
 
-/// The frame's declaring class and every type enclosing it, innermost first.
-fn enclosing_classes(frame: &FrameInfo, modules: &Modules) -> Vec<ComPtr<ICorDebugClass>> {
+/// The frame's declaring type and every type enclosing it, innermost first, each under
+/// the arguments the frame is running under.
+///
+/// A nested type's generic parameter list is its enclosing type's followed by its own, so
+/// an enclosing type's arguments are a prefix of the frame's class arguments — which is
+/// what lets `Program` be built from a frame inside `Program.TestGeneric<int, string>`
+/// without asking the runtime a second time.
+fn enclosing_types(frame: &FrameInfo, modules: &Modules) -> Vec<ComPtr<ICorDebugType>> {
     let mut out = Vec::new();
     let Some(function) = frame.function.as_ref() else { return out };
     let Ok(class) = com_get!(function, GetClass => ICorDebugClass) else { return out };
-    let Ok((module, mut td)) = modules.for_class(&class) else { return vec![class] };
-    out.push(class);
-    while let Some(outer) = module.metadata.enclosing_type(td) {
+    let Ok((module, td)) = modules.for_class(&class) else { return out };
+    let (class_args, _) = instantiate::frame_type_parameters(frame, modules).unwrap_or_default();
+    let mut classes = vec![(class, td)];
+    let mut current = td;
+    while let Some(outer) = module.metadata.enclosing_type(current) {
         match com_get!(module.raw, GetClassFromToken => ICorDebugClass, outer) {
-            Ok(c) => out.push(c),
+            Ok(c) => classes.push((c, outer)),
             Err(_) => break,
         }
-        td = outer;
+        current = outer;
+    }
+    for (class, td) in classes {
+        let arity = module.metadata.generic_param_names(td).unwrap_or_default().len();
+        let args = if class_args.len() >= arity { &class_args[..arity] } else { &class_args[..0] };
+        if let Ok(ty) = instantiate::instantiate(&class, args, modules) {
+            out.push(ty);
+        }
     }
     out
 }
 
-/// A class's name as C# spells it, for a message a person reads. The metadata name is
+/// A type's name as C# spells it, for a message a person reads. The metadata name is
 /// `System.Collections.Generic.List`1`, backtick and arity included, which is the right
 /// name in a token table and the wrong one in a watch window.
-fn class_display_name(class: &ComPtr<ICorDebugClass>, modules: &Modules) -> String {
-    if let Ok(class2) = class.cast::<ICorDebugClass2>() {
-        if let Ok(ty) = com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_CLASS, 0, std::ptr::null_mut()) {
-            if let Ok(name) = types::type_name(&ty, modules) {
-                return name;
-            }
-        }
-    }
-    modules
-        .for_class(class)
-        .ok()
-        .and_then(|(m, td)| m.metadata.type_def_full_name(td).ok())
-        .map(|n| types::strip_arity(&n).to_string())
-        .unwrap_or_default()
+fn type_display_name(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> String {
+    types::type_name(ty, modules).unwrap_or_default()
 }
 
 fn cs_type(name: &str) -> Option<CsType> {
@@ -885,37 +1109,40 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     // A chain, exactly as Phase 1 walks one: a live value, which keeps a reference
     // argument a reference rather than a rendering of one.
     if let Ok(value) = super::evaluate_chain_public(expr, text, frame, modules) {
-        let described = values::describe(&value, modules, Some(&frame.frame))?;
-        let assignable = base_type_names(&value, modules);
-        return Ok(Arg {
-            type_name: described.type_name,
-            assignable_to: assignable,
-            value: Carried::Live(value),
-            constant,
-        });
+        return argument_of_value(value, constant, frame, modules);
     }
     // A call, then a primitive expression.
     if let Some(result) = evaluate_as_value(expr, source, frame, modules) {
         let value = result?;
-        return Ok(Arg {
-            type_name: value.ty().name().to_string(),
-            assignable_to: Vec::new(),
-            value: Carried::Computed(value),
-            constant: false,
-        });
+        return Ok(computed_argument(value, false, modules));
     }
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(expr, &mut leaves) {
-        Ok(operand) => Ok(Arg {
-            type_name: operand.value.ty().name().to_string(),
-            assignable_to: Vec::new(),
-            value: Carried::Computed(operand.value),
-            constant: operand.constant,
-        }),
+        Ok(operand) => Ok(computed_argument(operand.value, operand.constant, modules)),
         Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
         Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
     }
+}
+
+/// A live value as an argument: its described type, its bases, and its exact type.
+fn argument_of_value(value: ComPtr<ICorDebugValue>, constant: bool, frame: &FrameInfo, modules: &Modules) -> Result<Arg> {
+    let described = values::describe(&value, modules, Some(&frame.frame))?;
+    let assignable = base_type_names(&value, modules);
+    let ty = match values::peel(&value) {
+        Ok(peeled) if !peeled.is_null => Some(peeled.ty),
+        _ => None,
+    };
+    Ok(Arg { type_name: described.type_name, assignable_to: assignable, ty, value: Carried::Live(value), constant })
+}
+
+/// A computed value as an argument. Its type for inference is the framework type its C#
+/// name denotes, looked up rather than built: `test2(10)` infers `int`, and `int` is
+/// `System.Int32` in whichever module holds it.
+fn computed_argument(value: CsValue, constant: bool, modules: &Modules) -> Arg {
+    let name = value.ty().name();
+    let ty = instantiate::framework_name(name).and_then(|full| instantiate::named_type(full, modules).ok());
+    Arg { type_name: name.to_string(), assignable_to: Vec::new(), ty, value: Carried::Computed(value), constant }
 }
 
 /// Whether the expression is a C# *constant expression*, which §10.2.11 makes visible to
@@ -947,24 +1174,29 @@ fn base_type_names(value: &ComPtr<ICorDebugValue>, modules: &Modules) -> Vec<Str
 // =========================================================================================
 
 fn run_call(
-    chosen: &Candidate,
+    chosen: &Bound,
     receiver: Option<ComPtr<ICorDebugValue>>,
     args: Vec<Arg>,
     lead: &str,
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<Carried> {
+    let candidate = chosen.candidate;
     let module = modules
-        .get(chosen.module_idx)
+        .get(candidate.module_idx)
         .ok_or_else(|| Error::State("module went away".into()))?;
 
     let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
+    // §8 question 2's instantiation, from the receiver's type and the settled method
+    // arguments, handed to the interpreter so `!0` and `!!0` inside the body mean what
+    // the call meant. Empty for a non-generic call, which is most of them.
+    let instantiation = memory.instantiation(&candidate.class_args, &chosen.method_args);
     let mut values_in: Vec<cil::Value> = Vec::new();
-    if !chosen.is_static {
+    if !candidate.is_static {
         let Some(receiver) = receiver else {
             return Err(Error::Message(format!(
                 "An object reference is required for the non-static field, method, or property '{}'",
-                chosen.declaring
+                candidate.declaring
             )));
         };
         values_in.push(cil::Value::Obj(memory.intern(&receiver)));
@@ -973,12 +1205,12 @@ fn run_call(
         values_in.push(to_stack(arg, param, &mut memory, lead)?);
     }
 
-    let method = super::memory::method_id(chosen.module_idx, chosen.token);
+    let method = super::memory::method_id(candidate.module_idx, candidate.token);
     let mut interpreter = cil::Interpreter::new(cil::Budget::default());
     // `invoke` rather than `run`: this must be exactly what a `callvirt` does, or an
     // overridden `ToString` would be answered by the base declaration the binder found and
     // `Object.ToString()` would never reach its intrinsic. `run` skips both.
-    let outcome = interpreter.invoke(&mut memory, method, Default::default(), values_in, !chosen.is_static);
+    let outcome = interpreter.invoke(&mut memory, method, instantiation, values_in, !candidate.is_static);
 
     let value = match outcome {
         Ok(Some(value)) => value,
@@ -995,11 +1227,12 @@ fn run_call(
 
     // Read back at the type the *signature* declares, not at the stack type: III.1.1
     // widens `bool`, `byte` and `char` all to int32, and only the signature says which.
-    let props = module.metadata.method_props(chosen.token)?;
-    if types::returns_void(&props.signature) {
+    // A `T` return is read at what `T` is here, which is the same substitution the
+    // parameters had.
+    if types::returns_void(&candidate.signature) {
         return Ok(Carried::Void);
     }
-    let declared = types::method_return_type_name(&module.metadata, &props.signature, &[], &[]);
+    let declared = types::method_return_type_name(&module.metadata, &candidate.signature, &candidate.class_names, &chosen.method_names);
     Ok(match value {
         cil::Value::Obj(r) => match memory.value_of(r) {
             Some(live) => Carried::Live(live.clone()),
@@ -1088,9 +1321,11 @@ mod tests {
         let parsed = parse(text);
         let chain = chain_of(parsed.expr.as_ref()?)?;
         let root = match &chain.root {
-            Root::Name(n) => format!("name {n}"),
+            Root::Name { name, type_args } if type_args.is_empty() => format!("name {name}"),
+            Root::Name { name, type_args } => format!("generic name {name}<{}>", type_args.len()),
             Root::Literal(_) => "literal".to_string(),
-            Root::BareCall { name, .. } => format!("bare call {name}"),
+            Root::BareCall { name, type_args, .. } if type_args.is_empty() => format!("bare call {name}"),
+            Root::BareCall { name, type_args, .. } => format!("bare call {name}<{}>", type_args.len()),
         };
         Some((root, chain.links.len()))
     }
@@ -1114,6 +1349,17 @@ mod tests {
         assert_eq!(shape("a.b.Calc2().c"), Some(("name a".into(), 3)));
     }
 
+    /// M3b: a generic name is a type, and only a type, so a chain that has one is this
+    /// walk's even with no call in it -- `TestGeneric<int, string>.static_i1` is a static
+    /// read that needs the type built and nothing else.
+    #[test]
+    fn a_generic_name_or_a_generic_call_is_this_walks_business() {
+        assert_eq!(shape("TestGeneric<int, string>.static_i1"), Some(("generic name TestGeneric<2>".into(), 1)));
+        assert_eq!(shape("test2<int>(10)"), Some(("bare call test2<1>".into(), 0)));
+        assert_eq!(shape("ttt.test2<MY>(my)"), Some(("name ttt".into(), 1)));
+        assert_eq!(shape("TestNested<int,string>.Nested<char,bool>.static_test1('a')"), Some(("generic name TestNested<2>".into(), 2)));
+    }
+
     /// A named argument binds by name and a `ref` argument writes back. Reading either
     /// positionally would answer confidently, so the shape is declined instead.
     #[test]
@@ -1130,5 +1376,13 @@ mod tests {
         assert!(c("-1"));
         assert!(!c("i"));
         assert!(!c("i + 1"));
+    }
+
+    /// The placeholder a method's own type parameter renders as has to be something no
+    /// C# type can be spelt as, or inference could bind a user's `M0` to itself.
+    #[test]
+    fn a_method_type_parameter_placeholder_is_not_a_spellable_type() {
+        assert_eq!(method_placeholders(2), vec!["!!0", "!!1"]);
+        assert!(method_placeholders(0).is_empty());
     }
 }

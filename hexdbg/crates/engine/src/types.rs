@@ -89,6 +89,36 @@ pub fn strip_arity(name: &str) -> &str {
     }
 }
 
+/// The element type a framework primitive's class stands for: `System.Int32` is
+/// `ELEMENT_TYPE_I4`.
+///
+/// A value normally arrives already typed `I4`. The exception is a value read through a
+/// type *this engine built* — `TestGeneric<int, string>` instantiated by
+/// `ICorDebugClass2::GetParameterizedType` with `System.Int32` as a value-type argument,
+/// which is the only way the API offers to spell `int` — where the runtime's debugger side
+/// types the field as `VALUETYPE` of that class rather than as the primitive. The bytes
+/// are the same and `ICorDebugGenericValue` reads them; only the element type has to be
+/// recovered from the class name.
+pub fn primitive_element_type(full: &str) -> Option<u32> {
+    Some(match full {
+        "System.Boolean" => ELEMENT_TYPE_BOOLEAN,
+        "System.Char" => ELEMENT_TYPE_CHAR,
+        "System.SByte" => ELEMENT_TYPE_I1,
+        "System.Byte" => ELEMENT_TYPE_U1,
+        "System.Int16" => ELEMENT_TYPE_I2,
+        "System.UInt16" => ELEMENT_TYPE_U2,
+        "System.Int32" => ELEMENT_TYPE_I4,
+        "System.UInt32" => ELEMENT_TYPE_U4,
+        "System.Int64" => ELEMENT_TYPE_I8,
+        "System.UInt64" => ELEMENT_TYPE_U8,
+        "System.Single" => ELEMENT_TYPE_R4,
+        "System.Double" => ELEMENT_TYPE_R8,
+        "System.IntPtr" => ELEMENT_TYPE_I,
+        "System.UIntPtr" => ELEMENT_TYPE_U,
+        _ => return None,
+    })
+}
+
 /// A well-known full name, spelled the C# way where C# has a spelling.
 pub fn canonical_keyword(full: &str) -> Option<&'static str> {
     Some(match full {
@@ -342,7 +372,7 @@ pub fn method_param_types(metadata: &Metadata, signature: &[u8], type_generics: 
 
 /// A compressed unsigned integer at `pos`, advancing it (II.23.2). The one primitive every
 /// signature blob is built from, and the only part of a blob the callers below have to read.
-fn compressed_at(data: &[u8], pos: &mut usize) -> Option<u32> {
+pub(crate) fn compressed_at(data: &[u8], pos: &mut usize) -> Option<u32> {
     let mut byte = || {
         let b = data.get(*pos).copied();
         *pos += 1;
@@ -370,6 +400,18 @@ pub fn returns_void(signature: &[u8]) -> bool {
         return false;
     }
     signature.get(pos).copied() == Some(ELEMENT_TYPE_VOID as u8)
+}
+
+/// How many generic parameters a MethodDef signature declares: the arity after the
+/// `GENERIC` calling convention, or 0 for a method that has none (II.23.2.1).
+pub fn method_generic_arity(signature: &[u8]) -> usize {
+    const GENERIC: u8 = 0x10;
+    let Some(conv) = signature.first().copied() else { return 0 };
+    if conv & GENERIC == 0 {
+        return 0;
+    }
+    let mut pos = 1usize;
+    compressed_at(signature, &mut pos).unwrap_or(0) as usize
 }
 
 /// How many values a call to this method takes off the evaluation stack: its declared

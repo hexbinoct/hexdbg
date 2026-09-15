@@ -144,6 +144,14 @@
       "right": "4 members; only here: [0], [1], [2]",
       "verdict": "gap"
     },
+    "61c238f4e5ca6299": {
+      "left": "'System.Threading.LazyThreadSafetyMode?'",
+      "note": "Lazy<int>.Mode is LazyHelper.GetMode(_state), which returns LazyThreadSafetyMode? and builds its null with initobj on a Nullable<T> local -- a struct on the stack, section 8 question 1's copy. The refusal names the opcode; M3b's decoder names every FE-prefixed opcode now because this row's refusal used to read `fe-prefixed (0xADDR)`, an unnamed opcode with its byte masked by the capture normaliser, which is the worst thing a debugger can hand an agent. The three sibling rows -- ValueForDebugDisplay, IsValueCreated, IsValueFaulted -- agree with netcoredbg now that `volatile.` is stepped over. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children[4:Mode].type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "6623f36c24a3fe6b": {
       "left": "3 members; only here: BaseHidden",
       "note": "[DebuggerBrowsable(Never)] hides the member. netcoredbg shows it anyway - on a field (Fields.Hidden, BaseWithHidden.BaseHidden reached through the derived type, Mixed.Real) and on a static (Statics.HiddenStatic under the 'Static members' node). It does honour the attribute on a PROPERTY, which is why Props lists ShownStored alone on every arm and produces no divergence at all: the recorded baseline of 'netcoredbg honours none of the three presentation attributes' was measured on Bag.Hidden, a field, and is true only of fields. Gap on netcoredbg for the field and static halves. hexdbg honours it as of 2026-09-05 (Phase 2, engine browsable.rs), on instance fields, on a base class's fields and on statics, which is why these paths diverge here and not on the sharpdbg pairing.",
@@ -230,6 +238,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:lazy].namedVariables",
       "right": "3",
+      "verdict": "gap"
+    },
+    "c71d7236745e9bd5": {
+      "left": "'null'",
+      "note": "Lazy<int>.Mode is LazyHelper.GetMode(_state), which returns LazyThreadSafetyMode? and builds its null with initobj on a Nullable<T> local -- a struct on the stack, section 8 question 1's copy. The refusal names the opcode; M3b's decoder names every FE-prefixed opcode now because this row's refusal used to read `fe-prefixed (0xADDR)`, an unnamed opcode with its byte masked by the capture normaliser, which is the worst thing a debugger can hand an agent. The three sibling rows -- ValueForDebugDisplay, IsValueCreated, IsValueFaulted -- agree with netcoredbg now that `volatile.` is stepped over. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children[4:Mode].value",
+      "right": "'<unavailable: initobj at IL_0005 is an opcode this interpreter does not implement>'",
       "verdict": "gap"
     },
     "dc1408b3daf889ea": {

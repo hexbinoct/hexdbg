@@ -233,6 +233,32 @@ impl Metadata {
         }
     }
 
+    /// A `TypeSpec` token's signature blob: one type (II.23.2.14), most often a
+    /// `GENERICINST` naming a generic type over `!0`-style arguments.
+    pub fn type_spec_sig(&self, ts: u32) -> Result<Vec<u8>> {
+        let mut sig: *const u8 = std::ptr::null();
+        let mut len = 0u32;
+        unsafe {
+            icordebug::check((self.import.vtbl().GetTypeSpecFromToken)(self.import.as_raw(), ts, &mut sig, &mut len), "GetTypeSpecFromToken")?;
+            Ok(if sig.is_null() { Vec::new() } else { std::slice::from_raw_parts(sig, len as usize).to_vec() })
+        }
+    }
+
+    /// A `MethodSpec` token's parent (a MethodDef or MemberRef) and its instantiation
+    /// blob (II.23.2.15: `GENRICINST`, a count, the types).
+    pub fn method_spec_props(&self, ms: u32) -> Result<(u32, Vec<u8>)> {
+        let Some(import2) = &self.import2 else {
+            return Err(icordebug::ComError { hr: icordebug::com::E_NOINTERFACE, what: "IMetaDataImport2" });
+        };
+        let mut parent = 0u32;
+        let mut sig: *const u8 = std::ptr::null();
+        let mut len = 0u32;
+        unsafe {
+            icordebug::check((import2.vtbl().GetMethodSpecProps)(import2.as_raw(), ms, &mut parent, &mut sig, &mut len), "GetMethodSpecProps")?;
+            Ok((parent, if sig.is_null() { Vec::new() } else { std::slice::from_raw_parts(sig, len as usize).to_vec() }))
+        }
+    }
+
     /// A `ldstr` token's text, read out of the module's user-string heap.
     ///
     /// The text, not a `System.String` in the debuggee: materialising one would be an

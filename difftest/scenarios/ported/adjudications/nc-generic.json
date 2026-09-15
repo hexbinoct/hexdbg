@@ -104,6 +104,22 @@
       "right": "'\\'TestGeneric<int,string>.static_test44<bool,string,char>(\\'a\\',true,\"string\", 41)\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
       "verdict": "gap"
     },
+    "03cd33a0e625db73": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<bool>(101,\"string\",'a').message",
+      "right": "'\\'TestGeneric<int,string>.static_test3<bool>(101,\"string\",\\'a\\')\\' is not evaluated: argument 3: cannot convert from \\'char\\' to \\'bool\\''",
+      "verdict": "gap"
+    },
+    "03d0600769c7f7ef": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').result",
+      "right": "\"97 'a'\"",
+      "verdict": "gap"
+    },
     "03f9e5cf6d8e6997": {
       "left": "'\"changed1\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -640,6 +656,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "17aae442287bc9cd": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<bool>(101,\"string\",'a').message",
+      "right": "'\\'test3<bool>(101,\"string\",\\'a\\')\\' is not evaluated: argument 3: cannot convert from \\'char\\' to \\'bool\\''",
+      "verdict": "gap"
+    },
     "187e289e5144827d": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1104,6 +1128,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "285e0e35b11a12ad": {
+      "left": "False",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "288f26159587f23d": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1222,6 +1254,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].set.Locals/ttt/Static members:static_i1 = 7777.value",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "30b55c6f05f0caf6": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "'\\'TestGeneric<int,string>.static_test44<string,char,bool>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'string\\''",
       "verdict": "gap"
     },
     "31069425883fdc9e": {
@@ -1464,6 +1504,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "38ebe95baa987d6b": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "'\\'ttt.test44<string,char,bool>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'string\\''",
+      "verdict": "gap"
+    },
     "393a489e8248da7d": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -1574,6 +1622,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.static_test2<MY>(my).message",
       "right": "\"'static_test2<MY>(my)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "3e654952a0193263": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>(123, true, \"abc\").message",
+      "right": "'\\'TestNested<int,string>.Nested<char,bool>.static_test3<string>(123, true, \"abc\")\\' is not evaluated: argument 1: cannot convert from \\'int\\' to \\'char\\''",
       "verdict": "gap"
     },
     "3e776dfad22862d4": {
@@ -1736,6 +1792,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4488c8e42a695ce2": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test1(false).message",
+      "right": "\"'test1(false)' is not evaluated: argument 1: cannot convert from 'bool' to 'int'\"",
+      "verdict": "gap"
+    },
     "44ad1a07fde4df10": {
       "left": "'int'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
@@ -1814,6 +1878,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].set.Locals/this/Static members:static_s1 = \"changed_string333\".value",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4642f768929b0c61": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test3<string>('a', true, 123).message",
+      "right": "\"'TestNested<int,string>.Nested<char,bool>.static_test3<string>('a', true, 123)' is not evaluated: argument 3: cannot convert from 'int' to 'string'\"",
       "verdict": "gap"
     },
     "46a1c6ebbe8d6770": {
@@ -2048,6 +2120,22 @@
       "right": "False",
       "verdict": "gap"
     },
+    "4f6fd478533dd6b4": {
+      "left": "<absent>",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do; it refuses with that reason and the readback shows the old value. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands. New on these paths because M3b resolves the generic type name the target is written through.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_s1 = \"changed_string4\".message",
+      "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
+      "verdict": "gap"
+    },
+    "4fb070fbecf47180": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>(101,'a','a').message",
+      "right": "\"'test3<char>(101,'a','a')' is not evaluated: argument 2: cannot convert from 'char' to 'string'\"",
+      "verdict": "gap"
+    },
     "4fc6dcc13576f47f": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2150,6 +2238,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,char,string>('a',true,\"string\", 41).message",
       "right": "'\\'TestGeneric<int,string>.static_test44<bool,char,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "546ca645a2ada6b3": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "'\\'TestGeneric<int,string>.static_test44<bool,char,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
       "verdict": "gap"
     },
     "548eb50d0f174b96": {
@@ -2279,6 +2375,14 @@
       "path": ".stops[2].set.Locals/ttt:i1 = 5555.type",
       "right": "'int'",
       "verdict": "expected"
+    },
+    "57f6eb8ebbe8c211": {
+      "left": "False",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
     },
     "5834df88000755e2": {
       "left": "<absent>",
@@ -2480,12 +2584,28 @@
       "right": "\"Request 'setExpression' is not supported.\"",
       "verdict": "gap"
     },
+    "60657a3c798c1815": {
+      "left": "'error: 0xADDR'",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "615bc49f7d09c929": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test41<char,bool,string>('a',true,\"string\", 41).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "61bc10266cd316f4": {
+      "left": "\"error: The name 'uninitialized.uninitialized' does not exist in the current context\"",
+      "note": "uninitialized is a null local of TestNested<char, int>, and .uninitialized on it without ?. is a NullReferenceException in C#; the ?. that follows never runs. hexdbg says 'Object reference not set to an instance of an object.'; netcoredbg says the *name* 'uninitialized.uninitialized' does not exist, which is untrue of the program. gap on netcoredbg. (The throw is still reported as a failure rather than in vsdbg's shape, which is section 8 question 4's own item.)",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "6203b9b5d0c7d768": {
@@ -2566,6 +2686,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test1(15).message",
       "right": "\"'TestGeneric<int,string>.static_test1(15)' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "64ada5f71728bda6": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "'\\'static_test44<string,char,bool>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'string\\''",
       "verdict": "gap"
     },
     "64ba8592ef759469": {
@@ -3240,6 +3368,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7b7f92705516b618": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "'\\'TestGeneric<int,string>.static_test44<bool,string,char>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
+      "verdict": "gap"
+    },
     "7bd43cea7c6af532": {
       "left": "'char'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
@@ -3280,12 +3416,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "7d55438406c709e7": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').type",
+      "right": "'char'",
+      "verdict": "gap"
+    },
     "7ddac2be8fd3ff94": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.test44<bool,char,string>('a',true,\"string\", 41).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "7e00225b4de815b9": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<bool>(101,\"string\",'a').message",
+      "right": "'\\'static_test3<bool>(101,\"string\",\\'a\\')\\' is not evaluated: argument 3: cannot convert from \\'char\\' to \\'bool\\''",
       "verdict": "gap"
     },
     "7e923011a6691619": {
@@ -3320,6 +3472,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "807dc75d4106ddf7": {
+      "left": "<absent>",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do; it refuses with that reason and the readback shows the old value. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands. New on these paths because M3b resolves the generic type name the target is written through.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_s1 = \"changed_string3\".message",
+      "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
+      "verdict": "gap"
+    },
     "8143dbc6df44ee55": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -3350,6 +3510,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.static_test2<string>(\"xyz\").result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "82f4cd674a4a454c": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').type",
+      "right": "'char'",
       "verdict": "gap"
     },
     "830604cfc0386b00": {
@@ -3391,6 +3559,14 @@
       "path": ".stops[1].evaluate.static_test2<int>(20).success",
       "right": "False",
       "verdict": "gap"
+    },
+    "849aa1e786606c96": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field. New here because M3b made TestGeneric<int,string>.static_i1 resolvable as a set target (a generic type name is a static prefix now), and the assignment goes through -- the readback agrees at 777 and 888.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_i1 = 777.type",
+      "right": "'int'",
+      "verdict": "expected"
     },
     "84b2c8a14e667dca": {
       "left": "'8888'",
@@ -3448,6 +3624,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "86e05fb50849118e": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>(false,456,789).message",
+      "right": "\"'testnested.nested.test3<int>(false,456,789)' is not evaluated: argument 1: cannot convert from 'bool' to 'char'\"",
+      "verdict": "gap"
+    },
     "86f91b4537c7de8a": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -3503,6 +3687,14 @@
       "path": ".stops[0].evaluate.ttt.static_p_i1.message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "88eeb1fbdacc274c": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>(false,456,\"cde\").message",
+      "right": "'\\'testnested.nested.test3<string>(false,456,\"cde\")\\' is not evaluated: argument 1: cannot convert from \\'bool\\' to \\'char\\''",
+      "verdict": "gap"
     },
     "89e9450087569592": {
       "left": "<absent>",
@@ -3640,6 +3832,14 @@
       "right": "'\\'ttt.test41<char,bool,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
       "verdict": "gap"
     },
+    "8e6c1a8ecd2ef2dd": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test1(false).message",
+      "right": "\"'static_test1(false)' is not evaluated: argument 1: cannot convert from 'bool' to 'int'\"",
+      "verdict": "gap"
+    },
     "8e78da4ab0c76509": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -3678,6 +3878,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test42<char,bool,string>('a',true,\"string\", 41).type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9066216be862be8d": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "'\\'test44<bool,char,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
       "verdict": "gap"
     },
     "90ddac2a361120e0": {
@@ -4000,6 +4208,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9d9b22707fd6201a": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>(101,'a','a').message",
+      "right": "\"'static_test3<char>(101,'a','a')' is not evaluated: argument 2: cannot convert from 'char' to 'string'\"",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -4072,6 +4288,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "9fe211553d64be05": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "'\\'ttt.test44<bool,string,char>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
+      "verdict": "gap"
+    },
     "9fe6649a36557224": {
       "left": "'\"changed_string222\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -4109,6 +4333,14 @@
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test44<char,bool,string>('a',true,\"string\", 41).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a0da00af46b590ef": {
+      "left": "'error: 0xADDR'",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -4158,6 +4390,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a2ff1383ac789b47": {
+      "left": "<absent>",
+      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field. New here because M3b made TestGeneric<int,string>.static_i1 resolvable as a set target (a generic type name is a static prefix now), and the assignment goes through -- the readback agrees at 777 and 888.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_i1 = 888.type",
+      "right": "'int'",
+      "verdict": "expected"
+    },
+    "a32bc283f3c2c4fd": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').result",
+      "right": "\"97 'a'\"",
       "verdict": "gap"
     },
     "a3a3e6f7fe34d97b": {
@@ -4328,6 +4576,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "abec2272af5ef10c": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').type",
+      "right": "'char'",
+      "verdict": "gap"
+    },
     "ac19d4869350c298": {
       "left": "'15'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4342,6 +4598,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.schofmy.ToString().success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "ac4f20d088937401": {
+      "left": "'\"changed_string4\"'",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do; it refuses with that reason and the readback shows the old value. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands. New on these paths because M3b resolves the generic type name the target is written through.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_p_s1 = \"changed_string4\".readback.value",
+      "right": "'\"test_string4\"'",
       "verdict": "gap"
     },
     "acb2204b62572a4b": {
@@ -4536,6 +4800,14 @@
       "right": "'\"changed_string4\"'",
       "verdict": "gap"
     },
+    "b601d239e787ca1b": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "'\\'static_test44<bool,char,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
+      "verdict": "gap"
+    },
     "b688c3dee53bba9c": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4544,12 +4816,28 @@
       "right": "\"'ttt.test2<char>('a')' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "b6b11cec7f5fb891": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test1(false).message",
+      "right": "\"'TestGeneric<int,string>.static_test1(false)' is not evaluated: argument 1: cannot convert from 'bool' to 'int'\"",
+      "verdict": "gap"
+    },
     "b702358f71340958": {
       "left": "'char'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.test41<char,bool,string>('a',true,\"string\", 41).type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b73ede78da65ea5d": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<int>('c',456,\"abc\").message",
+      "right": "'\\'testnested.nested.test3<int>(\\'c\\',456,\"abc\")\\' is not evaluated: argument 3: cannot convert from \\'string\\' to \\'int\\''",
       "verdict": "gap"
     },
     "b765580a21888d4c": {
@@ -4573,6 +4861,14 @@
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].set.p_s1 = \"changed2\".value",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b7e7151a16b0fd3a": {
+      "left": "'error: 0xADDR'",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test3<char>('a',\"string\",'a').message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -4792,6 +5088,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c0974e26d90fafa1": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestNested<int,string>.Nested<char,bool>.static_test1(\"xyz\").message",
+      "right": "'\\'TestNested<int,string>.Nested<char,bool>.static_test1(\"xyz\")\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'char\\''",
+      "verdict": "gap"
+    },
     "c0d867ec53225c4d": {
       "left": "'bool'",
       "note": "REVERSE DIRECTION: sharpdbg does not substitute type parameters when resolving a call to a generic method. `test1(5)` on a TestGeneric<int,string> fails with \"Argument 1: cannot convert from 'int' to 'T'\" -- it is comparing the argument against the open type parameter rather than against the constructed type. Covers instance and static forms and explicit type arguments (`test41<char,bool,string>('a',true,\"string\",41)` fails on argument 4). netcoredbg answers all of them. The mirror of eval-nc-generic-call: each arm has a generic-invocation gap, at a different boundary.",
@@ -4816,6 +5120,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c26207d0fa4fe9fd": {
+      "left": "'\"changed_string3\"'",
+      "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do; it refuses with that reason and the readback shows the old value. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands. New on these paths because M3b resolves the generic type name the target is written through.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].set.TestGeneric<int,string>.static_s1 = \"changed_string3\".readback.value",
+      "right": "'\"test_string3\"'",
+      "verdict": "gap"
+    },
     "c2bcd2e761d93555": {
       "left": "'\"abc\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4838,6 +5150,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test3<char>(101,'a','a').result",
       "right": "\"error: Argument 2: cannot convert from 'char' to 'string'\"",
+      "verdict": "gap"
+    },
+    "c3445e0c4a2da2e4": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.static_test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "'\\'static_test44<bool,string,char>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
+      "verdict": "gap"
+    },
+    "c38186777ade9be3": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>(101,'a','a').message",
+      "right": "\"'ttt.test3<char>(101,'a','a')' is not evaluated: argument 2: cannot convert from 'char' to 'string'\"",
       "verdict": "gap"
     },
     "c3b428c32b7ac7bd": {
@@ -5062,6 +5390,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.ttt.test43<char,bool,string>('a',true,\"string\", 41).success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "cad772b60bcb134a": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.testnested.nested.test3<string>('c',456,789).message",
+      "right": "\"'testnested.nested.test3<string>('c',456,789)' is not evaluated: argument 3: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
+    "cad92661554085c7": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<bool,string,char>('a',true,\"string\", 41).message",
+      "right": "'\\'test44<bool,string,char>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
       "verdict": "gap"
     },
     "cb18c9fa6b0c5c79": {
@@ -5520,6 +5864,14 @@
       "right": "'\\'test3<char>(101,\"string\",\\'a\\')\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
       "verdict": "gap"
     },
+    "ddfe51c91fda4623": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test44<string,char,bool>('a',true,\"string\", 41).message",
+      "right": "'\\'test44<string,char,bool>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'string\\''",
+      "verdict": "gap"
+    },
     "de58143ae8e64060": {
       "left": "'string'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5590,6 +5942,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>(101,\"string\",'a').type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e1776eab0c0c5c75": {
+      "left": "False",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').success",
+      "right": "True",
       "verdict": "gap"
     },
     "e18624b7572216c1": {
@@ -5718,6 +6078,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.test44<char,bool,string>('a',true,\"string\", 41).result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e658aa6ea38030e8": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>(101,'a','a').message",
+      "right": "\"'TestGeneric<int,string>.static_test3<char>(101,'a','a')' is not evaluated: argument 2: cannot convert from 'char' to 'string'\"",
       "verdict": "gap"
     },
     "e6c1a9d5ab5feea7": {
@@ -6000,6 +6368,14 @@
       "right": "\"error: Argument 4: cannot convert from 'int' to 'T'\"",
       "verdict": "gap"
     },
+    "f03dbdf2f76c0817": {
+      "left": "False",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "f050e316f3efc456": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6096,6 +6472,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "f41e0ff2a48e1496": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<bool>(101,\"string\",'a').message",
+      "right": "'\\'ttt.test3<bool>(101,\"string\",\\'a\\')\\' is not evaluated: argument 3: cannot convert from \\'char\\' to \\'bool\\''",
+      "verdict": "gap"
+    },
     "f42cf2e801435391": {
       "left": "'string'",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -6166,6 +6550,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.testnested.uninitialized?.test3<string>('c',456,\"cde\").success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "f674bad276d59ff0": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test44<bool,char,string>('a',true,\"string\", 41).message",
+      "right": "'\\'ttt.test44<bool,char,string>(\\'a\\',true,\"string\", 41)\\' is not evaluated: argument 1: cannot convert from \\'char\\' to \\'bool\\''",
       "verdict": "gap"
     },
     "f67a8330cba15d25": {
@@ -6256,6 +6648,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "fab04dccaed6d367": {
+      "left": "'error: 0xADDR'",
+      "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test1(false).message",
+      "right": "\"'ttt.test1(false)' is not evaluated: argument 1: cannot convert from 'bool' to 'int'\"",
+      "verdict": "gap"
+    },
     "fb6a0ebb301678c7": {
       "left": "'5'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6279,6 +6679,22 @@
       "path": ".stops[0].evaluate.ttt.static_p_i1.type",
       "right": "'int'",
       "verdict": "expected"
+    },
+    "fbf03c140c0b90fc": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').result",
+      "right": "\"97 'a'\"",
+      "verdict": "gap"
+    },
+    "fc4ac28f2e8efbaf": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.test3<char>('a',\"string\",'a').type",
+      "right": "'char'",
+      "verdict": "gap"
     },
     "fc4bf099d88fc0ea": {
       "left": "True",
@@ -6374,6 +6790,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.ichofmy.retu<char>('a').message",
       "right": "\"'ichofmy.retu<char>('a')' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "fee3b279ea79153e": {
+      "left": "'error: 0xADDR'",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.ttt.test3<char>('a',\"string\",'a').message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ff2485775009004c": {
+      "left": "<absent>",
+      "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestGeneric<int,string>.static_test3<char>('a',\"string\",'a').result",
+      "right": "\"97 'a'\"",
       "verdict": "gap"
     },
     "ff392a7d229dba41": {

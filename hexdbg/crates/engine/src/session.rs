@@ -490,7 +490,19 @@ impl Stopped {
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
                 let value = self.resolve(parent)?;
-                values::member(&value, name, &self.process.modules, Some(&raw_frame))
+                // The field first, then the property: a row that was *built* by running a
+                // getter (`linked.First`) is re-read the same way when a client expands it,
+                // or the expansion reports that the type has no such field -- which is
+                // true and describes a row the client is looking at. M2b's rows on
+                // non-generic types had the same hole; the generic rows M3b lists are
+                // what made it visible.
+                match values::member(&value, name, &self.process.modules, Some(&raw_frame)) {
+                    Ok(v) => Ok(v),
+                    Err(no_field) => match eval::getter::read_instance(&value, name, &self.process.modules, Some(&raw_frame)) {
+                        Some(read) => read,
+                        None => Err(no_field),
+                    },
+                }
             }
             Source::Element { parent, indices } => {
                 let value = self.resolve(parent)?;
@@ -500,6 +512,23 @@ impl Stopped {
                     values::array_element_at(&value, indices, &self.process.modules)
                 }
             }
+        }
+    }
+
+    /// A source as the *target of a write*. The same as `resolve` for everything but a
+    /// member, which is resolved as a field only: a property row is built by running its
+    /// getter, and the live value a getter returns is whatever field it read, so writing
+    /// through it would change that field under the property's name. A property here is
+    /// refused by what it is instead (`eval::field_target`).
+    fn resolve_target(&mut self, source: &Source) -> Result<ComPtr<ICorDebugValue>> {
+        match source {
+            Source::Member { parent, name } => {
+                let raw_frame = self.frames[parent.frame()].1.frame.clone();
+                let value = self.resolve(parent)?;
+                eval::field_target(&value, name, name, &self.process.modules, Some(&raw_frame))
+            }
+            Source::Expression { frame, expression } => eval::evaluate_target(expression, &self.frames[*frame].1, &self.process.modules),
+            other => self.resolve(other),
         }
     }
 
@@ -1050,7 +1079,7 @@ impl Controller {
             Request::SetVariable { reference, name, value } => {
                 let s = self.stopped_mut()?;
                 let source = s.child_source(reference, &name)?;
-                let target = s.resolve(&source)?;
+                let target = s.resolve_target(&source)?;
                 s.assign(&source, &target, &value)?;
                 // Re-fetched, so the response is what a fresh read shows, not the handle
                 // the write went through.
@@ -1068,7 +1097,7 @@ impl Controller {
                     }
                 };
                 let source = Source::Expression { frame: idx, expression: expression.clone() };
-                let target = match s.resolve(&source) {
+                let target = match s.resolve_target(&source) {
                     Ok(v) => v,
                     Err(Error::Synthetic { .. }) => return Err(Error::Message(format!("'{expression}' is not assignable"))),
                     Err(e) => return Err(e),

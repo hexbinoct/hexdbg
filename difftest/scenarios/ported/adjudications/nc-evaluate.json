@@ -2424,6 +2424,14 @@
       "right": "\"error: 'MethodCallTest2' does not contain a definition for 'member' and no accessible extension method 'member' accepting a first argument of type 'MethodCallTest2' could be found (are you missing a using directive or an assembly reference?)\"",
       "verdict": "gap"
     },
+    "36f29b2e7dc2c4d2": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "36f327b7c512bd02": {
       "left": "'{int[2, 3]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -2494,6 +2502,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[4:_methodBase].type",
       "right": "'object'",
+      "verdict": "gap"
+    },
+    "3873989abfef9261": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "38851acdb534cb05": {
@@ -2774,6 +2790,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[4].evaluate.test_nested.nested_static_i.result",
       "right": "'0'",
+      "verdict": "gap"
+    },
+    "3fc9fc45ca6470f3": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "40017d9f67e3126e": {
@@ -4064,6 +4088,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "633b4df136d50f15": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "634576d0f5fcbd47": {
       "left": "'bool'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
@@ -4711,6 +4743,14 @@
       "path": ".stops[13].evaluate.test_decimal??test_decimal.message",
       "right": "\"Operator '??' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "verdict": "expected"
+    },
+    "704dc61255c25dfa": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
     },
     "708ca2309e1f1a14": {
       "left": "False",
@@ -5952,6 +5992,14 @@
       "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
+    "8abf403abd7aa7e4": {
+      "left": "'Evaluation timed out.'",
+      "note": "TestTimeOut() is Thread.Sleep(10000) then return 5. M3a stopped it at a MethodSpec; M3b resolves that and the body runs further, into CoreLib, to a `constrained.` prefix before a callvirt, which the interpreter does not implement. netcoredbg runs it and reports 'Evaluation timed out.' after its own limit. Neither answers 5; hexdbg refuses by name and touches nothing, netcoredbg sleeps the debuggee. gap on hexdbg for the missing opcode, re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].evaluate.TestTimeOut().message",
+      "right": "\"'TestTimeOut()' is not evaluated: constrained. at IL_0003 is an opcode this interpreter does not implement\"",
+      "verdict": "gap"
+    },
     "8b03b876d4eefb89": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -5959,6 +6007,14 @@
       "path": ".breakpoints[9].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "8b128d3fa3499835": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
     },
     "8b22eea0ee04a98c": {
       "left": "<absent>",
@@ -7856,6 +7912,14 @@
       "right": "\"Operator '??' cannot be applied to operands of type 'string' and 'int'\"",
       "verdict": "gap"
     },
+    "ba49148141cbced3": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "ba576b0572c0002f": {
       "left": "\"error CS0019: Operator '|' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -8544,6 +8608,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "cb91195adbad26ca": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "cb9197957ad3aaae": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -8616,6 +8688,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "cd538afac55e776c": {
+      "left": "<absent>",
+      "note": "TestArray2Arg's body reads multiArray2[0,0], which C# emits as `call int[,]::Get(int, int)`, a MemberRef whose parent is the TypeSpec int[,]. M3b resolves the TypeSpec and finds an array type, which has no class and no IL: the runtime implements Get. The refusal now says exactly that; M3a's said the MemberRef was unresolved, and a first M3b build said `GetClass failed: CORDBG_E_CLASS_NOT_LOADED`, a bare HRESULT about the wrong question. Reading the element from interpreted code is M4's. gap on hexdbg, re-noted.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TestArray2Arg(multi_array2, 5).message",
+      "right": "\"'TestArray2Arg(multi_array2, 5)' is not evaluated: 'Get' is a method of the array type 'int[,]', which the runtime implements without IL; an element of a multi-dimensional array read from interpreted code is M4\"",
+      "verdict": "gap"
+    },
     "cd7b5a1b8a4373c7": {
       "left": "False",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -8662,6 +8742,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testClass & 2.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ce1ec8fe210f91a4": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "ce303a4671255345": {
@@ -10718,6 +10806,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.str_null??B_class.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "fc1b29894593779c": {
+      "left": "'true'",
+      "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "fc6c1a3de5206d2a": {

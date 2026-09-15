@@ -624,6 +624,117 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   of every `[Extension]` type in scope; a `decimal` argument or receiver, which is §8
   question 1's struct copy and arrives with `Value::Struct`; and a multi-dimensional array's
   `Get`, which is a `MemberRef` on a TypeSpec.
+
+- **M3b — everything generic. Done, 2026-09-15.** §8 question 2's three sources of an
+  instantiation are all built, and the `MethodSpec`, `TypeSpec` and TypeSpec-parented
+  `MemberRef` tokens that carry one resolve under it. `cargo test` 171, from 166; the
+  suite's numbers are in `difftest/README.md` under "Everything generic".
+
+  **What it is, in the order a call goes through it.** `eval/instantiate.rs` turns a type
+  into a live `ICorDebugType` from any of the three sources: the arguments the user wrote
+  (`test2<MY>(my)`, `TestGeneric<int, string>.static_i1`, and
+  `TestNested<int,string>.Nested<char,bool>.static_test1('a')`, whose nested type's
+  parameter list is its enclosing type's followed by its own, so that is four), a metadata
+  signature blob decoded against the running instantiation (`!0` and `!!0`), and a stopped
+  frame's own arguments (`ICorDebugILFrame2::EnumerateTypeParameters`, cut at the class's
+  arity). The receiver's own type needs nothing built — the runtime already substituted.
+  The binder then works in two vocabularies: overload resolution in *names* — a parameter
+  declared `T` on `TestGeneric<int, string>` is the string `int`, the one vocabulary an
+  argument's described type and `CsType::name` share — and the interpreter in live types,
+  handed over as `cil::Instantiation`. `Memory::resolve` takes the frame's instantiation,
+  `Resolved::Instantiated` carries a callee's own, and `Memory::virtual_target` hands back
+  the override's alongside the override, because `Box<int>.ToString()` runs under the
+  *receiver's* arguments and the token that named `Object.ToString()` never carried them.
+  Getters declared by a generic type run the same way, in an expression and as expansion
+  rows, and a generic type name is a static prefix now.
+
+  **Inference is the narrow kind, on purpose.** A method type parameter that *is* a
+  parameter's whole type is bound to the argument's type; one that merely appears inside
+  it (`IEnumerable<T>`) is not walked. So `lists.ElementAt(0)` refuses with C#'s CS0411
+  wording rather than guessing `string` from a `List<string>` it has not looked inside.
+  Nothing in the corpus needs more, and the guess would have been confident.
+
+  **Two things learned about the runtime, both by measurement.** First, C# spells *every*
+  member of a generic type as a `MemberRef` whose parent is a `TypeSpec`, its own members
+  included — `ldfld !0 TestGeneric`2<!0, !1>::<p_i1>k__BackingField` from inside that
+  type — so a plain `MethodDef` or `FieldDef` token never needs the caller's arguments and
+  the interpreter now inherits none; M3a's "the instantiation is the caller's for now"
+  would have been wrong the first time a generic body called a non-generic one. Second,
+  `ICorDebugClass2::GetParameterizedType` is the only way the API offers to spell `int` as
+  a type argument — `System.Int32`'s class, as a value type, over nothing, which is what
+  netcoredbg does too — and a static read through a type built that way comes back typed
+  `VALUETYPE` of that class rather than `I4`. The bytes are the same. `values::
+  effective_element_type` recognises the primitive by its class, and
+  `TestGeneric<int, string>.static_i1` reads `345` instead of `{int}`.
+
+  **`Object.ToString()` on a generic type is answered now, and the reason M3a handed it
+  back is the reason it is safe to.** M3a would not choose between ``CHILDOFMY`1[System.
+  Int32]`` and this engine's `CHILDOFMY<int>`, and was right not to invent a third
+  spelling. But the first is not an invention: it is `Type.ToString()`'s documented
+  format, nesting joined with `+`, arity suffix kept, arguments in square brackets by
+  their framework names — and a program calling `ToString()` on such an object gets
+  exactly that string. `instantiate::runtime_type_string` produces it and nothing of the
+  debugger's own, which is what puts it inside `eval/intrinsic.rs`'s rule. Answering with
+  the debugger's rendering would have been the plausible wrong answer.
+
+  **Extension methods are a scan now, and the scan finds them, and then the body refuses.**
+  `s.WordCount()` binds to `CustomExtensions.StringExtension.WordCount(this string)` — the
+  right overload of three, by the same resolution as any call, with the receiver as the
+  first argument — and its body is `str.Split(new char[] {...}, ...).Length`, which reaches
+  `newarr`. That is an allocation, and `newarr` is decoded now so the refusal says so in
+  the words `newobj` uses, rather than "an opcode this interpreter does not implement",
+  which would have said unfinished work where the rule is a line. The class moved from a
+  sentence that was wrong about the language (no such method) to one that is right about
+  the engine. C# scopes the scan by `using` directives, which a debugger does not have;
+  every loaded module is in scope here.
+
+  **`Array.Length` is an intrinsic**, the cheapest thing on M3b's list and the brief was
+  right that it was. CoreLib's getter reaches `Unsafe.As<RawArrayData>`, a `MethodSpec`
+  whose target has no IL; the length is a pure function of a value already in hand.
+  `LongLength` and `GetLength(int)` are deliberately not, because nothing asks.
+
+  **One reading the diff caught in the other direction.** `ttt.test3<char>('a', "string",
+  'a')` is answered `'a'` and netcoredbg refuses it with `error: 0xADDR`. The first
+  parameter is `T`, which is `int`, and `char` converts implicitly to `int` (§10.2.3), so
+  the call is valid C# and hexdbg is right. The same shape as M3a's `this.Calc1()`, with
+  the verdict the other way round — which is the argument for reading that direction every
+  time rather than only when it is convenient.
+
+  **`Value::Struct` is still not built, and that is a decision with a number attached.**
+  The brief listed it as M3b's third piece. Measured against the corpus it closes one
+  expression: `mcTest3.Calc1(1.0M)`, whose body is `d + 1` and reaches
+  `Decimal.op_Addition`, whose own body is `DecCalc` over unsafe pointers — so the copy
+  alone does not answer it, and a `decimal` arithmetic intrinsic would have to come with
+  it. `point.ToString()` is the other candidate and does not close either way: its
+  `DefaultInterpolatedStringHandler` allocates. The copy is still §8 question 1's answer
+  and M4's `Span<T>` indexing will want it; it is deferred as its own item with the cost
+  and the payoff written down, rather than done here for one row.
+
+  **Two message defects fixed on the way.** "reading a field of a a string this
+  evaluation built…" doubled its article, because `ValueKind::describe` supplies one; and
+  `runtime_pin.py` said "this box has no 10.x" when `dotnet` was merely off PATH, which
+  are different facts. Both change recorded values, both re-triaged.
+
+  **Four wrong answers the suite found in the first M3b build, all fixed before triage,
+  and the one that matters most was a write.** Two interpreter handles to the same object
+  compared unequal, so `LinkedListNode<T>.Previous` — `this == list.head` — answered an
+  object where the program has null; handles are keyed by object address now. A
+  `Lazy<T>` row refused with `fe-prefixed (0xADDR)`, an unnamed opcode (`volatile.`, now
+  stepped over, and every `FE`-prefixed opcode is named). A static read through a type the
+  engine built rendered `{int}` (above). And **the session's new getter fallback for
+  expanding a property row also served `setVariable`**, so a set on a get-only property
+  row answered the getter's value instead of refusing — and a set through a value a getter
+  *returned* would have written the field it happened to read, under the property's name.
+  A write target is resolved as a field only now (`eval::evaluate_target`,
+  `Session::resolve_target`), on both the tree and the expression path, and a property
+  there is refused by what it is. §8 question 1's "an evaluation never writes back" was
+  about the interpreter; this is the same rule one layer up.
+
+  **The survey after.** M3 is 0, from 261; `stale` 320, `renote` 66; M1 420 and M4 688
+  unchanged. 264 divergences on the hexdbg pairing, 20 classes, all 37 scenarios green.
+  `nc-generic` agrees with netcoredbg on 103 of 143 expressions, and the other 40 are
+  netcoredbg's `error: 0xADDR` against C#'s own diagnostics, plus two calls it refuses that
+  are valid C#.
 - **M4 — indexers.** `dict["c"]` through the real indexer with the real comparer (the
   reason `collections.rs` refuses a rendered-key match), `Span<T>` indexing, `this[int]` on
   user types. 697 entries but concentrated: `IndexAsString` 168, `TwoDimInt` 140,

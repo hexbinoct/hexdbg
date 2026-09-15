@@ -235,17 +235,34 @@ fn the_interpreter_will_not_allocate_in_the_debuggee() {
 
 #[test]
 fn an_unimplemented_opcode_names_itself_rather_than_answering_wrongly() {
-    // newarr, which M0 does not implement
-    let mut il = vec![0x8D];
+    // cpobj, which nothing has implemented. (This test used `newarr` until M3b, when
+    // `newarr` became a refusal in its own words -- an allocation -- rather than an
+    // unimplemented opcode; the example moved, the rule did not.)
+    let mut il = vec![0x70];
     il.extend_from_slice(&0x0100_0001u32.to_le_bytes());
     il.push(0x2A);
     let mut arena = Arena::new();
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
     // The *mnemonic*, not a Rust `Debug` of the decoded instruction. This reaches a user's
-    // watch window through the property getter that could not be run, and `newarr` is a
-    // thing a reader can look up where `Unsupported { byte: 141, .. }` is not.
-    assert!(err.contains("newarr"), "{err}");
+    // watch window through the property getter that could not be run, and `cpobj` is a
+    // thing a reader can look up where `Unsupported { byte: 112, .. }` is not.
+    assert!(err.contains("cpobj"), "{err}");
     assert!(err.contains("does not implement"), "{err}");
+}
+
+#[test]
+fn an_array_allocation_is_refused_as_an_allocation_not_as_unfinished_work() {
+    // `newarr`: `new char[] { ' ', '.' }` in an extension method's body. The rule is the
+    // one `newobj` states, and the sentence has to say so, or a reader takes it for an
+    // opcode nobody got round to.
+    let mut il = vec![0x8D];
+    il.extend_from_slice(&0x0100_0001u32.to_le_bytes());
+    il.push(0x2A);
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("does not allocate"), "{err}");
+    assert!(!err.contains("does not implement"), "{err}");
+    assert!(arena.call_outs.is_empty());
 }
 
 #[test]

@@ -1,0 +1,149 @@
+[
+  {
+    "id": "exception-source-targetsite-reach-reflection",
+    "scenarios": ["graphs", "nc-exceptionbreakpoint", "nc-nojmcexceptionbreakpoint"],
+    "globs": ["*:Source].value", "*:TargetSite].value"],
+    "right": "*does not allocate*",
+    "verdict": "gap",
+    "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper."
+  },
+  {
+    "id": "exception-message-synthetic-string-field",
+    "scenarios": ["nc-exceptionbreakpoint", "nc-nojmcexceptionbreakpoint"],
+    "globs": ["*:Message].value"],
+    "right": "*a string this evaluation built*",
+    "verdict": "gap",
+    "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg."
+  },
+  {
+    "id": "delegate-has-single-target-allocates",
+    "scenarios": ["nc-evaluate"],
+    "globs": ["*:HasSingleTarget (System.Delegate)].value"],
+    "right": "*does not allocate*",
+    "verdict": "gap",
+    "note": "System.Delegate.HasSingleTarget, the base declaration listed qualified beside MulticastDelegate's override on a lambda's expansion. M3a's refusal for it stopped at a token M3b now resolves, and the body runs further to an allocation, which the interpreter refuses by rule. netcoredbg answers true by func-eval. gap on hexdbg; re-noted from M3a."
+  },
+  {
+    "id": "cs1503-against-no-diagnostic",
+    "scenarios": ["nc-generic", "nc-extensionmethods"],
+    "globs": ["*.evaluate.*.message"],
+    "left": "*error: 0xADDR*",
+    "right": "*cannot convert from*",
+    "verdict": "gap",
+    "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding."
+  },
+  {
+    "id": "cs1501-against-no-diagnostic",
+    "scenarios": ["nc-extensionmethods"],
+    "globs": ["*.evaluate.s.WordCount(1,1,1).message"],
+    "verdict": "gap",
+    "note": "s.WordCount(1,1,1): three overloads take a receiver and zero, one or two ints; none takes three. hexdbg says C#'s CS1501, 'No overload for method 'WordCount' takes 3 arguments'; netcoredbg says `error: 0xADDR`. gap on netcoredbg. Reached only because M3b finds extension methods at all -- M3a's message here was CS1061, true of the type and wrong about the language."
+  },
+  {
+    "id": "extension-method-inference-is-narrow",
+    "scenarios": ["nc-extensionmethods"],
+    "globs": ["*.evaluate.lists.ElementAt*"],
+    "verdict": "gap",
+    "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg."
+  },
+  {
+    "id": "extension-method-body-allocates",
+    "scenarios": ["nc-extensionmethods"],
+    "globs": ["*.evaluate.s.WordCount*"],
+    "right": "*array allocation*",
+    "verdict": "gap",
+    "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine."
+  },
+  {
+    "id": "char-converts-to-int",
+    "scenarios": ["nc-generic"],
+    "globs": ["*.evaluate.*test3<char>('a',\"string\",'a')*"],
+    "verdict": "gap",
+    "note": "test3<char>('a', \"string\", 'a') on TestGeneric<int, string>: the first parameter is T, which is int, and char converts implicitly to int (C# 10.2.3), so the call is valid and hexdbg answers 'a' (97 'a', the third argument, which W = char returns). netcoredbg refuses it with `error: 0xADDR`. gap on netcoredbg: a correct answer against no answer. Found by reading the diff the other way round -- hexdbg answers, netcoredbg refuses -- which is where M3a found its one wrong answer; here the verdict lands the other way."
+  },
+  {
+    "id": "a-null-member-of-a-null-is-a-throw",
+    "scenarios": ["nc-generic"],
+    "globs": ["*.evaluate.uninitialized.uninitialized?.test3<string>('c',456,\"cde\").message"],
+    "verdict": "gap",
+    "note": "uninitialized is a null local of TestNested<char, int>, and .uninitialized on it without ?. is a NullReferenceException in C#; the ?. that follows never runs. hexdbg says 'Object reference not set to an instance of an object.'; netcoredbg says the *name* 'uninitialized.uninitialized' does not exist, which is untrue of the program. gap on netcoredbg. (The throw is still reported as a failure rather than in vsdbg's shape, which is section 8 question 4's own item.)"
+  },
+  {
+    "id": "set-response-carries-the-type",
+    "scenarios": ["nc-generic"],
+    "globs": ["*.set.TestGeneric<int,string>.static_i1 = 777.type", "*.set.TestGeneric<int,string>.static_p_i1 = 888.type"],
+    "verdict": "expected",
+    "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field. New here because M3b made TestGeneric<int,string>.static_i1 resolvable as a set target (a generic type name is a static prefix now), and the assignment goes through -- the readback agrees at 777 and 888."
+  },
+  {
+    "id": "string-assignment-needs-newstring",
+    "scenarios": ["nc-generic"],
+    "globs": ["*.set.TestGeneric<int,string>.static_s1 = *", "*.set.TestGeneric<int,string>.static_p_s1 = *"],
+    "verdict": "gap",
+    "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do; it refuses with that reason and the readback shows the old value. netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands. New on these paths because M3b resolves the generic type name the target is written through."
+  },
+  {
+    "id": "a-get-only-property-row-is-not-assignable",
+    "scenarios": ["nc-variables"],
+    "globs": ["*.set.Locals/setVarStruct:prop_i_noset = 4003.message", "*.set.Locals/setVarStruct:static_prop_i_noset = 3003.message"],
+    "verdict": "gap",
+    "note": "Both arms refuse to assign to a get-only property through the variables tree; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says ''prop_i_noset' is not assignable'. Gap on netcoredbg. The sentence changed with M3b: a write target is resolved as a field only and a property is refused by what it is, which replaced the Phase 1 'does not contain a field named' text. That resolution exists because a first M3b build let the getter stand in for the field on a write, and this row answered '5002' -- the getter's value -- to a set that must refuse; the same rule stops a setExpression from writing through the field a getter happened to return."
+  },
+  {
+    "id": "indexer-rows-are-m4",
+    "scenarios": ["collections", "generics", "views"],
+    "globs": ["*.children", "*.namedVariables"],
+    "left": "*Item*",
+    "verdict": "gap",
+    "note": "netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a tuple, System.Collections.IDictionary.Item on a SortedList), and hexdbg does not. An indexer is a property that takes arguments (get_Item), so the property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. Gap on hexdbg, because the member exists and a reader may want to know the type is indexable, but the fix is M4, not here. Same judgement as M2b recorded for non-generic types; these rows are on generic types (Span<T>, ValueTuple, SortedList<K,V>), whose properties M3b lists for the first time, so every other property on them now agrees and only the indexer is left."
+  },
+  {
+    "id": "indexer-row-counts",
+    "scenarios": ["collections", "generics", "views"],
+    "globs": ["*:span].namedVariables", "*:chars].namedVariables", "*:named].namedVariables", "*:plain].namedVariables", "*:sorted].namedVariables"],
+    "verdict": "gap",
+    "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted."
+  },
+  {
+    "id": "a-getter-that-returns-a-struct",
+    "scenarios": ["views"],
+    "globs": ["*:Min].*", "*:MinInternal].*", "*:Max].*", "*:MaxInternal].*"],
+    "verdict": "gap",
+    "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg."
+  },
+  {
+    "id": "a-getter-that-returns-a-byref",
+    "scenarios": ["views"],
+    "globs": ["*:ValueRef].*"],
+    "verdict": "gap",
+    "note": "LinkedListNode<T>.ValueRef is `ref T` -- a managed pointer to the node's item, returned by reference. The getter runs (ldflda) and the interpreter hands back a ByRef, which the value layer has no rendering for; netcoredbg func-evals it and shows the int. gap on hexdbg: rendering a byref return is the same work as section 8 question 1's struct copy, and lands with it."
+  },
+  {
+    "id": "lazy-mode-needs-initobj",
+    "scenarios": ["members"],
+    "globs": ["*:lazy].children[*:Mode].*"],
+    "verdict": "gap",
+    "note": "Lazy<int>.Mode is LazyHelper.GetMode(_state), which returns LazyThreadSafetyMode? and builds its null with initobj on a Nullable<T> local -- a struct on the stack, section 8 question 1's copy. The refusal names the opcode; M3b's decoder names every FE-prefixed opcode now because this row's refusal used to read `fe-prefixed (0xADDR)`, an unnamed opcode with its byte masked by the capture normaliser, which is the worst thing a debugger can hand an agent. The three sibling rows -- ValueForDebugDisplay, IsValueCreated, IsValueFaulted -- agree with netcoredbg now that `volatile.` is stepped over. gap on hexdbg."
+  },
+  {
+    "id": "array-get-is-the-runtimes",
+    "scenarios": ["nc-evaluate"],
+    "globs": ["*.evaluate.TestArray2Arg(multi_array2, 5).message"],
+    "verdict": "gap",
+    "note": "TestArray2Arg's body reads multiArray2[0,0], which C# emits as `call int[,]::Get(int, int)`, a MemberRef whose parent is the TypeSpec int[,]. M3b resolves the TypeSpec and finds an array type, which has no class and no IL: the runtime implements Get. The refusal now says exactly that; M3a's said the MemberRef was unresolved, and a first M3b build said `GetClass failed: CORDBG_E_CLASS_NOT_LOADED`, a bare HRESULT about the wrong question. Reading the element from interpreted code is M4's. gap on hexdbg, re-noted."
+  },
+  {
+    "id": "constrained-callvirt",
+    "scenarios": ["nc-evaluate"],
+    "globs": ["*.evaluate.TestTimeOut().message"],
+    "verdict": "gap",
+    "note": "TestTimeOut() is Thread.Sleep(10000) then return 5. M3a stopped it at a MethodSpec; M3b resolves that and the body runs further, into CoreLib, to a `constrained.` prefix before a callvirt, which the interpreter does not implement. netcoredbg runs it and reports 'Evaluation timed out.' after its own limit. Neither answers 5; hexdbg refuses by name and touches nothing, netcoredbg sleeps the debuggee. gap on hexdbg for the missing opcode, re-noted from M3a."
+  },
+  {
+    "id": "a-struct-receiver-needs-the-copy",
+    "scenarios": ["generics"],
+    "globs": ["*.evaluate.point.ToString().message"],
+    "verdict": "gap",
+    "note": "Point.ToString() is $\"({X},{Y})\", which Roslyn lowers to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer -- section 8 question 1's struct copy, deferred out of M3b. Same judgement as M3a's; re-recorded because the refusal's doubled article (\"a field of a a managed pointer\") is fixed. gap on hexdbg."
+  }
+]

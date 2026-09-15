@@ -24,6 +24,7 @@ pub mod binder;
 pub mod decimal;
 pub mod fold;
 pub mod getter;
+pub mod instantiate;
 pub mod intrinsic;
 pub mod memory;
 pub mod primitive;
@@ -126,6 +127,50 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
     // `dictmims[myInts[4]].s ` — with the space — is a real corpus entry whose recorded
     // refusal quotes what the user typed. Cost one re-triage to learn.
     evaluate_in(tree, expr, expr, frame, modules)
+}
+
+/// Evaluate `expr` as the *target of a write*: a field, a local, an element -- never a
+/// value a getter handed back.
+///
+/// `evaluate` answers `linked.First` by running the getter and returning the live `head`
+/// field it read, which is exactly right for a read and exactly wrong for a write:
+/// assigning through that value would change `head` under `First`'s name. So a member at
+/// the end of the expression is resolved as a field only, and a property there is refused
+/// by what it is -- not assignable without a setter, a func-eval with one.
+pub fn evaluate_target(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+    let parsed = parse(expr);
+    if let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) {
+        if let ExprKind::Member { receiver, name, type_args, null_conditional: false } = &tree.kind {
+            if type_args.is_empty() {
+                if let Ok(parent) = evaluate_tree(receiver, expr, frame, modules) {
+                    return field_target(&parent, name, expr, modules, Some(&frame.frame));
+                }
+            }
+        }
+    }
+    evaluate(expr, frame, modules)
+}
+
+/// A member of `parent` as a write target: the field, or a refusal that names the property.
+/// `quoted` is what the refusal calls it -- the whole expression from a `setExpression`,
+/// the row's name from a `setVariable`.
+pub fn field_target(
+    parent: &ComPtr<ICorDebugValue>,
+    name: &str,
+    quoted: &str,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Result<ComPtr<ICorDebugValue>> {
+    match values::member(parent, name, modules, frame) {
+        Ok(v) => Ok(v),
+        Err(no_field) => match getter::property_kind(parent, name, modules) {
+            Some(true) => Err(Error::Unsupported(format!(
+                "'{quoted}' is a property, and assigning to it runs its setter, which is a func-eval"
+            ))),
+            Some(false) => Err(Error::Message(format!("'{quoted}' is not assignable"))),
+            None => Err(no_field),
+        },
+    }
 }
 
 /// The same, for a caller that has already parsed.

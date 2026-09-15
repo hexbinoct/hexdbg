@@ -11736,6 +11736,14 @@
       "right": "\"cannot convert ''A'' to 'short'\"",
       "verdict": "gap"
     },
+    "d63acdb29be93630": {
+      "left": "''",
+      "note": "Both arms refuse to assign to a get-only property through the variables tree; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says ''prop_i_noset' is not assignable'. Gap on netcoredbg. The sentence changed with M3b: a write target is resolved as a field only and a property is refused by what it is, which replaced the Phase 1 'does not contain a field named' text. That resolution exists because a first M3b build let the getter stand in for the field on a write, and this row answered '5002' -- the getter's value -- to a set that must refuse; the same rule stops a setExpression from writing through the field a getter happened to return.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals/setVarStruct:prop_i_noset = 4003.message",
+      "right": "\"'prop_i_noset' is not assignable\"",
+      "verdict": "gap"
+    },
     "d650ba632bf2fc09": {
       "left": "'12'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -13694,6 +13702,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litUShort = 205L.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "f813d8b82b9ba797": {
+      "left": "''",
+      "note": "Both arms refuse to assign to a get-only property through the variables tree; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says ''prop_i_noset' is not assignable'. Gap on netcoredbg. The sentence changed with M3b: a write target is resolved as a field only and a property is refused by what it is, which replaced the Phase 1 'does not contain a field named' text. That resolution exists because a first M3b build let the getter stand in for the field on a write, and this row answered '5002' -- the getter's value -- to a set that must refuse; the same rule stops a setExpression from writing through the field a getter happened to return.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals/setVarStruct:static_prop_i_noset = 3003.message",
+      "right": "\"'static_prop_i_noset' is not assignable\"",
       "verdict": "gap"
     },
     "f83342de5854acad": {

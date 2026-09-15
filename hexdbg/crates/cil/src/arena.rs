@@ -161,7 +161,7 @@ impl Memory for Arena {
             .ok_or_else(|| ArenaError(format!("no body for method {}", method.0)))
     }
 
-    fn resolve(&mut self, token: Token, _scope: MethodId) -> Result<Resolved, ArenaError> {
+    fn resolve(&mut self, token: Token, _scope: MethodId, _inst: &Instantiation) -> Result<Resolved, ArenaError> {
         self.tokens
             .get(&token)
             .cloned()
@@ -171,8 +171,8 @@ impl Memory for Arena {
     /// The arena holds one body per `MethodId`, so a `callvirt` reaches the method the
     /// token named. A test that wants to watch dispatch stages the override under its own
     /// id and maps the token to it.
-    fn virtual_target(&mut self, method: MethodId, _receiver: Ref) -> Result<MethodId, ArenaError> {
-        Ok(method)
+    fn virtual_target(&mut self, method: MethodId, _receiver: Ref, inst: &Instantiation) -> Result<(MethodId, Instantiation), ArenaError> {
+        Ok((method, inst.clone()))
     }
 
     fn type_of(&mut self, obj: Ref) -> Result<TypeId, ArenaError> {

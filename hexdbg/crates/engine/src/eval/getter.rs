@@ -44,6 +44,9 @@ struct Found {
     /// The getter's own attributes, read once where it was found: `is_static` decides both
     /// whether a receiver is pushed and whether the caller asked for the right kind.
     is_static: bool,
+    /// The declaring type's arguments, live, for a getter declared by a generic type.
+    /// Empty for every other, which is most of them.
+    class_inst: Vec<ComPtr<ICorDebugType>>,
 }
 
 /// The property this type (or a base of it in the same module) declares under `name`.
@@ -51,12 +54,17 @@ struct Found {
 /// The search walks `extends`, because C# finds an inherited property through a derived
 /// type — `test_static_child.static_i_p_parent` in the corpus is exactly that, and it is
 /// one of the eight expressions M2's evaluator class is measured on.
-fn find_on_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules) -> Option<Found> {
+///
+/// `inst` is the type's own arguments and applies to the first class only: a base named
+/// by a TypeDef in the same module is non-generic by construction, because a generic base
+/// is spelt as a TypeSpec, at which the walk stops as it did at M2.
+fn find_on_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules, inst: &[ComPtr<ICorDebugType>]) -> Option<Found> {
     let mut class = class.clone();
+    let mut inst = inst;
     loop {
         let (module, td) = modules.for_class(&class).ok()?;
         let module_idx = modules.iter().find(|(_, m)| std::ptr::eq(*m, module)).map(|(i, _)| i)?;
-        if let Some(found) = find_on_type_def(module, module_idx, td, name) {
+        if let Some(found) = find_on_type_def(module, module_idx, td, name, inst) {
             return Some(found);
         }
         let props = module.metadata.type_def_props(td).ok()?;
@@ -64,10 +72,11 @@ fn find_on_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules) 
             return None;
         }
         class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.extends).ok()?;
+        inst = &[];
     }
 }
 
-fn find_on_type_def(module: &Module, module_idx: usize, td: u32, name: &str) -> Option<Found> {
+fn find_on_type_def(module: &Module, module_idx: usize, td: u32, name: &str, inst: &[ComPtr<ICorDebugType>]) -> Option<Found> {
     for pd in module.metadata.enum_properties(td).ok()? {
         let Ok(property) = module.metadata.property_props(pd) else { continue };
         if property.name != name {
@@ -86,12 +95,13 @@ fn find_on_type_def(module: &Module, module_idx: usize, td: u32, name: &str) -> 
         }
         // §8 question 2: an instantiation is *required*, never defaulted. A generic type's
         // getter run under no instantiation reads the wrong field offsets and answers
-        // confidently, which is the one failure mode worse than refusing. Binding the
-        // receiver's `ICorDebugType` arguments into `cil::Instantiation` is M3's work.
-        if !module.metadata.generic_param_names(td).unwrap_or_default().is_empty() {
+        // confidently, which is the one failure mode worse than refusing. The receiver's
+        // own `ICorDebugType` arguments are that instantiation (M3b); a caller that has
+        // none for a generic type still walks away.
+        if module.metadata.generic_param_names(td).unwrap_or_default().len() != inst.len() {
             return None;
         }
-        return Some(Found { module_idx, property, getter, is_static });
+        return Some(Found { module_idx, property, getter, is_static, class_inst: inst.to_vec() });
     }
     None
 }
@@ -104,7 +114,24 @@ pub fn read_static(
     modules: &Modules,
     frame: Option<&ComPtr<ICorDebugFrame>>,
 ) -> Option<Result<ComPtr<ICorDebugValue>>> {
-    let found = find_on_class(class, name, modules)?;
+    let found = find_on_class(class, name, modules, &[])?;
+    if !found.is_static {
+        return None;
+    }
+    Some(run(&found, modules, frame, None, Asked::ByName))
+}
+
+/// A static property of an *instantiated* type, `TestGeneric<int, string>.static_p_i1`:
+/// the type's arguments are the getter's instantiation.
+pub fn read_static_of_type(
+    ty: &ComPtr<ICorDebugType>,
+    name: &str,
+    modules: &Modules,
+    frame: Option<&ComPtr<ICorDebugFrame>>,
+) -> Option<Result<ComPtr<ICorDebugValue>>> {
+    let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+    let inst = types::type_parameters(ty).ok()?;
+    let found = find_on_class(&class, name, modules, &inst)?;
     if !found.is_static {
         return None;
     }
@@ -120,7 +147,8 @@ pub fn read_instance(
 ) -> Option<Result<ComPtr<ICorDebugValue>>> {
     let peeled = values::peel(value).ok()?;
     let class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
-    let found = find_on_class(&class, name, modules)?;
+    let inst = types::type_parameters(&peeled.ty).ok()?;
+    let found = find_on_class(&class, name, modules, &inst)?;
     if found.is_static {
         // A static property named through an instance is not C#, and the existing message
         // is better than pretending it worked.
@@ -176,9 +204,14 @@ fn run(
         None => Vec::new(),
     };
     let method = super::memory::method_id(found.module_idx, found.getter);
+    // The receiver's type arguments, which is §8 question 2's first source and the whole
+    // of what a getter declared by a generic type needs: `get_p_i1` on
+    // `TestGeneric<int, string>` reads `<p_i1>k__BackingField` through a TypeSpec that
+    // says `!0`, and this is what `!0` means.
+    let instantiation = memory.instantiation(&found.class_inst, &[]);
 
     let mut interpreter = Interpreter::new(Budget::default());
-    let outcome = interpreter.run(&mut memory, method, Default::default(), arguments);
+    let outcome = interpreter.run(&mut memory, method, instantiation, arguments);
 
     let value = match outcome {
         Ok(Some(value)) => value,
@@ -208,8 +241,12 @@ fn run(
 
     // The *declared* return type, not the stack type. `byte`, `bool` and `char` all arrive
     // as `I32` because that is what III.1.1 puts on the stack, and only the signature says
-    // which of them this was.
-    let type_generics = module.metadata.generic_param_names(props.class).unwrap_or_default();
+    // which of them this was. A `T` is read at what `T` is on this receiver.
+    let type_generics: Vec<String> = if found.class_inst.is_empty() {
+        module.metadata.generic_param_names(props.class).unwrap_or_default()
+    } else {
+        found.class_inst.iter().map(|t| types::type_name(t, modules).unwrap_or_else(|_| "?".to_string())).collect()
+    };
     let declared = types::method_return_type_name(&module.metadata, &props.signature, &type_generics, &[]);
 
     match value {
@@ -289,14 +326,20 @@ pub struct Listed {
 /// in content. netcoredbg hides the backing fields and lists the properties; we keep the
 /// fields and list only the properties that have none. Same members, same values, and the
 /// order differs for a type that mixes them.
+///
+/// `ty` is the instantiated type whose rows these are; its arguments are what a getter
+/// declared by a generic type runs under, and a generic type's properties are listed only
+/// because they are in hand.
 pub fn listed_on(
     module: &Module,
     module_idx: usize,
     td: u32,
+    ty: &ComPtr<ICorDebugType>,
     shown_fields: &[String],
     want_static: bool,
 ) -> Vec<Listed> {
     let mut out = Vec::new();
+    let inst = types::type_parameters(ty).unwrap_or_default();
     let declaring = module.metadata.type_def_full_name(td).unwrap_or_default();
     for pd in module.metadata.enum_properties(td).unwrap_or_default() {
         let Ok(property) = module.metadata.property_props(pd) else { continue };
@@ -312,13 +355,39 @@ pub fn listed_on(
         if crate::browsable::for_property(module, pd) == Some(crate::browsable::Browsable::Never) {
             continue;
         }
-        let Some(found) = find_on_type_def(module, module_idx, td, &name) else { continue };
+        let Some(found) = find_on_type_def(module, module_idx, td, &name, &inst) else { continue };
         if found.is_static != want_static {
             continue;
         }
         out.push(Listed { name, is_static: found.is_static, declaring: declaring.clone(), found });
     }
     out
+}
+
+/// Whether the value's type (or a base of it in the same module) declares a property of
+/// this name, and if so whether it has a setter.
+///
+/// For a *write*: a getter must never stand in for a field as an assignment target, because
+/// the live value it returns is whatever field it happened to read, and writing through it
+/// would change that field under the property's name. So a write resolves the field only,
+/// and asks this to say what it is refusing.
+pub fn property_kind(value: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules) -> Option<bool> {
+    let peeled = values::peel(value).ok()?;
+    let mut class = com_get!(peeled.ty, GetClass => ICorDebugClass).ok()?;
+    loop {
+        let (module, td) = modules.for_class(&class).ok()?;
+        for pd in module.metadata.enum_properties(td).ok()? {
+            let Ok(property) = module.metadata.property_props(pd) else { continue };
+            if property.name == name {
+                return Some(property.setter.is_some());
+            }
+        }
+        let props = module.metadata.type_def_props(td).ok()?;
+        if props.extends >> 24 != 0x02 || props.extends & 0x00ff_ffff == 0 {
+            return None;
+        }
+        class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.extends).ok()?;
+    }
 }
 
 /// Read a listed property. `receiver` is `None` for a static one.

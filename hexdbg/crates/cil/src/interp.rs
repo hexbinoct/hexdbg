@@ -178,6 +178,11 @@ impl Interpreter {
 
             match decoded.instr {
                 Instr::Nop | Instr::Break => {}
+                // Prefixes that say something to a JIT and nothing to an interpreter:
+                // `volatile.` before every load of a `volatile` field (`Lazy<T>._state`),
+                // `unaligned.`, `tail.`, `readonly.`. Stepped over; the instruction they
+                // prefix does the work.
+                Instr::Volatile | Instr::Unaligned(_) | Instr::Tail | Instr::Readonly => {}
                 Instr::Ret => {
                     let value = frame.stack.pop();
                     return Ok(value);
@@ -192,7 +197,7 @@ impl Interpreter {
                 // debuggee is an allocation. `Resolved::String` has been shaped for this
                 // since M0 and had nowhere to land until `Value::Str` existed.
                 Instr::LdStr(token) => {
-                    let text = self.string(memory, frame.method, token)?;
+                    let text = self.string(memory, frame, token)?;
                     frame.stack.push(Value::Str(text));
                 }
 
@@ -219,13 +224,16 @@ impl Interpreter {
                 }
                 Instr::LdFldA(token) => {
                     let obj = self.pop(frame)?;
-                    let field = self.field(memory, frame.method, token)?;
+                    let field = self.field(memory, frame, token)?;
                     match obj {
                         Value::Obj(r) if r.is_null() => return Err(self.null_reference("the address of a field of")),
                         Value::Obj(r) => frame.stack.push(Value::ByRef(ManagedPtr::Field { obj: r, field })),
+                        // `describe` already supplies the article ("a 32-bit integer"), so
+                        // the sentence must not: "a field of a a managed pointer" reached a
+                        // watch window once.
                         other => {
                             return Err(ExecError::Unsupported(format!(
-                                "taking the address of a field of a {} on the stack is not implemented",
+                                "taking the address of a field of {} on the stack is not implemented",
                                 other.kind().describe()
                             )))
                         }
@@ -272,7 +280,7 @@ impl Interpreter {
 
                 Instr::LdFld(token) => {
                     let obj = self.pop(frame)?;
-                    let field = self.field(memory, frame.method, token)?;
+                    let field = self.field(memory, frame, token)?;
                     let value = match obj {
                         Value::Obj(r) if r.is_null() => {
                             return Err(self.null_reference("a field of"));
@@ -280,7 +288,7 @@ impl Interpreter {
                         Value::Obj(r) => memory.read_field(r, field).map_err(ExecError::Memory)?,
                         other => {
                             return Err(ExecError::Unsupported(format!(
-                                "reading a field of a {} on the stack is not implemented",
+                                "reading a field of {} on the stack is not implemented",
                                 other.kind().describe()
                             )))
                         }
@@ -290,7 +298,7 @@ impl Interpreter {
                 Instr::StFld(token) => {
                     let value = self.pop(frame)?;
                     let obj = self.pop(frame)?;
-                    let field = self.field(memory, frame.method, token)?;
+                    let field = self.field(memory, frame, token)?;
                     match obj {
                         Value::Obj(r) if r.is_null() => return Err(self.null_reference("a field of")),
                         Value::Obj(r) => {
@@ -298,14 +306,14 @@ impl Interpreter {
                         }
                         other => {
                             return Err(ExecError::Unsupported(format!(
-                                "writing a field of a {} on the stack is not implemented",
+                                "writing a field of {} on the stack is not implemented",
                                 other.kind().describe()
                             )))
                         }
                     }
                 }
                 Instr::LdSFld(token) => {
-                    let (ty, field) = self.static_field(memory, frame.method, token)?;
+                    let (ty, field) = self.static_field(memory, frame, token)?;
                     let value = memory.read_static(ty, field).map_err(ExecError::Memory)?;
                     frame.stack.push(value);
                 }
@@ -465,6 +473,16 @@ impl Interpreter {
                             .to_string(),
                     ))
                 }
+                // The same rule, named for what it is: `new char[] { ' ', '.' }` in an
+                // extension method's body is an allocation as much as `new Foo()` is, and
+                // "an opcode this interpreter does not implement" would say it was
+                // unfinished work rather than a line it does not cross.
+                Instr::NewArr(_) => {
+                    return Err(ExecError::Refused(
+                        "the interpreter does not allocate in the debuggee; an array allocation is a func-eval"
+                            .to_string(),
+                    ))
+                }
                 Instr::Throw | Instr::Rethrow => {
                     let exception = self
                         .pop::<M::Error>(frame)
@@ -506,10 +524,10 @@ impl Interpreter {
     fn field<M: Memory>(
         &self,
         memory: &mut M,
-        scope: MethodId,
+        frame: &Frame,
         token: Token,
     ) -> Exec<crate::memory::FieldId, M::Error> {
-        match memory.resolve(token, scope).map_err(ExecError::Memory)? {
+        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
             Resolved::Field(f) => Ok(f),
             other => Err(ExecError::Invalid(format!(
                 "token 0x{:08x} is {other:?}, not a field",
@@ -521,10 +539,10 @@ impl Interpreter {
     fn static_field<M: Memory>(
         &self,
         memory: &mut M,
-        scope: MethodId,
+        frame: &Frame,
         token: Token,
     ) -> Exec<(crate::memory::TypeId, crate::memory::FieldId), M::Error> {
-        match memory.resolve(token, scope).map_err(ExecError::Memory)? {
+        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
             // The declaring type comes with the field in the engine's resolver; the arena
             // gives a type of 0 because it has one static table.
             Resolved::Field(f) => Ok((crate::memory::TypeId(0), f)),
@@ -538,10 +556,10 @@ impl Interpreter {
     fn string<M: Memory>(
         &self,
         memory: &mut M,
-        scope: MethodId,
+        frame: &Frame,
         token: Token,
     ) -> Exec<String, M::Error> {
-        match memory.resolve(token, scope).map_err(ExecError::Memory)? {
+        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
             Resolved::String(text) => Ok(text),
             other => Err(ExecError::Invalid(format!(
                 "token 0x{:08x} is {other:?}, not a string",
@@ -581,14 +599,22 @@ impl Interpreter {
         }
     }
 
+    /// The method a call token names, and the instantiation its body runs under.
+    ///
+    /// A plain `MethodDef` or `MemberRef` names a method of a non-generic type and runs
+    /// under no instantiation at all — C# spells a member of a generic type as a
+    /// `MemberRef` whose parent is a `TypeSpec`, even from inside that type, so the
+    /// caller's own arguments are never the right thing to inherit here. Where the token
+    /// does carry arguments, `Memory` has already substituted the caller's into them.
     fn method<M: Memory>(
         &self,
         memory: &mut M,
-        scope: MethodId,
+        frame: &Frame,
         token: Token,
-    ) -> Exec<MethodId, M::Error> {
-        match memory.resolve(token, scope).map_err(ExecError::Memory)? {
-            Resolved::Method(m) => Ok(m),
+    ) -> Exec<(MethodId, Instantiation), M::Error> {
+        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
+            Resolved::Method(m) => Ok((m, Instantiation::default())),
+            Resolved::Instantiated(m, inst) => Ok((m, inst)),
             other => Err(ExecError::Invalid(format!(
                 "token 0x{:08x} is {other:?}, not a method",
                 token.0
@@ -615,12 +641,7 @@ impl Interpreter {
         token: Token,
         virtual_dispatch: bool,
     ) -> Exec<Option<Value>, M::Error> {
-        let method = self.method(memory, frame.method, token)?;
-        // The instantiation is the caller's for now: a generic callee written with its own
-        // type arguments is M3b's, and reaching one here would mean running a body under
-        // the wrong instantiation, which reads the wrong field offsets and answers
-        // confidently.
-        let instantiation = frame.instantiation.clone();
+        let (method, instantiation) = self.method(memory, frame, token)?;
         let count = memory
             .method_body(method, &instantiation)
             .map_err(ExecError::Memory)?
@@ -710,18 +731,18 @@ impl Interpreter {
         // Dispatch before the body is chosen, so an override runs rather than the base
         // declaration the token names. `Memory` answers this because only it can see the
         // receiver's runtime type.
-        let (method, body) = match (virtual_dispatch, arguments.first()) {
+        let (method, instantiation, body) = match (virtual_dispatch, arguments.first()) {
             (true, Some(Value::Obj(receiver))) => {
-                let target = memory.virtual_target(method, *receiver).map_err(ExecError::Memory)?;
+                let (target, inst) =
+                    memory.virtual_target(method, *receiver, &instantiation).map_err(ExecError::Memory)?;
                 if target == method {
-                    (method, body)
+                    (method, instantiation, body)
                 } else {
-                    let body =
-                        memory.method_body(target, &instantiation).map_err(ExecError::Memory)?;
-                    (target, body)
+                    let body = memory.method_body(target, &inst).map_err(ExecError::Memory)?;
+                    (target, inst, body)
                 }
             }
-            _ => (method, body),
+            _ => (method, instantiation, body),
         };
 
         // An answer the implementation can compute without running anything, asked before

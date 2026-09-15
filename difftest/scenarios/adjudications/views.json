@@ -1,5 +1,13 @@
 {
   "entries": {
+    "02c5c8db686673da": {
+      "left": "20",
+      "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].namedVariables",
+      "right": "18",
+      "verdict": "gap"
+    },
     "02d4ae2cde615c8c": {
       "left": "'{System.Collections.Generic.Queue<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -128,6 +136,14 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "1df72a3eeca77396": {
+      "left": "'2'",
+      "note": "LinkedListNode<T>.ValueRef is `ref T` -- a managed pointer to the node's item, returned by reference. The getter runs (ldflda) and the interpreter hands back a ByRef, which the value layer has no rendering for; netcoredbg func-evals it and shows the int. gap on hexdbg: rendering a byref return is the same work as section 8 question 1's struct copy, and lands with it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[6:Last].children[8:ValueRef].value",
+      "right": "\"<unavailable: its value is of type 'ref int', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "1df89bb7e5fd432f": {
       "left": "8",
       "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
@@ -158,6 +174,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[10:nested].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "2248e2630aae0dc9": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[13:MaxInternal].value",
+      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
       "verdict": "gap"
     },
     "22c62e19f8a083a3": {
@@ -192,6 +216,14 @@
       "right": "3 members; only here: Raw View, [\"a\"], [\"c\"]",
       "verdict": "gap"
     },
+    "268161b4217c934d": {
+      "left": "4",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[13:MaxInternal].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "26eb36499f3077fc": {
       "left": "'{System.Collections.Generic.Queue<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -214,6 +246,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.stack.result",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "29574781df25e9e5": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[10:Min].value",
+      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
       "verdict": "gap"
     },
     "295f806fdc3154ea": {
@@ -280,6 +320,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "382b4586be3d138a": {
+      "left": "'1'",
+      "note": "LinkedListNode<T>.ValueRef is `ref T` -- a managed pointer to the node's item, returned by reference. The getter runs (ldflda) and the interpreter hands back a ByRef, which the value layer has no rendering for; netcoredbg func-evals it and shows the int. gap on hexdbg: rendering a byref return is the same work as section 8 question 1's struct copy, and lands with it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[5:First].children[8:ValueRef].value",
+      "right": "\"<unavailable: its value is of type 'ref int', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "3907eaee4b1e4dd5": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -294,6 +342,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.observable.result",
       "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "3c7a3cd9b0a429a4": {
+      "left": "4",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[11:MinInternal].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "3debf171ed0231b1": {
@@ -424,6 +480,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "5210908378d154d5": {
+      "left": "'int'",
+      "note": "LinkedListNode<T>.ValueRef is `ref T` -- a managed pointer to the node's item, returned by reference. The getter runs (ldflda) and the interpreter hands back a ByRef, which the value layer has no rendering for; netcoredbg func-evals it and shows the int. gap on hexdbg: rendering a byref return is the same work as section 8 question 1's struct copy, and lands with it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[0:head].children[8:ValueRef].type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "533a03eebe2fd5d0": {
       "left": "'{System.Collections.Generic.HashSet<string>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -446,6 +510,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:few].value",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "5840831f002dfbc0": {
+      "left": "20 members; only here: Item, System.Collections.IDictionary.Item",
+      "note": "netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a tuple, System.Collections.IDictionary.Item on a SortedList), and hexdbg does not. An indexer is a property that takes arguments (get_Item), so the property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. Gap on hexdbg, because the member exists and a reader may want to know the type is indexable, but the fix is M4, not here. Same judgement as M2b recorded for non-generic types; these rows are on generic types (Span<T>, ValueTuple, SortedList<K,V>), whose properties M3b lists for the first time, so every other property on them now agrees and only the indexer is left.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children",
+      "right": "18 members; _keys, _values, _set, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, Count, Comparer, Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, Values (+8 more)",
+      "verdict": "gap"
+    },
+    "5a4b93f7e73f6c99": {
+      "left": "4",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[10:Min].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "5a5bb842c789de0f": {
@@ -528,12 +608,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "6b091510d7743a37": {
+      "left": "'System.Collections.Generic.KeyValuePair<System.__Canon, int>'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[13:MaxInternal].type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "6cd2266574148ad1": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:empty].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "6febd6fcdff6692a": {
+      "left": "'int'",
+      "note": "LinkedListNode<T>.ValueRef is `ref T` -- a managed pointer to the node's item, returned by reference. The getter runs (ldflda) and the interpreter hands back a ByRef, which the value layer has no rendering for; netcoredbg func-evals it and shows the int. gap on hexdbg: rendering a byref return is the same work as section 8 question 1's struct copy, and lands with it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[5:First].children[8:ValueRef].type",
+      "right": "''",
       "verdict": "gap"
     },
     "70b441f6f792c42d": {
@@ -728,6 +824,14 @@
       "right": "'(3, 4)'",
       "verdict": "gap"
     },
+    "9b952443bbd30964": {
+      "left": "'System.Collections.Generic.KeyValuePair<System.__Canon, int>'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[11:MinInternal].type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "9bb8716a07ad398d": {
       "left": "'{System.Collections.Generic.Dictionary<string, Views.Point>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -816,6 +920,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "aad5a2e4f969099b": {
+      "left": "4",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[12:Max].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "ac7b7543aa6f1490": {
       "left": "28",
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
@@ -830,6 +942,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children",
       "right": "4 members; only here: Raw View, [0], [1], [2]",
+      "verdict": "gap"
+    },
+    "ae8093703a9a93f2": {
+      "left": "'System.Collections.Generic.KeyValuePair<System.__Canon, int>'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[12:Max].type",
+      "right": "''",
       "verdict": "gap"
     },
     "b0fe8a2d0382837b": {
@@ -1008,12 +1128,28 @@
       "right": "4 members; only here: Raw View, [0], [1], [2]",
       "verdict": "gap"
     },
+    "c9506a2b1bca9c77": {
+      "left": "'System.Collections.Generic.KeyValuePair<System.__Canon, int>'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[10:Min].type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "c9fbc0a1d155a8fa": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:dict].indexedVariables",
       "right": "2",
+      "verdict": "gap"
+    },
+    "caf1ec480b091207": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[11:MinInternal].value",
+      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
       "verdict": "gap"
     },
     "cda8365c5e5ead71": {
@@ -1208,6 +1344,14 @@
       "right": "1 members; only here: Raw View",
       "verdict": "gap"
     },
+    "ecb351f86f2d80bc": {
+      "left": "'1'",
+      "note": "LinkedListNode<T>.ValueRef is `ref T` -- a managed pointer to the node's item, returned by reference. The getter runs (ldflda) and the interpreter hands back a ByRef, which the value layer has no rendering for; netcoredbg func-evals it and shows the int. gap on hexdbg: rendering a byref return is the same work as section 8 question 1's struct copy, and lands with it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[0:head].children[8:ValueRef].value",
+      "right": "\"<unavailable: its value is of type 'ref int', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "ecbd19c196953fe5": {
       "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -1232,6 +1376,14 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "f1097e98b688a842": {
+      "left": "'int'",
+      "note": "LinkedListNode<T>.ValueRef is `ref T` -- a managed pointer to the node's item, returned by reference. The getter runs (ldflda) and the interpreter hands back a ByRef, which the value layer has no rendering for; netcoredbg func-evals it and shows the int. gap on hexdbg: rendering a byref return is the same work as section 8 question 1's struct copy, and lands with it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[6:Last].children[8:ValueRef].type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "f3abfc13c60c7cc9": {
       "left": "'{System.Collections.Generic.SortedList<string, int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -1254,6 +1406,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:linked].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "f9b8be26408c62fa": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[12:Max].value",
+      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
       "verdict": "gap"
     },
     "fa25523a93a5c464": {

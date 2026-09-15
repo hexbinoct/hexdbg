@@ -92,6 +92,8 @@ pub struct DebuggeeMemory<'a> {
     /// not; a thread-relative static without one fails in `values.rs` and says so.
     frame: Option<&'a ComPtr<ICorDebugFrame>>,
     handles: Vec<ComPtr<ICorDebugValue>>,
+    /// Object address → the handle already given out for it; see `intern`.
+    by_address: std::collections::HashMap<u64, Ref>,
     fields: Vec<FieldSlot>,
     types: Vec<ComPtr<ICorDebugType>>,
     /// Every func-eval the interpreter asked for and was refused. Kept so the refusal can
@@ -106,6 +108,7 @@ impl<'a> DebuggeeMemory<'a> {
             modules,
             frame,
             handles: Vec::new(),
+            by_address: std::collections::HashMap::new(),
             fields: Vec::new(),
             types: Vec::new(),
             refused: Vec::new(),
@@ -119,6 +122,23 @@ impl<'a> DebuggeeMemory<'a> {
     pub fn intern(&mut self, value: &ComPtr<ICorDebugValue>) -> Ref {
         if values::is_null_reference(value) {
             return Ref::NULL;
+        }
+        // **One object, one handle.** `ceq` on two `Obj` values compares handles, and a
+        // body compares references constantly: `LinkedListNode<T>.Previous` is
+        // `prev == null || this == list.head ? null : prev`, and `this` arrived as one
+        // handle while `list.head` was read out of a field as another, so the two never
+        // compared equal and a node at the head of its list answered with an object
+        // where the program has null. The address is the identity the runtime uses, and
+        // it is stable for as long as the debuggee is stopped, which is as long as this
+        // table lives.
+        if let Some(address) = reference_address(value) {
+            if let Some(existing) = self.by_address.get(&address) {
+                return *existing;
+            }
+            self.handles.push(value.clone());
+            let r = Ref(self.handles.len() as u64);
+            self.by_address.insert(address, r);
+            return r;
         }
         self.handles.push(value.clone());
         Ref(self.handles.len() as u64)
@@ -144,6 +164,23 @@ impl<'a> DebuggeeMemory<'a> {
         TypeId(self.types.len() as u64 - 1)
     }
 
+    /// An instantiation the interpreter can carry, from the live types it stands for.
+    /// The binder builds one from a receiver's type arguments or the ones the user wrote;
+    /// the getter from the receiver's alone.
+    pub fn instantiation(&mut self, class: &[ComPtr<ICorDebugType>], method: &[ComPtr<ICorDebugType>]) -> Instantiation {
+        Instantiation {
+            class: class.iter().map(|t| self.intern_type(t.clone())).collect(),
+            method: method.iter().map(|t| self.intern_type(t.clone())).collect(),
+        }
+    }
+
+    /// The live types behind an instantiation, for decoding a signature against it.
+    fn instantiation_types(&self, inst: &Instantiation) -> R<(Vec<ComPtr<ICorDebugType>>, Vec<ComPtr<ICorDebugType>>)> {
+        let class: R<Vec<_>> = inst.class.iter().map(|id| self.type_at(*id)).collect();
+        let method: R<Vec<_>> = inst.method.iter().map(|id| self.type_at(*id)).collect();
+        Ok((class?, method?))
+    }
+
     fn type_at(&self, id: TypeId) -> R<ComPtr<ICorDebugType>> {
         self.types
             .get(id.0 as usize)
@@ -160,7 +197,7 @@ impl<'a> DebuggeeMemory<'a> {
     /// is specific about what those bytes mean.
     pub fn to_stack(&mut self, v: &ComPtr<ICorDebugValue>) -> R<Value> {
         let peeled = values::peel(v)?;
-        let et = values::element_type(&peeled.value)?;
+        let et = values::stack_element_type(&peeled, self.modules)?;
         Ok(match et {
             ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_I4 => {
                 Value::I32(values::le_i64(&values::read_generic(&peeled.value)?) as i32)
@@ -237,7 +274,13 @@ impl<'a> DebuggeeMemory<'a> {
     /// parameters are different sequences naming the same types. Rendering both sides
     /// through `SigReader` puts them in one vocabulary — C#'s type names — which is the
     /// only vocabulary the two modules share.
-    fn member_ref(&mut self, module_idx: usize, token: u32) -> R<Resolved> {
+    fn member_ref(
+        &mut self,
+        module_idx: usize,
+        token: u32,
+        class_inst: &[ComPtr<ICorDebugType>],
+        method_inst: &[ComPtr<ICorDebugType>],
+    ) -> R<Resolved> {
         let module = self
             .modules
             .get(module_idx)
@@ -246,16 +289,54 @@ impl<'a> DebuggeeMemory<'a> {
         let name = props.name.clone();
 
         // The parent says which type declares it. A TypeSpec parent is a generic
-        // instantiation (`List<int>::Add`), which needs §8 question 2's instantiation and
-        // is M3b; refusing names it rather than resolving to the open type and running a
-        // body under no arguments.
-        let owner = match props.parent >> 24 {
-            0x01 => module.metadata.type_ref_full_name(props.parent)?,
-            0x02 => module.metadata.type_def_full_name(props.parent)?,
+        // instantiation -- `TestGeneric`2<!0, !1>::test1` from inside that type, or
+        // `List<int>::Add` from anywhere -- and C# spells *every* member of a generic type
+        // this way, its own included. The type is built under the caller's instantiation
+        // and its arguments become the callee's class instantiation, which is §8 question
+        // 2's first source: the receiver's own type, with the substitution already done.
+        let (owner_idx, owner_module, td, owner_ty, owner_class) = match props.parent >> 24 {
+            0x01 | 0x02 => {
+                let owner = match props.parent >> 24 {
+                    0x01 => module.metadata.type_ref_full_name(props.parent)?,
+                    _ => module.metadata.type_def_full_name(props.parent)?,
+                };
+                let Some((owner_idx, owner_module, td)) = self.modules.find_type(&owner) else {
+                    // Measured, not assumed: at `nc-evaluate`'s first stop the debuggee has
+                    // three modules loaded and `System.Console.dll` is not among them, so
+                    // this sentence is a true statement about the running program.
+                    // netcoredbg answers the same call by func-eval, which **loads that
+                    // assembly** and writes to the debuggee's stdout to do it --
+                    // netcoredbg#238's family, one level further out.
+                    return err(format!("the type '{owner}' declaring '{name}' is not loaded in the debuggee"));
+                };
+                let class = com_get!(owner_module.raw, GetClassFromToken => ICorDebugClass, td)?;
+                let ty = parameterized_type(&class);
+                (owner_idx, owner_module, td, ty, class)
+            }
             0x1b => {
-                return err(format!(
-                    "'{name}' is a member of a generic instantiation, and that needs the type arguments (M3b)"
-                ))
+                let ty = super::instantiate::type_from_typespec(module, props.parent, class_inst, method_inst, self.modules)?;
+                // `int[,]::Get(int, int)` is a method of an *array type*, which has no
+                // class and no IL: the runtime implements it. C# emits it for every
+                // element read of a multi-dimensional array, and a message that said
+                // `GetClass failed: CORDBG_E_CLASS_NOT_LOADED` would be a bare HRESULT
+                // about the wrong question.
+                let mut et = 0u32;
+                com_call!(ty, GetType, &mut et)?;
+                if matches!(et, ELEMENT_TYPE_ARRAY | ELEMENT_TYPE_SZARRAY) {
+                    let spelt = types::type_name(&ty, self.modules).unwrap_or_else(|_| "an array".into());
+                    return err(format!(
+                        "'{name}' is a method of the array type '{spelt}', which the runtime implements without IL; an element of a multi-dimensional array read from interpreted code is M4"
+                    ));
+                }
+                let class = com_get!(ty, GetClass => ICorDebugClass)?;
+                let (owner_module, td) = self.modules.for_class(&class)?;
+                let owner_idx = self
+                    .modules
+                    .iter()
+                    .find(|(_, m)| std::ptr::eq(*m, owner_module))
+                    .map(|(i, _)| i)
+                    .ok_or_else(|| MemoryError("the declaring module is not registered".into()))?;
+                (owner_idx, owner_module, td, Some(ty), class)
             }
             other => {
                 return err(format!(
@@ -263,15 +344,7 @@ impl<'a> DebuggeeMemory<'a> {
                 ))
             }
         };
-
-        let Some((owner_idx, owner_module, td)) = self.modules.find_type(&owner) else {
-            // Measured, not assumed: at `nc-evaluate`'s first stop the debuggee has three
-            // modules loaded and `System.Console.dll` is not among them, so this sentence
-            // is a true statement about the running program. netcoredbg answers the same
-            // call by func-eval, which **loads that assembly** and writes to the debuggee's
-            // stdout to do it -- netcoredbg#238's family, one level further out.
-            return err(format!("the type '{owner}' declaring '{name}' is not loaded in the debuggee"));
-        };
+        let owner = owner_module.metadata.type_def_full_name(td)?;
 
         // A field member ref: its signature starts 0x06 (II.23.2.4).
         if props.signature.first() == Some(&0x06) {
@@ -280,15 +353,30 @@ impl<'a> DebuggeeMemory<'a> {
                 if field.name != name {
                     continue;
                 }
-                let class = com_get!(owner_module.raw, GetClassFromToken => ICorDebugClass, td)?;
-                let ty = parameterized_type(&class);
-                return Ok(Resolved::Field(self.intern_field(class, ty, fd)));
+                return Ok(Resolved::Field(self.intern_field(owner_class, owner_ty, fd)));
             }
             return err(format!("'{owner}' does not declare a field '{name}'"));
         }
 
+        // The callee's class instantiation is the owner type's own arguments, which is
+        // empty for a non-generic owner and exactly the substituted list for a TypeSpec.
+        let owner_args = match &owner_ty {
+            Some(ty) => types::type_parameters(ty)?,
+            None => Vec::new(),
+        };
+        let resolved = |this: &mut Self, md: u32| -> Resolved {
+            let id = method_id(owner_idx, md);
+            if owner_args.is_empty() {
+                Resolved::Method(id)
+            } else {
+                let inst = this.instantiation(&owner_args, &[]);
+                Resolved::Instantiated(id, inst)
+            }
+        };
+
         let wanted = rendered_params(&module.metadata, &props.signature);
         let mut only_name = None;
+        let mut matched = None;
         for md in owner_module.metadata.enum_methods(td).unwrap_or_default() {
             let Ok(candidate) = owner_module.metadata.method_props(md) else { continue };
             if candidate.name != name {
@@ -296,8 +384,12 @@ impl<'a> DebuggeeMemory<'a> {
             }
             only_name.get_or_insert(md);
             if rendered_params(&owner_module.metadata, &candidate.signature) == wanted {
-                return Ok(Resolved::Method(method_id(owner_idx, md)));
+                matched = Some(md);
+                break;
             }
+        }
+        if let Some(md) = matched {
+            return Ok(resolved(self, md));
         }
         // A single same-named method and no signature match is a rendering difference, not
         // an absent method -- a generic parameter spelt `T` on one side and `M0` on the
@@ -305,9 +397,38 @@ impl<'a> DebuggeeMemory<'a> {
         // possible target, and it cannot silently pick the wrong overload because there is
         // only one.
         match only_name {
-            Some(md) => Ok(Resolved::Method(method_id(owner_idx, md))),
+            Some(md) => Ok(resolved(self, md)),
             None => err(format!("'{owner}' does not declare a method '{name}' this call could reach")),
         }
+    }
+
+    /// A `MethodSpec`: a generic method instantiated over written arguments, `retu<int>`
+    /// in the user's expression or `Unsafe.As<RawArrayData>` inside CoreLib. The parent is
+    /// a MethodDef or MemberRef and is resolved as one; the blob's arguments are decoded
+    /// under the *caller's* instantiation, because `retu<!0>` from inside a generic type
+    /// names the caller's own argument.
+    fn method_spec(&mut self, module_idx: usize, token: u32, scope: MethodId, inst: &Instantiation) -> R<Resolved> {
+        let module = self
+            .modules
+            .get(module_idx)
+            .ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+        let (parent, blob) = module.metadata.method_spec_props(token)?;
+        let (class_inst, method_inst) = self.instantiation_types(inst)?;
+        // II.23.2.15: GENRICINST (0x0A), then the count, then the types.
+        let mut pos = 1usize;
+        let count = types::compressed_at(&blob, &mut pos)
+            .ok_or_else(|| MemoryError("a MethodSpec has no argument count".into()))?;
+        let mut args = Vec::with_capacity(count as usize);
+        for _ in 0..count {
+            args.push(super::instantiate::type_from_sig(module, &blob, &mut pos, &class_inst, &method_inst, self.modules)?);
+        }
+        let (method, class) = match self.resolve(Token(parent), scope, inst)? {
+            Resolved::Method(m) => (m, Vec::new()),
+            Resolved::Instantiated(m, i) => (m, i.class),
+            other => return err(format!("a MethodSpec's parent resolved to {other:?}, not a method")),
+        };
+        let method_ids: Vec<TypeId> = args.into_iter().map(|t| self.intern_type(t)).collect();
+        Ok(Resolved::Instantiated(method, Instantiation { class, method: method_ids }))
     }
 
     /// The characters of a string value, whether it is one we built or one the debuggee
@@ -447,8 +568,8 @@ impl Memory for DebuggeeMemory<'_> {
     /// **Tokens are module-scoped**, which is why `scope` is a method rather than a module:
     /// the same `0x0A000001` means different things in two assemblies, and a getter called
     /// from another getter may be in a different one.
-    fn resolve(&mut self, token: Token, scope: MethodId) -> R<Resolved> {
-        let (module_idx, _) = unpack(scope);
+    fn resolve(&mut self, token: Token, scope: MethodId, inst: &Instantiation) -> R<Resolved> {
+        let (module_idx, scope_token) = unpack(scope);
         let (module, _) = self.method_module(scope)?;
         let table = token.0 >> 24;
         match table {
@@ -457,19 +578,40 @@ impl Memory for DebuggeeMemory<'_> {
                 let props = module.metadata.field_props(token.0)?;
                 let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.class)?;
                 // A non-generic type's `ICorDebugType` comes from its class with no
-                // arguments. A generic one needs the instantiation, which §8 question 2
-                // says is required and never defaulted -- so the type is left absent and a
-                // *static* read of it refuses by name. An instance read does not need it.
-                let ty = parameterized_type(&class);
+                // arguments. A generic one is normally reached through a TypeSpec-parented
+                // MemberRef instead, which carries the arguments; the one case a bare
+                // FieldDef names a generic type's field is the body's own type, whose
+                // arguments are the running instantiation's. Anything else is left absent,
+                // and a *static* read of it refuses by name rather than defaulting (§8
+                // question 2). An instance read does not need it.
+                let ty = match parameterized_type(&class) {
+                    Some(ty) => Some(ty),
+                    None => {
+                        let own = module.metadata.method_props(scope_token).map(|p| p.class == props.class).unwrap_or(false);
+                        let (class_inst, _) = self.instantiation_types(inst)?;
+                        if own && !class_inst.is_empty() {
+                            super::instantiate::instantiate(&class, &class_inst, self.modules).ok()
+                        } else {
+                            None
+                        }
+                    }
+                };
                 Ok(Resolved::Field(self.intern_field(class, ty, token.0)))
             }
             // MethodDef: a method of this module.
             0x06 => Ok(Resolved::Method(method_id(module_idx, token.0))),
             // TypeDef / TypeRef.
-            0x02 => {
-                let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, token.0)?;
+            0x02 | 0x01 => {
+                let (_, class) = super::instantiate::class_of_token(module, token.0, self.modules)?;
                 let ty = parameterized_type(&class)
                     .ok_or_else(|| MemoryError("that type is generic, and its instantiation is not known here".into()))?;
+                Ok(Resolved::Type(self.intern_type(ty)))
+            }
+            // A TypeSpec: a type written with arguments, decoded under the running
+            // instantiation so `!0` means what the caller's caller said it meant.
+            0x1b => {
+                let (class_inst, method_inst) = self.instantiation_types(inst)?;
+                let ty = super::instantiate::type_from_typespec(module, token.0, &class_inst, &method_inst, self.modules)?;
                 Ok(Resolved::Type(self.intern_type(ty)))
             }
             // A user string: handed over already read, because materialising a
@@ -478,13 +620,14 @@ impl Memory for DebuggeeMemory<'_> {
                 let text = module.metadata.user_string(token.0)?;
                 Ok(Resolved::String(text))
             }
-            // A MemberRef names a member of another module: M3 resolves it by name across
-            // the modules the runtime has loaded (`member_ref` below). TypeSpec and
-            // MethodSpec both carry a generic instantiation, which §8 question 2 refuses to
-            // default, and both are M3b.
-            0x0a => self.member_ref(module_idx, token.0),
-            0x1b => err("a TypeSpec token (a generic instantiation) is not resolved yet"),
-            0x2b => err("a MethodSpec token (a generic method instantiation) is not resolved yet"),
+            // A MemberRef names a member of another module, or of a generic instantiation
+            // of a type in any module: resolved by name across the modules the runtime has
+            // loaded (`member_ref` above).
+            0x0a => {
+                let (class_inst, method_inst) = self.instantiation_types(inst)?;
+                self.member_ref(module_idx, token.0, &class_inst, &method_inst)
+            }
+            0x2b => self.method_spec(module_idx, token.0, scope, inst),
             other => err(format!("a token in table 0x{other:02x} is not resolved")),
         }
     }
@@ -527,10 +670,13 @@ impl Memory for DebuggeeMemory<'_> {
         let Ok(owner) = module.metadata.type_def_full_name(props.class) else { return Ok(None) };
 
         match (owner.as_str(), props.name.as_str()) {
-            // `Object.ToString()` is documented as the runtime type's name, and only the
-            // receiver's `ICorDebugType` can say what that is. A generic type is handed
-            // back: `Type.ToString()` spells it `List`1[System.Int32]` and this engine
-            // spells it `List<int>`, and a third spelling would be worse than refusing.
+            // `Object.ToString()` is documented as the runtime type's name -- as
+            // `Type.ToString()` spells it -- and only the receiver's `ICorDebugType` can say
+            // what that is. M3a handed a generic type back rather than choose between
+            // `List`1[System.Int32]` and this engine's `List<int>`; M3b answers with the
+            // former, because it is the BCL's documented spelling and not a third one,
+            // which is what puts it inside `eval::intrinsic`'s rule. `runtime_type_string`
+            // is that format and nothing of the debugger's own.
             ("System.Object" | "System.ValueType", "ToString") if args.len() == 1 => {
                 let Some(Value::Obj(r)) = args.first() else { return Ok(None) };
                 if r.is_null() {
@@ -538,11 +684,22 @@ impl Memory for DebuggeeMemory<'_> {
                 }
                 let value = self.handle(*r)?;
                 let peeled = values::peel(&value)?;
-                if !types::type_parameters(&peeled.ty)?.is_empty() {
-                    return Ok(None);
-                }
-                let name = types::type_name(&peeled.ty, self.modules)?;
+                let name = super::instantiate::runtime_type_string(&peeled.ty, self.modules)?;
                 Ok(Some(Value::Str(name)))
+            }
+            // `Array.Length` is `[Intrinsic]` in CoreLib and its managed body reaches
+            // `Unsafe.As<RawArrayData>`, a MethodSpec whose target has no IL to interpret.
+            // The length is a pure function of a value already in hand, which
+            // `Memory::array_length` computes, so it is answered here under the same rule
+            // that admits `Concat`. `LongLength` and `GetLength(int)` are deliberately not:
+            // nothing in the corpus asks, and each is a separate contract to get right.
+            ("System.Array", "get_Length") if args.len() == 1 => {
+                let Some(Value::Obj(r)) = args.first() else { return Ok(None) };
+                if r.is_null() {
+                    return err("Object reference not set to an instance of an object.");
+                }
+                let length = self.array_length(*r)?;
+                Ok(Some(Value::I32(length as i32)))
             }
             ("System.String", "ToString") if args.len() == 1 => {
                 match self.text_of(&args[0])? {
@@ -609,7 +766,7 @@ impl Memory for DebuggeeMemory<'_> {
     /// method of a *derived* type that merely shadows the base one (C#'s `new`) is not an
     /// override and must not be picked up, which is why `mdNewSlot` stops the walk from
     /// claiming it.
-    fn virtual_target(&mut self, method: MethodId, receiver: Ref) -> R<MethodId> {
+    fn virtual_target(&mut self, method: MethodId, receiver: Ref, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
         let (module, token) = self.method_module(method)?;
         let declared = module.metadata.method_props(token)?;
         // Only a virtual method dispatches. C# emits `callvirt` for every instance call
@@ -618,14 +775,14 @@ impl Memory for DebuggeeMemory<'_> {
         const MD_VIRTUAL: u32 = 0x0040;
         const MD_NEWSLOT: u32 = 0x0020;
         if declared.attrs & MD_VIRTUAL == 0 {
-            return Ok(method);
+            return Ok((method, inst.clone()));
         }
-        let Some(value) = self.value_of(receiver).cloned() else { return Ok(method) };
+        let Some(value) = self.value_of(receiver).cloned() else { return Ok((method, inst.clone())) };
         let peeled = values::peel(&value)?;
         // `hierarchy` is most-derived first, so the first match is the one that runs. The
         // walk stops at the type that *declared* the method: nothing at or above it can
         // override it, and continuing past it would find the declaration itself.
-        for (_, _, module_idx, td) in values::hierarchy(&peeled.ty, self.modules)? {
+        for (ty, _, module_idx, td) in values::hierarchy(&peeled.ty, self.modules)? {
             let Some(candidate) = self.modules.get(module_idx) else { continue };
             if module_idx == unpack(method).0 && td == declared.class {
                 break;
@@ -640,11 +797,38 @@ impl Memory for DebuggeeMemory<'_> {
                 if props.attrs & MD_VIRTUAL == 0 || props.attrs & MD_NEWSLOT != 0 {
                     continue;
                 }
-                return Ok(method_id(module_idx, md));
+                // The override runs under the type that declares it, which the receiver's
+                // hierarchy hands over already instantiated: `Box<int>.ToString()` reads
+                // `Box<T>.Value` at `int`'s offset because of this line, and nothing else.
+                let class_args = types::type_parameters(&ty)?;
+                let class: Vec<TypeId> = class_args.into_iter().map(|t| self.intern_type(t)).collect();
+                return Ok((method_id(module_idx, md), Instantiation { class, method: inst.method.clone() }));
             }
         }
-        Ok(method)
+        Ok((method, inst.clone()))
     }
+}
+
+/// The address a reference value points at, or `None` for a value that is not a
+/// reference (a struct, a primitive) and so has no identity to compare.
+fn reference_address(value: &ComPtr<ICorDebugValue>) -> Option<u64> {
+    let mut address = 0u64;
+    if let Ok(reference) = value.cast::<ICorDebugReferenceValue>() {
+        com_call!(reference, GetValue, &mut address).ok()?;
+        return (address != 0).then_some(address);
+    }
+    // Already dereferenced -- an expansion hands a property getter its receiver as the
+    // object value, not the reference to it -- so the identity is the object's own
+    // address, which is the same number the reference above would have held. Only a
+    // heap object has one worth comparing; a struct or a primitive is not a reference
+    // and two of them are never the same object.
+    let mut et = 0u32;
+    com_call!(value, GetType, &mut et).ok()?;
+    if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+        return None;
+    }
+    com_call!(value, GetAddress, &mut address).ok()?;
+    (address != 0).then_some(address)
 }
 
 /// A signature's parameter types as C# names, which is the one vocabulary two modules

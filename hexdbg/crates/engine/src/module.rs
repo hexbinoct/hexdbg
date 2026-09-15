@@ -191,7 +191,7 @@ impl Modules {
     pub fn find_type(&self, full_name: &str) -> Option<(usize, &Module, u32)> {
         let mut fallback = None;
         for (i, m) in self.list.iter().enumerate() {
-            if let Some(td) = m.metadata.find_type_def(full_name, 0) {
+            if let Some(td) = find_type_def_nested(&m.metadata, full_name) {
                 if m.is_user_code() {
                     return Some((i, m, td));
                 }
@@ -213,4 +213,34 @@ impl Modules {
         }
         out
     }
+}
+
+/// `FindTypeDefByName` with a nested name spelt the way this engine spells one,
+/// `Ns.Outer.Inner`, which the metadata API does not take: it wants the enclosing type's
+/// token and the bare inner name. So the dotted name is tried whole first (a plain
+/// namespaced type), then split from the right until a prefix names a type, and each
+/// remaining segment is looked up nested in the one before.
+fn find_type_def_nested(metadata: &crate::metadata::Metadata, full_name: &str) -> Option<u32> {
+    if let Some(td) = metadata.find_type_def(full_name, 0) {
+        return Some(td);
+    }
+    let segments: Vec<&str> = full_name.split('.').collect();
+    for split in (1..segments.len()).rev() {
+        let outer = segments[..split].join(".");
+        let Some(mut td) = metadata.find_type_def(&outer, 0) else { continue };
+        let mut ok = true;
+        for inner in &segments[split..] {
+            match metadata.find_type_def(inner, td) {
+                Some(nested) => td = nested,
+                None => {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        if ok {
+            return Some(td);
+        }
+    }
+    None
 }

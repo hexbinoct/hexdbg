@@ -88,6 +88,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "015210efc847821d": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[20].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "016754b810f161ef": {
       "left": "76",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -392,6 +400,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "0a6a8f8211e806f8": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[57].scopes[0:Locals].variables[4:e2].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "0a6c7e9bc49402ca": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -544,6 +560,14 @@
       "right": "48",
       "verdict": "expected"
     },
+    "0db30171c76b9c06": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "0dc2fe1214e904bd": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -688,6 +712,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "11ace21b8b0d029e": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "11d0d51b6ed2c735": {
       "left": "76",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -782,6 +814,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[14].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "1592319a9fe75a72": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[18].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "15c700e18bc2da59": {
@@ -1088,6 +1128,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "1d8d2be95e6af3b0": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[57].scopes[0:Locals].variables[3:e1].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "1dbe019573ce57a3": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -1120,6 +1168,14 @@
       "right": "'System.Collections.IDictionary'",
       "verdict": "gap"
     },
+    "1ee63de229bf9782": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[24].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "1ee92e08a8b0ee2a": {
       "left": "76",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -1142,6 +1198,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[2:_data].type",
       "right": "'System.Collections.IDictionary'",
+      "verdict": "gap"
+    },
+    "1f9b4e61363e57c7": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[39].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "1fb03b90fb2db63d": {
@@ -1328,6 +1392,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "25053b4233d40c70": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[29].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "251b377270281abd": {
       "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception() in Program.cs:line 27/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -1342,6 +1414,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[58].scopes[0:Locals].variables[0:$exception].children[27:Source].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "25b5998aab0c848b": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[49].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "'<unavailable: reading a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
       "verdict": "gap"
     },
     "261243d85219796a": {
@@ -1440,6 +1520,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "285ef80f99341103": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "286903709a6212d1": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -1520,6 +1608,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "29e24c460a9a55ff": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[26].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "2a190b3c1d5bdf8d": {
       "left": "'UIntPtr'",
       "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
@@ -1592,6 +1688,14 @@
       "right": "80",
       "verdict": "expected"
     },
+    "2c02a88ec42c0c3d": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "2c17c6da4ffcd927": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -1622,6 +1726,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[8].scopes[0:Locals].variables[0:$exception].children[0:_exceptionMethod].value",
       "right": "'Void throw_Exception_with_catch()'",
+      "verdict": "gap"
+    },
+    "2d0ab6ea116114e9": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "2d27cc8e22be0be8": {
@@ -1832,6 +1944,14 @@
       "right": "48",
       "verdict": "expected"
     },
+    "32099b60b53a8297": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[14].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "322f7b4b34ead1dc": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -1918,6 +2038,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[58].scopes[0:Locals].variables[4:e2].children[24:SerializationStackTraceString].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "33d09d371700df30": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[55].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "3401dac33c858f15": {
@@ -2016,6 +2144,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3675980259bbf8bb": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[56].scopes[0:Locals].variables[3:e1].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "36a8e4a90ee4cf7f": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[58].scopes[0:Locals].variables[3:e1].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "36d6cbb034e684d0": {
       "left": "11",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -2062,6 +2206,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[26].scopes[0:Locals].variables[0:$exception].children[19:InnerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "37834adf04648867": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[61].scopes[0:Locals].variables[0:$exception].children[20:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "37e5ac7575b496fc": {
@@ -2310,6 +2462,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[16].scopes[0:Locals].variables[0:$exception].children",
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
+      "verdict": "gap"
+    },
+    "3ca59eb3cb410359": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[43].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "3caf5a3a745b53b2": {
@@ -2648,6 +2808,14 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "43af7cdc69d1594d": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[49].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "43cf2df1c2ac1149": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "M3a implemented ldloca, which is exactly where M2b's refusals for Exception.Source and Exception.TargetSite stopped, so both getters now run further and halt at a MethodSpec token -- a generic method instantiation. EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently; M3b resolves the token. netcoredbg answers both by func-eval, and its own capture records what that costs: reading Source writes the computed value into the exception's _source field, which is netcoredbg#238 and is why _source reads back non-null on netcoredbg and null on hexdbg. gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it.",
@@ -2736,6 +2904,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "46a634253b4a596d": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[29].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "46f62e0e6c4cf125": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -2790,6 +2966,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[56].scopes[0:Locals].variables[3:e1].children[18:Data].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "47b35aa6778fb8dc": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "482602b26f8be641": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[55].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "48620747bbbf42f6": {
@@ -3144,6 +3336,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "4f8e28ddc08f43b4": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[56].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "4fc7b2951a2c3af4": {
       "left": "<absent>",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -3448,6 +3648,14 @@
       "right": "'<unavailable: a MethodSpec token (a generic method instantiation) is not resolved yet>'",
       "verdict": "gap"
     },
+    "56a4bd3904cad1c2": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[6].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "56df490e3c197d23": {
       "left": "32",
       "note": "The child count that the missing 'Static members' node accounts for, on the exception types that declare members of their own: netcoredbg 32 against hexdbg 31. Same single cause as the 26-against-25 entries and the .children membership entry on these objects: netcoredbg lists const fields under Static members and hexdbg skips fdLiteral, a const having no storage to read. One member of difference.",
@@ -3568,12 +3776,28 @@
       "right": "'System.Collections.IDictionary'",
       "verdict": "gap"
     },
+    "59596bee8a0b3fff": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "59687bafad51562c": {
       "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
       "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs. M2b refused it at ldstr; M3a gave ldstr an arm and a Value::Str to put the characters in, so the getter now runs further and stops where it reads a *field* of that string. A synthetic string is the characters and nothing else: it has no object in the debuggee, so it has no fields, and materialising one to give it some would be an allocation -- the thing this whole phase exists not to do. Answering it needs either more intrinsics for the string members CoreLib's formatting path touches, or Value::Struct; both are M3b. gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[43].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
       "right": "'<unavailable: reading a field of a a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
+      "verdict": "gap"
+    },
+    "599beeee699a24b6": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[50].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "'<unavailable: reading a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
       "verdict": "gap"
     },
     "59d58d2cc48325db": {
@@ -3727,6 +3951,14 @@
       "path": ".stops[57].scopes[0:Locals].variables[0:$exception].children[5:_stackTrace].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "5d37e0c06cfa89e1": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[34].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
     },
     "5d883cc3cadf619b": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
@@ -4032,6 +4264,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "6416f307dd1f6b29": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[43].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "'<unavailable: reading a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
+      "verdict": "gap"
+    },
     "643dc1d1e8c266d9": {
       "left": "1",
       "note": "netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
@@ -4192,6 +4432,14 @@
       "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
+    "69bef8a3c89ea158": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "6a4ccd39c327c0b9": {
       "left": "'UIntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible.",
@@ -4254,6 +4502,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[61].scopes[0:Locals].variables[0:$exception].children[25:InnerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6cad492af17455e6": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[43].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "6d2df3cfafa21d07": {
@@ -4656,6 +4912,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "76c820c6416542c5": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[50].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "770934b6de40de9c": {
       "left": "<absent>",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -4734,6 +4998,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[35].exception_breakpoints",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "78e2e25487c47b73": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[27:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "790fdea5fd450632": {
@@ -4888,6 +5160,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "7cfa08f1f4ea0720": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[58].scopes[0:Locals].variables[4:e2].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "7d2fd3665e423221": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -5016,6 +5296,14 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "7f4b5e76e424bcf1": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[20].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "7f63fecb3a5ad901": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -5086,6 +5374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[29:StackTrace].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "806458bbfe0f521c": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[54].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "807b9648918afd03": {
@@ -5255,6 +5551,14 @@
       "path": ".breakpoints[17].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "85bac206a9172614": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[42].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
     },
     "85eea9f783a05ec2": {
       "left": "\"Exception thrown: 'System.NullReferenceException' in VSCodeTestExceptionBreakpoint.dll\"",
@@ -5512,6 +5816,14 @@
       "right": "'System.Reflection.MethodBase'",
       "verdict": "gap"
     },
+    "8c089a08a43e44a2": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[8].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "8c18396814d78681": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "M3a implemented ldloca, which is exactly where M2b's refusals for Exception.Source and Exception.TargetSite stopped, so both getters now run further and halt at a MethodSpec token -- a generic method instantiation. EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently; M3b resolves the token. netcoredbg answers both by func-eval, and its own capture records what that costs: reading Source writes the computed value into the exception's _source field, which is netcoredbg#238 and is why _source reads back non-null on netcoredbg and null on hexdbg. gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it.",
@@ -5648,6 +5960,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8f672df0557e5190": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[42].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "8f70630f8fd2e172": {
       "left": "26",
       "note": "The child count that the missing 'Static members' node accounts for: netcoredbg 26 against hexdbg 25 on System.Exception, and 32 against 31 where the exception type adds members of its own. Same cause as the membership entry recorded on the .children path of these same objects -- netcoredbg lists const fields under Static members (EXCEPTION_COMPLUS, InnerExceptionPrefix) and hexdbg skips fdLiteral because a const has no storage in the running program, which leaves the node empty and therefore omitted. Exactly one member of difference, which is what the counts say. Recorded separately from the membership entry only because difftest keys on the path; it is one finding, and the .children note is the one that carries the reasoning.",
@@ -5704,6 +6024,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "90325d6e434ada30": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[54].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "903585ed95fe08d4": {
       "left": "'\"   at VSCodeTestExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 229\"'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -5750,6 +6078,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[20].scopes[0:Locals].variables[0:$exception].namedVariables",
       "right": "25",
+      "verdict": "gap"
+    },
+    "9164e9e3e383e52f": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[24].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "91b01c9029318349": {
@@ -5822,6 +6158,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[58].scopes[0:Locals].variables[4:e2].children",
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
+      "verdict": "gap"
+    },
+    "9406dd8165218942": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "9427737335febf60": {
@@ -5903,6 +6247,22 @@
       "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[11:_xptrs].type",
       "right": "'nint'",
       "verdict": "expected"
+    },
+    "96234e2dd6a97d88": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[20:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "96a91ed3cd215268": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[58].scopes[0:Locals].variables[0:$exception].children[27:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
     },
     "96cbbd2f786a20d0": {
       "left": "'UIntPtr'",
@@ -6176,6 +6536,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "9d6e50f58bd92695": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[29].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "'<unavailable: reading a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
+      "verdict": "gap"
+    },
     "9d9cd4a9cac8ef76": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -6336,6 +6704,22 @@
       "right": "''",
       "verdict": "gap"
     },
+    "a02eaa670a951f4c": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[18].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "a09971c808ef5bc8": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "a0d656bccb1acb6c": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -6366,6 +6750,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[62].scopes[0:Locals].variables[0:$exception].children[8:_data].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a1963e8fda8a4de2": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[38].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "a1c741b5bb535d4d": {
@@ -6414,6 +6806,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[3:_innerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a3d2b9d7cd7bb967": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[55].scopes[0:Locals].variables[3:e1].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "a42a65f155983bd0": {
@@ -6552,6 +6952,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "a71d1d65ed5cd9e4": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "a7ac0913315499a6": {
       "left": "48",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -6630,6 +7038,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[0:$exception].children[18:Data].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a995464b57fe4f87": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[42].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "'<unavailable: reading a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
       "verdict": "gap"
     },
     "a9af113133217840": {
@@ -6816,6 +7232,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ae74bfa004d2c8c5": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[49].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "ae84e57f4e768b56": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -6936,6 +7360,14 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "b1480dc0fb4c1a97": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[57].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "b1792c617512f50b": {
       "left": "11",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -7038,6 +7470,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[12].text",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b34523503cfaf2e7": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[8].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "b3982167c4220708": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[16].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "b3feb6c377bbe954": {
@@ -7384,6 +7832,14 @@
       "right": "'Void throw_Exception()'",
       "verdict": "gap"
     },
+    "bc5734d9726f9e01": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[58].scopes[0:Locals].variables[0:$exception].children[20:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "bca2c0296d5bc6d9": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -7616,6 +8072,14 @@
       "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
+    "c2f304f50658b042": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[58].scopes[0:Locals].variables[4:e2].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "c2f31a542cc9e0a7": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -7792,6 +8256,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "c7af0b374dd364a8": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[56].scopes[0:Locals].variables[3:e1].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "c7ba784ec8f606bb": {
       "left": "26 members; only here: Static members",
       "note": "hexdbg offers no 'Static members' node on System.Exception where netcoredbg does, and the cause is const fields. netcoredbg's node holds exactly two entries -- EXCEPTION_COMPLUS (-532462766) and InnerExceptionPrefix (\" ---> \") -- and both are declared const, not static readonly. hexdbg's static walk skips fdLiteral deliberately: a const has no storage, it is a metadata constant the compiler inlined into every call site, and there is no static field in the running program to read. System.Exception happens to declare nothing else static, so skipping the literals leaves the node empty and hexdbg then omits it entirely, which is why the divergence shows up as a missing member rather than as a differing count inside the node.\n\nTwo defensible readings and the choice is open. A const IS a static member of the type in C#, a user may reasonably want to see it, and hexdbg already reads literal values out of metadata (FieldProps::constant) so it could show them. Against that: everything else under 'Static members' is storage that can change as the program runs, and a const never can, so listing them together tells a reader less than it looks.\n\nRecorded as a gap on hexdbg rather than expected, because netcoredbg shows a member we do not and that is a real difference to a reader -- but this is PRE-EXISTING and not M2b's. It became visible now only because M2b added property rows, which changed the surrounding counts and re-opened the entries that used to cover it. Left as a decision for a person, the way the 16 stale rules were.",
@@ -7928,6 +8400,14 @@
       "right": "'Void throw_Exception_with_catch()'",
       "verdict": "gap"
     },
+    "cb1c0cdef34c3731": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "cb3752a2eea8b084": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -7976,6 +8456,14 @@
       "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
+    "cc4a14ef486dec84": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[57].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "cc94b7f1c1ddd3c6": {
       "left": "'string'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -8014,6 +8502,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[2:_data].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "cdef56ac331adeb7": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[38].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "ce046c0099435aef": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[45].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "ce1e8b3af54988d4": {
@@ -8088,6 +8592,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d050d680267948ee": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "d0b8c54608294253": {
       "left": "'UIntPtr'",
       "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
@@ -8142,6 +8654,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[39].scopes[0:Locals].variables[0:$exception].children",
       "right": "25 members; _exceptionMethod, _message, _data, _innerException, _helpURL, _stackTrace, _watsonBuckets, _stackTraceString, _remoteStackTraceString, _source (+15 more)",
+      "verdict": "gap"
+    },
+    "d1adb1988dc59af1": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[61].scopes[0:Locals].variables[0:$exception].children[27:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "d1b4f244cd3e5106": {
@@ -8328,6 +8848,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "d8df5759b219545b": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[26].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "'<unavailable: reading a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
+      "verdict": "gap"
+    },
     "d902eff2f794c893": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "M3a implemented ldloca, which is exactly where M2b's refusals for Exception.Source and Exception.TargetSite stopped, so both getters now run further and halt at a MethodSpec token -- a generic method instantiation. EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently; M3b resolves the token. netcoredbg answers both by func-eval, and its own capture records what that costs: reading Source writes the computed value into the exception's _source field, which is netcoredbg#238 and is why _source reads back non-null on netcoredbg and null on hexdbg. gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it.",
@@ -8464,6 +8992,30 @@
       "right": "'null'",
       "verdict": "gap"
     },
+    "dc0ac9e391967319": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "dc47e837e8d93a3a": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[39].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "dc69a2915540661f": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[57].scopes[0:Locals].variables[4:e2].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "dc8a00c95254ea16": {
       "left": "'System.Collections.ListDictionaryInternal'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -8558,6 +9110,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[34].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "'<unavailable: a MethodSpec token (a generic method instantiation) is not resolved yet>'",
+      "verdict": "gap"
+    },
+    "deeb545f56aaea79": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "Exception.Message is _message ?? <build the default text>, and these are the exceptions where _message is null so the build runs; it reads a *field* of a string the interpreter built, and a synthetic string is characters only, with no object in the debuggee to have fields. Same judgement as M3a's entry; re-recorded because M3b fixed the doubled article in the refusal (\"a field of a a string\" was `interp.rs` supplying an article that ValueKind::describe already supplies). gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "'<unavailable: reading a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented>'",
       "verdict": "gap"
     },
     "df1dfb6bdf27d0b6": {
@@ -8664,6 +9224,14 @@
       "right": "'nint'",
       "verdict": "expected"
     },
+    "e17de802bf3fe3e8": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[34].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "e1944ac559b2dfd9": {
       "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_Exception_with_catch() in Program.cs:line 38\"'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -8701,6 +9269,14 @@
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[8].scopes[0:Locals].variables[0:$exception].children[23:StackTrace].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "e31bf6a15f12a149": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[56].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
@@ -8853,6 +9429,14 @@
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[57].scopes[0:Locals].variables[3:e1].children[24:SerializationStackTraceString].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "e75b8d89f2ccb949": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[57].scopes[0:Locals].variables[3:e1].children[21:Source].value",
       "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
@@ -9064,6 +9648,22 @@
       "right": "''",
       "verdict": "gap"
     },
+    "ecf5ce19f9221624": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[22].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "edc27491efba5a41": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[50].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "ee9d1bd078367051": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "M3a implemented ldloca, which is exactly where M2b's refusals for Exception.Source and Exception.TargetSite stopped, so both getters now run further and halt at a MethodSpec token -- a generic method instantiation. EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently; M3b resolves the token. netcoredbg answers both by func-eval, and its own capture records what that costs: reading Source writes the computed value into the exception's _source field, which is netcoredbg#238 and is why _source reads back non-null on netcoredbg and null on hexdbg. gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it.",
@@ -9160,12 +9760,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f099c9426e36edac": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[36].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "f09cead0a7ca61e5": {
       "left": "1",
       "note": "netcoredbg offers a variablesReference on a reference that is NULL, and hexdbg does not. Both arms agree the value is null -- InnerException and its backing field _innerException both read null on both sides -- and netcoredbg still reports namedVariables: 1 for it, so a client draws an expand arrow on a null and a user who clicks it learns nothing. hexdbg reports no children for a null, which is what DAP's variablesReference: 0 means. Gap on netcoredbg, and a small one: nothing is wrong with the value, only with the affordance offered next to it. Re-opened at new child indices by M2b, which added property rows and shifted every later one; the InnerException row itself is new with M2b, and it is the property whose getter hexdbg interprets to the same null netcoredbg reports.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].scopes[0:Locals].variables[0:$exception].children[19:InnerException].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f0c9fda3f50fd779": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[14].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "f0d68a8b365f0259": {
@@ -9230,6 +9846,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
       "right": "'<unavailable: a MethodSpec token (a generic method instantiation) is not resolved yet>'",
+      "verdict": "gap"
+    },
+    "f2d56a4da69b367a": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[26].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "f37043959d284c82": {
@@ -9360,11 +9984,35 @@
       "right": "'<unavailable: a MethodSpec token (a generic method instantiation) is not resolved yet>'",
       "verdict": "gap"
     },
+    "f7013978084f3378": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[6].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "f7e00394f60cd691": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[58].scopes[0:Locals].variables[3:e1].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "f7e82d356ae7025e": {
       "left": "'\"   at VSCodeTestExceptionBreakpoint.inside_user_code.throw_NullReferenceException() in Program.cs:line 32/n   at VSCodeTestExceptionBreakpoint.outside_user_code_wrapper.call_with_catch(Action callback) in Program.cs:line 112\"'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[32].scopes[0:Locals].variables[0:$exception].children[24:SerializationStackTraceString].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "f83ad39f02996e16": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
@@ -9408,6 +10056,14 @@
       "right": "25",
       "verdict": "gap"
     },
+    "f9da7c4b8f668b70": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[55].scopes[0:Locals].variables[3:e1].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "fa0231631f59544a": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "netcoredbg's own property func-evals have written to these private fields, and hexdbg reads them as the program actually has them: null. Not a hexdbg gap - the opposite - and recorded here because the value difference is evidence rather than a defect.\n\nThe already-recorded form of this is the delegate note in nc-evaluate: \"in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.\" M2b makes the same thing visible on System.Exception, on _exceptionMethod (written by TargetSite), _data (written by Data, which also ALLOCATES a ListDictionaryInternal to have something to return) and _source (written by Source).\n\nTwo details this run adds that are worth keeping.\n\nThe effect ACCUMULATES ACROSS STOPS. In graphs, netcoredbg's own capture shows _source as null and Source as \"Graphs\" in the same tree, because the field row is serialised before the property row that writes it. In nc-exceptionbreakpoint, where the suite stops repeatedly on the same exception object, netcoredbg's _source already reads \"VSCodeTestExceptionBreakpoint\" when the field row is captured - the write from an earlier stop is still there. So a debugger doing this does not merely report a computed value, it leaves the object changed for everything that looks at it afterwards, including the user.\n\nThe type rows carry the same evidence independently: netcoredbg reports the RUNTIME type of the object its func-eval put there (RuntimeMethodInfo, ListDictionaryInternal) where hexdbg reports the field's DECLARED type (MethodBase, IDictionary, object), which is what a null field has. Recorded on the same note because it is one cause seen in two columns, not two findings.\n\nThis is netcoredbg#238, which we filed. Verdict gap, on the hexdbg pairing, value-fingerprinted so it re-opens if either arm's answer moves.",
@@ -9422,6 +10078,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[46].scopes[0:Locals].variables[0:$exception].children[2:_data].value",
       "right": "'null'",
+      "verdict": "gap"
+    },
+    "fa6d51d9e7545c6e": {
+      "left": "'\"VSCodeTestExceptionBreakpoint\"'",
+      "note": "M3a stopped these two getters at a MethodSpec token; M3b resolves MethodSpec, so Exception.TargetSite now runs further -- into the reflection path that builds a RuntimeMethodInfo, which is an allocation -- and Exception.Source is `_source ??= HasBeenThrown ? (TargetSite?.Module.Assembly.GetName().Name ?? \"<unknown>\") : null`, so it reaches the same allocation through TargetSite. The interpreter does not allocate, and the row says so. netcoredbg answers both by func-eval and its own capture records the cost: the value it computes for Source is written into the exception's _source field (netcoredbg#238). gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it. Re-noted from M3a's MethodSpec class: same rows, one refusal deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[16].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "faa6cdc446dd2ce1": {
