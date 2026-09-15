@@ -328,6 +328,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "060e08e4040ef949": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "061cffeafeea57dc": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'VSCodeTestEvaluate.coalesce_test_A' and 'VSCodeTestEvaluate.test_struct1_t'\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -1096,6 +1104,14 @@
       "right": "\"'2 & testClass' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "170ff9db68e38518": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "173b0b34c24c617f": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'string' and 'int'\"",
       "note": "Both arms refuse these and give the same C# diagnostic word for word; netcoredbg carries the compiler's 'error CS0019: ' prefix and hexdbg does not. They re-opened at M3a because the operands are now method calls that evaluate -- 'A_string.ToString() ?? test_int' reaches the ?? operator where before it was refused on shape -- so the agreement is new and is the interesting part: hexdbg's wording came from matching Roslyn rather than from copying netcoredbg. The prefix is netcoredbg's own and DAP has no field for an error code, so neither is wrong. gap on hexdbg for the missing code, not for the sentence.",
@@ -1358,6 +1374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[5].evaluate.VSCodeTestEvaluate.test_static_child.static_i_f_child.result",
       "right": "'0'",
+      "verdict": "gap"
+    },
+    "1d5d5ca236481e3c": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "1d7cd6f3eb79c380": {
@@ -1638,6 +1662,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1 >= not_var.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "255feabbe3e1ae54": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "257a501d1936cd57": {
@@ -3135,6 +3167,14 @@
       "path": ".breakpoints[1].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "4931dadc32b79b0b": {
+      "left": "'2.0'",
+      "note": "Calc1(decimal d) => d + 1, which C# lowers to d + decimal.One. M4's op_Addition intrinsic adds correctly (DecCalc is unsafe pointer code with no IL, so decimal.rs answers it under eval::intrinsic's rule), but decimal.One is a static field whose .cctor has not run at this stop, so it reads as its actual storage, 0, and d + 0 = 1.0. netcoredbg forces the initializer and gets One = 1, so 2.0. Exactly EVALUATOR.md section 8 question 3, the same cause as static_property_i2 one level in: the arithmetic is right and every input is the storage the program actually has. gap on hexdbg -- a reader expects 2.0, reached by a .cctor we do not force.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.mcTest3.Calc1(1.0M).result",
+      "right": "'1.0'",
+      "verdict": "gap"
     },
     "496d8b2a8cc5cabf": {
       "left": "True",
@@ -4646,6 +4686,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[3].evaluate.this.Calc1().message",
       "right": "\"Member 'VSCodeTestEvaluate.test_this_t.Calc1()' cannot be accessed with an instance reference; qualify it with a type name instead\"",
+      "verdict": "gap"
+    },
+    "6dab3ae2c6aa0344": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "6dbabba85253b9d1": {
@@ -6480,6 +6528,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "981c0a9bdd593ece": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "98585b36853df778": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -6814,6 +6870,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct + testClass.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9f4adcf04695b87f": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "9f591919c6cd3ee5": {
@@ -8504,6 +8568,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "c7f667731f005cb5": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
     "c8170b5d0a19c432": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
@@ -8526,6 +8598,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[2:HasSingleTarget].type",
       "right": "''",
+      "verdict": "gap"
+    },
+    "c9209e72478be1d0": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
       "verdict": "gap"
     },
     "c93766d25af8486e": {
@@ -8582,6 +8662,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.test_struct??test_struct.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "cb378b638f9c2154": {
+      "left": "'Evaluation timed out.'",
+      "note": "TestTimeOut() is Thread.Sleep(10000); return 5. M3b stopped at the constrained. prefix; M4 implements constrained. and the body runs further, into a constrained callvirt of IComparable`1.CompareTo which has no IL to interpret -- a func-eval, refused by name. netcoredbg runs it and reports 'Evaluation timed out.' after its own limit. Neither answers 5; hexdbg refuses and touches nothing, netcoredbg sleeps the debuggee. gap on hexdbg, re-noted from M3b's constrained. class with a message that now names the func-eval rather than an unimplemented opcode.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].evaluate.TestTimeOut().message",
+      "right": "\"'TestTimeOut()' is not evaluated: 'System.IComparable`1.CompareTo' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
     "cb59ba78372b80e7": {
@@ -10351,6 +10439,14 @@
       "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[5:_methodPtr].type",
       "right": "'nint'",
       "verdict": "expected"
+    },
+    "f2430e356b116488": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "System.Delegate/MulticastDelegate.Method: now that a struct receiver is interpreted (M4's copy), the getter runs further, into the reflection path that builds a RuntimeMethodInfo -- an allocation, which the interpreter refuses by rule. netcoredbg func-evals it and shows {System.Reflection.RuntimeMethodInfo}. gap on hexdbg; same family as Exception.TargetSite and Delegate.HasSingleTarget, one indirection deeper than M3b reached.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
     },
     "f27836dff2978d4e": {
       "left": "'int'",

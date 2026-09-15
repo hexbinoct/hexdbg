@@ -6,13 +6,30 @@ Mac (night). Before that 2026-09-14 Windows, 2026-09-13 Windows (evening), 2026-
 (Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`.
 
-**Done 2026-09-15 (Windows, LATEST): Phase 3's M3b — everything generic. 37 of 37 green
+**Done 2026-09-15 (Windows, LATEST): Phase 3's M3c — the struct copy. `cargo test` 182,
+from 171; all 37 green. `Lazy<T>.Mode` closed (renders `null`); five gap classes across
+`nc-evaluate`, `views`, `generics`.** `Value::Struct`
+is a metadata-built field map the interpreter owns, and the frames became an explicit stack
+so a struct getter's `this` — a pointer into its caller's frame — is followed across frames;
+the value-type opcodes came with it (`initobj`, `newobj` on a struct ctor, `ldind`/`stind`,
+`box`/`unbox`, `constrained.`, `conv.ovf`, and more). Engine feeds real struct data through
+`to_stack` and reads `decimal` and null-`Nullable<T>` back; `op_Addition` is an intrinsic.
+**The five payoff rows all run now and four stay `gap`** — `Calc1(1.0M)` is `1.0` because
+`decimal.One` is an uninitialised static (§8 q3, arithmetic correct); `Min`/`ValueRef`
+return a struct-with-children/byref no synthetic can spell. **A stack-overflow crash on the
+`decimal` ctor (deep CoreLib generic math) was found and contained** by a depth guard that
+refuses a runaway value walk rather than aborting the process. Item 8 has the full account.
+**If you are Windows: item 9 under "Do these next" — the indexer *expression*, the rest of
+M4, which the copy unblocks but does not build.** Two dirty working files carry more than the
+commit if this is a fresh session: none — everything is committed.
+
+**Done 2026-09-15 (Windows): Phase 3's M3b — everything generic. 37 of 37 green
 after 264 divergences triaged into 20 classes
 (`difftest/tools/triage_classes_m3b.json`); `cargo test` 171, from 166.** The paragraphs
 below the Mac note say what it found. **If you are the Mac: the job is the M3b re-dump and
 prune, "Resuming on the Mac", and this time the Windows zip travels** — `captures-win-x64`
-on this box was re-taken on the M3b engine and packed. **If you are Windows: item 8 under
-"Do these next".**
+on this box was re-taken on the M3b engine and packed. **If you are Windows: M3c is done;
+item 9.**
 
 **The Mac's job before that was done (2026-09-15 morning): all three archives re-dumped
 on the M3a engine, 822 stale entries pruned, 0 stale left, 16 stale rules for a person,
@@ -833,19 +850,36 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    already in hand — and `Memory::array_length` already computes it. That row may close
    without resolving a `MethodSpec` at all, and it is the cheapest thing on this list.
 
-8. **M3c — the struct copy, §8 question 1's answer built.** `Value::Struct { ty, bytes }`
-   on the interpreter's stack, `ldfld`/`stfld` through a managed pointer into *our* bytes,
-   `initobj`, and a rendering for a `ref T` return. The corpus measures it in five places,
-   each recorded under its own note in `triage_classes_m3b.json`: `mcTest3.Calc1(1.0M)` (a
-   `decimal` argument; closes only with a `Decimal.op_Addition` intrinsic beside it, because
-   `DecCalc` is unsafe pointer code — inside the intrinsic rule, since the fold already
-   trusts `decimal.rs` for the same arithmetic), `point.ToString()` (does not close: its
-   `DefaultInterpolatedStringHandler` allocates), `SortedSet<KeyValuePair<..>>.Min` and its
-   siblings (a struct *return*, the cheapest), `LinkedListNode<T>.ValueRef` (a `ref T`
-   return), and `Lazy<T>.Mode` (`initobj` on a `Nullable<T>` local). **The payoff is small
-   and the piece is load-bearing for M4**: `Span<T>` indexing and `dict["c"]` through the
-   real comparer both hold a struct on the stack. Do it as M4's first step rather than as
-   its own session, unless the row count says otherwise by then.
+8. ~~**M3c — the struct copy, §8 question 1's answer built.**~~ **Done 2026-09-15
+   (Windows), and the payoff was smaller and the piece more load-bearing than the brief
+   guessed.** `Value::Struct { ty, fields }` is a **field map the interpreter owns**, not
+   the bytes the brief named — `initobj` on a `Nullable<T>` needs the zero of a type with
+   no live instance, and ICorDebug gives neither a size nor a layout for a bare type, so a
+   metadata map is the only thing that answers a copy read *and* a copy default. **The
+   frames became an explicit stack** (`Interpreter::frames`), because a struct getter's
+   `this` is a pointer into its *caller's* frame and M3's Rust-recursion frames could not
+   see across; a `ManagedPtr` carries a frame serial now and is followed from any depth.
+   Opcodes added: `initobj`, `newobj` on a struct `.ctor` (zeroed copy + ctor, no
+   allocation), `ldobj`/`stobj`/`ldind`/`stind`, `ldflda`/`ldsflda`, `box`/`unbox`/
+   `unbox.any`, `isinst`/`castclass`, `ldtoken`/`sizeof`, `constrained.`, `conv.ovf` and
+   checked arithmetic (a *throw*), `switch`, array-index-out-of-range as the program's own
+   throw. Fixed a mislabelled opcode range: `add.ovf` decoded at the byte for `conv.ovf.i1`.
+   Engine: `to_stack` builds copies; `default_of`/`is_value_type`/`nullable_of`/
+   `constructed_value_type`/`unbox`/`type_size`/`address_of`/`read_memory`/
+   `virtual_target_of_type` are the new `Memory` questions; instance-field ids are deduped so
+   a copy's `ldfld` lands. Rendered: `System.Decimal` (with an `op_Addition` intrinsic) and a
+   null `Nullable<T>`. **The five corpus rows all now RUN where M3b stopped at a struct
+   receiver — and four stay `gap`**: `Calc1(1.0M)` is `1.0` because `decimal.One` is an
+   uninitialised static (§8 q3, arithmetic correct), `SortedSet.Min`/`ValueRef` return a
+   struct-with-children/byref a synthetic cannot spell, `point.ToString()`'s handler
+   allocates. **The one that had to be caught: interpreting the `decimal` ctor reaches deep
+   CoreLib generic-math that recursed the value walk until the controller thread overflowed
+   its stack and aborted** — a depth guard on `to_stack`/`zero_of` and the pointer helpers
+   turns a runaway into a refusal, §8 q5's budget for the value walk. `cargo test` 182, from
+   171; `Lazy<T>.Mode` closed and five gap classes across `nc-evaluate`/`views`/`generics`,
+   all 37 green. **What is left of
+   M4 is item 9: the *indexer expression*, `simpleInt[0]` and `dict["c"]`, which the copy
+   unblocks but does not itself build.**
 
 9. **M4 — indexers.** `EVALUATOR.md` §5: M2's getter interpretation plus M3's argument
    binding, and the survey's 688 entries, 640 of them in `nc-evalarraysindexers` under a
@@ -2405,18 +2439,28 @@ who is waiting for whom when a stop never arrives.
 
 ## Resuming on Windows
 
-### Written 2026-09-15 on Windows, after M3b — **THIS IS THE CURRENT ONE; the lists below it are history**
+### Written 2026-09-15 on Windows, after M3c — **THIS IS THE CURRENT ONE; the lists below it are history**
 
 1. `git pull`; if the Mac has pushed its prune, `python -m difftest.run scenarios/*.json
-   scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be 37 green
-   with the pruned files. `captures-win-x64` on this box is current as of M3b (taken
-   2026-09-15); do not re-dump before reading it.
-2. `cargo build --release && cargo test` in `hexdbg/`: 171. Only if something under
-   `hexdbg/` changed on the Mac.
-3. **Item 8 under "Do these next"**, the struct copy, as M4's first step — or item 9
-   straight away if the row count has not moved. Re-run
-   `python difftest/tools/survey_evaluator_gaps.py --captures captures-win-x64` first: it is
-   the brief, and after M3b its M3 row should read the struct rows and nothing else.
+   scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be green
+   with the pruned files. `captures-win-x64` on this box is M3b's (taken 2026-09-15), one
+   engine behind now — a live run is the source of truth, not the archive.
+2. `cd hexdbg && cargo build --release && cargo test`: **182**. `--release`, not plain.
+3. **Item 9 under "Do these next" — M4, the indexer expression.** M3c built the struct copy
+   the indexer stands on (item 8, done); what is left is routing `simpleInt[0]`, `dict["c"]`
+   and `grid[i, j]` through `get_Item` with a bound argument, the array-type `Get` that
+   `TestArray2Arg` reaches, and the indexer *row* on an expansion. Re-run
+   `python difftest/tools/survey_evaluator_gaps.py --captures captures-win-x64` first (after
+   a fresh live dump): its M4 row, 697 entries, is the brief, `nc-evalarraysindexers`
+   concentrated. The indexer getters are mostly pure array reads (`this[int] => ints[i]`),
+   so the array-backed ones close cheaply; `dict["c"]` needs the real comparer's hash walk
+   (the `ldind`/`read_memory` that M3c added over a string's `_firstChar` is what that
+   needs), which is the harder half.
+   **Note the M3c crash lesson:** the depth guard on the value walk exists because
+   interpreting `decimal`'s ctor recursed into CoreLib generic math and overflowed the
+   controller stack. If an M4 body reaches a similar cycle, it will refuse ("nests deeper
+   than the interpreter follows") rather than crash — that is the right behaviour, but it
+   means a row that *should* close may be refusing for that reason, so read the message.
 
 ### Written 2026-09-15 on the Mac — done that day on Windows; kept as history
 

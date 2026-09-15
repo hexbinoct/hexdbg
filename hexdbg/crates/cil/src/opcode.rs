@@ -34,7 +34,13 @@ pub enum Instr {
     LdFldA(Token),
     StFld(Token),
     LdSFld(Token),
+    LdSFldA(Token),
     StSFld(Token),
+
+    /// `ldind.*`: read through a pointer, as the given width. `None` is `ldind.ref`.
+    LdInd(Option<ConvTo>),
+    /// `stind.*`: write through a pointer. `None` is `stind.ref`.
+    StInd(Option<ConvTo>),
 
     LdLen,
     LdElem(Option<Token>),
@@ -87,6 +93,9 @@ pub enum Instr {
     Ret,
 
     Conv(ConvTo),
+    /// `conv.ovf.*`: a conversion that throws `OverflowException` rather than truncating.
+    /// `unsigned` is the `.un` form, which reads its operand as unsigned first.
+    ConvOvf { to: ConvTo, unsigned: bool },
     Box(Token),
     Unbox(Token),
     UnboxAny(Token),
@@ -145,7 +154,10 @@ impl Instr {
             Instr::LdFldA(_) => "ldflda",
             Instr::StFld(_) => "stfld",
             Instr::LdSFld(_) => "ldsfld",
+            Instr::LdSFldA(_) => "ldsflda",
             Instr::StSFld(_) => "stsfld",
+            Instr::LdInd(_) => "ldind",
+            Instr::StInd(_) => "stind",
             Instr::LdLen => "ldlen",
             Instr::LdElem(_) => "ldelem",
             Instr::StElem(_) => "stelem",
@@ -187,6 +199,7 @@ impl Instr {
             Instr::NewArr(_) => "newarr",
             Instr::Ret => "ret",
             Instr::Conv(_) => "conv",
+            Instr::ConvOvf { .. } => "conv.ovf",
             Instr::Box(_) => "box",
             Instr::Unbox(_) => "unbox",
             Instr::UnboxAny(_) => "unbox.any",
@@ -305,6 +318,24 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
             }
             Instr::Switch(targets)
         }
+        0x46 => Instr::LdInd(Some(ConvTo::I1)),
+        0x47 => Instr::LdInd(Some(ConvTo::U1)),
+        0x48 => Instr::LdInd(Some(ConvTo::I2)),
+        0x49 => Instr::LdInd(Some(ConvTo::U2)),
+        0x4A => Instr::LdInd(Some(ConvTo::I4)),
+        0x4B => Instr::LdInd(Some(ConvTo::U4)),
+        0x4C => Instr::LdInd(Some(ConvTo::I8)),
+        0x4D => Instr::LdInd(Some(ConvTo::I)),
+        0x4E => Instr::LdInd(Some(ConvTo::R4)),
+        0x4F => Instr::LdInd(Some(ConvTo::R8)),
+        0x50 => Instr::LdInd(None),
+        0x51 => Instr::StInd(None),
+        0x52 => Instr::StInd(Some(ConvTo::I1)),
+        0x53 => Instr::StInd(Some(ConvTo::I2)),
+        0x54 => Instr::StInd(Some(ConvTo::I4)),
+        0x55 => Instr::StInd(Some(ConvTo::I8)),
+        0x56 => Instr::StInd(Some(ConvTo::R4)),
+        0x57 => Instr::StInd(Some(ConvTo::R8)),
         0x58 => Instr::Add,
         0x59 => Instr::Sub,
         0x5A => Instr::Mul,
@@ -342,7 +373,19 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
         0x7C => Instr::LdFldA(r.token()?),
         0x7D => Instr::StFld(r.token()?),
         0x7E => Instr::LdSFld(r.token()?),
+        0x7F => Instr::LdSFldA(r.token()?),
         0x80 => Instr::StSFld(r.token()?),
+        // conv.ovf.*.un: III.3.19, the unsigned-source forms come first in the table.
+        0x82 => Instr::ConvOvf { to: ConvTo::I1, unsigned: true },
+        0x83 => Instr::ConvOvf { to: ConvTo::I2, unsigned: true },
+        0x84 => Instr::ConvOvf { to: ConvTo::I4, unsigned: true },
+        0x85 => Instr::ConvOvf { to: ConvTo::I8, unsigned: true },
+        0x86 => Instr::ConvOvf { to: ConvTo::U1, unsigned: true },
+        0x87 => Instr::ConvOvf { to: ConvTo::U2, unsigned: true },
+        0x88 => Instr::ConvOvf { to: ConvTo::U4, unsigned: true },
+        0x89 => Instr::ConvOvf { to: ConvTo::U8, unsigned: true },
+        0x8A => Instr::ConvOvf { to: ConvTo::I, unsigned: true },
+        0x8B => Instr::ConvOvf { to: ConvTo::U, unsigned: true },
         0x81 => Instr::StObj(r.token()?),
         0x8C => Instr::Box(r.token()?),
         0x8D => Instr::NewArr(r.token()?),
@@ -356,12 +399,30 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
         0xA3 => Instr::LdElem(Some(r.token()?)),
         0xA4 => Instr::StElem(Some(r.token()?)),
         0xA5 => Instr::UnboxAny(r.token()?),
-        0xB3 => Instr::AddOvf { unsigned: false },
-        0xB4 => Instr::AddOvf { unsigned: true },
-        0xB5 => Instr::MulOvf { unsigned: false },
-        0xB6 => Instr::MulOvf { unsigned: true },
-        0xB7 => Instr::SubOvf { unsigned: false },
-        0xB8 => Instr::SubOvf { unsigned: true },
+        // III.1.2.1's one-byte table, read off the spec rather than remembered: 0xB3..0xBA
+        // are `conv.ovf.i1` through `conv.ovf.u8`, 0xD4/0xD5 `conv.ovf.i`/`.u`, and the
+        // checked arithmetic is 0xD6..0xDB. An earlier table here had `add.ovf` at 0xB3,
+        // which named the wrong opcode in a refusal -- exactly the failure a named refusal
+        // exists to avoid, and one no test caught because both were refused.
+        0xB3 => Instr::ConvOvf { to: ConvTo::I1, unsigned: false },
+        0xB4 => Instr::ConvOvf { to: ConvTo::U1, unsigned: false },
+        0xB5 => Instr::ConvOvf { to: ConvTo::I2, unsigned: false },
+        0xB6 => Instr::ConvOvf { to: ConvTo::U2, unsigned: false },
+        0xB7 => Instr::ConvOvf { to: ConvTo::I4, unsigned: false },
+        0xB8 => Instr::ConvOvf { to: ConvTo::U4, unsigned: false },
+        0xB9 => Instr::ConvOvf { to: ConvTo::I8, unsigned: false },
+        0xBA => Instr::ConvOvf { to: ConvTo::U8, unsigned: false },
+        0xC2 => Instr::Unsupported { byte: 0xC2, name: "refanyval" },
+        0xC3 => Instr::Unsupported { byte: 0xC3, name: "ckfinite" },
+        0xC6 => Instr::Unsupported { byte: 0xC6, name: "mkrefany" },
+        0xD4 => Instr::ConvOvf { to: ConvTo::I, unsigned: false },
+        0xD5 => Instr::ConvOvf { to: ConvTo::U, unsigned: false },
+        0xD6 => Instr::AddOvf { unsigned: false },
+        0xD7 => Instr::AddOvf { unsigned: true },
+        0xD8 => Instr::MulOvf { unsigned: false },
+        0xD9 => Instr::MulOvf { unsigned: true },
+        0xDA => Instr::SubOvf { unsigned: false },
+        0xDB => Instr::SubOvf { unsigned: true },
         0xDC => Instr::EndFinally,
         0xDD => Instr::Leave(r.i32()?),
         0xDE => Instr::Leave(r.i8()? as i32),
@@ -369,6 +430,7 @@ pub fn decode(il: &[u8], offset: u32) -> Result<Decoded, DecodeError> {
         0xD1 => Instr::Conv(ConvTo::U2),
         0xD2 => Instr::Conv(ConvTo::U1),
         0xD3 => Instr::Conv(ConvTo::I),
+        0xDF => Instr::StInd(Some(ConvTo::I)),
         0xE0 => Instr::Conv(ConvTo::U),
         0xFE => {
             let second = r.u8()?;
@@ -511,6 +573,19 @@ mod tests {
     fn a_truncated_operand_is_an_error_not_a_panic() {
         let err = decode(&[0x20, 0x01], 0).unwrap_err();
         assert!(err.message.contains("past the end"));
+    }
+
+    /// The bytes the table used to get wrong, pinned to the spec.
+    #[test]
+    fn checked_arithmetic_and_overflow_conversions_sit_where_the_spec_puts_them() {
+        assert_eq!(decode(&[0xD6], 0).unwrap().instr, Instr::AddOvf { unsigned: false });
+        assert_eq!(decode(&[0xDA], 0).unwrap().instr, Instr::SubOvf { unsigned: false });
+        assert_eq!(decode(&[0xB3], 0).unwrap().instr, Instr::ConvOvf { to: ConvTo::I1, unsigned: false });
+        assert_eq!(decode(&[0xB7], 0).unwrap().instr, Instr::ConvOvf { to: ConvTo::I4, unsigned: false });
+        assert_eq!(decode(&[0x84], 0).unwrap().instr, Instr::ConvOvf { to: ConvTo::I4, unsigned: true });
+        assert_eq!(decode(&[0x4A], 0).unwrap().instr, Instr::LdInd(Some(ConvTo::I4)));
+        assert_eq!(decode(&[0x50], 0).unwrap().instr, Instr::LdInd(None));
+        assert_eq!(decode(&[0xDF], 0).unwrap().instr, Instr::StInd(Some(ConvTo::I)));
     }
 
     #[test]

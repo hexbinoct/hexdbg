@@ -223,11 +223,15 @@ fn conv_r4_rounds_to_float_precision_on_the_stack() {
 
 #[test]
 fn the_interpreter_will_not_allocate_in_the_debuggee() {
-    // newobj 0x0A000001
+    // newobj 0x0A000001, a class constructor. (Since M4 the interpreter resolves the
+    // token first, because a *struct's* constructor is not an allocation at all -- see
+    // `a_value_types_constructor_builds_a_copy_and_allocates_nothing` -- so the token has
+    // to name a method for the rule to be reached.)
     let mut il = vec![0x73];
     il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
     il.push(0x2A);
     let mut arena = Arena::new();
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
     assert!(err.contains("does not allocate"), "{err}");
     assert!(arena.call_outs.is_empty());
@@ -267,17 +271,17 @@ fn an_array_allocation_is_refused_as_an_allocation_not_as_unfinished_work() {
 
 #[test]
 fn an_opcode_that_decodes_but_is_not_interpreted_names_itself_too() {
-    // `box`: it decodes (the token is read) and the loop has no arm for it. The opcode
-    // this test used to use was `ldstr`, which is the one that actually leaked -- the
-    // first refusal a user saw for `Shapes.Person.Full` read `LdStr(Token(1879048261)) at
-    // IL_0006` -- and M3 gave `ldstr` an arm, so the example moved rather than the rule.
-    let mut il = vec![0x8C];
-    il.extend_from_slice(&0x0100_0001u32.to_le_bytes());
-    il.push(0x2A);
+    // `leave.s`: it decodes (the offset is read) and the loop has no arm for it, because
+    // exception regions are carried but not unwound. The opcode this test used to use
+    // was `ldstr`, which is the one that actually leaked -- the first refusal a user saw
+    // for `Shapes.Person.Full` read `LdStr(Token(1879048261)) at IL_0006` -- and M3 gave
+    // `ldstr` an arm; then `box`, until M4 gave that one an arm too. The example moves,
+    // the rule does not.
+    let il = vec![0xDE, 0x00, 0x2A];
     let mut arena = Arena::new();
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
-    assert!(err.contains("box"), "{err}");
-    assert!(!err.contains("Box("), "the Rust Debug form must not reach a user: {err}");
+    assert!(err.contains("leave"), "{err}");
+    assert!(!err.contains("Leave("), "the Rust Debug form must not reach a user: {err}");
 }
 
 /// `ldstr` pushes the *characters*, never a reference.
@@ -491,4 +495,228 @@ fn callvirt_on_a_null_receiver_is_a_null_reference_not_a_walk_into_the_getter() 
     il.push(0x2A);
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
     assert!(err.contains("null reference"), "{err}");
+}
+
+// ------------------------------------------------------------------ M4: the struct copy
+
+/// A value type the tests share: two int fields, `FieldId(1)` and `FieldId(2)`, its zero
+/// declared to the arena so `initobj` and `newobj` know what to build.
+const STRUCT: TypeId = TypeId(5);
+
+fn zero_struct() -> Value {
+    Value::Struct { ty: STRUCT, fields: vec![(FieldId(1), Value::I32(0)), (FieldId(2), Value::I32(0))] }
+}
+
+fn struct_arena() -> Arena {
+    let mut arena = Arena::new();
+    arena.define_value_type(STRUCT, zero_struct());
+    arena.map_token(Token(0x1B00_0001), Resolved::Type(STRUCT));
+    arena.map_token(Token(0x0400_0001), Resolved::Field(FieldId(1)));
+    arena.map_token(Token(0x0400_0002), Resolved::Field(FieldId(2)));
+    arena
+}
+
+fn tok(il: &mut Vec<u8>, op: &[u8], token: u32) {
+    il.extend_from_slice(op);
+    il.extend_from_slice(&token.to_le_bytes());
+}
+
+/// `initobj` zeroes a local, `stfld` through `ldloca` writes one field of *that local*,
+/// and a getter called with `ldloca` as `this` reads it back from a different frame --
+/// which is the case M3 refused by name ("a managed pointer into another method's frame")
+/// and the whole reason the frames became an explicit stack.
+#[test]
+fn a_struct_local_is_written_through_its_address_and_read_by_a_getter_in_another_frame() {
+    let mut arena = struct_arena();
+    // getter: ldarg.0; ldfld f1; ret  -- `this` is a `&` to the caller's local
+    let mut getter = vec![0x02];
+    tok(&mut getter, &[0x7B], 0x0400_0001);
+    getter.push(0x2A);
+    let mut getter = body(getter, 0);
+    getter.arguments = vec![TypeId(0)];
+    arena.define(MethodId(2), getter);
+    arena.map_token(Token(0x0A00_0002), Resolved::Method(MethodId(2)));
+
+    // ldloca.s 0; initobj T; ldloca.s 0; ldc.i4.7; stfld f1; ldloca.s 0; call getter; ret
+    let mut il = vec![0x12, 0x00];
+    tok(&mut il, &[0xFE, 0x15], 0x1B00_0001);
+    il.extend_from_slice(&[0x12, 0x00, 0x1D]);
+    tok(&mut il, &[0x7D], 0x0400_0001);
+    il.extend_from_slice(&[0x12, 0x00]);
+    tok(&mut il, &[0x28], 0x0A00_0002);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 1), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(7)));
+    assert!(arena.call_outs.is_empty(), "a struct getter must not need a func-eval");
+}
+
+/// `newobj` on a struct's constructor allocates nothing: a zeroed copy, the constructor
+/// run against a pointer to it, the copy as the result. `new int?(5)` is this.
+#[test]
+fn a_value_types_constructor_builds_a_copy_and_allocates_nothing() {
+    let mut arena = struct_arena();
+    // ctor: ldarg.0; ldarg.1; stfld f1; ret
+    let mut ctor = vec![0x02, 0x03];
+    tok(&mut ctor, &[0x7D], 0x0400_0001);
+    ctor.push(0x2A);
+    let mut ctor = body(ctor, 0);
+    ctor.arguments = vec![TypeId(0); 2];
+    arena.define(MethodId(3), ctor);
+    arena.define_value_ctor(MethodId(3), STRUCT);
+    arena.map_token(Token(0x0A00_0003), Resolved::Method(MethodId(3)));
+
+    // ldc.i4.s 9; newobj ctor; stloc.0; ldloc.0; ldfld f1; ret
+    let mut il = vec![0x1F, 0x09];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.extend_from_slice(&[0x0A, 0x06]);
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 1), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(9)));
+    assert!(arena.call_outs.is_empty());
+}
+
+/// `ldelema` then `ldfld`: a field of a struct element read through the pointer, which is
+/// `ref Entry entry = ref entries[i]; entry.hashCode` in `Dictionary.FindValue`.
+#[test]
+fn a_field_of_a_struct_element_is_read_through_a_pointer_into_the_array() {
+    let mut arena = struct_arena();
+    let element = Value::Struct { ty: STRUCT, fields: vec![(FieldId(1), Value::I32(11)), (FieldId(2), Value::I32(12))] };
+    let array = arena.array(vec![zero_struct(), element]);
+    // ldarg.0; ldc.i4.1; ldelema T; ldfld f2; ret
+    let mut il = vec![0x02, 0x17];
+    tok(&mut il, &[0x8F], 0x1B00_0001);
+    tok(&mut il, &[0x7B], 0x0400_0002);
+    il.push(0x2A);
+    let mut entry = body(il, 0);
+    entry.arguments = vec![TypeId(0)];
+    let out = run(&mut arena, entry, vec![Value::Obj(array)]).unwrap();
+    assert_eq!(out, Some(Value::I32(12)));
+}
+
+/// `conv.u` on a pointer and `ldind.u4` through the native int it became read the
+/// debuggee's memory -- the shape of every `fixed (char* p = ...)` walk over a string.
+#[test]
+fn ldind_through_an_unmanaged_pointer_reads_memory_as_the_instruction_names() {
+    let mut arena = Arena::new();
+    arena.place_memory(0x1000, vec![0x78, 0x56, 0x34, 0x12, 0xFF]);
+    // ldc.i4 0x1000; conv.u; ldind.u4; ret
+    let mut il = vec![0x20];
+    il.extend_from_slice(&0x1000u32.to_le_bytes());
+    il.extend_from_slice(&[0xE0, 0x4B, 0x2A]);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(0x1234_5678)));
+
+    // ldc.i4 0x1004; conv.u; ldind.i1; ret  -- sign-extends
+    let mut il = vec![0x20];
+    il.extend_from_slice(&0x1004u32.to_le_bytes());
+    il.extend_from_slice(&[0xE0, 0x46, 0x2A]);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(-1)));
+}
+
+/// A box the evaluation makes is not an allocation in the debuggee; it is truthy for the
+/// null check generic code boxes for, and `unbox.any` gives the value back.
+#[test]
+fn boxing_a_value_is_ours_and_unboxing_gives_it_back() {
+    let mut arena = struct_arena();
+    arena.define_value_type(TypeId(6), Value::I32(0));
+    arena.map_token(Token(0x1B00_0006), Resolved::Type(TypeId(6)));
+    // ldc.i4.5; box int; unbox.any int; ret
+    let mut il = vec![0x1B];
+    tok(&mut il, &[0x8C], 0x1B00_0006);
+    tok(&mut il, &[0xA5], 0x1B00_0006);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(5)));
+    assert!(arena.call_outs.is_empty());
+
+    // ldc.i4.5; box int; brtrue.s +2; ldc.i4.0; ret; ldc.i4.1; ret  -- a box is not null
+    let mut il = vec![0x1B];
+    tok(&mut il, &[0x8C], 0x1B00_0006);
+    il.extend_from_slice(&[0x2D, 0x02, 0x16, 0x2A, 0x17, 0x2A]);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(1)));
+}
+
+/// An index outside the array is what the program would have thrown, named as such, and
+/// not a sentence about the interpreter.
+#[test]
+fn an_index_outside_the_array_is_the_programs_exception() {
+    let mut arena = Arena::new();
+    let array = arena.array(vec![Value::I32(1), Value::I32(2)]);
+    // ldarg.0; ldc.i4.5; ldelem.i4; ret
+    let mut entry = body(vec![0x02, 0x1B, 0x94, 0x2A], 0);
+    entry.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, entry, vec![Value::Obj(array)]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.IndexOutOfRangeException");
+}
+
+/// `checked` arithmetic and `conv.ovf` throw `OverflowException` where the unchecked
+/// forms wrap -- and both decode from the bytes III.1.2.1 gives them, which an earlier
+/// table here had wrong.
+#[test]
+fn checked_arithmetic_and_conversions_throw_overflow_rather_than_wrapping() {
+    let mut il = vec![0x20];
+    il.extend_from_slice(&i32::MAX.to_le_bytes());
+    il.extend_from_slice(&[0x17, 0xD6, 0x2A]); // ldc.i4.1; add.ovf; ret
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.OverflowException");
+
+    // ldc.i4 200; conv.ovf.i1; ret
+    let mut il = vec![0x20];
+    il.extend_from_slice(&200i32.to_le_bytes());
+    il.extend_from_slice(&[0xB3, 0x2A]);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.OverflowException");
+
+    // ldc.i4 100; conv.ovf.i1; ret
+    let mut il = vec![0x20];
+    il.extend_from_slice(&100i32.to_le_bytes());
+    il.extend_from_slice(&[0xB3, 0x2A]);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(100)));
+}
+
+/// A pointer into a frame that has returned is refused, never read against whichever
+/// frame has that slot now.
+#[test]
+fn a_pointer_into_a_returned_frame_is_refused_rather_than_followed() {
+    let mut arena = Arena::new();
+    // callee: ldloca.s 0; ret  -- hands out a pointer to its own local
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(2)));
+    arena.define(MethodId(2), body(vec![0x12, 0x00, 0x2A], 1));
+    // caller: call; ldind.i4; ret
+    let mut il = vec![0x28];
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.extend_from_slice(&[0x4A, 0x2A]);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("already returned"), "{err}");
+}
+
+/// `constrained. T callvirt M` on a value type calls `M` with the pointer as `this`, so
+/// `n.HasValue`-shaped calls run against the caller's copy without boxing anything.
+#[test]
+fn a_constrained_call_on_a_value_type_passes_the_pointer_as_this() {
+    let mut arena = struct_arena();
+    let mut method = vec![0x02];
+    tok(&mut method, &[0x7B], 0x0400_0002);
+    method.push(0x2A);
+    let mut method = body(method, 0);
+    method.arguments = vec![TypeId(0)];
+    arena.define(MethodId(4), method);
+    arena.map_token(Token(0x0A00_0004), Resolved::Method(MethodId(4)));
+
+    // ldloca.s 0; initobj T; ldloca.s 0; ldc.i4.3; stfld f2; ldloca.s 0; constrained. T; callvirt M; ret
+    let mut il = vec![0x12, 0x00];
+    tok(&mut il, &[0xFE, 0x15], 0x1B00_0001);
+    il.extend_from_slice(&[0x12, 0x00, 0x19]);
+    tok(&mut il, &[0x7D], 0x0400_0002);
+    il.extend_from_slice(&[0x12, 0x00]);
+    tok(&mut il, &[0xFE, 0x16], 0x1B00_0001);
+    tok(&mut il, &[0x6F], 0x0A00_0004);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 1), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(3)));
 }

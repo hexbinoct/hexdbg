@@ -264,6 +264,14 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "29628bce3eea2edc": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct. M4's struct copy now RUNS the getter and it returns the real KeyValuePair, but a struct with children cannot be spelled as a synthetic (a computed value carries no expandable node), so the row is refused with 'not rendered yet' rather than M3b's 'struct receiver is not interpreted yet'. netcoredbg func-evals it and shows {KeyValuePair<...>} expandably. gap on hexdbg; the value changed from a receiver-refusal to a return-refusal, which is the progress M4 made, so the entry is re-recorded. hexdbg spells the type KeyValuePair<string, int> where netcoredbg's canon-erased func-eval says <System.__Canon, int>.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[11:MinInternal].value",
+      "right": "\"<unavailable: its value is of type 'System.Collections.Generic.KeyValuePair<string, int>', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "2a0468397de2ce6d": {
       "left": "True",
       "note": "A string-keyed indexer: 'dict[\"c\"]' is not a form the Phase 1 evaluator parses at all (it takes identifiers, member access and integer indexing). Distinct from the integer-index gap above -- that one is parsed and refused for needing a func-eval, this one is not parsed. The dictionary view names its children by rendered key, so the lookup has a route once the parser grows one.",
@@ -504,6 +512,14 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "562a94d1adbb898c": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct. M4's struct copy now RUNS the getter and it returns the real KeyValuePair, but a struct with children cannot be spelled as a synthetic (a computed value carries no expandable node), so the row is refused with 'not rendered yet' rather than M3b's 'struct receiver is not interpreted yet'. netcoredbg func-evals it and shows {KeyValuePair<...>} expandably. gap on hexdbg; the value changed from a receiver-refusal to a return-refusal, which is the progress M4 made, so the entry is re-recorded. hexdbg spells the type KeyValuePair<string, int> where netcoredbg's canon-erased func-eval says <System.__Canon, int>.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[12:Max].value",
+      "right": "\"<unavailable: its value is of type 'System.Collections.Generic.KeyValuePair<string, int>', which is not rendered yet>\"",
+      "verdict": "gap"
+    },
     "5664b633d2ce64e8": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -582,6 +598,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[6:emptyDict].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "60133006a9d5b058": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct. M4's struct copy now RUNS the getter and it returns the real KeyValuePair, but a struct with children cannot be spelled as a synthetic (a computed value carries no expandable node), so the row is refused with 'not rendered yet' rather than M3b's 'struct receiver is not interpreted yet'. netcoredbg func-evals it and shows {KeyValuePair<...>} expandably. gap on hexdbg; the value changed from a receiver-refusal to a return-refusal, which is the progress M4 made, so the entry is re-recorded. hexdbg spells the type KeyValuePair<string, int> where netcoredbg's canon-erased func-eval says <System.__Canon, int>.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[13:MaxInternal].value",
+      "right": "\"<unavailable: its value is of type 'System.Collections.Generic.KeyValuePair<string, int>', which is not rendered yet>\"",
       "verdict": "gap"
     },
     "6154db976f33f76c": {
@@ -774,6 +798,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:words].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "91b0933c0b0cc06f": {
+      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
+      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct. M4's struct copy now RUNS the getter and it returns the real KeyValuePair, but a struct with children cannot be spelled as a synthetic (a computed value carries no expandable node), so the row is refused with 'not rendered yet' rather than M3b's 'struct receiver is not interpreted yet'. netcoredbg func-evals it and shows {KeyValuePair<...>} expandably. gap on hexdbg; the value changed from a receiver-refusal to a return-refusal, which is the progress M4 made, so the entry is re-recorded. hexdbg spells the type KeyValuePair<string, int> where netcoredbg's canon-erased func-eval says <System.__Canon, int>.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[10:Min].value",
+      "right": "\"<unavailable: its value is of type 'System.Collections.Generic.KeyValuePair<string, int>', which is not rendered yet>\"",
       "verdict": "gap"
     },
     "91b2e5091c9540b5": {

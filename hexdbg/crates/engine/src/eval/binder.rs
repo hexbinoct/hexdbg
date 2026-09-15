@@ -1239,14 +1239,17 @@ fn run_call(
             None => Carried::Computed(CsValue::Null),
         },
         cil::Value::Str(text) => Carried::Computed(CsValue::String(text)),
-        other => match cs_type(&declared).and_then(|t| super::intrinsic::as_primitive(t, &other)) {
-            Some(cs) => Carried::Computed(cs),
-            None => {
+        other => {
+            if let Some(cs) = cs_type(&declared).and_then(|t| super::intrinsic::as_primitive(t, &other)) {
+                Carried::Computed(cs)
+            } else if let Some(d) = memory.decimal_of(&other) {
+                Carried::Computed(CsValue::Decimal(d))
+            } else {
                 return Err(Error::Unsupported(format!(
                     "{lead}it returns a '{declared}', which is not rendered yet"
-                )))
+                )));
             }
-        },
+        }
     })
 }
 
@@ -1276,12 +1279,17 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str) 
                     .map_err(|e| Error::Message(format!("{lead}{}", e.message())))?,
                 None => value,
             };
-            cs_value_to_stack(&value).ok_or_else(|| {
-                Error::Unsupported(format!(
-                    "{lead}a '{}' argument is a struct, and a struct on the interpreter's stack is M3b",
-                    value.ty().name()
-                ))
-            })
+            match &value {
+                // A decimal is a 16-byte struct: it goes on the stack as the copy the
+                // debuggee's own `decimal` fields spell (`EVALUATOR.md` §8 question 1).
+                CsValue::Decimal(d) => memory.decimal_value(d).map_err(|e| Error::Unsupported(format!("{lead}{e}"))),
+                _ => cs_value_to_stack(&value).ok_or_else(|| {
+                    Error::Unsupported(format!(
+                        "{lead}a '{}' argument is a struct, and a struct on the interpreter's stack is not built",
+                        value.ty().name()
+                    ))
+                }),
+            }
         }
         Carried::Void => Err(Error::Message(format!(
             "{lead}an expression that returns no value cannot be an argument"

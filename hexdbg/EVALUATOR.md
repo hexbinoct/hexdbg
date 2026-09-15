@@ -735,6 +735,59 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   `nc-generic` agrees with netcoredbg on 103 of 143 expressions, and the other 40 are
   netcoredbg's `error: 0xADDR` against C#'s own diagnostics, plus two calls it refuses that
   are valid C#.
+- **M3c — the struct copy. Built.** §8 question 1's answer, and the piece M4's indexers
+  and M5's `Span<T>` both stand on. `Value::Struct { ty, fields }` is a **field map the
+  interpreter owns**, not the struct's bytes: `initobj` on a `Nullable<T>` local needs the
+  zero of a type that has no live instance anywhere, and ICorDebug hands out neither a size
+  nor a layout for a bare type, so a map built from metadata is the only thing that answers
+  both a copy read *and* a copy default. **The frames became an explicit stack**, which is
+  the load-bearing change: a struct getter's `this` is a managed pointer into its *caller's*
+  frame, and M3 ran each frame as a Rust recursion that could see no frame but its own, so
+  the pointer was refused by name. `Interpreter::frames` keeps every live frame and a
+  `ManagedPtr` carries the frame's serial number, so a read or a write through one finds the
+  right frame from any depth — which is how `new int?(5)` constructs into the caller's
+  temporary and how `ref entry.value` inside `Dictionary.FindValue` reaches the copy it was
+  taken from and nothing else. The opcodes that make a value type work arrived with it:
+  `initobj`, `newobj` on a struct's `.ctor` (a zeroed copy plus the constructor, **no
+  allocation**), `ldobj`/`stobj`/`ldind`/`stind`, `ldflda`/`ldsflda`, `box`/`unbox`/
+  `unbox.any` (a box we make, with no debuggee object behind it, for the `box !T; brtrue`
+  null check generic code emits everywhere), `isinst`/`castclass`, `ldtoken`/`sizeof`,
+  `constrained.` calls, `conv.ovf` and checked arithmetic (an `OverflowException`, a *throw*,
+  not a refusal), `switch`, and an array index out of range as the `IndexOutOfRangeException`
+  the program would have raised. A mislabelled one-byte opcode range was found and fixed on
+  the way: `add.ovf` was decoded at the byte for `conv.ovf.i1`, which named the wrong opcode
+  in a refusal — the exact failure a named refusal exists to prevent, and one no test caught
+  because both were refused.
+
+  **The engine feeds it real struct data and reads three BCL structs back.** `to_stack`
+  builds a copy from a value's instance fields; `default_of`, `is_value_type`, `nullable_of`,
+  `constructed_value_type`, `unbox`, `type_size`, `address_of`, `read_memory` and
+  `virtual_target_of_type` are the new `Memory` questions, and an instance field is interned
+  to one id so a `ldfld` into a copy finds it. Rendered: `System.Decimal` (a copy of its
+  `_flags`/`_hi32`/`_lo64`, with an `op_Addition` family intrinsic beside it because
+  `DecCalc` is unsafe pointer code with no IL), and a null `Nullable<T>`. A struct **with
+  children** — a `KeyValuePair`, a `ref T` return — the getter now runs and returns, but a
+  synthetic carries no expandable node, so it is a listed gap rather than a receiver
+  refusal: progress the harness records as a re-noted class.
+
+  **The payoff, measured, and why most of it is a gap.** `mcTest3.Calc1(1.0M)` computes
+  `1.0`, not `2.0`, and the arithmetic is right: `d + 1` lowers to `d + decimal.One`, and
+  `decimal.One` is a static whose `.cctor` has not run at that stop, so it reads as its
+  actual storage, `0` — the same §8 question 3 gap as `static_property_i2`, one level in.
+  `Delegate.Method`, `SortedSet.Min` and `LinkedListNode.ValueRef` all now *run* where M3b
+  stopped at a struct receiver, and each reaches an allocation, a struct-with-children, or a
+  byref the value layer cannot spell — every one a `gap` where netcoredbg func-evals. `point.
+  ToString()` still does not close: its `DefaultInterpolatedStringHandler` allocates.
+  **One safety property is load-bearing and was found the hard way:** interpreting the
+  `Decimal(int,int,int,bool,byte)` constructor (`11.1M`) reaches deep CoreLib generic-math
+  code that recursed the engine's value walk until the controller thread **overflowed its
+  stack and aborted the process** — the one failure worse than a wrong answer. A depth guard
+  on `to_stack`/`zero_of` (and the interpreter's pointer helpers) turns a runaway walk into a
+  refusal, the value-walk analogue of §8 question 5's budget: a debugger must refuse, never
+  crash. `cargo test` 182, from 171. **`Lazy<T>.Mode` closed** -- it renders `null` matching
+  netcoredbg, once `zero_of` stopped treating `System.Int32` (a value type through
+  `GetParameterizedType`) as a struct and recursing its `m_value`; five classes stay `gap`
+  across `nc-evaluate`, `views` and `generics`.
 - **M4 — indexers.** `dict["c"]` through the real indexer with the real comparer (the
   reason `collections.rs` refuses a rendered-key match), `Span<T>` indexing, `this[int]` on
   user types. 697 entries but concentrated: `IndexAsString` 168, `TwoDimInt` 140,

@@ -32,7 +32,7 @@ use cil::memory::{Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, Ty
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
-use crate::module::Modules;
+use crate::module::{Module, Modules};
 use crate::types;
 use crate::values;
 
@@ -85,6 +85,8 @@ struct FieldSlot {
     token: u32,
 }
 
+const ELEMENT_TYPE_VAR_LOCAL: u32 = ELEMENT_TYPE_VAR;
+
 pub struct DebuggeeMemory<'a> {
     modules: &'a Modules,
     /// Resolves thread- and context-relative statics, exactly as `values.rs` uses it.
@@ -95,7 +97,19 @@ pub struct DebuggeeMemory<'a> {
     /// Object address → the handle already given out for it; see `intern`.
     by_address: std::collections::HashMap<u64, Ref>,
     fields: Vec<FieldSlot>,
+    /// `(module index, FieldDef token)` -> the one id an *instance* field has, whatever
+    /// token named it. A struct copy is a field map (`cil::Value::Struct`), and a `ldfld`
+    /// into it has to find the field under whatever token the getter's body used, which is
+    /// only stable if the same field is one id. Statics are not deduped: their id carries a
+    /// per-instantiation `ICorDebugType`, and two instantiations must not share it.
+    field_ids: std::collections::HashMap<(usize, u32), FieldId>,
     types: Vec<ComPtr<ICorDebugType>>,
+    /// The debuggee process, for `ReadMemory`; fetched from a module on first use.
+    process: Option<ComPtr<ICorDebugProcess>>,
+    /// How deep the recursive value walks (`to_stack` -> `read_struct` -> `to_stack`, and
+    /// `zero_of`) have gone, so a pathological type -- or a CoreLib body this engine
+    /// mishandles -- refuses rather than overflowing the controller thread's stack.
+    depth: std::cell::Cell<u32>,
     /// Every func-eval the interpreter asked for and was refused. Kept so the refusal can
     /// name the *first* one — the method that would have had to run — rather than saying
     /// only that something did.
@@ -110,7 +124,10 @@ impl<'a> DebuggeeMemory<'a> {
             handles: Vec::new(),
             by_address: std::collections::HashMap::new(),
             fields: Vec::new(),
+            field_ids: std::collections::HashMap::new(),
             types: Vec::new(),
+            process: None,
+            depth: std::cell::Cell::new(0),
             refused: Vec::new(),
         }
     }
@@ -196,6 +213,17 @@ impl<'a> DebuggeeMemory<'a> {
     /// for now rather than copied, because a copy needs the byte layout and §8 question 1
     /// is specific about what those bytes mean.
     pub fn to_stack(&mut self, v: &ComPtr<ICorDebugValue>) -> R<Value> {
+        self.depth.set(self.depth.get() + 1);
+        if self.depth.get() > 200 {
+            self.depth.set(self.depth.get() - 1);
+            return err("the value nests deeper than the interpreter follows");
+        }
+        let out = self.to_stack_inner(v);
+        self.depth.set(self.depth.get().saturating_sub(1));
+        out
+    }
+
+    fn to_stack_inner(&mut self, v: &ComPtr<ICorDebugValue>) -> R<Value> {
         let peeled = values::peel(v)?;
         let et = values::stack_element_type(&peeled, self.modules)?;
         Ok(match et {
@@ -226,13 +254,13 @@ impl<'a> DebuggeeMemory<'a> {
                 Value::Obj(self.intern(v))
             }
             ELEMENT_TYPE_VALUETYPE => {
-                // A struct on the stack is `Value::Struct { ty, bytes }` by §8 question 1,
-                // and reading its bytes is straightforward -- but a *managed pointer to the
-                // copy* is what a getter's `this` has to be, and that is the half M2a has
-                // not built. Refusing names the case; answering would silently run the
-                // getter against the wrong receiver.
-                let name = crate::types::type_name(&peeled.ty, self.modules).unwrap_or_default();
-                return err(format!("'{name}' is a struct, and a struct receiver is not interpreted yet"));
+                // A struct on the stack is a *copy we hold* (`EVALUATOR.md` §8 question 1):
+                // a field map, in metadata order, read once here and never written back.
+                // A getter that mutates it mutates our bytes and the debuggee never sees
+                // it, which is netcoredbg#238 made impossible for value receivers by
+                // construction. `peel` has already unboxed, so a boxed struct arrives here
+                // as its value, which is what a `ldfld` on the box wants.
+                self.read_struct(&peeled.value, &peeled.ty)?
             }
             other => return err(format!("a value of element type 0x{other:x} is not read by the interpreter")),
         })
@@ -258,9 +286,21 @@ impl<'a> DebuggeeMemory<'a> {
     }
 
     /// Intern a field found in `module`, with the declaring type where one is known.
-    fn intern_field(&mut self, class: ComPtr<ICorDebugClass>, ty: Option<ComPtr<ICorDebugType>>, token: u32) -> FieldId {
+    fn intern_field(&mut self, module_idx: usize, class: ComPtr<ICorDebugClass>, ty: Option<ComPtr<ICorDebugType>>, token: u32) -> FieldId {
+        // Only an instance field is deduped -- a static's id carries the instantiation its
+        // storage belongs to, so two instantiations of one generic type keep two ids.
+        if ty.is_none() {
+            if let Some(id) = self.field_ids.get(&(module_idx, token)) {
+                return *id;
+            }
+        }
+        let dedup = ty.is_none();
         self.fields.push(FieldSlot { class, ty, token });
-        FieldId(self.fields.len() as u64 - 1)
+        let id = FieldId(self.fields.len() as u64 - 1);
+        if dedup {
+            self.field_ids.insert((module_idx, token), id);
+        }
+        id
     }
 
     /// A `MemberRef` — a method or field of a type declared in *another* module.
@@ -353,7 +393,7 @@ impl<'a> DebuggeeMemory<'a> {
                 if field.name != name {
                     continue;
                 }
-                return Ok(Resolved::Field(self.intern_field(owner_class, owner_ty, fd)));
+                return Ok(Resolved::Field(self.intern_field(owner_idx, owner_class, owner_ty, fd)));
             }
             return err(format!("'{owner}' does not declare a field '{name}'"));
         }
@@ -596,7 +636,7 @@ impl Memory for DebuggeeMemory<'_> {
                         }
                     }
                 };
-                Ok(Resolved::Field(self.intern_field(class, ty, token.0)))
+                Ok(Resolved::Field(self.intern_field(module_idx, class, ty, token.0)))
             }
             // MethodDef: a method of this module.
             0x06 => Ok(Resolved::Method(method_id(module_idx, token.0))),
@@ -738,6 +778,34 @@ impl Memory for DebuggeeMemory<'_> {
                     None => Ok(None),
                 }
             }
+            // `System.Decimal`'s arithmetic operators. `DecCalc` is unsafe pointer code with
+            // no IL to interpret, so the fold's own `decimal.rs` -- which the value column
+            // already trusts for `1.0m + 2` -- answers them, under `eval::intrinsic`'s rule:
+            // a pure function of two values in hand, fixed by the language. `d + 1` lowers
+            // to `d + decimal.One`, so `op_Addition` is the whole of what the corpus needs.
+            ("System.Decimal", op @ ("op_Addition" | "op_Subtraction" | "op_Multiply" | "op_Division" | "op_Modulus" | "Add" | "Subtract" | "Multiply" | "Divide" | "Remainder")) if args.len() == 2 => {
+                let (Some(a), Some(b)) = (self.decimal_of(&args[0]), self.decimal_of(&args[1])) else { return Ok(None) };
+                let out = match op {
+                    "op_Addition" | "Add" => a.add(b),
+                    "op_Subtraction" | "Subtract" => a.subtract(b),
+                    "op_Multiply" | "Multiply" => a.multiply(b),
+                    "op_Division" | "Divide" => a.divide(b),
+                    _ => a.remainder(b),
+                };
+                match out {
+                    Ok(d) => Ok(Some(self.decimal_value(&d)?)),
+                    // The debuggee would have thrown; a refusal and a throw are different
+                    // answers, but the interpreter has no exception object to carry here, so
+                    // it declines and the row keeps its own reason rather than a wrong value.
+                    Err(_) => Ok(None),
+                }
+            }
+            ("System.Decimal", "op_UnaryNegation" | "Negate") if args.len() == 1 => {
+                match self.decimal_of(&args[0]) {
+                    Some(d) => Ok(Some(self.decimal_value(&d.negate())?)),
+                    None => Ok(None),
+                }
+            }
             _ => Ok(None),
         }
     }
@@ -767,6 +835,353 @@ impl Memory for DebuggeeMemory<'_> {
     /// override and must not be picked up, which is why `mdNewSlot` stops the walk from
     /// claiming it.
     fn virtual_target(&mut self, method: MethodId, receiver: Ref, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
+        let Some(value) = self.value_of(receiver).cloned() else { return Ok((method, inst.clone())) };
+        let peeled = values::peel(&value)?;
+        self.override_on_type(method, &peeled.ty, inst)
+    }
+
+    fn is_value_type(&mut self, ty: TypeId) -> R<bool> {
+        let ty = self.type_at(ty)?;
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        Ok(!matches!(
+            et,
+            ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY | ELEMENT_TYPE_VAR_LOCAL
+        ))
+    }
+
+    fn virtual_target_of_type(&mut self, method: MethodId, ty: TypeId, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
+        let ty = self.type_at(ty)?;
+        // A primitive `ICorDebugType` has no class to walk, so `Int32.ToString()` and the
+        // rest are looked up on the boxed spelling: the class the runtime uses for that
+        // primitive. `hierarchy` needs a class-bearing type, and `GetParameterizedType`
+        // does not answer for a bare `I4`, so the walk is done by name from the keyword.
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        if let Some(keyword) = types::keyword(et) {
+            if let Some(full) = super::instantiate::framework_name(keyword) {
+                if let Ok(boxed) = super::instantiate::named_type(full, self.modules) {
+                    return self.override_on_type(method, &boxed, inst);
+                }
+            }
+        }
+        self.override_on_type(method, &ty, inst)
+    }
+
+    fn default_of(&mut self, ty: TypeId) -> R<Value> {
+        let ty = self.type_at(ty)?;
+        self.zero_of(&ty)
+    }
+
+    fn nullable_of(&mut self, ty: TypeId) -> R<Option<TypeId>> {
+        let ty = self.type_at(ty)?;
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        if et != ELEMENT_TYPE_VALUETYPE {
+            return Ok(None);
+        }
+        let Ok(class) = com_get!(ty, GetClass => ICorDebugClass) else { return Ok(None) };
+        let Ok((module, token)) = self.modules.for_class(&class) else { return Ok(None) };
+        if module.metadata.type_def_full_name(token).ok().as_deref() != Some("System.Nullable`1") {
+            return Ok(None);
+        }
+        let args = types::type_parameters(&ty)?;
+        Ok(args.into_iter().next().map(|t| self.intern_type(t)))
+    }
+
+    fn unbox(&mut self, obj: Ref) -> R<Value> {
+        let value = self.handle(obj)?;
+        let peeled = values::peel(&value)?;
+        if peeled.is_null {
+            return err("Object reference not set to an instance of an object.");
+        }
+        self.to_stack(&value)
+    }
+
+    fn constructed_value_type(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<TypeId>> {
+        let (module, token) = self.method_module(ctor)?;
+        let props = module.metadata.method_props(token)?;
+        if !super::instantiate::is_value_type(module, props.class) {
+            return Ok(None);
+        }
+        let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.class)?;
+        let (class_inst, _) = self.instantiation_types(inst)?;
+        let built = super::instantiate::instantiate(&class, &class_inst, self.modules)?;
+        Ok(Some(self.intern_type(built)))
+    }
+
+    fn describe_type(&mut self, ty: TypeId) -> String {
+        match self.type_at(ty) {
+            Ok(t) => types::type_name(&t, self.modules).unwrap_or_else(|_| format!("type {}", ty.0)),
+            Err(_) => format!("type {}", ty.0),
+        }
+    }
+
+    fn type_size(&mut self, ty: TypeId) -> R<Option<u32>> {
+        let ty = self.type_at(ty)?;
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        Ok(match et {
+            ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 => Some(1),
+            ELEMENT_TYPE_CHAR | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 => Some(2),
+            ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_R4 => Some(4),
+            ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_R8 => Some(8),
+            ELEMENT_TYPE_I | ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Some(8),
+            _ => None,
+        })
+    }
+
+    fn address_of(&mut self, ptr: &cil::value::ManagedPtr) -> R<Option<u64>> {
+        use cil::value::ManagedPtr;
+        let value = match ptr {
+            ManagedPtr::Field { obj, field } => {
+                let object = self.handle(*obj)?;
+                let slot = self.field_at(*field)?;
+                let (class, token) = (slot.class.clone(), slot.token);
+                let peeled = values::peel(&object)?;
+                if peeled.is_null {
+                    return Ok(None);
+                }
+                let object = peeled.value.cast::<ICorDebugObjectValue>()?;
+                com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), token)?
+            }
+            ManagedPtr::Element { array, index } => {
+                let value = self.handle(*array)?;
+                values::array_element_at(&value, &[*index], self.modules)?
+            }
+            // A pointer into our own frames, temporaries or copies has no address the
+            // debuggee could dereference: it is a value we hold, not a location it has.
+            _ => return Ok(None),
+        };
+        let mut address = 0u64;
+        if com_call!(value, GetAddress, &mut address).is_err() || address == 0 {
+            return Ok(None);
+        }
+        Ok(Some(address))
+    }
+
+    fn read_memory(&mut self, address: u64, size: usize) -> R<Vec<u8>> {
+        let process = self.process()?;
+        let mut buf = vec![0u8; size];
+        let mut read = 0usize;
+        com_call!(process, ReadMemory, address, size as u32, buf.as_mut_ptr(), &mut read)?;
+        buf.truncate(read);
+        Ok(buf)
+    }
+
+    fn write_static(&mut self, _ty: TypeId, _field: FieldId, _value: Value) -> R<()> {
+        err("an evaluation does not write to the debuggee; the interpreter reached a static field store")
+    }
+}
+
+impl DebuggeeMemory<'_> {
+    /// The debuggee process, from any loaded module.
+    fn process(&mut self) -> R<ComPtr<ICorDebugProcess>> {
+        if let Some(p) = &self.process {
+            return Ok(p.clone());
+        }
+        let (_, module) = self.modules.iter().next().ok_or_else(|| MemoryError("no module is loaded".into()))?;
+        let process = com_get!(module.raw, GetProcess => ICorDebugProcess)?;
+        self.process = Some(process.clone());
+        Ok(process)
+    }
+
+    /// A value type's copy: every instance field, in metadata order, read to a stack value
+    /// and keyed by the same id a `ldfld` in the getter's body will resolve to.
+    fn read_struct(&mut self, value: &ComPtr<ICorDebugValue>, ty: &ComPtr<ICorDebugType>) -> R<Value> {
+        let class = com_get!(ty, GetClass => ICorDebugClass)?;
+        let (module, td) = self.modules.for_class(&class)?;
+        let module_idx = self.module_index(module)?;
+        let object = value.cast::<ICorDebugObjectValue>()?;
+        let type_id = self.intern_type(ty.clone());
+        let mut fields = Vec::new();
+        for fd in module.metadata.enum_fields(td).unwrap_or_default() {
+            let Ok(props) = module.metadata.field_props(fd) else { continue };
+            if props.attrs & fdStatic != 0 || props.attrs & fdLiteral != 0 {
+                continue;
+            }
+            let read = com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?;
+            let field = self.intern_field(module_idx, class.clone(), None, fd);
+            let stacked = self.to_stack(&read)?;
+            fields.push((field, stacked));
+        }
+        Ok(Value::Struct { ty: type_id, fields })
+    }
+
+    fn module_index(&self, module: &Module) -> R<usize> {
+        self.modules
+            .iter()
+            .find(|(_, m)| std::ptr::eq(*m, module))
+            .map(|(i, _)| i)
+            .ok_or_else(|| MemoryError("the declaring module is not registered".into()))
+    }
+
+    /// A field of a struct copy by its metadata name, for the handful of BCL structs whose
+    /// value this engine spells itself: `System.Decimal` and `System.Nullable<T>`.
+    fn struct_field_named<'v>(&self, fields: &'v [(FieldId, Value)], name: &str) -> Option<&'v Value> {
+        for (fid, value) in fields {
+            let Ok(slot) = self.field_at(*fid) else { continue };
+            let Ok((module, _)) = self.modules.for_class(&slot.class) else { continue };
+            if module.metadata.field_props(slot.token).ok().map(|f| f.name).as_deref() == Some(name) {
+                return Some(value);
+            }
+        }
+        None
+    }
+
+    /// The `Decimal` a struct copy of `System.Decimal` holds, from its `_flags`, `_hi32`
+    /// and `_lo64` fields -- the layout the debuggee has. `None` when the value is not a
+    /// decimal at all, which is how the callers below decline a value they cannot spell.
+    pub fn decimal_of(&self, value: &Value) -> Option<super::decimal::Decimal> {
+        let Value::Struct { fields, .. } = value else { return None };
+        let flags = self.struct_field_named(fields, "_flags")?.as_i64()? as u32;
+        let hi = self.struct_field_named(fields, "_hi32")?.as_i64()? as u32;
+        let lo = self.struct_field_named(fields, "_lo64")?.as_i64()? as u64;
+        // Guard against a same-named field on some other struct: a decimal has exactly
+        // these three and nothing else instance-side.
+        if fields.len() != 3 {
+            return None;
+        }
+        Some(super::decimal::Decimal::from_bits(flags, hi, lo))
+    }
+
+    /// A `System.Decimal` struct copy from a `Decimal`, so a decimal argument or an
+    /// intrinsic result can go on the interpreter's stack as the value the debuggee's own
+    /// `decimal` fields spell.
+    pub fn decimal_value(&mut self, d: &super::decimal::Decimal) -> R<Value> {
+        let ty = super::instantiate::named_type("System.Decimal", self.modules)?;
+        let class = com_get!(ty, GetClass => ICorDebugClass)?;
+        let (module, td) = self.modules.for_class(&class)?;
+        let module_idx = self.module_index(module)?;
+        let (flags, hi, lo) = d.to_bits();
+        // The tokens of the three instance fields, so the ids match what a `ldfld` in a
+        // `d.ToString()`-shaped read of the result would resolve to.
+        let mut tokens: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+        for fd in module.metadata.enum_fields(td).unwrap_or_default() {
+            let Ok(f) = module.metadata.field_props(fd) else { continue };
+            if f.attrs & fdStatic == 0 && f.attrs & fdLiteral == 0 {
+                tokens.insert(f.name, fd);
+            }
+        }
+        let type_id = self.intern_type(ty.clone());
+        let mut fields = Vec::new();
+        for (name, value) in [("_flags", Value::I32(flags as i32)), ("_hi32", Value::I32(hi as i32)), ("_lo64", Value::I64(lo as i64))] {
+            let Some(&tok) = tokens.get(name) else {
+                return err("System.Decimal's fields are not the layout this engine expects");
+            };
+            let field = self.intern_field(module_idx, class.clone(), None, tok);
+            fields.push((field, value));
+        }
+        Ok(Value::Struct { ty: type_id, fields })
+    }
+
+    /// Whether a value is a `System.Nullable<T>` with no value. `None` when it is not a
+    /// nullable struct at all.
+    pub fn nullable_is_null(&self, value: &Value) -> Option<bool> {
+        let Value::Struct { fields, .. } = value else { return None };
+        let has = self.struct_field_named(fields, "hasValue")?;
+        Some(!has.is_truthy())
+    }
+
+    /// The zero of a type, built from metadata alone: a primitive's zero, null for a
+    /// reference, and for a struct a copy with every instance field at its own zero.
+    fn zero_of(&mut self, ty: &ComPtr<ICorDebugType>) -> R<Value> {
+        self.depth.set(self.depth.get() + 1);
+        if self.depth.get() > 200 {
+            self.depth.set(self.depth.get() - 1);
+            return err("the value nests deeper than the interpreter follows");
+        }
+        let out = self.zero_of_inner(ty);
+        self.depth.set(self.depth.get().saturating_sub(1));
+        out
+    }
+
+    fn zero_of_inner(&mut self, ty: &ComPtr<ICorDebugType>) -> R<Value> {
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        Ok(match et {
+            ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_CHAR | ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1
+            | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 => Value::I32(0),
+            ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => Value::I64(0),
+            ELEMENT_TYPE_I | ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Value::NativeInt(0),
+            ELEMENT_TYPE_R4 | ELEMENT_TYPE_R8 => Value::F(0.0),
+            ELEMENT_TYPE_VALUETYPE => {
+                // A struct built from metadata: its instance fields at their own zeros,
+                // decoded under its own instantiation so `Nullable<int>`'s `value` is an
+                // `int`'s zero and not an open `!0`'s.
+                let class = com_get!(ty, GetClass => ICorDebugClass)?;
+                let (module, td) = self.modules.for_class(&class)?;
+                // **A primitive wears value-type clothing here.** `System.Int32` built
+                // through `GetParameterizedType` -- the only way the API spells `int` as a
+                // type argument -- reports `ELEMENT_TYPE_VALUETYPE`, not `I4`. Reading it as
+                // a struct enumerates its own `m_value`, whose type is `System.Int32` again,
+                // which enumerates *its* `m_value`: the recursion the value-walk guard was
+                // added to survive. `primitive_element_type` is the same lookup `to_stack`
+                // makes through `stack_element_type`, seen from the zero side, and it turns
+                // an enum's `value__` (an `int`) into a real primitive zero rather than a
+                // fresh loop.
+                let full = module.metadata.type_def_full_name(td)?;
+                if let Some(pet) = types::primitive_element_type(&full) {
+                    return self.zero_of_primitive(pet);
+                }
+                let module_idx = self.module_index(module)?;
+                let (class_inst, _) = (types::type_parameters(ty)?, ());
+                let type_id = self.intern_type(ty.clone());
+                let mut fields = Vec::new();
+                for fd in module.metadata.enum_fields(td).unwrap_or_default() {
+                    let Ok(props) = module.metadata.field_props(fd) else { continue };
+                    if props.attrs & fdStatic != 0 || props.attrs & fdLiteral != 0 {
+                        continue;
+                    }
+                    let field_ty = self.field_type(module, &props.signature, &class_inst)?;
+                    let zero = match field_ty {
+                        Some(t) => self.zero_of(&t)?,
+                        None => Value::Obj(Ref::NULL),
+                    };
+                    let field = self.intern_field(module_idx, class.clone(), None, fd);
+                    fields.push((field, zero));
+                }
+                Value::Struct { ty: type_id, fields }
+            }
+            _ => Value::Obj(Ref::NULL),
+        })
+    }
+
+    /// The zero of a primitive by its element type -- the CLR stack shape, which is what
+    /// the interpreter holds (III.1.1: everything narrower than 4 bytes is `I32`).
+    fn zero_of_primitive(&self, et: u32) -> R<Value> {
+        Ok(match et {
+            ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => Value::I64(0),
+            ELEMENT_TYPE_I | ELEMENT_TYPE_U => Value::NativeInt(0),
+            ELEMENT_TYPE_R4 | ELEMENT_TYPE_R8 => Value::F(0.0),
+            _ => Value::I32(0),
+        })
+    }
+
+    /// A field's declared type as an `ICorDebugType`, under the declaring type's
+    /// instantiation, or `None` when it is a reference (whose zero is null and needs no
+    /// type built).
+    fn field_type(&self, module: &Module, signature: &[u8], class_inst: &[ComPtr<ICorDebugType>]) -> R<Option<ComPtr<ICorDebugType>>> {
+        // A field signature is FIELD (0x06) then the type (II.23.2.4).
+        let et = *signature.get(1).unwrap_or(&0);
+        let value_shape = matches!(
+            u32::from(et),
+            ELEMENT_TYPE_VALUETYPE | ELEMENT_TYPE_GENERICINST | ELEMENT_TYPE_VAR_LOCAL
+        ) || types::is_primitive(u32::from(et));
+        if !value_shape {
+            return Ok(None);
+        }
+        let mut pos = 1usize;
+        match super::instantiate::type_from_sig(module, signature, &mut pos, class_inst, &[], self.modules) {
+            Ok(t) => Ok(Some(t)),
+            Err(_) => Ok(None),
+        }
+    }
+
+    /// The most-derived override of `method` on `ty`, and the instantiation it runs under.
+    /// Shared by `virtual_target` (a receiver's runtime type) and `virtual_target_of_type`
+    /// (a value type named by `constrained.`).
+    fn override_on_type(&mut self, method: MethodId, ty: &ComPtr<ICorDebugType>, inst: &Instantiation) -> R<(MethodId, Instantiation)> {
         let (module, token) = self.method_module(method)?;
         let declared = module.metadata.method_props(token)?;
         // Only a virtual method dispatches. C# emits `callvirt` for every instance call
@@ -777,12 +1192,10 @@ impl Memory for DebuggeeMemory<'_> {
         if declared.attrs & MD_VIRTUAL == 0 {
             return Ok((method, inst.clone()));
         }
-        let Some(value) = self.value_of(receiver).cloned() else { return Ok((method, inst.clone())) };
-        let peeled = values::peel(&value)?;
         // `hierarchy` is most-derived first, so the first match is the one that runs. The
         // walk stops at the type that *declared* the method: nothing at or above it can
         // override it, and continuing past it would find the declaration itself.
-        for (ty, _, module_idx, td) in values::hierarchy(&peeled.ty, self.modules)? {
+        for (ty, _, module_idx, td) in values::hierarchy(ty, self.modules)? {
             let Some(candidate) = self.modules.get(module_idx) else { continue };
             if module_idx == unpack(method).0 && td == declared.class {
                 break;

@@ -21,6 +21,15 @@ pub struct Arena {
     tokens: HashMap<Token, Resolved>,
     types: HashMap<Ref, TypeId>,
     assignable: Vec<(TypeId, TypeId)>,
+    /// The zero of each type a test declares, for `initobj` and `newobj` on a struct; a
+    /// type with no entry is a reference type.
+    defaults: HashMap<TypeId, Value>,
+    /// The value type each constructor a test declares builds.
+    value_ctors: HashMap<MethodId, TypeId>,
+    /// Boxed values by reference, for `unbox.any`.
+    boxed: HashMap<Ref, Value>,
+    /// Raw memory a test lays out, for `ldind` through an unmanaged pointer.
+    memory: Vec<(u64, Vec<u8>)>,
     next: u64,
     /// Every `call_out` the interpreter asked for. A test asserts on this: the interpreter
     /// exists so that these do not happen.
@@ -82,6 +91,30 @@ impl Arena {
 
     pub fn define(&mut self, method: MethodId, body: Body) {
         self.bodies.insert(method, body);
+    }
+
+    /// Declare a value type by its zero: what `initobj` writes and what `default_of`
+    /// answers. A struct's zero is a `Value::Struct` with its fields at theirs.
+    pub fn define_value_type(&mut self, ty: TypeId, zero: Value) {
+        self.defaults.insert(ty, zero);
+    }
+
+    /// Declare that `ctor` constructs the value type `ty`.
+    pub fn define_value_ctor(&mut self, ctor: MethodId, ty: TypeId) {
+        self.value_ctors.insert(ctor, ty);
+    }
+
+    /// A boxed value in the arena's heap.
+    pub fn boxed(&mut self, ty: TypeId, value: Value) -> Ref {
+        let r = self.fresh();
+        self.types.insert(r, ty);
+        self.boxed.insert(r, value);
+        r
+    }
+
+    /// Lay out bytes at an address, for a test of `ldind`.
+    pub fn place_memory(&mut self, address: u64, bytes: Vec<u8>) {
+        self.memory.push((address, bytes));
     }
 
     pub fn map_token(&mut self, token: Token, resolved: Resolved) {
@@ -154,6 +187,11 @@ impl Memory for Arena {
             .ok_or_else(|| ArenaError(format!("no static field {}", field.0)))
     }
 
+    fn write_static(&mut self, _ty: TypeId, field: FieldId, value: Value) -> Result<(), ArenaError> {
+        self.statics.insert(field, value);
+        Ok(())
+    }
+
     fn method_body(&mut self, method: MethodId, _inst: &Instantiation) -> Result<Body, ArenaError> {
         self.bodies
             .get(&method)
@@ -184,6 +222,35 @@ impl Memory for Arena {
 
     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> Result<bool, ArenaError> {
         Ok(from == to || self.assignable.contains(&(from, to)))
+    }
+
+    fn is_value_type(&mut self, ty: TypeId) -> Result<bool, ArenaError> {
+        Ok(self.defaults.contains_key(&ty))
+    }
+
+    fn default_of(&mut self, ty: TypeId) -> Result<Value, ArenaError> {
+        Ok(self.defaults.get(&ty).cloned().unwrap_or(Value::Obj(Ref::NULL)))
+    }
+
+    fn unbox(&mut self, obj: Ref) -> Result<Value, ArenaError> {
+        self.boxed
+            .get(&obj)
+            .cloned()
+            .ok_or_else(|| ArenaError(format!("{:#x} is not a boxed value", obj.0)))
+    }
+
+    fn constructed_value_type(&mut self, ctor: MethodId, _inst: &Instantiation) -> Result<Option<TypeId>, ArenaError> {
+        Ok(self.value_ctors.get(&ctor).copied())
+    }
+
+    fn read_memory(&mut self, address: u64, size: usize) -> Result<Vec<u8>, ArenaError> {
+        for (base, bytes) in &self.memory {
+            if address >= *base && address + size as u64 <= *base + bytes.len() as u64 {
+                let start = (address - base) as usize;
+                return Ok(bytes[start..start + size].to_vec());
+            }
+        }
+        Err(ArenaError(format!("no memory at {address:#x}")))
     }
 
     fn call_out(&mut self, method: MethodId, args: &[Value]) -> Result<Value, ArenaError> {

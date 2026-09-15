@@ -2766,6 +2766,42 @@ now.
 brief for them is measured rather than assumed: one expression closes with the copy alone,
 and it also needs `Decimal.op_Addition` answered in-process. It is its own item now.
 
+### The struct copy, and two crashes the suite caught (2026-09-15, Windows)
+
+M3c built `EVALUATOR.md` §8 question 1: a value type on the interpreter's stack is a copy
+the interpreter owns, a `cil::Value::Struct` field map, and a getter that mutates it mutates
+our bytes rather than the debuggee's. The load-bearing change was making the interpreter's
+frames an **explicit stack**: a struct getter's `this` is a managed pointer into its
+caller's frame, which M3's Rust-recursion frames could not reach, so it was refused by name.
+The value-type opcodes came with the copy (`initobj`, struct `newobj`, `ldind`/`stind`,
+`box`/`unbox`, `constrained.`, `conv.ovf`), the engine feeds real struct data through
+`to_stack` and reads `decimal` (with an `op_Addition` intrinsic) and null-`Nullable<T>`
+back, and `cargo test` went 171 → 182.
+
+**What the differential run added over the unit tests was the two ways this crashes**, and
+neither was reachable from a hand-written arena body. Interpreting the `decimal`
+constructor (`11.1M`) reaches deep CoreLib generic-math code that recursed the engine's
+value walk until the controller thread **overflowed its stack and aborted the whole
+process** — the `varClass.GetDecimal()` set in `nc-variables` showed it as
+`adapter exited before responding to setVariable`. And `zero_of` treated `System.Int32` as
+a struct — it *is* a value type through `GetParameterizedType`, the only way the API spells
+`int` as a type argument — and recursed its own `m_value`, which `Lazy<T>.Mode` hit through
+a `Nullable<enum>` default. The first is contained by a depth guard that refuses a runaway
+value walk (the value-walk analogue of §8 question 5's budget: a debugger must refuse, never
+crash); the second is fixed, and `Lazy<T>.Mode` now renders `null` and **agrees with
+netcoredbg**. A live 37-scenario run is the only place either surfaced: a green unit suite
+and a green arena said nothing about them.
+
+**The rows that stayed a gap, all because netcoredbg func-evals where hexdbg will not:**
+`Delegate.Method` and `Exception`-family getters that now run one indirection further, into
+an allocation; `SortedSet.Min` and `LinkedListNode.ValueRef`, a struct-with-children and a
+`ref T` a synthetic cannot spell (the getter runs and returns — the copy works — but a
+computed value carries no expandable node); `mcTest3.Calc1(1.0M)`, whose arithmetic is right
+but reads `decimal.One` as its uninitialised `.cctor` storage, 0 (§8 question 3, the same
+cause as `static_property_i2`); and `point.ToString()`, whose interpolation handler
+allocates. Five classes, in `nc-evaluate`, `views` and `generics`, each recorded with its
+own note. What is left of M4 is the indexer expression, which the copy unblocks.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

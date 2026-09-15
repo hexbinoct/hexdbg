@@ -57,7 +57,7 @@ pub fn framework_name(keyword: &str) -> Option<&'static str> {
 /// Whether a type is a value type, read from what it extends: `System.ValueType` or
 /// `System.Enum`. `GetParameterizedType` has to be told, and metadata's `tdClass` flag does
 /// not say — a struct is a `tdClass` that extends `ValueType`.
-fn is_value_type(module: &Module, td: u32) -> bool {
+pub(crate) fn is_value_type(module: &Module, td: u32) -> bool {
     let Ok(props) = module.metadata.type_def_props(td) else { return false };
     let base = match props.extends >> 24 {
         0x01 => module.metadata.type_ref_full_name(props.extends).unwrap_or_default(),

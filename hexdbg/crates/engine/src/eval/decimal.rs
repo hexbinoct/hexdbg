@@ -147,6 +147,22 @@ impl Decimal {
         Ok(Decimal { mantissa: mantissa.low_u128(), scale: scale as u8, negative })
     }
 
+    /// A decimal from the three fields `System.Decimal` stores: `_flags` (the scale in
+    /// bits 16..24 and the sign in bit 31), `_hi32` and `_lo64`. This is the layout the
+    /// debuggee has, and it is how a `decimal` on the interpreter's stack -- a struct copy
+    /// -- becomes a value the arithmetic here can work on.
+    pub fn from_bits(flags: u32, hi32: u32, lo64: u64) -> Decimal {
+        let mantissa = (u128::from(hi32) << 64) | u128::from(lo64);
+        let scale = ((flags >> 16) & 0xFF) as u8;
+        Decimal { mantissa: mantissa.min(MANTISSA_LIMIT - 1), scale: scale.min(MAX_SCALE), negative: flags & 0x8000_0000 != 0 }
+    }
+
+    /// The inverse of [`Decimal::from_bits`]: `(_flags, _hi32, _lo64)`.
+    pub fn to_bits(self) -> (u32, u32, u64) {
+        let flags = (u32::from(self.scale) << 16) | if self.negative { 0x8000_0000 } else { 0 };
+        ((flags), (self.mantissa >> 64) as u32, self.mantissa as u64)
+    }
+
     pub fn from_i128(v: i128) -> DResult<Decimal> {
         let negative = v < 0;
         let magnitude = v.unsigned_abs();

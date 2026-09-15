@@ -96,6 +96,14 @@
       "right": "2",
       "verdict": "gap"
     },
+    "621ede532f038fd7": {
+      "left": "<absent>",
+      "note": "point.ToString() is $\"({X},{Y})\", which Roslyn lowers to a DefaultInterpolatedStringHandler constructed in place in a struct local via `ldloca.0; call .ctor`. M4's struct copy lets the getter run that far -- M3b stopped at the struct receiver -- and it now refuses at the handler local, which `.locals init` would zero but the interpreter cannot type without an instance, so a `stfld` through the pointer to it reads an unwritten local. The row does not close either way: the handler's ToStringAndClear allocates. netcoredbg func-evals the getter and shows \"(2,3)\". gap on hexdbg; re-recorded from M3b's a-struct-receiver-needs-the-copy class because the message moved one indirection deeper.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().message",
+      "right": "\"'point.ToString()' is not evaluated: local 0 has not been written\"",
+      "verdict": "gap"
+    },
     "6325b02bc80a95c9": {
       "left": "4",
       "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",

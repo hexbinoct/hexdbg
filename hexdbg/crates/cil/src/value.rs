@@ -45,6 +45,10 @@ pub enum Value {
     I64(i64),
     /// `native int`: pointer-sized, and not the same type as I64 even where it is the same
     /// width, because `conv.i` and `add` treat them differently.
+    ///
+    /// **A null managed pointer is a `NativeInt(0)`**, because that is literally what the
+    /// IL that makes one does: `Unsafe.NullRef<T>()` is `ldc.i4.0; conv.u; ret`. A
+    /// [`Value::ByRef`] is never null, so the two never need telling apart.
     NativeInt(i64),
     /// F: the CLR's floating point stack type. Both `float` and `double` live here, and
     /// the *storage* type is recovered when the value is stored, not while it is on the
@@ -62,9 +66,34 @@ pub enum Value {
     /// stored into a field, cannot be compared by reference, and is never handed back as
     /// a live value — it is rendered, as `EVALUATOR.md` calls a synthetic.
     Str(String),
-    /// A value type held by value, with the bytes the debuggee has. `EVALUATOR.md` §8
-    /// question 1 is what happens when a getter runs against one of these.
-    Struct { ty: crate::memory::TypeId, bytes: Vec<u8> },
+    /// A value type held by value: **a copy, and ours.** `EVALUATOR.md` §8 question 1 is
+    /// that a getter run against a struct runs against this copy, so a mutating getter
+    /// mutates our fields and the debuggee never sees it.
+    ///
+    /// The copy is a field map rather than the struct's bytes, and that is a decision with
+    /// a reason: `initobj` on a `Nullable<T>` local needs the zero of a type that has no
+    /// live instance anywhere, and ICorDebug hands out neither a size nor a layout for a
+    /// bare type — only an instance has those. A field map needs only metadata, which is
+    /// what [`crate::Memory::default_of`] builds one from, and reading a field of it is a
+    /// lookup rather than an offset. Fields are in metadata order, instance fields only,
+    /// and every field is present from the moment the value exists, so a lookup that
+    /// misses is a bug rather than an unwritten field.
+    ///
+    /// A primitive is *not* one of these even though `System.Int32` is a struct: it is an
+    /// [`Value::I32`], and `ldfld m_value` on one is the value itself.
+    Struct { ty: crate::memory::TypeId, fields: Vec<(crate::memory::FieldId, Value)> },
+    /// A value type boxed **by this evaluation**, with no object in the debuggee behind
+    /// it. Generic code boxes constantly for reasons that have nothing to do with the
+    /// heap — `obj?.GetHashCode()` on an unconstrained `T` is `box !T; brtrue` — and
+    /// refusing every one of those as an allocation would stop `Dictionary<int, string>`
+    /// at its first null check. The same licence as [`Value::Str`]: the debuggee has no
+    /// such object, so this has no identity to compare and is never handed back live.
+    Boxed { ty: crate::memory::TypeId, value: Box<Value> },
+    /// The `RuntimeTypeHandle` an `ldtoken` pushed, or the `System.Type` that
+    /// `Type.GetTypeFromHandle` made of it. `typeof(TKey).IsValueType` is how CoreLib's
+    /// collections pick a code path, and a `System.Type` is an object we can name but
+    /// never materialise; the answers about it are pure functions of the type.
+    TypeHandle(crate::memory::TypeId),
     /// &: a managed pointer to a field, an element, a local or an argument.
     ByRef(ManagedPtr),
 }
@@ -74,14 +103,30 @@ pub enum Value {
 /// **A pointer into a frame carries which frame**, and that is not bookkeeping. A
 /// `ldloca` hands out a pointer to slot 3 of *this* frame; passing it to a callee and
 /// dereferencing it there would read slot 3 of the *callee's* frame and answer
-/// confidently with an unrelated value. The frame's serial number makes that case
-/// detectable, so it is refused by name instead.
+/// confidently with an unrelated value. The frame's serial number is what lets the
+/// interpreter find the right frame from any depth, which is how a struct getter's `this`
+/// — a pointer into its caller's locals — reads and writes the caller's copy.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ManagedPtr {
     Field { obj: Ref, field: crate::memory::FieldId },
     Element { array: Ref, index: u32 },
     Local { frame: u32, slot: u16 },
     Argument { frame: u32, slot: u16 },
+    /// A value type a `newobj` is constructing, held by the frame that issued it until
+    /// the constructor returns.
+    Temp { frame: u32, slot: u16 },
+    /// A value the caller of the whole interpretation pinned before running anything —
+    /// a struct receiver handed to a getter — addressable from every frame.
+    Pinned(u32),
+    /// A static field, from `ldsflda`.
+    Static { ty: crate::memory::TypeId, field: crate::memory::FieldId },
+    /// A field of a struct that is itself reached through a pointer: `ldflda` on a `&`.
+    /// Following it reads the struct through `base` and then the field; storing through
+    /// it rewrites the field and stores the struct back through `base`, which is how a
+    /// write through `ref entry.value` reaches the copy it was taken from and nothing else.
+    FieldOf { base: Box<ManagedPtr>, field: crate::memory::FieldId },
+    /// The value inside a boxed object in the debuggee, from `unbox`.
+    Unboxed { obj: Ref },
 }
 
 /// The stack type, for the checks the interpreter does before an operation.
@@ -94,6 +139,8 @@ pub enum ValueKind {
     Obj,
     Str,
     Struct,
+    Boxed,
+    TypeHandle,
     ByRef,
 }
 
@@ -116,6 +163,8 @@ impl ValueKind {
             // debuggee has, so it has no fields to read and no identity to compare.
             ValueKind::Str => "a string this evaluation built rather than one the debuggee holds",
             ValueKind::Struct => "a value type held by value",
+            ValueKind::Boxed => "a value this evaluation boxed rather than one the debuggee holds",
+            ValueKind::TypeHandle => "a type handle",
             ValueKind::ByRef => "a managed pointer",
         }
     }
@@ -131,6 +180,8 @@ impl Value {
             Value::Obj(_) => ValueKind::Obj,
             Value::Str(_) => ValueKind::Str,
             Value::Struct { .. } => ValueKind::Struct,
+            Value::Boxed { .. } => ValueKind::Boxed,
+            Value::TypeHandle(_) => ValueKind::TypeHandle,
             Value::ByRef(_) => ValueKind::ByRef,
         }
     }
@@ -174,6 +225,29 @@ impl Value {
         }
     }
 
+    /// A field of a struct held by value, by the canonical id the implementation gave it.
+    pub fn struct_field(&self, field: crate::memory::FieldId) -> Option<&Value> {
+        match self {
+            Value::Struct { fields, .. } => fields.iter().find(|(f, _)| *f == field).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    /// Replace a field of a struct held by value. `false` when this is not a struct or has
+    /// no such field, which the caller reports rather than inventing a field.
+    pub fn set_struct_field(&mut self, field: crate::memory::FieldId, value: Value) -> bool {
+        match self {
+            Value::Struct { fields, .. } => match fields.iter_mut().find(|(f, _)| *f == field) {
+                Some(slot) => {
+                    slot.1 = value;
+                    true
+                }
+                None => false,
+            },
+            _ => false,
+        }
+    }
+
     /// `brtrue`/`brfalse` truth: zero, null and a null managed pointer are false.
     pub fn is_truthy(&self) -> bool {
         match self {
@@ -183,9 +257,12 @@ impl Value {
             Value::Obj(r) => !r.is_null(),
             // A synthetic string is a live reference as far as the program is concerned:
             // `s != null` on a string we built has to be true, or `_message ?? <build>`
-            // takes the wrong branch on the way back out.
+            // takes the wrong branch on the way back out. A synthetic box likewise: it is
+            // the `box !T; brtrue` null check that made it exist.
             Value::Str(_) => true,
             Value::Struct { .. } => true,
+            Value::Boxed { .. } => true,
+            Value::TypeHandle(_) => true,
             Value::ByRef(_) => true,
         }
     }
@@ -194,6 +271,7 @@ impl Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::memory::{FieldId, TypeId};
 
     #[test]
     fn null_is_falsy_and_a_reference_is_not() {
@@ -205,5 +283,15 @@ mod tests {
     fn an_i32_widens_when_asked_for_i64_but_a_float_does_not() {
         assert_eq!(Value::I32(-5).as_i64(), Some(-5));
         assert_eq!(Value::F(1.0).as_i64(), None);
+    }
+
+    #[test]
+    fn a_struct_field_is_replaced_in_place_and_an_unknown_one_is_reported() {
+        let mut s = Value::Struct { ty: TypeId(1), fields: vec![(FieldId(1), Value::I32(0)), (FieldId(2), Value::I32(5))] };
+        assert!(s.set_struct_field(FieldId(1), Value::I32(9)));
+        assert_eq!(s.struct_field(FieldId(1)), Some(&Value::I32(9)));
+        assert_eq!(s.struct_field(FieldId(2)), Some(&Value::I32(5)));
+        assert!(!s.set_struct_field(FieldId(3), Value::I32(1)));
+        assert!(!Value::I32(1).set_struct_field(FieldId(1), Value::I32(1)));
     }
 }

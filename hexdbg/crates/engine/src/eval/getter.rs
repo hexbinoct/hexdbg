@@ -262,12 +262,23 @@ fn run(
         // not be -- making one is an allocation -- so it is rendered as a synthetic, the
         // same path `array.Length` takes.
         Value::Str(text) => Err(super::synthetic(&super::primitive::CsValue::String(text))),
-        other => match narrow(&other, &declared) {
-            Some(cs) => Err(super::synthetic(&cs)),
-            None => Err(Error::Unsupported(format!(
+        other => {
+            if let Some(cs) = narrow(&other, &declared) {
+                return Err(super::synthetic(&cs));
+            }
+            // A struct the interpreter computed: the two BCL structs this engine spells
+            // itself, and no other -- a general value type has children, which a synthetic
+            // cannot carry, so `Min`/`Max`/`ValueRef` stay a listed gap.
+            if let Some(d) = memory.decimal_of(&other) {
+                return Err(super::synthetic(&super::primitive::CsValue::Decimal(d)));
+            }
+            if memory.nullable_is_null(&other) == Some(true) {
+                return Err(Error::Synthetic { value: "null".into(), type_name: declared });
+            }
+            Err(Error::Unsupported(format!(
                 "{lead}its value is of type '{declared}', which is not rendered yet"
-            ))),
-        },
+            )))
+        }
     }
 }
 

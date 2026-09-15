@@ -8,7 +8,7 @@
 //! **This trait is the thing that will move** during M0–M5 (`EVALUATOR.md` §7), which is
 //! why `csharp-expr` and `cil` start as workspace crates rather than as their own repos.
 
-use crate::value::{Instantiation, Ref, Value};
+use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
 /// A metadata token as the module holds it (`0x0A000123`). The interpreter does not
 /// decode these; it hands them to [`Memory::resolve`].
@@ -66,7 +66,14 @@ pub enum HandlerKind {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Resolved {
     Type(TypeId),
+    /// An instance field. The id is canonical: the same field reached through a
+    /// `FieldDef`, a `MemberRef` and a struct copy is the same [`FieldId`], which is what
+    /// lets a copy's field map be looked up by whatever token a body used to name it.
     Field(FieldId),
+    /// A static field, with the type whose storage holds it -- a generic type's statics
+    /// are per instantiation, so the field alone does not say which storage. A `ldfld`
+    /// through an object of a static field is legal IL and reads the same storage.
+    Static(TypeId, FieldId),
     Method(MethodId),
     /// A method together with the instantiation its body must run under: a `MethodSpec`
     /// (`retu<int>`), or a member of a generic instantiation (`TestGeneric<int,
@@ -113,6 +120,9 @@ pub trait Memory {
     /// Reading a static of a type whose `.cctor` has not run must not run it
     /// (`EVALUATOR.md` §8 question 3); the implementation says what it saw instead.
     fn read_static(&mut self, ty: TypeId, field: FieldId) -> Result<Value, Self::Error>;
+    /// `stsfld`. An evaluation never writes to the debuggee, so the engine refuses; the
+    /// arena allows it so a body that stores a static can be tested for what else it does.
+    fn write_static(&mut self, _ty: TypeId, _field: FieldId, _value: Value) -> Result<(), Self::Error>;
 
     /// The IL of a method, under an instantiation.
     ///
@@ -145,6 +155,22 @@ pub trait Memory {
         inst: &Instantiation,
     ) -> Result<(MethodId, Instantiation), Self::Error>;
 
+    /// The override of `method` that a value of type `ty` runs, for a `constrained.` call
+    /// on a value type: `constrained. int32 callvirt Object::ToString()` reaches
+    /// `Int32.ToString()`, and `constrained. !0 callvirt IEquatable<!0>::Equals(!0)` on an
+    /// `int` reaches `Int32.Equals(int)`. Answering with the declaration means the base
+    /// `Object.ToString` runs -- an intrinsic that names the type -- which is right only
+    /// where nothing overrides it. The default is that answer, for an implementation with
+    /// one body per method.
+    fn virtual_target_of_type(
+        &mut self,
+        method: MethodId,
+        _ty: TypeId,
+        inst: &Instantiation,
+    ) -> Result<(MethodId, Instantiation), Self::Error> {
+        Ok((method, inst.clone()))
+    }
+
     /// Tokens are module-scoped, so the scope says which module's tables to read.
     ///
     /// `inst` is the instantiation of the body the token appears in: a `TypeSpec` or
@@ -155,6 +181,61 @@ pub trait Memory {
     /// The runtime type of an object, for `callvirt`, `isinst` and `castclass`.
     fn type_of(&mut self, obj: Ref) -> Result<TypeId, Self::Error>;
     fn is_assignable(&mut self, from: TypeId, to: TypeId) -> Result<bool, Self::Error>;
+
+    /// Whether the type is a value type -- a struct, an enum, a primitive. `constrained.`
+    /// asks it to decide whether `this` is the pointer or what the pointer reaches, `box`
+    /// to decide whether there is anything to box, and `typeof(T).IsValueType` asks it
+    /// outright.
+    fn is_value_type(&mut self, ty: TypeId) -> Result<bool, Self::Error>;
+
+    /// The zero of a type: what `initobj` writes, what a `newobj` of a value type starts
+    /// from, and what `default(T)` is. Zero of each kind for a primitive, null for a
+    /// reference, and for a struct a [`Value::Struct`] with every instance field at its
+    /// own zero -- built from metadata alone, which is the reason the copy is a field
+    /// map (see [`Value::Struct`]).
+    fn default_of(&mut self, ty: TypeId) -> Result<Value, Self::Error>;
+
+    /// `T` where `ty` is `Nullable<T>`, else `None`. `box` on a `Nullable<T>` is the one
+    /// boxing whose result depends on the value (III.4.1: no value boxes to null), so the
+    /// interpreter has to know which structs those are.
+    fn nullable_of(&mut self, _ty: TypeId) -> Result<Option<TypeId>, Self::Error> {
+        Ok(None)
+    }
+
+    /// The value inside a boxed object in the debuggee, for `unbox.any` and a read through
+    /// the pointer `unbox` makes.
+    fn unbox(&mut self, obj: Ref) -> Result<Value, Self::Error>;
+
+    /// The value type a constructor builds, when it builds one: `newobj` on a struct's
+    /// `.ctor` is not an allocation but a zeroed copy on the stack with the constructor
+    /// run against it, and only metadata knows which constructors those are. `None` for a
+    /// class constructor, which is the allocation the interpreter refuses.
+    fn constructed_value_type(&mut self, _ctor: MethodId, _inst: &Instantiation) -> Result<Option<TypeId>, Self::Error> {
+        Ok(None)
+    }
+
+    /// A type's name, for a message a person reads and for `typeof(A) == typeof(B)`.
+    fn describe_type(&mut self, ty: TypeId) -> String {
+        format!("type {}", ty.0)
+    }
+
+    /// The size in bytes of a value of this type, for `sizeof`. `None` where the
+    /// implementation cannot say, which the interpreter refuses rather than guesses.
+    fn type_size(&mut self, _ty: TypeId) -> Result<Option<u32>, Self::Error> {
+        Ok(None)
+    }
+
+    /// The address in the debuggee that a managed pointer refers to, for `conv.u` on a
+    /// `&` -- which is what `fixed (char* p = &s._firstChar)` compiles to, and what every
+    /// unsafe walk over a string's characters starts with. `None` for a pointer into the
+    /// interpreter's own frames or copies, which have no address the debuggee could see.
+    fn address_of(&mut self, _ptr: &ManagedPtr) -> Result<Option<u64>, Self::Error> {
+        Ok(None)
+    }
+
+    /// `size` bytes of the debuggee's memory at `address`, for `ldind` through an
+    /// unmanaged pointer. A read, never a write: `stind` through one is refused.
+    fn read_memory(&mut self, address: u64, size: usize) -> Result<Vec<u8>, Self::Error>;
 
     /// A method's name, for a message a person reads.
     ///

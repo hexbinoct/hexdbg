@@ -5,8 +5,18 @@
 //! silent fallback, because the whole reason for interpreting rather than func-evaluating
 //! is that a func-eval's side effects are invisible — netcoredbg#238, where expanding an
 //! exception runs its lazy getters and changes the object being looked at.
+//!
+//! **The frames are an explicit stack, and that is what makes a struct receiver work.** A
+//! getter on a struct local is `ldloca n; call get_HasValue`, and inside the getter
+//! `ldarg.0` is a managed pointer into the *caller's* frame. M3 ran each frame as a Rust
+//! recursion holding `&mut Frame`, so a callee could see no frame but its own and a pointer
+//! across frames was refused by name. M4 keeps every live frame in [`Interpreter::frames`]
+//! and a [`ManagedPtr`] into one is followed by the frame's serial number from any depth --
+//! reading through it, and writing through it, which is how `new int?(5)` constructs a
+//! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
+//! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{Body, Memory, MethodId, Resolved, Token};
+use crate::memory::{Body, FieldId, Memory, MethodId, Resolved, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -43,7 +53,9 @@ impl Default for Budget {
 #[derive(Debug)]
 pub enum ExecError<E> {
     /// The debuggee raised. Carries the exception object so the response can offer it,
-    /// which is what vsdbg does and what §8 question 4 settles for us.
+    /// which is what vsdbg does and what §8 question 4 settles for us. An exception the
+    /// *interpreter* raised -- an index out of range it checked itself, an overflow in
+    /// checked arithmetic -- has no object, `Ref::NULL`, and names its type instead.
     Thrown { exception: Ref, type_name: Option<String> },
     /// The interpreter will not do this, and says which rule stopped it.
     Refused(String),
@@ -87,10 +99,12 @@ pub struct Frame {
     pub locals: Vec<Option<Value>>,
     pub arguments: Vec<Value>,
     pub stack: Vec<Value>,
+    /// Value types under construction: `newobj` on a struct's constructor zeroes one here
+    /// and runs the constructor against a pointer to it, then pushes the result.
+    pub temps: Vec<Value>,
     /// This frame's serial number within one interpretation, stamped into every managed
-    /// pointer `ldloca`/`ldarga` hands out. See [`crate::value::ManagedPtr`]: without it,
-    /// a pointer to a caller's local dereferenced in a callee reads the callee's slot of
-    /// the same number and answers confidently.
+    /// pointer `ldloca`/`ldarga` hands out. See [`crate::value::ManagedPtr`]: it is how a
+    /// pointer into a caller's local is followed to the right frame from a callee.
     pub id: u32,
 }
 
@@ -101,30 +115,75 @@ impl Frame {
 
     pub fn with_id(method: MethodId, body: Body, instantiation: Instantiation, arguments: Vec<Value>, id: u32) -> Frame {
         let locals = vec![None; body.locals.len()];
-        Frame { method, instantiation, body, ip: 0, locals, arguments, stack: Vec::new(), id }
+        Frame { method, instantiation, body, ip: 0, locals, arguments, stack: Vec::new(), temps: Vec::new(), id }
     }
 }
+
+/// The exception the interpreter raises itself, with no object behind it.
+fn thrown<E>(type_name: &str) -> ExecError<E> {
+    ExecError::Thrown { exception: Ref::NULL, type_name: Some(type_name.to_string()) }
+}
+
+const INDEX_OUT_OF_RANGE: &str = "System.IndexOutOfRangeException";
+const OVERFLOW: &str = "System.OverflowException";
+const NULL_REFERENCE: &str = "System.NullReferenceException";
+const INVALID_CAST: &str = "System.InvalidCastException";
 
 pub struct Interpreter {
     pub budget: Budget,
     spent: u64,
     started: Option<std::time::Instant>,
-    /// How deep the call chain is. A nested call is a recursive `run_frame`, so this is
-    /// what stops a recursive getter from taking the *host's* stack down with it: the
-    /// budget is checked before the recursion, not after.
-    depth: u32,
+    /// Every live frame, the running one last. A nested call pushes and a `ret` pops, and
+    /// the budget on its depth is checked before the push, which is what stops a recursive
+    /// getter from taking the *host's* stack down with it.
+    frames: Vec<Frame>,
+    /// Values the caller of the whole interpretation pinned: a struct receiver, which a
+    /// value-type method takes as a pointer and which has to be addressable from every
+    /// frame without belonging to any.
+    pinned: Vec<Value>,
     /// Hands out [`Frame::id`]. Monotonic within one interpretation, so two frames never
     /// share a number even after the first has returned.
-    frames: u32,
+    next_frame: u32,
+    /// A `constrained.` prefix waiting for the `callvirt` it qualifies.
+    constrained: Option<Token>,
+    /// How deep the *native* recursion of the pointer helpers below is. `invoke_with` is
+    /// bounded by `max_frames`, but `deref`/`store`/`read_field_of` recurse in Rust without
+    /// pushing a frame, and a pathological pointer graph -- or a CoreLib body this engine
+    /// mishandles -- must refuse rather than overflow the controller thread's stack, which
+    /// aborts the whole process where a refusal is a sentence a reader can act on.
+    guard: u32,
 }
 
 impl Interpreter {
     pub fn new(budget: Budget) -> Interpreter {
-        Interpreter { budget, spent: 0, started: None, depth: 0, frames: 0 }
+        Interpreter { budget, spent: 0, started: None, frames: Vec::new(), pinned: Vec::new(), next_frame: 0, constrained: None, guard: 0 }
     }
 
     pub fn instructions_spent(&self) -> u64 {
         self.spent
+    }
+
+    /// Hold a value for the whole interpretation and hand back a pointer to it. A struct
+    /// receiver goes in here before the getter runs, because the getter's `this` is a `&`
+    /// and the copy it points at must outlive every frame (`EVALUATOR.md` §8 question 1:
+    /// the copy is ours, and the debuggee never sees what the getter did to it).
+    pub fn pin(&mut self, value: Value) -> ManagedPtr {
+        self.pinned.push(value);
+        ManagedPtr::Pinned(self.pinned.len() as u32 - 1)
+    }
+
+    /// A pinned value as the interpretation left it.
+    pub fn pinned(&self, ptr: &ManagedPtr) -> Option<&Value> {
+        match ptr {
+            ManagedPtr::Pinned(i) => self.pinned.get(*i as usize),
+            _ => None,
+        }
+    }
+
+    /// Read through a managed pointer after the interpretation has finished: what a `ref
+    /// T` return refers to. A pointer into a frame refuses, because the frame is gone.
+    pub fn read_through<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr) -> Exec<Value, M::Error> {
+        self.deref(memory, ptr)
     }
 
     /// The clock starts at the first instruction, not at construction: an interpreter can
@@ -135,6 +194,11 @@ impl Interpreter {
         // Checked every 1024 instructions: reading the clock on every one of them costs
         // more than the loop it is guarding.
         self.spent.is_multiple_of(1024) && started.elapsed() > limit
+    }
+
+    fn push_frame(&mut self, method: MethodId, body: Body, instantiation: Instantiation, arguments: Vec<Value>) {
+        self.next_frame += 1;
+        self.frames.push(Frame::with_id(method, body, instantiation, arguments, self.next_frame));
     }
 
     /// Run one method to its `ret`.
@@ -149,539 +213,11 @@ impl Interpreter {
         // Without `.locals init` the CLR does not zero them, so an unwritten local holds
         // whatever was on the stack. The frame still runs; it is the *read* of an unwritten
         // local that refuses, rather than inventing a zero.
-        self.frames += 1;
-        let mut frame = Frame::with_id(method, body, instantiation, arguments, self.frames);
-        self.run_frame(memory, &mut frame)
-    }
-
-    fn run_frame<M: Memory>(&mut self, memory: &mut M, frame: &mut Frame) -> Exec<Option<Value>, M::Error> {
-        loop {
-            self.spent += 1;
-            if self.spent > self.budget.instructions {
-                return Err(ExecError::Budget("instructions"));
-            }
-            if self.out_of_time() {
-                return Err(ExecError::Budget("time"));
-            }
-            if frame.stack.len() as u32 > self.budget.max_stack {
-                return Err(ExecError::Budget("evaluation stack"));
-            }
-            if frame.ip as usize >= frame.body.il.len() {
-                return Err(ExecError::Invalid(
-                    "execution ran past the end of the method body".to_string(),
-                ));
-            }
-
-            let decoded = decode(&frame.body.il, frame.ip)
-                .map_err(|e| ExecError::Invalid(format!("{} at IL_{:04x}", e.message, e.offset)))?;
-            let next = decoded.next;
-
-            match decoded.instr {
-                Instr::Nop | Instr::Break => {}
-                // Prefixes that say something to a JIT and nothing to an interpreter:
-                // `volatile.` before every load of a `volatile` field (`Lazy<T>._state`),
-                // `unaligned.`, `tail.`, `readonly.`. Stepped over; the instruction they
-                // prefix does the work.
-                Instr::Volatile | Instr::Unaligned(_) | Instr::Tail | Instr::Readonly => {}
-                Instr::Ret => {
-                    let value = frame.stack.pop();
-                    return Ok(value);
-                }
-
-                Instr::LdcI4(v) => frame.stack.push(Value::I32(v)),
-                Instr::LdcI8(v) => frame.stack.push(Value::I64(v)),
-                Instr::LdcR4(v) => frame.stack.push(Value::F(v as f64)),
-                Instr::LdcR8(v) => frame.stack.push(Value::F(v)),
-                Instr::LdNull => frame.stack.push(Value::Obj(Ref::NULL)),
-                // The characters, not a reference: interning a `System.String` in the
-                // debuggee is an allocation. `Resolved::String` has been shaped for this
-                // since M0 and had nowhere to land until `Value::Str` existed.
-                Instr::LdStr(token) => {
-                    let text = self.string(memory, frame, token)?;
-                    frame.stack.push(Value::Str(text));
-                }
-
-                Instr::LdArg(i) => {
-                    let value = frame.arguments.get(i as usize).cloned().ok_or_else(|| {
-                        ExecError::Invalid(format!("ldarg {i} but the method has {} arguments", frame.arguments.len()))
-                    })?;
-                    frame.stack.push(value);
-                }
-                // The address-of family. A managed pointer is not dereferenced here: what
-                // consumes one is a call whose receiver is a value type, and the deref
-                // happens at that call against the frame that made the pointer.
-                Instr::LdLocA(i) => {
-                    if frame.locals.len() <= i as usize {
-                        return Err(ExecError::Invalid(format!("ldloca of slot {i}, which this method does not have")));
-                    }
-                    frame.stack.push(Value::ByRef(ManagedPtr::Local { frame: frame.id, slot: i }));
-                }
-                Instr::LdArgA(i) => {
-                    if frame.arguments.len() <= i as usize {
-                        return Err(ExecError::Invalid(format!("ldarga of argument {i}, which this method does not have")));
-                    }
-                    frame.stack.push(Value::ByRef(ManagedPtr::Argument { frame: frame.id, slot: i }));
-                }
-                Instr::LdFldA(token) => {
-                    let obj = self.pop(frame)?;
-                    let field = self.field(memory, frame, token)?;
-                    match obj {
-                        Value::Obj(r) if r.is_null() => return Err(self.null_reference("the address of a field of")),
-                        Value::Obj(r) => frame.stack.push(Value::ByRef(ManagedPtr::Field { obj: r, field })),
-                        // `describe` already supplies the article ("a 32-bit integer"), so
-                        // the sentence must not: "a field of a a managed pointer" reached a
-                        // watch window once.
-                        other => {
-                            return Err(ExecError::Unsupported(format!(
-                                "taking the address of a field of {} on the stack is not implemented",
-                                other.kind().describe()
-                            )))
-                        }
-                    }
-                }
-                Instr::LdLoc(i) => {
-                    let slot = frame.locals.get(i as usize).ok_or_else(|| {
-                        ExecError::Invalid(format!("ldloc {i} but the method has {} locals", frame.locals.len()))
-                    })?;
-                    match slot {
-                        Some(v) => frame.stack.push(v.clone()),
-                        None if frame.body.init_locals => frame.stack.push(Value::I32(0)),
-                        None => {
-                            return Err(ExecError::Refused(format!(
-                                "local {i} has not been written and the method does not zero its locals"
-                            )))
-                        }
-                    }
-                }
-                Instr::StLoc(i) => {
-                    let value = self.pop(frame)?;
-                    let slot = frame.locals.get_mut(i as usize).ok_or_else(|| {
-                        ExecError::Invalid(format!("stloc {i} is out of range"))
-                    })?;
-                    *slot = Some(value);
-                }
-                Instr::StArg(i) => {
-                    let value = self.pop(frame)?;
-                    let slot = frame.arguments.get_mut(i as usize).ok_or_else(|| {
-                        ExecError::Invalid(format!("starg {i} is out of range"))
-                    })?;
-                    *slot = value;
-                }
-
-                Instr::Dup => {
-                    let top = frame.stack.last().cloned().ok_or_else(|| {
-                        ExecError::Invalid("dup on an empty stack".to_string())
-                    })?;
-                    frame.stack.push(top);
-                }
-                Instr::Pop => {
-                    self.pop(frame)?;
-                }
-
-                Instr::LdFld(token) => {
-                    let obj = self.pop(frame)?;
-                    let field = self.field(memory, frame, token)?;
-                    let value = match obj {
-                        Value::Obj(r) if r.is_null() => {
-                            return Err(self.null_reference("a field of"));
-                        }
-                        Value::Obj(r) => memory.read_field(r, field).map_err(ExecError::Memory)?,
-                        other => {
-                            return Err(ExecError::Unsupported(format!(
-                                "reading a field of {} on the stack is not implemented",
-                                other.kind().describe()
-                            )))
-                        }
-                    };
-                    frame.stack.push(value);
-                }
-                Instr::StFld(token) => {
-                    let value = self.pop(frame)?;
-                    let obj = self.pop(frame)?;
-                    let field = self.field(memory, frame, token)?;
-                    match obj {
-                        Value::Obj(r) if r.is_null() => return Err(self.null_reference("a field of")),
-                        Value::Obj(r) => {
-                            memory.write_field(r, field, value).map_err(ExecError::Memory)?
-                        }
-                        other => {
-                            return Err(ExecError::Unsupported(format!(
-                                "writing a field of {} on the stack is not implemented",
-                                other.kind().describe()
-                            )))
-                        }
-                    }
-                }
-                Instr::LdSFld(token) => {
-                    let (ty, field) = self.static_field(memory, frame, token)?;
-                    let value = memory.read_static(ty, field).map_err(ExecError::Memory)?;
-                    frame.stack.push(value);
-                }
-
-                Instr::LdLen => {
-                    let array = self.pop(frame)?;
-                    match array {
-                        Value::Obj(r) if r.is_null() => return Err(self.null_reference("the length of")),
-                        Value::Obj(r) => {
-                            let len = memory.array_length(r).map_err(ExecError::Memory)?;
-                            frame.stack.push(Value::NativeInt(len as i64));
-                        }
-                        other => {
-                            return Err(ExecError::Invalid(format!(
-                                "ldlen on a {}, which is not an array",
-                                other.kind().describe()
-                            )))
-                        }
-                    }
-                }
-                Instr::LdElem(_) => {
-                    let index = self.pop(frame)?;
-                    let array = self.pop(frame)?;
-                    let index = index.as_i64().ok_or_else(|| {
-                        ExecError::Invalid("an array index must be an integer".to_string())
-                    })?;
-                    match array {
-                        Value::Obj(r) if r.is_null() => return Err(self.null_reference("an element of")),
-                        Value::Obj(r) => {
-                            if index < 0 {
-                                return Err(ExecError::Refused(
-                                    "the index is negative".to_string(),
-                                ));
-                            }
-                            let value = memory
-                                .read_element(r, &[index as u32])
-                                .map_err(ExecError::Memory)?;
-                            frame.stack.push(value);
-                        }
-                        other => {
-                            return Err(ExecError::Invalid(format!(
-                                "ldelem on a {}, which is not an array",
-                                other.kind().describe()
-                            )))
-                        }
-                    }
-                }
-
-                Instr::Add => self.binary_numeric(frame, "add")?,
-                Instr::Sub => self.binary_numeric(frame, "sub")?,
-                Instr::Mul => self.binary_numeric(frame, "mul")?,
-                Instr::Div => self.binary_numeric(frame, "div")?,
-                Instr::Rem => self.binary_numeric(frame, "rem")?,
-                Instr::And => self.binary_integer(frame, "and")?,
-                Instr::Or => self.binary_integer(frame, "or")?,
-                Instr::Xor => self.binary_integer(frame, "xor")?,
-                Instr::Shl => self.shift(frame, "shl")?,
-                Instr::Shr => self.shift(frame, "shr")?,
-                Instr::ShrUn => self.shift(frame, "shr.un")?,
-                Instr::Neg => {
-                    let v = self.pop(frame)?;
-                    let out = match v {
-                        Value::I32(a) => Value::I32(a.wrapping_neg()),
-                        Value::I64(a) => Value::I64(a.wrapping_neg()),
-                        Value::NativeInt(a) => Value::NativeInt(a.wrapping_neg()),
-                        Value::F(a) => Value::F(-a),
-                        other => {
-                            return Err(ExecError::Invalid(format!(
-                                "neg on a {}",
-                                other.kind().describe()
-                            )))
-                        }
-                    };
-                    frame.stack.push(out);
-                }
-                Instr::Not => {
-                    let v = self.pop(frame)?;
-                    let out = match v {
-                        Value::I32(a) => Value::I32(!a),
-                        Value::I64(a) => Value::I64(!a),
-                        Value::NativeInt(a) => Value::NativeInt(!a),
-                        other => {
-                            return Err(ExecError::Invalid(format!("not on a {}", other.kind().describe())))
-                        }
-                    };
-                    frame.stack.push(out);
-                }
-
-                Instr::Ceq => self.compare(frame, Comparison::Equal, false)?,
-                Instr::Cgt { unsigned } => self.compare(frame, Comparison::Greater, unsigned)?,
-                Instr::Clt { unsigned } => self.compare(frame, Comparison::Less, unsigned)?,
-
-                Instr::Br(offset) => {
-                    frame.ip = branch(next, offset)?;
-                    continue;
-                }
-                Instr::BrTrue(offset) => {
-                    let v = self.pop(frame)?;
-                    frame.ip = if v.is_truthy() { branch(next, offset)? } else { next };
-                    continue;
-                }
-                Instr::BrFalse(offset) => {
-                    let v = self.pop(frame)?;
-                    frame.ip = if v.is_truthy() { next } else { branch(next, offset)? };
-                    continue;
-                }
-                Instr::Beq(offset) => {
-                    let taken = self.compare_branch(frame, Comparison::Equal, false)?;
-                    frame.ip = if taken { branch(next, offset)? } else { next };
-                    continue;
-                }
-                Instr::Bne(offset) => {
-                    let taken = !self.compare_branch(frame, Comparison::Equal, false)?;
-                    frame.ip = if taken { branch(next, offset)? } else { next };
-                    continue;
-                }
-                Instr::Blt { offset, unsigned } => {
-                    let taken = self.compare_branch(frame, Comparison::Less, unsigned)?;
-                    frame.ip = if taken { branch(next, offset)? } else { next };
-                    continue;
-                }
-                Instr::Bgt { offset, unsigned } => {
-                    let taken = self.compare_branch(frame, Comparison::Greater, unsigned)?;
-                    frame.ip = if taken { branch(next, offset)? } else { next };
-                    continue;
-                }
-                Instr::Ble { offset, unsigned } => {
-                    let taken = !self.compare_branch(frame, Comparison::Greater, unsigned)?;
-                    frame.ip = if taken { branch(next, offset)? } else { next };
-                    continue;
-                }
-                Instr::Bge { offset, unsigned } => {
-                    let taken = !self.compare_branch(frame, Comparison::Less, unsigned)?;
-                    frame.ip = if taken { branch(next, offset)? } else { next };
-                    continue;
-                }
-
-                Instr::Conv(to) => {
-                    let v = self.pop(frame)?;
-                    frame.stack.push(convert(v, to)?);
-                }
-
-                Instr::Call(token) | Instr::CallVirt(token) => {
-                    let virtual_dispatch = matches!(decoded.instr, Instr::CallVirt(_));
-                    let value = self.call(memory, frame, token, virtual_dispatch)?;
-                    // A void method leaves nothing behind. The distinction is the callee's
-                    // `ret` finding an empty stack, not a signature we parsed: III.3.19
-                    // says the return value is whatever `ret` left, and a void body leaves
-                    // nothing, so the two readings cannot disagree.
-                    if let Some(value) = value {
-                        frame.stack.push(value);
-                    }
-                }
-                Instr::NewObj(_) => {
-                    return Err(ExecError::Refused(
-                        "the interpreter does not allocate in the debuggee; an allocation is a func-eval"
-                            .to_string(),
-                    ))
-                }
-                // The same rule, named for what it is: `new char[] { ' ', '.' }` in an
-                // extension method's body is an allocation as much as `new Foo()` is, and
-                // "an opcode this interpreter does not implement" would say it was
-                // unfinished work rather than a line it does not cross.
-                Instr::NewArr(_) => {
-                    return Err(ExecError::Refused(
-                        "the interpreter does not allocate in the debuggee; an array allocation is a func-eval"
-                            .to_string(),
-                    ))
-                }
-                Instr::Throw | Instr::Rethrow => {
-                    let exception = self
-                        .pop::<M::Error>(frame)
-                        .ok()
-                        .and_then(|v| v.as_ref())
-                        .unwrap_or(Ref::NULL);
-                    return Err(ExecError::Thrown { exception, type_name: None });
-                }
-                Instr::Unsupported { byte, name } => {
-                    return Err(ExecError::Unsupported(format!(
-                        "{name} (0x{byte:02x}) at IL_{:04x} is an opcode this interpreter does not implement",
-                        decoded.offset
-                    )))
-                }
-                other => {
-                    return Err(ExecError::Unsupported(format!(
-                        "{} at IL_{:04x} is an opcode this interpreter does not implement",
-                        other.mnemonic(),
-                        decoded.offset
-                    )))
-                }
-            }
-
-            frame.ip = next;
-        }
-    }
-
-    fn pop<E>(&self, frame: &mut Frame) -> Exec<Value, E> {
-        frame
-            .stack
-            .pop()
-            .ok_or_else(|| ExecError::Invalid("the evaluation stack is empty".to_string()))
-    }
-
-    fn null_reference<E>(&self, what: &str) -> ExecError<E> {
-        ExecError::Refused(format!("reading {what} a null reference"))
-    }
-
-    fn field<M: Memory>(
-        &self,
-        memory: &mut M,
-        frame: &Frame,
-        token: Token,
-    ) -> Exec<crate::memory::FieldId, M::Error> {
-        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
-            Resolved::Field(f) => Ok(f),
-            other => Err(ExecError::Invalid(format!(
-                "token 0x{:08x} is {other:?}, not a field",
-                token.0
-            ))),
-        }
-    }
-
-    fn static_field<M: Memory>(
-        &self,
-        memory: &mut M,
-        frame: &Frame,
-        token: Token,
-    ) -> Exec<(crate::memory::TypeId, crate::memory::FieldId), M::Error> {
-        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
-            // The declaring type comes with the field in the engine's resolver; the arena
-            // gives a type of 0 because it has one static table.
-            Resolved::Field(f) => Ok((crate::memory::TypeId(0), f)),
-            other => Err(ExecError::Invalid(format!(
-                "token 0x{:08x} is {other:?}, not a field",
-                token.0
-            ))),
-        }
-    }
-
-    fn string<M: Memory>(
-        &self,
-        memory: &mut M,
-        frame: &Frame,
-        token: Token,
-    ) -> Exec<String, M::Error> {
-        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
-            Resolved::String(text) => Ok(text),
-            other => Err(ExecError::Invalid(format!(
-                "token 0x{:08x} is {other:?}, not a string",
-                token.0
-            ))),
-        }
-    }
-
-    /// Read through a managed pointer, for the one place a pointer is consumed: the
-    /// receiver of a call on a value type.
-    ///
-    /// A pointer into a frame is only readable *in* that frame, which is what
-    /// [`ManagedPtr`]'s frame number is for. Crossing one is refused rather than answered
-    /// against the wrong slot.
-    fn deref<M: Memory>(&self, memory: &mut M, frame: &Frame, ptr: &ManagedPtr) -> Exec<Value, M::Error> {
-        match ptr {
-            ManagedPtr::Field { obj, field } => {
-                memory.read_field(*obj, *field).map_err(ExecError::Memory)
-            }
-            ManagedPtr::Element { array, index } => {
-                memory.read_element(*array, &[*index]).map_err(ExecError::Memory)
-            }
-            ManagedPtr::Local { frame: id, slot } if *id == frame.id => frame
-                .locals
-                .get(*slot as usize)
-                .cloned()
-                .flatten()
-                .ok_or_else(|| ExecError::Refused(format!("local {slot} has not been written"))),
-            ManagedPtr::Argument { frame: id, slot } if *id == frame.id => frame
-                .arguments
-                .get(*slot as usize)
-                .cloned()
-                .ok_or_else(|| ExecError::Invalid(format!("argument {slot} does not exist"))),
-            ManagedPtr::Local { .. } | ManagedPtr::Argument { .. } => Err(ExecError::Refused(
-                "a managed pointer into another method's frame is not followed".to_string(),
-            )),
-        }
-    }
-
-    /// The method a call token names, and the instantiation its body runs under.
-    ///
-    /// A plain `MethodDef` or `MemberRef` names a method of a non-generic type and runs
-    /// under no instantiation at all — C# spells a member of a generic type as a
-    /// `MemberRef` whose parent is a `TypeSpec`, even from inside that type, so the
-    /// caller's own arguments are never the right thing to inherit here. Where the token
-    /// does carry arguments, `Memory` has already substituted the caller's into them.
-    fn method<M: Memory>(
-        &self,
-        memory: &mut M,
-        frame: &Frame,
-        token: Token,
-    ) -> Exec<(MethodId, Instantiation), M::Error> {
-        match memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)? {
-            Resolved::Method(m) => Ok((m, Instantiation::default())),
-            Resolved::Instantiated(m, inst) => Ok((m, inst)),
-            other => Err(ExecError::Invalid(format!(
-                "token 0x{:08x} is {other:?}, not a method",
-                token.0
-            ))),
-        }
-    }
-
-    /// `call` and `callvirt`: a second body, run in a frame of its own.
-    ///
-    /// **The argument count comes from the callee's body, not from a signature this crate
-    /// parsed**, and `Body::arguments` carries `this` for an instance method so the two
-    /// cases need no separate reckoning here. That also means the implementation of
-    /// [`Memory::method_body`] is the single place that has to know how a method's
-    /// arguments are counted, which is where the metadata already is.
-    ///
-    /// **An empty `il` means "no body here"** — a native method, an internal call, a
-    /// P/Invoke — and routes the call to [`Memory::call_out`]. That is the boundary the
-    /// whole crate exists to draw: we interpret the IL that is in the debuggee, and
-    /// anything that is not IL is somebody else's decision to allow.
-    fn call<M: Memory>(
-        &mut self,
-        memory: &mut M,
-        frame: &mut Frame,
-        token: Token,
-        virtual_dispatch: bool,
-    ) -> Exec<Option<Value>, M::Error> {
-        let (method, instantiation) = self.method(memory, frame, token)?;
-        let count = memory
-            .method_body(method, &instantiation)
-            .map_err(ExecError::Memory)?
-            .arguments
-            .len();
-        if frame.stack.len() < count {
-            return Err(ExecError::Invalid(format!(
-                "calling a method that takes {count} argument(s) with {} value(s) on the stack",
-                frame.stack.len()
-            )));
-        }
-        let arguments: Vec<Value> = frame.stack.split_off(frame.stack.len() - count);
-
-        // A managed pointer is dereferenced **only for the intrinsic question**:
-        // `data.ToString()` on an `int` field arrives as `ldflda` + `call`, so the receiver
-        // is a `&` and the intrinsic wants the `int`. The frame's own copy is left alone,
-        // because a real byref parameter of a real method must stay a byref.
-        let asked: Option<Vec<Value>> = if arguments.iter().any(|a| matches!(a, Value::ByRef(_))) {
-            let mut out = Vec::with_capacity(arguments.len());
-            let mut ok = true;
-            for a in &arguments {
-                match a {
-                    Value::ByRef(ptr) => match self.deref(memory, frame, ptr) {
-                        Ok(v) => out.push(v),
-                        // Not readable here: no intrinsic can apply, and the real call
-                        // below still gets the pointer it was given.
-                        Err(_) => {
-                            ok = false;
-                            break;
-                        }
-                    },
-                    other => out.push(other.clone()),
-                }
-            }
-            ok.then_some(out)
-        } else {
-            None
-        };
-
-        self.invoke_with(memory, method, instantiation, arguments, virtual_dispatch, asked, Some(frame))
+        let base = self.frames.len();
+        self.push_frame(method, body, instantiation, arguments);
+        let result = self.run_top(memory);
+        self.frames.truncate(base);
+        result
     }
 
     /// Everything a `call`/`callvirt` does once its arguments are in hand: the null check,
@@ -700,18 +236,1053 @@ impl Interpreter {
         arguments: Vec<Value>,
         virtual_dispatch: bool,
     ) -> Exec<Option<Value>, M::Error> {
-        self.invoke_with(memory, method, instantiation, arguments, virtual_dispatch, None, None)
+        self.invoke_with(memory, method, instantiation, arguments, virtual_dispatch, None, None, false)
     }
 
+    // ------------------------------------------------------------------ the frame stack
+
+    fn top(&mut self) -> &mut Frame {
+        self.frames.last_mut().expect("run_top runs with a frame")
+    }
+
+    fn top_ref(&self) -> &Frame {
+        self.frames.last().expect("run_top runs with a frame")
+    }
+
+    fn frame_by_id(&self, id: u32) -> Option<&Frame> {
+        self.frames.iter().rev().find(|f| f.id == id)
+    }
+
+    fn frame_by_id_mut(&mut self, id: u32) -> Option<&mut Frame> {
+        self.frames.iter_mut().rev().find(|f| f.id == id)
+    }
+
+    fn pop<E>(&mut self) -> Exec<Value, E> {
+        self.top()
+            .stack
+            .pop()
+            .ok_or_else(|| ExecError::Invalid("the evaluation stack is empty".to_string()))
+    }
+
+    fn push(&mut self, value: Value) {
+        self.top().stack.push(value);
+    }
+
+    fn null_reference<E>(&self, what: &str) -> ExecError<E> {
+        ExecError::Refused(format!("reading {what} a null reference"))
+    }
+
+    /// One level deeper into a native helper. The limit is generous -- a real pointer
+    /// chain or struct nesting is a handful deep -- so hitting it means a loop.
+    fn enter<E>(&mut self) -> Exec<(), E> {
+        self.guard += 1;
+        if self.guard > 512 {
+            self.guard -= 1;
+            return Err(ExecError::Budget("pointer indirection"));
+        }
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.guard = self.guard.saturating_sub(1);
+    }
+
+    // ------------------------------------------------------------------ the loop
+
+    fn run_top<M: Memory>(&mut self, memory: &mut M) -> Exec<Option<Value>, M::Error> {
+        loop {
+            self.spent += 1;
+            if self.spent > self.budget.instructions {
+                return Err(ExecError::Budget("instructions"));
+            }
+            if self.out_of_time() {
+                return Err(ExecError::Budget("time"));
+            }
+            let frame = self.top_ref();
+            if frame.stack.len() as u32 > self.budget.max_stack {
+                return Err(ExecError::Budget("evaluation stack"));
+            }
+            if frame.ip as usize >= frame.body.il.len() {
+                return Err(ExecError::Invalid(
+                    "execution ran past the end of the method body".to_string(),
+                ));
+            }
+
+            let decoded = decode(&frame.body.il, frame.ip)
+                .map_err(|e| ExecError::Invalid(format!("{} at IL_{:04x}", e.message, e.offset)))?;
+            let next = decoded.next;
+            // A `constrained.` prefix qualifies the very next instruction and nothing
+            // after it.
+            let constrained = self.constrained.take();
+            if matches!(decoded.instr, Instr::Call(_) | Instr::CallVirt(_)) {
+                self.constrained = constrained;
+            }
+
+            match decoded.instr {
+                Instr::Nop | Instr::Break => {}
+                // Prefixes that say something to a JIT and nothing to an interpreter:
+                // `volatile.` before every load of a `volatile` field (`Lazy<T>._state`),
+                // `unaligned.`, `tail.`, `readonly.`. Stepped over; the instruction they
+                // prefix does the work.
+                Instr::Volatile | Instr::Unaligned(_) | Instr::Tail | Instr::Readonly => {}
+                Instr::Constrained(token) => self.constrained = Some(token),
+                Instr::Ret => {
+                    let value = self.top().stack.pop();
+                    return Ok(value);
+                }
+
+                Instr::LdcI4(v) => self.push(Value::I32(v)),
+                Instr::LdcI8(v) => self.push(Value::I64(v)),
+                Instr::LdcR4(v) => self.push(Value::F(v as f64)),
+                Instr::LdcR8(v) => self.push(Value::F(v)),
+                Instr::LdNull => self.push(Value::Obj(Ref::NULL)),
+                // The characters, not a reference: interning a `System.String` in the
+                // debuggee is an allocation. `Resolved::String` has been shaped for this
+                // since M0 and had nowhere to land until `Value::Str` existed.
+                Instr::LdStr(token) => {
+                    let text = self.string(memory, token)?;
+                    self.push(Value::Str(text));
+                }
+
+                Instr::LdArg(i) => {
+                    let frame = self.top_ref();
+                    let value = frame.arguments.get(i as usize).cloned().ok_or_else(|| {
+                        ExecError::Invalid(format!("ldarg {i} but the method has {} arguments", frame.arguments.len()))
+                    })?;
+                    self.push(value);
+                }
+                // The address-of family. A managed pointer is not dereferenced here: what
+                // consumes one is a call whose receiver is a value type, or a load or store
+                // through it, and each of those finds the frame by its number.
+                Instr::LdLocA(i) => {
+                    let frame = self.top_ref();
+                    if frame.locals.len() <= i as usize {
+                        return Err(ExecError::Invalid(format!("ldloca of slot {i}, which this method does not have")));
+                    }
+                    let id = frame.id;
+                    self.push(Value::ByRef(ManagedPtr::Local { frame: id, slot: i }));
+                }
+                Instr::LdArgA(i) => {
+                    let frame = self.top_ref();
+                    if frame.arguments.len() <= i as usize {
+                        return Err(ExecError::Invalid(format!("ldarga of argument {i}, which this method does not have")));
+                    }
+                    let id = frame.id;
+                    self.push(Value::ByRef(ManagedPtr::Argument { frame: id, slot: i }));
+                }
+                Instr::LdFldA(token) => {
+                    let obj = self.pop()?;
+                    let resolved = self.field_or_static(memory, token)?;
+                    let ptr = match resolved {
+                        // III.4.11: `ldflda` of a static field is legal and ignores the
+                        // object it was given.
+                        Resolved::Static(ty, field) => ManagedPtr::Static { ty, field },
+                        Resolved::Field(field) => match obj {
+                            Value::Obj(r) if r.is_null() => return Err(self.null_reference("the address of a field of")),
+                            Value::NativeInt(0) => return Err(self.null_reference("the address of a field of")),
+                            Value::Obj(r) => ManagedPtr::Field { obj: r, field },
+                            // A field of a struct reached through a pointer: `ldflda` on
+                            // `ref entry` inside `Dictionary.FindValue`, and on `this`
+                            // inside every struct method that hands a field out by ref.
+                            Value::ByRef(base) => ManagedPtr::FieldOf { base: Box::new(base), field },
+                            // A field of a value this evaluation boxed: pin the value the
+                            // box holds and point into that.
+                            Value::Boxed { value, .. } => {
+                                let base = self.pin(*value);
+                                ManagedPtr::FieldOf { base: Box::new(base), field }
+                            }
+                            // `describe` already supplies the article ("a 32-bit integer"), so
+                            // the sentence must not: "a field of a a managed pointer" reached a
+                            // watch window once.
+                            other => {
+                                return Err(ExecError::Unsupported(format!(
+                                    "taking the address of a field of {} on the stack is not implemented",
+                                    other.kind().describe()
+                                )))
+                            }
+                        },
+                        _ => unreachable!("field_or_static answers a field"),
+                    };
+                    self.push(Value::ByRef(ptr));
+                }
+                Instr::LdLoc(i) => {
+                    let frame = self.top_ref();
+                    let slot = frame.locals.get(i as usize).ok_or_else(|| {
+                        ExecError::Invalid(format!("ldloc {i} but the method has {} locals", frame.locals.len()))
+                    })?;
+                    let value = match slot {
+                        Some(v) => v.clone(),
+                        None if frame.body.init_locals => Value::I32(0),
+                        None => {
+                            return Err(ExecError::Refused(format!(
+                                "local {i} has not been written and the method does not zero its locals"
+                            )))
+                        }
+                    };
+                    self.push(value);
+                }
+                Instr::StLoc(i) => {
+                    let value = self.pop()?;
+                    let slot = self.top().locals.get_mut(i as usize).ok_or_else(|| {
+                        ExecError::Invalid(format!("stloc {i} is out of range"))
+                    })?;
+                    *slot = Some(value);
+                }
+                Instr::StArg(i) => {
+                    let value = self.pop()?;
+                    let slot = self.top().arguments.get_mut(i as usize).ok_or_else(|| {
+                        ExecError::Invalid(format!("starg {i} is out of range"))
+                    })?;
+                    *slot = value;
+                }
+
+                Instr::Dup => {
+                    let top = self.top_ref().stack.last().cloned().ok_or_else(|| {
+                        ExecError::Invalid("dup on an empty stack".to_string())
+                    })?;
+                    self.push(top);
+                }
+                Instr::Pop => {
+                    self.pop()?;
+                }
+
+                Instr::LdFld(token) => {
+                    let obj = self.pop()?;
+                    let value = match self.field_or_static(memory, token)? {
+                        Resolved::Static(ty, field) => memory.read_static(ty, field).map_err(ExecError::Memory)?,
+                        Resolved::Field(field) => self.read_field_of(memory, obj, field)?,
+                        _ => unreachable!("field_or_static answers a field"),
+                    };
+                    self.push(value);
+                }
+                Instr::StFld(token) => {
+                    let value = self.pop()?;
+                    let obj = self.pop()?;
+                    match self.field_or_static(memory, token)? {
+                        Resolved::Static(ty, field) => memory.write_static(ty, field, value).map_err(ExecError::Memory)?,
+                        Resolved::Field(field) => self.write_field_of(memory, obj, field, value)?,
+                        _ => unreachable!("field_or_static answers a field"),
+                    }
+                }
+                Instr::LdSFld(token) => {
+                    let (ty, field) = self.static_field(memory, token)?;
+                    let value = memory.read_static(ty, field).map_err(ExecError::Memory)?;
+                    self.push(value);
+                }
+                Instr::LdSFldA(token) => {
+                    let (ty, field) = self.static_field(memory, token)?;
+                    self.push(Value::ByRef(ManagedPtr::Static { ty, field }));
+                }
+                Instr::StSFld(token) => {
+                    let value = self.pop()?;
+                    let (ty, field) = self.static_field(memory, token)?;
+                    memory.write_static(ty, field, value).map_err(ExecError::Memory)?;
+                }
+
+                Instr::LdLen => {
+                    let array = self.pop()?;
+                    match array {
+                        Value::Obj(r) if r.is_null() => return Err(self.null_reference("the length of")),
+                        Value::Obj(r) => {
+                            let len = memory.array_length(r).map_err(ExecError::Memory)?;
+                            self.push(Value::NativeInt(len as i64));
+                        }
+                        other => {
+                            return Err(ExecError::Invalid(format!(
+                                "ldlen on a {}, which is not an array",
+                                other.kind().describe()
+                            )))
+                        }
+                    }
+                }
+                Instr::LdElem(_) => {
+                    let index = self.pop()?;
+                    let array = self.pop()?;
+                    let (array, index) = self.element_at(memory, array, index, "an element of")?;
+                    let value = memory.read_element(array, &[index]).map_err(ExecError::Memory)?;
+                    self.push(value);
+                }
+                Instr::LdElemA(_) => {
+                    let index = self.pop()?;
+                    let array = self.pop()?;
+                    let (array, index) = self.element_at(memory, array, index, "the address of an element of")?;
+                    self.push(Value::ByRef(ManagedPtr::Element { array, index }));
+                }
+                Instr::StElem(_) => {
+                    let value = self.pop()?;
+                    let index = self.pop()?;
+                    let array = self.pop()?;
+                    let (array, index) = self.element_at(memory, array, index, "an element of")?;
+                    memory.write_element(array, &[index], value).map_err(ExecError::Memory)?;
+                }
+
+                Instr::Add => self.binary_numeric("add")?,
+                Instr::Sub => self.binary_numeric("sub")?,
+                Instr::Mul => self.binary_numeric("mul")?,
+                Instr::Div => self.binary_numeric("div")?,
+                Instr::Rem => self.binary_numeric("rem")?,
+                Instr::DivUn => self.binary_numeric("div.un")?,
+                Instr::RemUn => self.binary_numeric("rem.un")?,
+                Instr::AddOvf { unsigned } => self.checked_arithmetic("add", unsigned)?,
+                Instr::SubOvf { unsigned } => self.checked_arithmetic("sub", unsigned)?,
+                Instr::MulOvf { unsigned } => self.checked_arithmetic("mul", unsigned)?,
+                Instr::And => self.binary_integer("and")?,
+                Instr::Or => self.binary_integer("or")?,
+                Instr::Xor => self.binary_integer("xor")?,
+                Instr::Shl => self.shift("shl")?,
+                Instr::Shr => self.shift("shr")?,
+                Instr::ShrUn => self.shift("shr.un")?,
+                Instr::Neg => {
+                    let v = self.pop()?;
+                    let out = match v {
+                        Value::I32(a) => Value::I32(a.wrapping_neg()),
+                        Value::I64(a) => Value::I64(a.wrapping_neg()),
+                        Value::NativeInt(a) => Value::NativeInt(a.wrapping_neg()),
+                        Value::F(a) => Value::F(-a),
+                        other => {
+                            return Err(ExecError::Invalid(format!(
+                                "neg on a {}",
+                                other.kind().describe()
+                            )))
+                        }
+                    };
+                    self.push(out);
+                }
+                Instr::Not => {
+                    let v = self.pop()?;
+                    let out = match v {
+                        Value::I32(a) => Value::I32(!a),
+                        Value::I64(a) => Value::I64(!a),
+                        Value::NativeInt(a) => Value::NativeInt(!a),
+                        other => {
+                            return Err(ExecError::Invalid(format!("not on a {}", other.kind().describe())))
+                        }
+                    };
+                    self.push(out);
+                }
+
+                Instr::Ceq => self.compare(Comparison::Equal, false)?,
+                Instr::Cgt { unsigned } => self.compare(Comparison::Greater, unsigned)?,
+                Instr::Clt { unsigned } => self.compare(Comparison::Less, unsigned)?,
+
+                Instr::Br(offset) => {
+                    self.top().ip = branch(next, offset)?;
+                    continue;
+                }
+                Instr::BrTrue(offset) => {
+                    let v = self.pop()?;
+                    self.top().ip = if v.is_truthy() { branch(next, offset)? } else { next };
+                    continue;
+                }
+                Instr::BrFalse(offset) => {
+                    let v = self.pop()?;
+                    self.top().ip = if v.is_truthy() { next } else { branch(next, offset)? };
+                    continue;
+                }
+                Instr::Beq(offset) => {
+                    let taken = self.compare_branch(Comparison::Equal, false)?;
+                    self.top().ip = if taken { branch(next, offset)? } else { next };
+                    continue;
+                }
+                Instr::Bne(offset) => {
+                    let taken = !self.compare_branch(Comparison::Equal, false)?;
+                    self.top().ip = if taken { branch(next, offset)? } else { next };
+                    continue;
+                }
+                Instr::Blt { offset, unsigned } => {
+                    let taken = self.compare_branch(Comparison::Less, unsigned)?;
+                    self.top().ip = if taken { branch(next, offset)? } else { next };
+                    continue;
+                }
+                Instr::Bgt { offset, unsigned } => {
+                    let taken = self.compare_branch(Comparison::Greater, unsigned)?;
+                    self.top().ip = if taken { branch(next, offset)? } else { next };
+                    continue;
+                }
+                Instr::Ble { offset, unsigned } => {
+                    let taken = !self.compare_branch(Comparison::Greater, unsigned)?;
+                    self.top().ip = if taken { branch(next, offset)? } else { next };
+                    continue;
+                }
+                Instr::Bge { offset, unsigned } => {
+                    let taken = !self.compare_branch(Comparison::Less, unsigned)?;
+                    self.top().ip = if taken { branch(next, offset)? } else { next };
+                    continue;
+                }
+                Instr::Switch(targets) => {
+                    let v = self.pop()?;
+                    let index = v.as_i64().ok_or_else(|| {
+                        ExecError::Invalid("a switch index must be an integer".to_string())
+                    })?;
+                    // III.3.66: out of range falls through to the next instruction.
+                    let target = usize::try_from(index).ok().and_then(|i| targets.get(i).copied());
+                    self.top().ip = match target {
+                        Some(offset) => branch(next, offset)?,
+                        None => next,
+                    };
+                    continue;
+                }
+
+                Instr::Conv(to) => {
+                    let v = self.pop()?;
+                    let out = match (&v, to) {
+                        // `conv.u` on a managed pointer is how `fixed` turns `&_firstChar`
+                        // into a `char*`: the address the pointer refers to, which only the
+                        // debuggee's memory has. A pointer into our own frames has none.
+                        (Value::ByRef(ptr), ConvTo::I | ConvTo::U) => {
+                            match memory.address_of(ptr).map_err(ExecError::Memory)? {
+                                Some(address) => Value::NativeInt(address as i64),
+                                None => {
+                                    return Err(ExecError::Refused(
+                                        "taking the address of a value this evaluation holds itself: it is a copy, and has no address in the debuggee"
+                                            .to_string(),
+                                    ))
+                                }
+                            }
+                        }
+                        (Value::Obj(_) | Value::Str(_) | Value::Boxed { .. }, ConvTo::I | ConvTo::U) => {
+                            return Err(ExecError::Unsupported(
+                                "converting an object reference to a pointer is not implemented".to_string(),
+                            ))
+                        }
+                        _ => convert(v, to)?,
+                    };
+                    self.push(out);
+                }
+                Instr::ConvOvf { to, unsigned } => {
+                    let v = self.pop()?;
+                    let out = convert_checked(v, to, unsigned)?;
+                    self.push(out);
+                }
+
+                Instr::Call(token) | Instr::CallVirt(token) => {
+                    let virtual_dispatch = matches!(decoded.instr, Instr::CallVirt(_));
+                    let value = self.call(memory, token, virtual_dispatch)?;
+                    // A void method leaves nothing behind. The distinction is the callee's
+                    // `ret` finding an empty stack, not a signature we parsed: III.3.19
+                    // says the return value is whatever `ret` left, and a void body leaves
+                    // nothing, so the two readings cannot disagree.
+                    if let Some(value) = value {
+                        self.push(value);
+                    }
+                }
+                Instr::NewObj(token) => self.new_object(memory, token)?,
+                // The same rule, named for what it is: `new char[] { ' ', '.' }` in an
+                // extension method's body is an allocation as much as `new Foo()` is, and
+                // "an opcode this interpreter does not implement" would say it was
+                // unfinished work rather than a line it does not cross.
+                Instr::NewArr(_) => {
+                    return Err(ExecError::Refused(
+                        "the interpreter does not allocate in the debuggee; an array allocation is a func-eval"
+                            .to_string(),
+                    ))
+                }
+                Instr::Throw | Instr::Rethrow => {
+                    let value = self.pop::<M::Error>().ok();
+                    return Err(match value {
+                        Some(Value::Obj(r)) => ExecError::Thrown { exception: r, type_name: None },
+                        Some(Value::Boxed { ty, .. }) => {
+                            let name = memory.describe_type(ty);
+                            ExecError::Thrown { exception: Ref::NULL, type_name: Some(name) }
+                        }
+                        _ => ExecError::Thrown { exception: Ref::NULL, type_name: None },
+                    });
+                }
+
+                // ---- value types: the copy, and what reaches into it
+                Instr::InitObj(token) => {
+                    let ptr = self.pop()?;
+                    let ty = self.type_token(memory, token)?;
+                    let zero = memory.default_of(ty).map_err(ExecError::Memory)?;
+                    self.store_through(memory, ptr, zero, "initobj")?;
+                }
+                Instr::LdObj(_) => {
+                    let ptr = self.pop()?;
+                    let value = self.load_through(memory, ptr, None, "ldobj")?;
+                    self.push(value);
+                }
+                Instr::StObj(_) => {
+                    let value = self.pop()?;
+                    let ptr = self.pop()?;
+                    self.store_through(memory, ptr, value, "stobj")?;
+                }
+                Instr::LdInd(kind) => {
+                    let ptr = self.pop()?;
+                    let value = self.load_through(memory, ptr, Some(kind), "ldind")?;
+                    self.push(value);
+                }
+                Instr::StInd(_) => {
+                    let value = self.pop()?;
+                    let ptr = self.pop()?;
+                    self.store_through(memory, ptr, value, "stind")?;
+                }
+                Instr::Box(token) => {
+                    let v = self.pop()?;
+                    let out = match v {
+                        // `box !T` where `T` turned out to be a reference type is a no-op
+                        // (III.4.1), and generic code emits it for every `T` it null-checks.
+                        Value::Obj(_) | Value::Str(_) | Value::Boxed { .. } | Value::TypeHandle(_) => v,
+                        Value::ByRef(_) => {
+                            return Err(ExecError::Invalid("box on a managed pointer".to_string()))
+                        }
+                        value => {
+                            let ty = self.type_token(memory, token)?;
+                            // III.4.1: boxing a `Nullable<T>` with no value is null, and
+                            // boxing one with a value boxes the value at `T`. The copy is a
+                            // field map in metadata order, `hasValue` then `value`.
+                            match memory.nullable_of(ty).map_err(ExecError::Memory)? {
+                                Some(inner) => match &value {
+                                    Value::Struct { fields, .. } if fields.len() == 2 => {
+                                        if fields[0].1.is_truthy() {
+                                            Value::Boxed { ty: inner, value: Box::new(fields[1].1.clone()) }
+                                        } else {
+                                            Value::Obj(Ref::NULL)
+                                        }
+                                    }
+                                    _ => Value::Boxed { ty, value: Box::new(value) },
+                                },
+                                None => Value::Boxed { ty, value: Box::new(value) },
+                            }
+                        }
+                    };
+                    self.push(out);
+                }
+                Instr::Unbox(_) => {
+                    let v = self.pop()?;
+                    let ptr = match v {
+                        Value::Obj(r) if r.is_null() => return Err(thrown(NULL_REFERENCE)),
+                        Value::Obj(r) => ManagedPtr::Unboxed { obj: r },
+                        Value::Boxed { value, .. } => self.pin(*value),
+                        other => {
+                            return Err(ExecError::Invalid(format!("unbox on {}", other.kind().describe())))
+                        }
+                    };
+                    self.push(Value::ByRef(ptr));
+                }
+                Instr::UnboxAny(token) => {
+                    let v = self.pop()?;
+                    let ty = self.type_token(memory, token)?;
+                    let is_value_type = memory.is_value_type(ty).map_err(ExecError::Memory)?;
+                    let out = match v {
+                        // `(int)(object)null` throws; `(string)(object)null` is null.
+                        Value::Obj(r) if r.is_null() => {
+                            if is_value_type {
+                                return Err(thrown(NULL_REFERENCE));
+                            }
+                            Value::Obj(r)
+                        }
+                        Value::Obj(r) if is_value_type => memory.unbox(r).map_err(ExecError::Memory)?,
+                        // A reference type: `castclass`, whose check is below.
+                        Value::Obj(r) => self.cast(memory, Value::Obj(r), ty, true)?,
+                        Value::Boxed { value, .. } if is_value_type => *value,
+                        other => other,
+                    };
+                    self.push(out);
+                }
+                Instr::IsInst(token) => {
+                    let v = self.pop()?;
+                    let ty = self.type_token(memory, token)?;
+                    let out = self.cast(memory, v, ty, false)?;
+                    self.push(out);
+                }
+                Instr::CastClass(token) => {
+                    let v = self.pop()?;
+                    let ty = self.type_token(memory, token)?;
+                    let out = self.cast(memory, v, ty, true)?;
+                    self.push(out);
+                }
+                Instr::LdToken(token) => {
+                    let value = match memory.resolve(token, self.top_ref().method, &self.top_ref().instantiation).map_err(ExecError::Memory)? {
+                        Resolved::Type(ty) => Value::TypeHandle(ty),
+                        Resolved::Field(_) | Resolved::Static(..) => {
+                            return Err(ExecError::Unsupported(
+                                "ldtoken of a field handle is not implemented".to_string(),
+                            ))
+                        }
+                        Resolved::Method(_) | Resolved::Instantiated(..) => {
+                            return Err(ExecError::Unsupported(
+                                "ldtoken of a method handle is not implemented".to_string(),
+                            ))
+                        }
+                        Resolved::String(_) => {
+                            return Err(ExecError::Invalid(format!("token 0x{:08x} is a string, not a handle", token.0)))
+                        }
+                    };
+                    self.push(value);
+                }
+                Instr::SizeOf(token) => {
+                    let ty = self.type_token(memory, token)?;
+                    match memory.type_size(ty).map_err(ExecError::Memory)? {
+                        Some(size) => self.push(Value::I32(size as i32)),
+                        None => {
+                            let name = memory.describe_type(ty);
+                            return Err(ExecError::Unsupported(format!(
+                                "the size of '{name}' is not known to the interpreter"
+                            )));
+                        }
+                    }
+                }
+
+                Instr::Unsupported { byte, name } => {
+                    return Err(ExecError::Unsupported(format!(
+                        "{name} (0x{byte:02x}) at IL_{:04x} is an opcode this interpreter does not implement",
+                        decoded.offset
+                    )))
+                }
+                other => {
+                    return Err(ExecError::Unsupported(format!(
+                        "{} at IL_{:04x} is an opcode this interpreter does not implement",
+                        other.mnemonic(),
+                        decoded.offset
+                    )))
+                }
+            }
+
+            self.top().ip = next;
+        }
+    }
+
+    // ------------------------------------------------------------------ tokens
+
+    fn resolve<M: Memory>(&self, memory: &mut M, token: Token) -> Exec<Resolved, M::Error> {
+        let frame = self.top_ref();
+        memory.resolve(token, frame.method, &frame.instantiation).map_err(ExecError::Memory)
+    }
+
+    fn field_or_static<M: Memory>(&self, memory: &mut M, token: Token) -> Exec<Resolved, M::Error> {
+        match self.resolve(memory, token)? {
+            r @ (Resolved::Field(_) | Resolved::Static(..)) => Ok(r),
+            other => Err(ExecError::Invalid(format!(
+                "token 0x{:08x} is {other:?}, not a field",
+                token.0
+            ))),
+        }
+    }
+
+    fn static_field<M: Memory>(&self, memory: &mut M, token: Token) -> Exec<(TypeId, FieldId), M::Error> {
+        match self.resolve(memory, token)? {
+            Resolved::Static(ty, field) => Ok((ty, field)),
+            // An implementation with one static table gives no type; the arena is one.
+            Resolved::Field(f) => Ok((TypeId(0), f)),
+            other => Err(ExecError::Invalid(format!(
+                "token 0x{:08x} is {other:?}, not a field",
+                token.0
+            ))),
+        }
+    }
+
+    fn type_token<M: Memory>(&self, memory: &mut M, token: Token) -> Exec<TypeId, M::Error> {
+        match self.resolve(memory, token)? {
+            Resolved::Type(ty) => Ok(ty),
+            other => Err(ExecError::Invalid(format!(
+                "token 0x{:08x} is {other:?}, not a type",
+                token.0
+            ))),
+        }
+    }
+
+    fn string<M: Memory>(&self, memory: &mut M, token: Token) -> Exec<String, M::Error> {
+        match self.resolve(memory, token)? {
+            Resolved::String(text) => Ok(text),
+            other => Err(ExecError::Invalid(format!(
+                "token 0x{:08x} is {other:?}, not a string",
+                token.0
+            ))),
+        }
+    }
+
+    /// The method a call token names, and the instantiation its body runs under.
+    ///
+    /// A plain `MethodDef` or `MemberRef` names a method of a non-generic type and runs
+    /// under no instantiation at all — C# spells a member of a generic type as a
+    /// `MemberRef` whose parent is a `TypeSpec`, even from inside that type, so the
+    /// caller's own arguments are never the right thing to inherit here. Where the token
+    /// does carry arguments, `Memory` has already substituted the caller's into them.
+    fn method<M: Memory>(&self, memory: &mut M, token: Token) -> Exec<(MethodId, Instantiation), M::Error> {
+        match self.resolve(memory, token)? {
+            Resolved::Method(m) => Ok((m, Instantiation::default())),
+            Resolved::Instantiated(m, inst) => Ok((m, inst)),
+            other => Err(ExecError::Invalid(format!(
+                "token 0x{:08x} is {other:?}, not a method",
+                token.0
+            ))),
+        }
+    }
+
+    // ------------------------------------------------------------------ pointers
+
+    /// Read through a managed pointer.
+    ///
+    /// A pointer into a frame is followed to that frame by its number, wherever the
+    /// reader is; a frame that has returned is gone, and a pointer into it is refused
+    /// rather than answered against whatever frame has its slot now.
+    fn deref<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr) -> Exec<Value, M::Error> {
+        self.enter()?;
+        let out = self.deref_inner(memory, ptr);
+        self.leave();
+        out
+    }
+
+    fn deref_inner<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr) -> Exec<Value, M::Error> {
+        match ptr {
+            ManagedPtr::Field { obj, field } => {
+                memory.read_field(*obj, *field).map_err(ExecError::Memory)
+            }
+            ManagedPtr::Element { array, index } => {
+                memory.read_element(*array, &[*index]).map_err(ExecError::Memory)
+            }
+            ManagedPtr::Local { frame, slot } => {
+                let frame = self.frame_by_id(*frame).ok_or_else(returned_frame)?;
+                frame
+                    .locals
+                    .get(*slot as usize)
+                    .cloned()
+                    .flatten()
+                    .ok_or_else(|| ExecError::Refused(format!("local {slot} has not been written")))
+            }
+            ManagedPtr::Argument { frame, slot } => {
+                let frame = self.frame_by_id(*frame).ok_or_else(returned_frame)?;
+                frame
+                    .arguments
+                    .get(*slot as usize)
+                    .cloned()
+                    .ok_or_else(|| ExecError::Invalid(format!("argument {slot} does not exist")))
+            }
+            ManagedPtr::Temp { frame, slot } => {
+                let frame = self.frame_by_id(*frame).ok_or_else(returned_frame)?;
+                frame
+                    .temps
+                    .get(*slot as usize)
+                    .cloned()
+                    .ok_or_else(|| ExecError::Invalid(format!("temporary {slot} does not exist")))
+            }
+            ManagedPtr::Pinned(i) => self
+                .pinned
+                .get(*i as usize)
+                .cloned()
+                .ok_or_else(|| ExecError::Invalid(format!("pinned value {i} does not exist"))),
+            ManagedPtr::Static { ty, field } => memory.read_static(*ty, *field).map_err(ExecError::Memory),
+            ManagedPtr::FieldOf { base, field } => {
+                let holder = self.deref(memory, base)?;
+                self.read_field_of(memory, holder, *field)
+            }
+            ManagedPtr::Unboxed { obj } => memory.unbox(*obj).map_err(ExecError::Memory),
+        }
+    }
+
+    /// Write through a managed pointer. Into the debuggee it is `Memory`'s to refuse; into
+    /// a frame, a temporary, a pinned value or a field of any of those it is ours, and it
+    /// is exactly the write §8 question 1 wants to land on the copy.
+    fn store<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr, value: Value) -> Exec<(), M::Error> {
+        self.enter()?;
+        let out = self.store_inner(memory, ptr, value);
+        self.leave();
+        out
+    }
+
+    fn store_inner<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr, value: Value) -> Exec<(), M::Error> {
+        match ptr {
+            ManagedPtr::Field { obj, field } => {
+                memory.write_field(*obj, *field, value).map_err(ExecError::Memory)
+            }
+            ManagedPtr::Element { array, index } => {
+                memory.write_element(*array, &[*index], value).map_err(ExecError::Memory)
+            }
+            ManagedPtr::Local { frame, slot } => {
+                let frame = self.frame_by_id_mut(*frame).ok_or_else(returned_frame)?;
+                let slot = frame
+                    .locals
+                    .get_mut(*slot as usize)
+                    .ok_or_else(|| ExecError::Invalid(format!("local {slot} does not exist")))?;
+                *slot = Some(value);
+                Ok(())
+            }
+            ManagedPtr::Argument { frame, slot } => {
+                let frame = self.frame_by_id_mut(*frame).ok_or_else(returned_frame)?;
+                let slot = frame
+                    .arguments
+                    .get_mut(*slot as usize)
+                    .ok_or_else(|| ExecError::Invalid(format!("argument {slot} does not exist")))?;
+                *slot = value;
+                Ok(())
+            }
+            ManagedPtr::Temp { frame, slot } => {
+                let frame = self.frame_by_id_mut(*frame).ok_or_else(returned_frame)?;
+                let slot = frame
+                    .temps
+                    .get_mut(*slot as usize)
+                    .ok_or_else(|| ExecError::Invalid(format!("temporary {slot} does not exist")))?;
+                *slot = value;
+                Ok(())
+            }
+            ManagedPtr::Pinned(i) => {
+                let slot = self
+                    .pinned
+                    .get_mut(*i as usize)
+                    .ok_or_else(|| ExecError::Invalid(format!("pinned value {i} does not exist")))?;
+                *slot = value;
+                Ok(())
+            }
+            ManagedPtr::Static { ty, field } => memory.write_static(*ty, *field, value).map_err(ExecError::Memory),
+            // Rewrite the field in a copy of what `base` reaches, then store the copy back
+            // through `base`: the write lands wherever the struct lives, and nowhere else.
+            ManagedPtr::FieldOf { base, field } => {
+                let mut holder = self.deref(memory, base)?;
+                match &mut holder {
+                    Value::Obj(r) => return memory.write_field(*r, *field, value).map_err(ExecError::Memory),
+                    Value::Struct { .. } => {
+                        if !holder.set_struct_field(*field, value) {
+                            return Err(ExecError::Invalid("storing to a field the value type does not have".to_string()));
+                        }
+                    }
+                    Value::Boxed { value: inner, .. } => {
+                        if !inner.set_struct_field(*field, value.clone()) {
+                            **inner = value;
+                        }
+                    }
+                    // A primitive's one field is the value itself.
+                    _ => holder = value,
+                }
+                self.store(memory, base, holder)
+            }
+            ManagedPtr::Unboxed { .. } => Err(ExecError::Refused(
+                "an evaluation does not write to the debuggee; the interpreter reached a store into a boxed value".to_string(),
+            )),
+        }
+    }
+
+    /// `ldobj`/`ldind`: what a pointer on the stack refers to. A managed pointer is
+    /// followed; an unmanaged one -- a `native int` the program made from a managed pointer
+    /// with `conv.u` -- reads the debuggee's memory at that address, as many bytes as the
+    /// instruction names.
+    fn load_through<M: Memory>(&mut self, memory: &mut M, ptr: Value, kind: Option<Option<ConvTo>>, what: &str) -> Exec<Value, M::Error> {
+        match ptr {
+            Value::ByRef(p) => self.deref(memory, &p),
+            Value::NativeInt(0) => Err(thrown(NULL_REFERENCE)),
+            Value::NativeInt(address) => {
+                let Some(kind) = kind else {
+                    return Err(ExecError::Unsupported(
+                        "reading a typed value through an unmanaged pointer is not implemented; only ldind is".to_string(),
+                    ));
+                };
+                let Some(to) = kind else {
+                    return Err(ExecError::Unsupported(
+                        "reading an object reference through an unmanaged pointer is not implemented".to_string(),
+                    ));
+                };
+                let size = width_of(to);
+                let bytes = memory.read_memory(address as u64, size).map_err(ExecError::Memory)?;
+                if bytes.len() < size {
+                    return Err(ExecError::Invalid(format!("read {} of {size} bytes at 0x{address:x}", bytes.len())));
+                }
+                Ok(from_bytes(&bytes, to))
+            }
+            other => Err(ExecError::Invalid(format!("{what} through {}", other.kind().describe()))),
+        }
+    }
+
+    fn store_through<M: Memory>(&mut self, memory: &mut M, ptr: Value, value: Value, what: &str) -> Exec<(), M::Error> {
+        match ptr {
+            Value::ByRef(p) => self.store(memory, &p, value),
+            Value::NativeInt(0) => Err(thrown(NULL_REFERENCE)),
+            Value::NativeInt(_) => Err(ExecError::Refused(
+                "an evaluation does not write to the debuggee; the interpreter reached a store through an unmanaged pointer".to_string(),
+            )),
+            other => Err(ExecError::Invalid(format!("{what} through {}", other.kind().describe()))),
+        }
+    }
+
+    /// `ldfld` on whatever is on the stack: an object, a struct held by value, a pointer
+    /// to either, a boxed value, or a primitive -- whose only field, `m_value`, is itself
+    /// (`Int32.GetHashCode()` is `ldarg.0; ldfld m_value; ret`).
+    fn read_field_of<M: Memory>(&mut self, memory: &mut M, target: Value, field: FieldId) -> Exec<Value, M::Error> {
+        self.enter()?;
+        let out = self.read_field_of_inner(memory, target, field);
+        self.leave();
+        out
+    }
+
+    fn read_field_of_inner<M: Memory>(&mut self, memory: &mut M, target: Value, field: FieldId) -> Exec<Value, M::Error> {
+        match target {
+            Value::Obj(r) if r.is_null() => Err(self.null_reference("a field of")),
+            Value::Obj(r) => memory.read_field(r, field).map_err(ExecError::Memory),
+            Value::Struct { .. } => target
+                .struct_field(field)
+                .cloned()
+                .ok_or_else(|| ExecError::Invalid("reading a field the value type does not have".to_string())),
+            Value::Boxed { value, .. } => self.read_field_of(memory, *value, field),
+            Value::ByRef(ptr) => {
+                let holder = self.deref(memory, &ptr)?;
+                self.read_field_of(memory, holder, field)
+            }
+            Value::NativeInt(0) => Err(self.null_reference("a field of")),
+            Value::I32(_) | Value::I64(_) | Value::F(_) => Ok(target),
+            Value::NativeInt(_) => Err(ExecError::Unsupported(
+                "reading a field through an unmanaged pointer is not implemented".to_string(),
+            )),
+            other => Err(ExecError::Unsupported(format!(
+                "reading a field of {} on the stack is not implemented",
+                other.kind().describe()
+            ))),
+        }
+    }
+
+    fn write_field_of<M: Memory>(&mut self, memory: &mut M, target: Value, field: FieldId, value: Value) -> Exec<(), M::Error> {
+        match target {
+            Value::Obj(r) if r.is_null() => Err(self.null_reference("a field of")),
+            Value::Obj(r) => memory.write_field(r, field, value).map_err(ExecError::Memory),
+            Value::NativeInt(0) => Err(self.null_reference("a field of")),
+            Value::ByRef(ptr) => self.store(memory, &ManagedPtr::FieldOf { base: Box::new(ptr), field }, value),
+            other => Err(ExecError::Unsupported(format!(
+                "writing a field of {} on the stack is not implemented",
+                other.kind().describe()
+            ))),
+        }
+    }
+
+    /// The array and index an element access names, checked the way the CLR checks them:
+    /// a null array is a `NullReferenceException` and an index outside the array is an
+    /// `IndexOutOfRangeException` -- a *throw*, which is what the program would have done,
+    /// and not a refusal, which is what this interpreter says about itself.
+    fn element_at<M: Memory>(&mut self, memory: &mut M, array: Value, index: Value, what: &str) -> Exec<(Ref, u32), M::Error> {
+        let index = index.as_i64().ok_or_else(|| {
+            ExecError::Invalid("an array index must be an integer".to_string())
+        })?;
+        match array {
+            Value::Obj(r) if r.is_null() => Err(self.null_reference(what)),
+            Value::Obj(r) => {
+                let length = memory.array_length(r).map_err(ExecError::Memory)?;
+                if index < 0 || index >= i64::from(length) {
+                    return Err(thrown(INDEX_OUT_OF_RANGE));
+                }
+                Ok((r, index as u32))
+            }
+            other => Err(ExecError::Invalid(format!(
+                "ldelem on a {}, which is not an array",
+                other.kind().describe()
+            ))),
+        }
+    }
+
+    /// `isinst` and `castclass`: the value if it is a `ty`, else null or an
+    /// `InvalidCastException`.
+    fn cast<M: Memory>(&mut self, memory: &mut M, value: Value, ty: TypeId, throwing: bool) -> Exec<Value, M::Error> {
+        let fits = match &value {
+            Value::Obj(r) if r.is_null() => return Ok(value),
+            Value::Obj(r) => {
+                let actual = memory.type_of(*r).map_err(ExecError::Memory)?;
+                memory.is_assignable(actual, ty).map_err(ExecError::Memory)?
+            }
+            Value::Boxed { ty: actual, .. } => memory.is_assignable(*actual, ty).map_err(ExecError::Memory)?,
+            // A string this evaluation built is a `string`, and an `object`.
+            Value::Str(_) => matches!(memory.describe_type(ty).as_str(), "string" | "object" | "System.String" | "System.Object"),
+            other => {
+                return Err(ExecError::Invalid(format!("a type test on {}", other.kind().describe())))
+            }
+        };
+        if fits {
+            Ok(value)
+        } else if throwing {
+            Err(thrown(INVALID_CAST))
+        } else {
+            Ok(Value::Obj(Ref::NULL))
+        }
+    }
+
+    // ------------------------------------------------------------------ calls
+
+    /// `call` and `callvirt`: a second body, run in a frame of its own.
+    ///
+    /// **The argument count comes from the callee's body, not from a signature this crate
+    /// parsed**, and `Body::arguments` carries `this` for an instance method so the two
+    /// cases need no separate reckoning here. That also means the implementation of
+    /// [`Memory::method_body`] is the single place that has to know how a method's
+    /// arguments are counted, which is where the metadata already is.
+    ///
+    /// **An empty `il` means "no body here"** — a native method, an internal call, a
+    /// P/Invoke — and routes the call to [`Memory::call_out`]. That is the boundary the
+    /// whole crate exists to draw: we interpret the IL that is in the debuggee, and
+    /// anything that is not IL is somebody else's decision to allow.
+    fn call<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        token: Token,
+        virtual_dispatch: bool,
+    ) -> Exec<Option<Value>, M::Error> {
+        let constrained = self.constrained.take();
+        let (method, instantiation) = self.method(memory, token)?;
+        let count = memory
+            .method_body(method, &instantiation)
+            .map_err(ExecError::Memory)?
+            .arguments
+            .len();
+        let stack_len = self.top_ref().stack.len();
+        if stack_len < count {
+            return Err(ExecError::Invalid(format!(
+                "calling a method that takes {count} argument(s) with {} value(s) on the stack",
+                stack_len
+            )));
+        }
+        let mut arguments: Vec<Value> = self.top().stack.split_off(stack_len - count);
+
+        // `constrained. T callvirt M` (III.2.1): `this` is a pointer to a T. If T is a
+        // value type the pointer *is* the receiver and the method is looked up on T; if
+        // T is a reference type the pointer is dereferenced and the call is an ordinary
+        // `callvirt`. Generic code emits this for every call on a `T`, which is what
+        // makes one body serve `int` and `string` alike.
+        let mut value_type: Option<TypeId> = None;
+        if let Some(constraint) = constrained {
+            let ty = self.type_token(memory, constraint)?;
+            if memory.is_value_type(ty).map_err(ExecError::Memory)? {
+                value_type = Some(ty);
+            } else if let Some(Value::ByRef(ptr)) = arguments.first().cloned() {
+                arguments[0] = self.deref(memory, &ptr)?;
+            }
+        }
+
+        // A managed pointer is dereferenced **only for the intrinsic question**:
+        // `data.ToString()` on an `int` field arrives as `ldflda` + `call`, so the receiver
+        // is a `&` and the intrinsic wants the `int`. The frame's own copy is left alone,
+        // because a real byref parameter of a real method must stay a byref.
+        let asked = self.dereferenced(memory, &arguments)?;
+
+        self.invoke_with(memory, method, instantiation, arguments, virtual_dispatch, asked, value_type, true)
+    }
+
+    /// The arguments with every managed pointer followed and every synthetic box opened,
+    /// for an intrinsic to look at; `None` where one of them could not be followed.
+    fn dereferenced<M: Memory>(&mut self, memory: &mut M, arguments: &[Value]) -> Exec<Option<Vec<Value>>, M::Error> {
+        if !arguments.iter().any(|a| matches!(a, Value::ByRef(_) | Value::Boxed { .. })) {
+            return Ok(None);
+        }
+        let mut out = Vec::with_capacity(arguments.len());
+        for a in arguments {
+            match a {
+                Value::ByRef(ptr) => match self.deref(memory, ptr) {
+                    Ok(Value::Boxed { value, .. }) => out.push(*value),
+                    Ok(v) => out.push(v),
+                    // Not readable here: no intrinsic can apply, and the real call below
+                    // still gets the pointer it was given.
+                    Err(_) => return Ok(None),
+                },
+                Value::Boxed { value, .. } => out.push((**value).clone()),
+                other => out.push(other.clone()),
+            }
+        }
+        Ok(Some(out))
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn invoke_with<M: Memory>(
         &mut self,
         memory: &mut M,
         method: MethodId,
         instantiation: Instantiation,
-        arguments: Vec<Value>,
+        mut arguments: Vec<Value>,
         virtual_dispatch: bool,
         asked: Option<Vec<Value>>,
-        caller: Option<&Frame>,
+        value_type: Option<TypeId>,
+        has_caller: bool,
     ) -> Exec<Option<Value>, M::Error> {
         let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
 
@@ -724,26 +1295,44 @@ impl Interpreter {
                 Some(Value::Obj(r)) if r.is_null() => {
                     return Err(self.null_reference("a member through"))
                 }
+                Some(Value::NativeInt(0)) => return Err(self.null_reference("a member through")),
                 _ => {}
             }
         }
 
         // Dispatch before the body is chosen, so an override runs rather than the base
         // declaration the token names. `Memory` answers this because only it can see the
-        // receiver's runtime type.
-        let (method, instantiation, body) = match (virtual_dispatch, arguments.first()) {
-            (true, Some(Value::Obj(receiver))) => {
-                let (target, inst) =
-                    memory.virtual_target(method, *receiver, &instantiation).map_err(ExecError::Memory)?;
-                if target == method {
-                    (method, instantiation, body)
-                } else {
+        // receiver's runtime type -- or, for a value type named by `constrained.` or held
+        // in a box we made, the type we already know.
+        let declared = method;
+        let (method, instantiation, body) = {
+            let target = match (virtual_dispatch, arguments.first(), value_type) {
+                (_, _, Some(ty)) => Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?),
+                (true, Some(Value::Obj(receiver)), None) => {
+                    Some(memory.virtual_target(method, *receiver, &instantiation).map_err(ExecError::Memory)?)
+                }
+                (true, Some(Value::Boxed { ty, .. }), None) => {
+                    Some(memory.virtual_target_of_type(method, *ty, &instantiation).map_err(ExecError::Memory)?)
+                }
+                _ => None,
+            };
+            match target {
+                Some((target, inst)) if target != method => {
                     let body = memory.method_body(target, &inst).map_err(ExecError::Memory)?;
                     (target, inst, body)
                 }
+                _ => (method, instantiation, body),
             }
-            _ => (method, instantiation, body),
         };
+        // A value-type method takes `this` as a pointer. A receiver we boxed ourselves is
+        // a value, so the method gets a pointer to a pinned copy of it; the base
+        // declaration (`Object.ToString` on a struct with no override) is answered by an
+        // intrinsic that sees the value through `asked`.
+        if method != declared {
+            if let Some(Value::Boxed { value, .. }) = arguments.first().cloned() {
+                arguments[0] = Value::ByRef(self.pin(*value));
+            }
+        }
 
         // An answer the implementation can compute without running anything, asked before
         // the body is looked at and **after** dispatch has chosen the target, so an
@@ -776,29 +1365,71 @@ impl Interpreter {
         // nothing in between that could have changed anything, so the next iteration is
         // identical to this one and every one after it. A genuinely recursive method that
         // reached this state would not terminate either.
-        if let Some(caller) = caller {
-            if method == caller.method && arguments == caller.arguments {
-                let name = memory.describe(method);
-                return Err(ExecError::Refused(format!(
-                    "the IL body of '{name}' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret"
-                )));
+        if has_caller {
+            if let Some(caller) = self.frames.last() {
+                if method == caller.method && arguments == caller.arguments {
+                    let name = memory.describe(method);
+                    return Err(ExecError::Refused(format!(
+                        "the IL body of '{name}' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret"
+                    )));
+                }
             }
         }
 
-        if self.depth + 1 > self.budget.max_frames {
+        if self.frames.len() as u32 >= self.budget.max_frames {
             return Err(ExecError::Budget("call frames"));
         }
-        self.frames += 1;
-        let mut callee = Frame::with_id(method, body, instantiation, arguments, self.frames);
-        self.depth += 1;
-        let result = self.run_frame(memory, &mut callee);
-        self.depth -= 1;
+        let base = self.frames.len();
+        self.push_frame(method, body, instantiation, arguments);
+        let result = self.run_top(memory);
+        self.frames.truncate(base);
         result
     }
 
-    fn binary_numeric<E>(&self, frame: &mut Frame, op: &str) -> Exec<(), E> {
-        let b = self.pop(frame)?;
-        let a = self.pop(frame)?;
+    /// `newobj`: an allocation, refused -- unless the constructor is a value type's, in
+    /// which case nothing is allocated anywhere: a zeroed copy is made in this frame's
+    /// temporaries, the constructor runs against a pointer to it, and the copy is the
+    /// result. `new int?(5)` and every `KeyValuePair` a collection builds are this.
+    fn new_object<M: Memory>(&mut self, memory: &mut M, token: Token) -> Exec<(), M::Error> {
+        let (ctor, instantiation) = self.method(memory, token)?;
+        let Some(ty) = memory.constructed_value_type(ctor, &instantiation).map_err(ExecError::Memory)? else {
+            return Err(ExecError::Refused(
+                "the interpreter does not allocate in the debuggee; an allocation is a func-eval"
+                    .to_string(),
+            ));
+        };
+        let count = memory
+            .method_body(ctor, &instantiation)
+            .map_err(ExecError::Memory)?
+            .arguments
+            .len()
+            .saturating_sub(1);
+        let stack_len = self.top_ref().stack.len();
+        if stack_len < count {
+            return Err(ExecError::Invalid(format!(
+                "constructing a value with {count} argument(s) with {} value(s) on the stack",
+                stack_len
+            )));
+        }
+        let rest: Vec<Value> = self.top().stack.split_off(stack_len - count);
+        let zero = memory.default_of(ty).map_err(ExecError::Memory)?;
+        let frame = self.top();
+        let slot = frame.temps.len() as u16;
+        frame.temps.push(zero);
+        let this = ManagedPtr::Temp { frame: frame.id, slot };
+        let mut arguments = vec![Value::ByRef(this.clone())];
+        arguments.extend(rest);
+        self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true)?;
+        let built = self.deref(memory, &this)?;
+        self.push(built);
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------ arithmetic
+
+    fn binary_numeric<E>(&mut self, op: &str) -> Exec<(), E> {
+        let b = self.pop()?;
+        let a = self.pop()?;
         let out = match (&a, &b) {
             (Value::I32(x), Value::I32(y)) => Value::I32(int_op32(*x, *y, op)?),
             (Value::I64(x), Value::I64(y)) => Value::I64(int_op64(*x, *y, op)?),
@@ -815,13 +1446,56 @@ impl Interpreter {
                 )))
             }
         };
-        frame.stack.push(out);
+        self.push(out);
         Ok(())
     }
 
-    fn binary_integer<E>(&self, frame: &mut Frame, op: &str) -> Exec<(), E> {
-        let b = self.pop(frame)?;
-        let a = self.pop(frame)?;
+    /// `add.ovf` and friends: the arithmetic C#'s `checked` compiles to, whose overflow is
+    /// an `OverflowException` rather than a wrap.
+    fn checked_arithmetic<E>(&mut self, op: &str, unsigned: bool) -> Exec<(), E> {
+        let b = self.pop()?;
+        let a = self.pop()?;
+        let out = match (&a, &b) {
+            (Value::I32(x), Value::I32(y)) => {
+                let r = if unsigned {
+                    checked_u64(u64::from(*x as u32), u64::from(*y as u32), op).filter(|r| *r <= u64::from(u32::MAX)).map(|r| r as u32 as i32)
+                } else {
+                    checked_i64(i64::from(*x), i64::from(*y), op).and_then(|r| i32::try_from(r).ok())
+                };
+                Value::I32(r.ok_or_else(|| thrown(OVERFLOW))?)
+            }
+            (Value::I64(x), Value::I64(y)) => {
+                let r = if unsigned {
+                    checked_u64(*x as u64, *y as u64, op).map(|r| r as i64)
+                } else {
+                    checked_i64(*x, *y, op)
+                };
+                Value::I64(r.ok_or_else(|| thrown(OVERFLOW))?)
+            }
+            (Value::NativeInt(_) | Value::I32(_), Value::NativeInt(_) | Value::I32(_)) => {
+                let (x, y) = (a.as_i64().unwrap_or(0), b.as_i64().unwrap_or(0));
+                let r = if unsigned {
+                    checked_u64(x as u64, y as u64, op).map(|r| r as i64)
+                } else {
+                    checked_i64(x, y, op)
+                };
+                Value::NativeInt(r.ok_or_else(|| thrown(OVERFLOW))?)
+            }
+            _ => {
+                return Err(ExecError::Invalid(format!(
+                    "{op}.ovf on {} and {}, which the CLR's stack types do not mix",
+                    a.kind().describe(),
+                    b.kind().describe()
+                )))
+            }
+        };
+        self.push(out);
+        Ok(())
+    }
+
+    fn binary_integer<E>(&mut self, op: &str) -> Exec<(), E> {
+        let b = self.pop()?;
+        let a = self.pop()?;
         let out = match (&a, &b) {
             (Value::I32(x), Value::I32(y)) => Value::I32(match op {
                 "and" => x & y,
@@ -833,6 +1507,19 @@ impl Interpreter {
                 "or" => x | y,
                 _ => x ^ y,
             }),
+            (Value::NativeInt(x), Value::NativeInt(y)) => Value::NativeInt(match op {
+                "and" => x & y,
+                "or" => x | y,
+                _ => x ^ y,
+            }),
+            (Value::NativeInt(x), Value::I32(y)) | (Value::I32(y), Value::NativeInt(x)) => {
+                let y = i64::from(*y);
+                Value::NativeInt(match op {
+                    "and" => x & y,
+                    "or" => x | y,
+                    _ => x ^ y,
+                })
+            }
             _ => {
                 return Err(ExecError::Invalid(format!(
                     "{op} on {} and {}",
@@ -841,13 +1528,13 @@ impl Interpreter {
                 )))
             }
         };
-        frame.stack.push(out);
+        self.push(out);
         Ok(())
     }
 
-    fn shift<E>(&self, frame: &mut Frame, op: &str) -> Exec<(), E> {
-        let amount = self.pop(frame)?;
-        let value = self.pop(frame)?;
+    fn shift<E>(&mut self, op: &str) -> Exec<(), E> {
+        let amount = self.pop()?;
+        let value = self.pop()?;
         let shift = amount.as_i64().ok_or_else(|| {
             ExecError::Invalid("a shift amount must be an integer".to_string())
         })?;
@@ -869,23 +1556,31 @@ impl Interpreter {
                     _ => ((v as u64).wrapping_shr(s)) as i64,
                 })
             }
+            Value::NativeInt(v) => {
+                let s = (shift as u32) & 63;
+                Value::NativeInt(match op {
+                    "shl" => v.wrapping_shl(s),
+                    "shr" => v.wrapping_shr(s),
+                    _ => ((v as u64).wrapping_shr(s)) as i64,
+                })
+            }
             other => {
                 return Err(ExecError::Invalid(format!("{op} on a {}", other.kind().describe())))
             }
         };
-        frame.stack.push(out);
+        self.push(out);
         Ok(())
     }
 
-    fn compare<E>(&self, frame: &mut Frame, how: Comparison, unsigned: bool) -> Exec<(), E> {
-        let result = self.compare_branch(frame, how, unsigned)?;
-        frame.stack.push(Value::I32(result as i32));
+    fn compare<E>(&mut self, how: Comparison, unsigned: bool) -> Exec<(), E> {
+        let result = self.compare_branch(how, unsigned)?;
+        self.push(Value::I32(result as i32));
         Ok(())
     }
 
-    fn compare_branch<E>(&self, frame: &mut Frame, how: Comparison, unsigned: bool) -> Exec<bool, E> {
-        let b = self.pop(frame)?;
-        let a = self.pop(frame)?;
+    fn compare_branch<E>(&mut self, how: Comparison, unsigned: bool) -> Exec<bool, E> {
+        let b = self.pop()?;
+        let a = self.pop()?;
         let result = match (&a, &b) {
             (Value::I32(x), Value::I32(y)) => {
                 compare_ints(*x as i64, *y as i64, *x as u32 as u64, *y as u32 as u64, how, unsigned)
@@ -893,6 +1588,9 @@ impl Interpreter {
             (Value::I64(x), Value::I64(y)) | (Value::NativeInt(x), Value::NativeInt(y)) => {
                 compare_ints(*x, *y, *x as u64, *y as u64, how, unsigned)
             }
+            // III.1.5: int32 and native int compare, the int32 widened.
+            (Value::I32(x), Value::NativeInt(y)) => compare_ints(*x as i64, *y, *x as u32 as u64, *y as u64, how, unsigned),
+            (Value::NativeInt(x), Value::I32(y)) => compare_ints(*x, *y as i64, *x as u64, *y as u32 as u64, how, unsigned),
             (Value::F(x), Value::F(y)) => match how {
                 Comparison::Equal => x == y,
                 Comparison::Less => x < y,
@@ -915,6 +1613,41 @@ impl Interpreter {
                     ))
                 }
             },
+            // The same two operations on managed pointers (III.1.5 allows `ceq`, `cgt.un`
+            // and the branches on `&`), and on a pointer against the null pointer that
+            // `Unsafe.NullRef` is: a `&` is never null, so the answer never needs the
+            // implementation.
+            (Value::ByRef(x), Value::ByRef(y)) => match (how, unsigned) {
+                (Comparison::Equal, _) => x == y,
+                (Comparison::Greater, true) => x != y,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "managed pointers can only be compared for equality".to_string(),
+                    ))
+                }
+            },
+            (Value::ByRef(_), Value::NativeInt(0)) | (Value::NativeInt(0), Value::ByRef(_)) => match (how, unsigned) {
+                (Comparison::Equal, _) => false,
+                (Comparison::Greater, true) => true,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "managed pointers can only be compared for equality".to_string(),
+                    ))
+                }
+            },
+            // A value this evaluation built -- a string, a box -- is never the same object
+            // as anything the debuggee holds, and never null.
+            (Value::Str(_) | Value::Boxed { .. }, Value::Obj(_)) | (Value::Obj(_), Value::Str(_) | Value::Boxed { .. }) => {
+                match (how, unsigned) {
+                    (Comparison::Equal, _) => false,
+                    (Comparison::Greater, true) => true,
+                    _ => {
+                        return Err(ExecError::Invalid(
+                            "object references can only be compared for equality".to_string(),
+                        ))
+                    }
+                }
+            }
             _ => {
                 return Err(ExecError::Invalid(format!(
                     "comparing a {} with a {}",
@@ -925,6 +1658,10 @@ impl Interpreter {
         };
         Ok(result)
     }
+}
+
+fn returned_frame<E>() -> ExecError<E> {
+    ExecError::Refused("a managed pointer into a method that has already returned is not followed".to_string())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -949,18 +1686,18 @@ fn int_op32<E>(a: i32, b: i32, op: &str) -> Exec<i32, E> {
         "add" => a.wrapping_add(b),
         "sub" => a.wrapping_sub(b),
         "mul" => a.wrapping_mul(b),
-        "div" => {
+        "div" | "div.un" | "rem" | "rem.un" => {
             if b == 0 {
                 return Err(ExecError::Refused("division by zero".to_string()));
             }
-            a.wrapping_div(b)
-        }
-        _ => {
-            if b == 0 {
-                return Err(ExecError::Refused("division by zero".to_string()));
+            match op {
+                "div" => a.wrapping_div(b),
+                "rem" => a.wrapping_rem(b),
+                "div.un" => ((a as u32) / (b as u32)) as i32,
+                _ => ((a as u32) % (b as u32)) as i32,
             }
-            a.wrapping_rem(b)
         }
+        _ => unreachable!("binary_numeric names its operation"),
     })
 }
 
@@ -969,19 +1706,35 @@ fn int_op64<E>(a: i64, b: i64, op: &str) -> Exec<i64, E> {
         "add" => a.wrapping_add(b),
         "sub" => a.wrapping_sub(b),
         "mul" => a.wrapping_mul(b),
-        "div" => {
+        "div" | "div.un" | "rem" | "rem.un" => {
             if b == 0 {
                 return Err(ExecError::Refused("division by zero".to_string()));
             }
-            a.wrapping_div(b)
-        }
-        _ => {
-            if b == 0 {
-                return Err(ExecError::Refused("division by zero".to_string()));
+            match op {
+                "div" => a.wrapping_div(b),
+                "rem" => a.wrapping_rem(b),
+                "div.un" => ((a as u64) / (b as u64)) as i64,
+                _ => ((a as u64) % (b as u64)) as i64,
             }
-            a.wrapping_rem(b)
         }
+        _ => unreachable!("binary_numeric names its operation"),
     })
+}
+
+fn checked_i64(a: i64, b: i64, op: &str) -> Option<i64> {
+    match op {
+        "add" => a.checked_add(b),
+        "sub" => a.checked_sub(b),
+        _ => a.checked_mul(b),
+    }
+}
+
+fn checked_u64(a: u64, b: u64, op: &str) -> Option<u64> {
+    match op {
+        "add" => a.checked_add(b),
+        "sub" => a.checked_sub(b),
+        _ => a.checked_mul(b),
+    }
 }
 
 fn float_op(a: f64, b: f64, op: &str) -> f64 {
@@ -989,7 +1742,7 @@ fn float_op(a: f64, b: f64, op: &str) -> f64 {
         "add" => a + b,
         "sub" => a - b,
         "mul" => a * b,
-        "div" => a / b,
+        "div" | "div.un" => a / b,
         _ => a % b,
     }
 }
@@ -1011,6 +1764,75 @@ fn convert<E>(v: Value, to: ConvTo) -> Exec<Value, E> {
         ConvTo::R4 => Value::F(widen(as_i, as_f)? as f32 as f64),
         ConvTo::R8 | ConvTo::RUn => Value::F(widen(as_i, as_f)?),
     })
+}
+
+/// `conv.ovf.*`: the conversion, or an `OverflowException` where the value does not fit.
+/// `unsigned` reads the operand as unsigned first (the `.un` forms).
+fn convert_checked<E>(v: Value, to: ConvTo, unsigned: bool) -> Exec<Value, E> {
+    let wide: i128 = match &v {
+        Value::I32(x) => if unsigned { i128::from(*x as u32) } else { i128::from(*x) },
+        Value::I64(x) | Value::NativeInt(x) => if unsigned { i128::from(*x as u64) } else { i128::from(*x) },
+        Value::F(f) => {
+            if !f.is_finite() {
+                return Err(thrown(OVERFLOW));
+            }
+            f.trunc() as i128
+        }
+        other => return Err(ExecError::Invalid(format!("conv.ovf on {}", other.kind().describe()))),
+    };
+    let (lo, hi): (i128, i128) = match to {
+        ConvTo::I1 => (i128::from(i8::MIN), i128::from(i8::MAX)),
+        ConvTo::I2 => (i128::from(i16::MIN), i128::from(i16::MAX)),
+        ConvTo::I4 => (i128::from(i32::MIN), i128::from(i32::MAX)),
+        ConvTo::I8 | ConvTo::I => (i128::from(i64::MIN), i128::from(i64::MAX)),
+        ConvTo::U1 => (0, i128::from(u8::MAX)),
+        ConvTo::U2 => (0, i128::from(u16::MAX)),
+        ConvTo::U4 => (0, i128::from(u32::MAX)),
+        ConvTo::U8 | ConvTo::U => (0, i128::from(u64::MAX)),
+        ConvTo::R4 | ConvTo::R8 | ConvTo::RUn => return convert(v, to),
+    };
+    if wide < lo || wide > hi {
+        return Err(thrown(OVERFLOW));
+    }
+    Ok(match to {
+        ConvTo::I1 | ConvTo::I2 | ConvTo::I4 => Value::I32(wide as i32),
+        ConvTo::U1 | ConvTo::U2 | ConvTo::U4 => Value::I32(wide as u32 as i32),
+        ConvTo::I8 => Value::I64(wide as i64),
+        ConvTo::U8 => Value::I64(wide as u64 as i64),
+        ConvTo::I => Value::NativeInt(wide as i64),
+        ConvTo::U => Value::NativeInt(wide as u64 as i64),
+        ConvTo::R4 | ConvTo::R8 | ConvTo::RUn => unreachable!("handled above"),
+    })
+}
+
+/// How many bytes an `ldind` of this width reads.
+fn width_of(to: ConvTo) -> usize {
+    match to {
+        ConvTo::I1 | ConvTo::U1 => 1,
+        ConvTo::I2 | ConvTo::U2 => 2,
+        ConvTo::I4 | ConvTo::U4 | ConvTo::R4 => 4,
+        ConvTo::I8 | ConvTo::U8 | ConvTo::R8 | ConvTo::RUn => 8,
+        ConvTo::I | ConvTo::U => std::mem::size_of::<usize>(),
+    }
+}
+
+/// Bytes read from the debuggee as the stack value an `ldind` of this width pushes.
+fn from_bytes(bytes: &[u8], to: ConvTo) -> Value {
+    let mut buf = [0u8; 8];
+    let n = bytes.len().min(8);
+    buf[..n].copy_from_slice(&bytes[..n]);
+    let raw = u64::from_le_bytes(buf);
+    match to {
+        ConvTo::I1 => Value::I32(i32::from(raw as u8 as i8)),
+        ConvTo::U1 => Value::I32(i32::from(raw as u8)),
+        ConvTo::I2 => Value::I32(i32::from(raw as u16 as i16)),
+        ConvTo::U2 => Value::I32(i32::from(raw as u16)),
+        ConvTo::I4 | ConvTo::U4 => Value::I32(raw as u32 as i32),
+        ConvTo::I8 | ConvTo::U8 => Value::I64(raw as i64),
+        ConvTo::R4 => Value::F(f64::from(f32::from_bits(raw as u32))),
+        ConvTo::R8 | ConvTo::RUn => Value::F(f64::from_bits(raw)),
+        ConvTo::I | ConvTo::U => Value::NativeInt(raw as i64),
+    }
 }
 
 fn narrow<E>(as_i: Option<i64>, as_f: Option<f64>) -> Exec<i64, E> {
