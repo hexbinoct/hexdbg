@@ -4,8 +4,21 @@ netcoredbg ships prebuilt binaries; sharpdbg does not publish a plain zip, so th
 and builds. It is MIT (LICENSE.txt is carried in the clone); attribution is preserved by
 recording the exact commit in `refs/sharpdbg-version.txt`, which difftest reports.
 
-    python tools/get_sharpdbg.py            # clone if missing, then build
-    python tools/get_sharpdbg.py --update   # fetch the latest upstream commit first
+    python tools/get_sharpdbg.py            # clone if missing, check out PIN, then build
+    python tools/get_sharpdbg.py --update   # move to upstream HEAD; then bump PIN to match
+
+**Pinned since 2026-09-15.** Until then the clone was `--depth 1` of upstream HEAD and the
+"pin" was `refs/sharpdbg-version.txt`, a per-machine, gitignored file a person was asked
+to check by eye. That held on the developer boxes, where the checkout was made once and
+kept, and it held in the container by luck: `ci_local.py --docker` clones the repo fresh
+and runs this script every time, so the linux row was diffing against whatever upstream
+HEAD was that day. Nothing had landed after the pin until 2026-09-14, when nine commits
+did ("fix async stepping", "better tuple variable display"), and the next container run
+came back red in four scenarios against a sharpdbg no other archive had ever seen. Same
+gap `fetch_idl.py` closed the day before, same lesson: an oracle is evidence only when a
+judgement is attributable to a build, and a build is a committed commit, not a file that
+happens to exist. `--update` is the one deliberate way to move: it moves the checkout and
+tells you to bump PIN, and until PIN is bumped a plain run moves it back.
 
 Deliberately *not* `dotnet tool install --global SharpDbg.Cli`: a NuGet tool version is a
 moving target and cannot be pinned to a commit in a way the harness can report next to a
@@ -18,6 +31,10 @@ import subprocess
 import sys
 
 REPO = "https://github.com/MattParkerDev/sharpdbg.git"
+# The oracle. Every recorded judgement on a sharpdbg pairing is against this commit
+# (0.1.17, "⬆️ Bump version", 2026-09-02). Bump it deliberately, with `--update`, and say so
+# in NEXT.md: entries whose values move re-open by themselves, which is the point.
+PIN = "293d77f008e3347e37c71a348e73003c3c094904"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(ROOT, "refs", "sharpdbg")
 VERSION_FILE = os.path.join(ROOT, "refs", "sharpdbg-version.txt")
@@ -53,14 +70,27 @@ def main():
 
     if not os.path.isdir(os.path.join(DEST, ".git")):
         os.makedirs(os.path.dirname(DEST), exist_ok=True)
-        run(["git", "clone", "--depth", "1", REPO, DEST])
-    elif args.update:
+        run(["git", "clone", "--quiet", "--no-checkout", "--depth", "1", REPO, DEST])
+
+    if args.update:
         run(["git", "fetch", "--depth", "1", "origin", "HEAD"], cwd=DEST)
-        run(["git", "reset", "--hard", "FETCH_HEAD"], cwd=DEST)
+        run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=DEST)
+    else:
+        # A shallow fetch of one commit by hash; GitHub allows it for any reachable commit.
+        # This is also what puts a checkout that has drifted (an old `--update`, a stale
+        # box) back on the pin, which the version file could only report after the fact.
+        head = run(["git", "rev-parse", "--verify", "--quiet", "HEAD"], cwd=DEST).strip()
+        if head != PIN:
+            run(["git", "fetch", "--depth", "1", "origin", PIN], cwd=DEST)
+            run(["git", "checkout", "--quiet", "--detach", PIN], cwd=DEST)
 
     described = run(["git", "log", "-1", "--format=%H %ad %s", "--date=short"],
                     cwd=DEST).strip()
     print("sharpdbg:", described)
+    if not described.startswith(PIN):
+        print(f"NOTE  sharpdbg is at {described[:12]}, NOT the pin {PIN[:12]}. Every recorded "
+              f"judgement is against the pin; to make this the pin, set PIN in "
+              f"tools/get_sharpdbg.py and record the bump in NEXT.md. A plain run moves it back.")
 
     # Build only the CLI. `dotnet build` at the root also builds the test projects, which
     # pull a second copy of the adapter and take noticeably longer for no benefit here.
