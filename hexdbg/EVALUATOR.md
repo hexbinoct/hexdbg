@@ -843,6 +843,17 @@ netcoredbg#239.
    netcoredbg#238 impossible for struct receivers by construction. An evaluation never
    writes back, ever. Writing is `setVariable`/`setExpression`, which goes through
    `values.rs`'s own `Source` paths and re-fetches, and has nothing to do with the interpreter.
+   **As built (M3c, corrected on review 2026-09-15):** the copy is what the IL itself
+   builds or loads — `ldloc`, `ldelem`, `initobj`, a struct `newobj` — and it is a field map,
+   `Value::Struct { ty, fields }`, not bytes. A struct *receiver* handed in by the engine
+   (`getter.rs`, `binder.rs`) is not copied: it enters as `Value::Obj` over the debuggee's
+   own value, its `ldfld` reads through `Memory::read_field`, and a mutating getter's `stfld`
+   is **refused** by `write_field`. So the guarantee above holds for a receiver by refusal,
+   not by a copy, and the paragraph's "mutates our bytes" describes only the IL-built case.
+   Either is acceptable under the rule; copying the receiver on entry would turn that refusal
+   into a run, and is the change to make if a corpus row ever needs it. (One side effect of
+   the handle: `return this` in a struct method, `ldarg.0; ldobj T`, fails with a bad-IL
+   message for valid IL.)
 2. **Generic instantiation. Answered: three sources, in that order, and a refusal rather
    than a guess.** (a) The receiver's own `ICorDebugType` gives the class instantiation —
    that is how Phase 1 already names generic frames. (b) Explicit type arguments in the

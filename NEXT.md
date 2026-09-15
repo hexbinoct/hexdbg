@@ -1,12 +1,27 @@
 # Resume here
 
-Last session: 2026-09-15, Windows (day), after 2026-09-15 Mac (morning) and 2026-09-14
-Mac (night). Before that 2026-09-14 Windows, 2026-09-13 Windows (evening), 2026-09-13 Mac
-(evening), 2026-09-13 office (Windows), 2026-09-12 (Windows, two sittings), 2026-09-10
-(Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
-`ROADMAP.md`.
+Last session: 2026-09-15, Windows (evening, a review), after 2026-09-15 Windows (day),
+2026-09-15 Mac (morning) and 2026-09-14 Mac (night). Before that 2026-09-14 Windows,
+2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
+2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
+Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
-**Done 2026-09-15 (Windows, LATEST): Phase 3's M3c — the struct copy. `cargo test` 182,
+**Reviewed 2026-09-15 (Windows, evening, LATEST): M3c read end to end by a second model,
+with every gate re-measured on this box — `cargo test` 182, 37 green live, controls pass.
+Six findings, all confirmed in the code, none reached by any corpus row yet: item 8a under
+"Do these next" has the three small fixes that go before M4 and one rule to settle, item 9's
+brief now says that interface dispatch does not exist and `dict["c"]` needs it, and item 8's
+account is corrected on one point (struct *receivers* enter as debuggee handles, not as the
+copy; the guarantee holds by refusal). The M3c re-dump of `captures-win-x64` was started
+and stopped at 26 of 37 when the session ended, so the directory on this box is a MIXED
+generation (26 M3c, 11 M3b — the 11 are `nc-generic`, the four `nc-nojmc*`, `nc-sizeof`,
+`nc-srcbreakpointresolve`, `nc-stepping`, `nc-threads`, `nc-unhandledexception`,
+`nc-variables`) and `captures-win-x64.zip` is still the whole M3b one from 10:48.** **If
+you are the Mac: "Resuming on the Mac", the M3c job — read its first paragraph about which
+zip you have.** **If you are Windows: finish the dump first (Windows step 0), then item 8a,
+then item 9.**
+
+**Done 2026-09-15 (Windows, day): Phase 3's M3c — the struct copy. `cargo test` 182,
 from 171; all 37 green. `Lazy<T>.Mode` closed (renders `null`); five gap classes across
 `nc-evaluate`, `views`, `generics`.** `Value::Struct`
 is a metadata-built field map the interpreter owns, and the frames became an explicit stack
@@ -881,6 +896,75 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    M4 is item 9: the *indexer expression*, `simpleInt[0]` and `dict["c"]`, which the copy
    unblocks but does not itself build.**
 
+8a. **Before M4 — what a second read of M3c found (2026-09-15, Windows, evening).** M3c
+   was reviewed end to end by a second model after the session that built it, against
+   ECMA-335 and the engine, with every gate re-measured on this box (`cargo test` 182, 37
+   green live, controls pass). Six findings, each confirmed in the code. None is a wrong
+   answer the harness has seen, because no corpus row reaches them yet — which is exactly
+   why they are written here rather than left to be rediscovered. **Three are small and go
+   first, each with the test that would have caught it:**
+   - **`Nullable<T>` is handled at `box` and forgotten after it** (`cil/src/interp.rs`:
+     `UnboxAny`, `Unbox`, `cast`; only `box` asks `nullable_of`). `unbox.any Nullable<int>`
+     on null throws NullReferenceException where III.4.33 yields an empty nullable; `o as
+     int?` on a boxed int is `isinst Nullable<int>`, which III.4.6 defines as a test for a
+     boxed `int`, and `cast` answers null; `(int?)(object)5` yields a bare `I32`, not the
+     `{hasValue, value}` struct, so `(int?)(object)0` reads as `HasValue == false`.
+     Everyday C#, and a wrong value rather than a refusal. `unbox.any` on a `Value::Boxed`
+     also never compares the box's type with the token, so `(long)(object)5` returns an
+     `I32` where the CLR throws InvalidCastException.
+   - **`isinst`/`castclass` against an interface answers false.** `is_assignable`
+     (`engine/src/eval/memory.rs`) says in the comment above its last line that it should
+     refuse until it has the interface table, then returns `Ok(false)`. A getter with
+     `x is IFoo` silently takes the wrong branch. Refuse, as the comment says.
+   - **An enum's zero has the wrong shape.** `to_stack` puts a debuggee enum on the stack as
+     its underlying integer (`values::stack_element_type`), but `zero_of_inner` builds an
+     enum type as a one-field struct `{value__: 0}`, so `default(E)`, `initobj` on an enum
+     local, or a `Nullable<E>` default never compares equal to a live enum value.
+     `zero_of_inner` should ask `is_enum` and answer the underlying zero, the same branch
+     `to_stack` takes.
+
+   **One is a rule to settle, then apply once.** The new opcodes *throw*
+   NullReferenceException (`ldind`/`stind`/`ldobj`/`stobj`/`unbox`/`unbox.any`) where the
+   old ones *refuse* (`null_reference()` in `ldfld`/`stfld`/`ldflda`/`ldlen`/`ldelem`/
+   `callvirt`); `element_at` refuses a null array and throws on a bad index; and
+   `int_op32/64` still refuse division by zero and let `i32::MIN / -1` wrap where the
+   program throws DivideByZeroException / ArithmeticException. §8 question 4 says a real
+   exception from a real read is a throw; M3c applied that to overflow and not to the rest.
+   One answer per event, and then `x.Length` with `x == null` stops being `success:false`.
+
+   **One is a correction to item 8's account, not a bug.** `Interpreter::pin`, `pinned`
+   and `read_through` — the struct-receiver copy the commit message describes — have no
+   caller in the engine; `pin` serves `Value::Boxed` receivers only. Both entry points
+   (`getter.rs`, `binder.rs`) hand a struct receiver in as `Value::Obj(intern(handle))`, so
+   a struct getter's `ldarg.0; ldfld` reads the debuggee through `read_field`, and a
+   mutating getter's `stfld` is refused by `write_field`. §8 question 1's guarantee holds
+   **by refusal, not by the copy**. `Value::Struct` is the copy for what the IL itself
+   builds or loads (`ldloc`, `newobj`, `ldelem`, `initobj`), and that is fine as it is;
+   `EVALUATOR.md` §8 q1 should say so. One visible side effect: `return this` in a struct
+   method (`ldarg.0; ldobj T`) fails as "ldobj through an object reference", a bad-IL
+   message for valid IL.
+
+   **One belongs to M4 and is in item 9's brief:** interface dispatch. **Also from the
+   read, all low, named so nobody re-derives them:** a primitive on the stack answers *any*
+   `ldfld` with itself (`read_field_of_inner` has no `m_value` check — it is what makes
+   `(int?)(object)5` accidentally right); `store_inner` on a `Value::Boxed` holder replaces
+   the whole struct with the field value when the field is unknown, where the `Struct` arm
+   two lines above returns `Invalid`; an unwritten `.locals init` local reads as `I32(0)`
+   from `ldloc` whatever its declared type (`Body.locals` has the `TypeId`, `default_of`
+   exists) and as a refusal from `deref`; `ldind.i1/u1/i2/u2` and `stind.i1/i2` through a
+   *managed* pointer do not narrow (the unmanaged path does, correctly); `Value::Boxed` has
+   value semantics where the CLR has reference identity (`dup` deep-clones a box), which
+   C# rarely emits; `new_object` discards the ctor's return, latent until a ctor intrinsic
+   exists. **Checked and found correct**, so do not re-check: every opcode number in
+   `opcode.rs` against III.1.2.1 including the neighbours of the fixed range; stfld/stobj/
+   stind/stelem/initobj operand order; every `conv.ovf` and checked-arithmetic arm; `switch`
+   offsets; struct copies really copy (no `Rc`, deep clone on `ldloc`/`ldarg`/`ldfld`/`dup`/
+   `ldelem`); stale frame serials are refused by name; both depth guards fail closed and are
+   balanced on the error path; everything resets per evaluation. The tests in
+   `tests/interpret.rs` cover each new mechanism's happy path once and never the branch
+   that separates it from the naive implementation, which is why `cargo test` saw none of
+   the above.
+
 9. **M4 — indexers.** `EVALUATOR.md` §5: M2's getter interpretation plus M3's argument
    binding, and the survey's 688 entries, 640 of them in `nc-evalarraysindexers` under a
    dozen spellings each. The lowering oracle has already answered what `dict["c"]` and
@@ -888,6 +972,24 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    (`int[,]::Get(int, int)` is a `MemberRef` on an array `TypeSpec`; M3b names it and M4
    reads it through `Memory::read_element`), and the indexer *row* on an expansion, which
    is now the one member left disagreeing on every generic collection in `views`.
+   **Interface dispatch does not exist yet, and `dict["c"]` needs it** (found 2026-09-15,
+   evening, reviewing M3c — do not rediscover it mid-session). `override_on_type`
+   (`engine/src/eval/memory.rs`) walks the class chain only (`values::hierarchy`), matches
+   by name and *signature bytes*, and skips `newslot` methods — which is what C# marks every
+   implicit interface implementation with. So `callvirt IEqualityComparer<T>::GetHashCode`
+   on the real comparer object, and a `constrained.` call to `IComparable<T>::CompareTo` on
+   an `int`, both come back as the interface method itself and refuse with "has no IL body
+   to interpret". The `TestTimeOut()` adjudication in `nc-evaluate` records that refusal as
+   a func-eval: the verdict `gap` is right, the cause in its note is not. `Thread.Sleep(int)`
+   is `ArgumentOutOfRangeException.ThrowIfLessThan(millisecondsTimeout, Timeout.Infinite)`,
+   a generic `where T : IComparable<T>` whose `value.CompareTo(other)` is that
+   `constrained.` call — and that guard pattern is all over .NET 8+ CoreLib, so any getter
+   that passes through argument validation hits it. M4 needs the interface table:
+   `InterfaceImpl` rows plus `MethodImpl` for explicit implementations, the boxed class's
+   implementation for a `constrained.` on a primitive, and a signature comparison made
+   *under the instantiation* rather than byte for byte, since `IComparable<T>.CompareTo(!0)`
+   and `Int32.CompareTo(int32)` never match as bytes. `is_assignable` (item 8a) wants the
+   same table.
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
 have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression, nor, as
@@ -2093,17 +2195,29 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
-### The job, written 2026-09-15 on Windows, after M3b — **THIS IS THE CURRENT ONE**
+### The job, written 2026-09-15 on Windows (evening), after M3c — **THIS IS THE CURRENT ONE**
 
-The same job as last time, one engine later: M3b changes answers across every scenario
-that expands a generic type, so the osx and linux archives are older than the engine again
-and this box's stale count cannot be read from one platform. **This time the Windows
-archive travels**: `difftest/captures-win-x64.zip` on this box was packed from the M3b
-re-dump (every `_meta.json` `taken` on 2026-09-15, runtime 10.0.1), and the Mac's
-`captures-win-x64` is the M3a one, so unpack it over.
+The same job as last time, two engines later: the Mac never ran the M3b job (Windows went
+straight on to M3c the same day), so the osx and linux archives are still M3a's and this
+box's stale count cannot be read from one platform. **The Windows archive travels, and
+which one you have matters**: the M3c re-dump on Windows was interrupted at 26 of 37 on the
+evening of 2026-09-15, so unless Windows has since finished it (Windows step 0, and the
+top of this file will say so), `difftest/captures-win-x64.zip` is the **M3b** one, packed
+10:48 on 2026-09-15 (every `_meta.json` `taken` 2026-09-15 before 06:00Z, runtime 10.0.1).
+Tell it by content. With the M3b zip the job still works — the prune rule keeps anything
+the Windows archive still matches — but M3c's five classes will show on the Mac as rows the
+Windows archive does not yet cover; triage them by the notes already in
+`nc-evaluate`/`views`/`generics` and do not prune against them. With the M3c zip, unpack
+it over the Mac's M3a `captures-win-x64` as usual. Expect the
+new triage classes to be M3b's twenty (`tools/triage_classes_m3b.json`) plus M3c's five
+(`Delegate.Method` into an allocation; `SortedSet.Min`/`Max` and `ValueRef` as a struct or
+byref return no synthetic can spell; `Calc1(1.0M)` as `1.0`; `point.ToString()` at the
+handler local; `TestTimeOut()` at the `constrained.` call), all recorded in
+`nc-evaluate`/`views`/`generics` with a note each. Item 8a's fixes are Windows work, not
+the Mac's; do not start them here.
 
 1. `git pull`. Everything under `hexdbg/` changed; `cd hexdbg && cargo build --release &&
-   cargo test` must be **171**. `--release`, not plain.
+   cargo test` must be **182**. `--release`, not plain.
 2. Unpack the carried `captures-win-x64.zip` over `difftest/captures-win-x64`, and check by
    content: 37 directories, `_meta.json` `taken` 2026-09-15, runtimes ending `10.0.1`.
 3. `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"`, then
@@ -2441,12 +2555,23 @@ who is waiting for whom when a stop never arrives.
 
 ### Written 2026-09-15 on Windows, after M3c — **THIS IS THE CURRENT ONE; the lists below it are history**
 
+0. **Finish the interrupted M3c dump.** `captures-win-x64` on this box is mixed: 26
+   scenarios re-taken on the M3c binary the evening of 2026-09-15, 11 still M3b's (listed
+   at the top of this file). From `difftest/`, after `cargo build --release`, re-run
+   `python -m difftest.run <the 11 scenario files> --dump captures-win-x64`, check every
+   `_meta.json` `taken` is after 12:00Z on 2026-09-15 (or later), then re-pack
+   `captures-win-x64.zip` and say at the top of this file that the zip is M3c's. Until
+   then a live run is the source of truth, not the archive.
 1. `git pull`; if the Mac has pushed its prune, `python -m difftest.run scenarios/*.json
    scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be green
-   with the pruned files. `captures-win-x64` on this box is M3b's (taken 2026-09-15), one
-   engine behind now — a live run is the source of truth, not the archive.
+   with the pruned files.
 2. `cd hexdbg && cargo build --release && cargo test`: **182**. `--release`, not plain.
-3. **Item 9 under "Do these next" — M4, the indexer expression.** M3c built the struct copy
+3. **Item 8a under "Do these next" first** — the three small M3c fixes (`Nullable<T>`
+   after `box`, `isinst` on an interface refuses, an enum's zero), each with the test
+   that would have caught it, and settle the throw-versus-refuse rule for null and
+   division. Small, and they are wrong answers rather than refusals, so they go before
+   M4 builds on them.
+4. **Then item 9 under "Do these next" — M4, the indexer expression.** M3c built the struct copy
    the indexer stands on (item 8, done); what is left is routing `simpleInt[0]`, `dict["c"]`
    and `grid[i, j]` through `get_Item` with a bound argument, the array-type `Get` that
    `TestArray2Arg` reaches, and the indexer *row* on an expansion. Re-run
