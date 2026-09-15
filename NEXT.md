@@ -664,7 +664,8 @@ the lexer's tokens rather than a character scan that had to know about quotes.
 5. ~~**M3 — method calls**~~ **— M3a done 2026-09-14 (Windows).** The binder, the intrinsic
    boundary, cross-assembly `MemberRef`, `Value::Str` and `ldstr`, the address-of opcodes,
    and `Interpreter::invoke` so a bound call emits exactly what a `callvirt` emits. The
-   header has what it found. **What is left is M3b**, below.
+   header has what it found. **What was left was M3b, item 7, done 2026-09-15**; what is
+   left of *that* is item 8, the struct copy.
 
 6. ~~**Two reference sources we do not have, and should, before M3b.**~~ **Done 2026-09-14
    (Windows), all three parts, and the pin found a real drift on the way in.** The brief is
