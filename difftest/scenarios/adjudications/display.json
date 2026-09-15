@@ -24,14 +24,6 @@
       "right": "\"<error: 'Display.Missing' does not contain a field named 'NoSuchMember' (properties and methods are not evaluated in Phase 1)>\"",
       "verdict": "gap"
     },
-    "086f4ed15e6f2703": {
-      "left": "3",
-      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:link].namedVariables",
-      "right": "2",
-      "verdict": "gap"
-    },
     "0eaf4337d1bdcfd0": {
       "left": "'{Display.Labelled}'",
       "note": "'Type =' on the attribute names the type column, so Labelled reports 'RetypedThing' and its value is the display string's '{Value}', 11. 'Name =' is read past and deliberately not applied: a local's name is the name the source gave it and the name a client sends back in setVariable, and renaming it from an attribute on the value's type would break that round trip for a presentation nicety. sharpdbg folds Name into the value instead ('renamed = 11') and drops Type. Gap on netcoredbg, which honours neither.",
@@ -62,14 +54,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:quoted].value",
       "right": "'12.5 \"USD\"'",
-      "verdict": "gap"
-    },
-    "20b8f79e603842f9": {
-      "left": "3 members; only here: Name",
-      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:link].children",
-      "right": "2 members; _name, Next",
       "verdict": "gap"
     },
     "24564cb6335e6aae": {
@@ -118,14 +102,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[12:box].value",
       "right": "'box of 1 EUR'",
-      "verdict": "gap"
-    },
-    "3732a5198f339050": {
-      "left": "3 members; only here: Sum",
-      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[7:computed].children",
-      "right": "2 members; A, B",
       "verdict": "gap"
     },
     "381e8a83fa171d09": {
@@ -454,14 +430,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[16:boxes].value",
       "right": "'Count = 1'",
-      "verdict": "gap"
-    },
-    "e4b29c57c2d7eead": {
-      "left": "3",
-      "note": "hexdbg Phase 1 expands an object to its instance fields (plus a 'Static members' node where the type has statics); netcoredbg also lists properties - Link.Name, Summed.Sum, List<T>'s Capacity, Item and every explicit interface member. Reading a property needs func-eval, which is Phase 3, and a collection view is Phase 2 work not yet done. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[7:computed].namedVariables",
-      "right": "2",
       "verdict": "gap"
     },
     "eb757a9d790f0268": {

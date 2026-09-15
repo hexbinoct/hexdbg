@@ -264,14 +264,6 @@
       "right": "'1011.11'",
       "verdict": "gap"
     },
-    "05960fc1f327292f": {
-      "left": "'int'",
-      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.setExprStruct.prop_i_noset = 4003.readback.type",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "059fe1d935e9dd3f": {
       "left": "'12622'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -312,14 +304,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "05e0f6b06d1716cd": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.litClass.ToString().success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "05f07fc45e12491e": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -343,14 +327,6 @@
       "path": ".stops[0].set.Locals:litFloat = 309u.type",
       "right": "'float'",
       "verdict": "expected"
-    },
-    "064920ac85648aa4": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetExprStruct.static_prop_i_noset.message",
-      "right": "\"'VSCodeTestVariables.TestSetExprStruct.static_prop_i_noset' is not evaluated: it is a property or method, and those are Phase 3\"",
-      "verdict": "gap"
     },
     "067ce1cc56c2179d": {
       "left": "<absent>",
@@ -607,14 +583,6 @@
       "path": ".stops[0].set.Locals:varULong = testUInt.type",
       "right": "'ulong'",
       "verdict": "expected"
-    },
-    "0abf4d698b0a91f9": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varStruct3.ToString().success",
-      "right": "False",
-      "verdict": "gap"
     },
     "0ae62c9a1bd721fa": {
       "left": "''",
@@ -920,14 +888,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "1172eb8df8f770d9": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass2.ToString().success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "117cc3479a7bab92": {
       "left": "'{VSCodeTestVariables.TestImplicitCast1}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{VSCodeTestVariables.TestImplicitCast1}', '{int[5]}', '{string[0]}'. sharpdbg renders a summary: the class's ToString() ('12', '112', '312' for the implicit-cast test types, which override it), the array's shape without braces. Same judgement as the hand-written suite and the other ported scenarios; this corpus adds nothing new to the class. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -958,14 +918,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varUShort = testChar.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "11df7a1e680b43a3": {
-      "left": "'5001'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.TestSetExprStruct.static_prop_i_noset = 3003.readback.value",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "11eee1c582122c4d": {
@@ -1062,14 +1014,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varNullableDouble = testBool.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "13701e4ae693cb98": {
-      "left": "'\"1\"'",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1.ToString() = \"1\".readback.value",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "1377dabce6fb144a": {
@@ -1263,22 +1207,6 @@
       "path": ".stops[1].scopes[0:Locals].variables[49:array1].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
-    },
-    "1761b0d268523e49": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass.ToString().type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "17d56875c67f9251": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varStruct3.ToString().success",
-      "right": "False",
-      "verdict": "gap"
     },
     "17e1e48898c4cf19": {
       "left": "'103'",
@@ -1568,14 +1496,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "1d2e6e7606ff8442": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass.ToString().message",
-      "right": "\"'varClass.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
     "1d77c882ecce0274": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -1784,14 +1704,6 @@
       "right": "\"cannot convert 'ulong' to 'byte'\"",
       "verdict": "gap"
     },
-    "214d2a841eaa58b8": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass2.ToString().type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "2160fb8d3c24deb6": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -1846,14 +1758,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varDouble = testFloat.value",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "2222567042860cbb": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.TestSetExprStruct.static_prop_i_noset = 3003.readback.success",
-      "right": "False",
       "verdict": "gap"
     },
     "22633635b52e2d36": {
@@ -3008,14 +2912,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "36d4d4ae079c85d2": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetExprStruct.static_prop_i_noset.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "36fdb7f8b7a281d7": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -3102,14 +2998,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varUInt = testLong.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "38bede4358b8dda7": {
-      "left": "'int'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setVarStruct.prop_i_noset.type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "393d7f319813a538": {
@@ -3704,14 +3592,6 @@
       "right": "\"cannot convert '103u' to 'byte'\"",
       "verdict": "gap"
     },
-    "45e0f3815aef39f5": {
-      "left": "'string'",
-      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1.ToString() = \"1\".readback.type",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "463417b69a862a68": {
       "left": "'309.89999'",
       "note": "netcoredbg renders a float by an over-long expansion (9.8999996, 309.89999) where hexdbg prints the shortest round-trip (9.9, 309.9), which is float.ToString() since Core 3.0 and what the source literal says. The recorded float finding. Gap on netcoredbg.",
@@ -3742,14 +3622,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varDouble = testInt.readback.value",
       "right": "'1010.1'",
-      "verdict": "gap"
-    },
-    "4690a9bf19c0796b": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.litClass.ToString().message",
-      "right": "\"'litClass.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "469ac2d4783b5d00": {
@@ -3992,14 +3864,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "495fbf26e9d58a70": {
-      "left": "'\"310\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.litClass.ToString().result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "49751298944b5d13": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -4022,14 +3886,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litFloat = 309L.readback.value",
       "right": "'209.9'",
-      "verdict": "gap"
-    },
-    "4a1ed7b4ed482773": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varStruct3.ToString().type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "4a226b326c921ba9": {
@@ -4592,22 +4448,6 @@
       "right": "\"cannot convert 'sbyte' to 'VSCodeTestVariables.TestImplicitCast1'\"",
       "verdict": "gap"
     },
-    "51fa6d38f1822315": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass2.ToString().type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "51fb0ad19ebd57c7": {
-      "left": "\"'TestSetExprStruct.static_prop_i_noset' cannot be assigned to\"",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.TestSetExprStruct.static_prop_i_noset = 3003.message",
-      "right": "\"'VSCodeTestVariables.TestSetExprStruct.static_prop_i_noset' is not evaluated: it is a property or method, and those are Phase 3\"",
-      "verdict": "gap"
-    },
     "51fdadc4ae7d70b1": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -5048,14 +4888,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "5ad640b90982a5e1": {
-      "left": "'int'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setExprStruct.prop_i_noset.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "5adf055358ede4a7": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -5230,14 +5062,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litULong = 308m.readback.value",
       "right": "'208'",
-      "verdict": "gap"
-    },
-    "5d8f249cdd28f264": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.litClass.ToString().success",
-      "right": "False",
       "verdict": "gap"
     },
     "5db344c26d7acc1c": {
@@ -5430,14 +5254,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varULong = testULong.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "61efa8d8fe0cf89a": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass.ToString().type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "6219f4317e468d45": {
@@ -5824,14 +5640,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "6a48b700da4a49a2": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setVarStruct.prop_i_noset.message",
-      "right": "\"'VSCodeTestVariables.TestSetVarStruct' does not contain a field named 'prop_i_noset' (properties and methods are not evaluated in Phase 1)\"",
-      "verdict": "gap"
-    },
     "6aee75d582c4c98c": {
       "left": "'12622'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -6056,14 +5864,6 @@
       "right": "'-207'",
       "verdict": "gap"
     },
-    "6ecccd196739c278": {
-      "left": "'5001'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetVarStruct.static_prop_i_noset.result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "6ee0fa0d38251acb": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -6176,28 +5976,12 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "70f6e8102c409b59": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:static_prop_i_noset = 3003.readback.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "710281c46d23e13e": {
       "left": "\"65 'A'\"",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litChar = true.readback.value",
       "right": "\"1049 '\u0419'\"",
-      "verdict": "gap"
-    },
-    "71341110d53a2dab": {
-      "left": "'int'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetExprStruct.static_prop_i_noset.type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "7136d78f4c77761f": {
@@ -6263,14 +6047,6 @@
       "path": ".stops[0].set.Locals:varLong = testLong.type",
       "right": "'long'",
       "verdict": "expected"
-    },
-    "71dc6aa9a70188a6": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varStruct3.ToString().type",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "71e445dbb88ec3a3": {
       "left": "''",
@@ -6352,14 +6128,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "734e99b1f28311be": {
-      "left": "'int'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetVarStruct.static_prop_i_noset.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "737b9cfd5a88cd28": {
       "left": "''",
       "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
@@ -6383,14 +6151,6 @@
       "path": ".stops[0].set.Locals:litByte = 'A'.message",
       "right": "\"cannot convert ''A'' to 'byte'\"",
       "verdict": "gap"
-    },
-    "73ed3355869e623f": {
-      "left": "'int'",
-      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:prop_i_noset = 4003.readback.type",
-      "right": "<absent>",
-      "verdict": "expected"
     },
     "74009bd895ec6116": {
       "left": "''",
@@ -6760,14 +6520,6 @@
       "right": "'-107'",
       "verdict": "gap"
     },
-    "790461d997d60a15": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setExprStruct.prop_i_noset.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "797de9d6ccfe4122": {
       "left": "'-205'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -6870,14 +6622,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varByte = testClass.readback.value",
       "right": "'101'",
-      "verdict": "gap"
-    },
-    "7aeb8c767f3853f7": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass2.ToString().message",
-      "right": "\"'varClass2.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "7b14137c5fe460e5": {
@@ -7584,14 +7328,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "8828bb25481c4926": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass.ToString().success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "884d9b63ceda9286": {
       "left": "'-305'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -7654,14 +7390,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litChar = 310u.readback.value",
       "right": "\"1049 '\u0419'\"",
-      "verdict": "gap"
-    },
-    "88f53f61a4aa804c": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setVarStruct.prop_i_noset.success",
-      "right": "False",
       "verdict": "gap"
     },
     "88fd5b46ef6e3676": {
@@ -8296,28 +8024,12 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "92f8dbd34089f7b3": {
-      "left": "'5002'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.setExprStruct.prop_i_noset = 4003.readback.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "9310786597004e5a": {
       "left": "'4001'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.setExprStruct.field_i = 4001.value",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "9331a4386d9ef398": {
-      "left": "\"'1.ToString()' cannot be assigned to\"",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1.ToString() = \"1\".message",
-      "right": "\"'1.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "933397670d93911f": {
@@ -8398,14 +8110,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varStruct3 = 11m.success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "9618a5589434cfee": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass2.ToString().message",
-      "right": "\"'varClass2.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "9631a2a06e9e708f": {
@@ -8718,14 +8422,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varString = testLong.message",
       "right": "\"cannot convert 'long' to 'string'\"",
-      "verdict": "gap"
-    },
-    "9c963ce261169102": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:prop_i_noset = 4003.readback.success",
-      "right": "False",
       "verdict": "gap"
     },
     "9ca2631f5fd12548": {
@@ -9072,14 +8768,6 @@
       "right": "'104'",
       "verdict": "gap"
     },
-    "a2bd9d14942af789": {
-      "left": "'\"11\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varStruct3.ToString().result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "a2c2b0000297697b": {
       "left": "'-7'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -9334,14 +9022,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varInt = testDecimal.readback.value",
       "right": "'-105'",
-      "verdict": "gap"
-    },
-    "a77d6638cdf4b696": {
-      "left": "'\"12\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass.ToString().result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "a7b556f8c9f5ced4": {
@@ -9600,14 +9280,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "abbdb017d13a0066": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.setExprStruct.prop_i_noset = 4003.readback.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "abc0614dfbf2a300": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -9816,14 +9488,6 @@
       "right": "'312'",
       "verdict": "gap"
     },
-    "aeda0b7b68c5c251": {
-      "left": "'\"0\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varStruct3.ToString().result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "aee6bf4ba7cd5009": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -9989,14 +9653,6 @@
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/setVarStruct:static_field_i = 3001.success",
-      "right": "False",
-      "verdict": "gap"
-    },
-    "b1450df302314a63": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass.ToString().success",
       "right": "False",
       "verdict": "gap"
     },
@@ -10440,14 +10096,6 @@
       "right": "'-107'",
       "verdict": "gap"
     },
-    "b8b2d076196e8ee8": {
-      "left": "True",
-      "note": "A set whose target is a literal or an expression (1 = 1, 1+1 = 2, 1.ToString()): both arms refuse the assignment. netcoredbg's read-back evaluates the expression; hexdbg's Phase 1 evaluator does not evaluate literals or calls, so the read-back fails too. Gap on hexdbg for the read-back.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.1.ToString() = \"1\".readback.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "b8ba6e77397dfb96": {
       "left": "'9.8999996'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -10672,14 +10320,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "bd27668ada1e75c5": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varStruct3.ToString().message",
-      "right": "\"'varStruct3.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
     "bd3bc53b1a40c977": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -10806,22 +10446,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litInt = -2147483649.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "beed5f2cb2045e05": {
-      "left": "'5002'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setExprStruct.prop_i_noset.result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "bf0bb760177b1406": {
-      "left": "'\"120\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varClass2.ToString().result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "bf1110380bb11984": {
@@ -11024,14 +10648,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "c2678a699e0bfcad": {
-      "left": "True",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetVarStruct.static_prop_i_noset.success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "c2821b87bc737a6c": {
       "left": "'6'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -11168,14 +10784,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "c3f4b7f35d030cfb": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setExprStruct.prop_i_noset.message",
-      "right": "\"'VSCodeTestVariables.TestSetExprStruct' does not contain a field named 'prop_i_noset' (properties and methods are not evaluated in Phase 1)\"",
-      "verdict": "gap"
-    },
     "c435b99a6f70e320": {
       "left": "'308'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -11288,14 +10896,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "c613d64eda577eb0": {
-      "left": "'int'",
-      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:static_prop_i_noset = 3003.readback.type",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "c613e47bb897bd42": {
       "left": "<absent>",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -11390,14 +10990,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.Locals:varString = testUShort.message",
       "right": "\"cannot convert 'ushort' to 'string'\"",
-      "verdict": "gap"
-    },
-    "c859e1ba9a556433": {
-      "left": "'5002'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.setVarStruct.prop_i_noset.result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "c860390e6917bfe3": {
@@ -11672,14 +11264,6 @@
       "right": "\"cannot convert 'VSCodeTestVariables.TestImplicitCast1' to 'byte'\"",
       "verdict": "gap"
     },
-    "ce08a1d01feecee0": {
-      "left": "'5001'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:static_prop_i_noset = 3003.readback.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "ce4d7bde6cee91af": {
       "left": "'\"11\"'",
       "note": "The two arms are looking at different programs by this stop, and that is the finding. Earlier in the scenario netcoredbg performed sets that go through user-defined implicit conversion operators, which is a func-eval; hexdbg refused them. So netcoredbg's objects hold the written values and hexdbg's hold the originals, and ToString() faithfully reports each. Both arms are right about the debuggee they have. This is the already-recorded divergent-state-after-a-refused-set class, reached through a method call for the first time because M3a made ToString() answerable at all. gap on hexdbg, under the set that caused it rather than the read that shows it.",
@@ -11736,14 +11320,6 @@
       "right": "'2010.1'",
       "verdict": "gap"
     },
-    "cf5ee3e3b8d5517c": {
-      "left": "'int'",
-      "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.TestSetExprStruct.static_prop_i_noset = 3003.readback.type",
-      "right": "<absent>",
-      "verdict": "expected"
-    },
     "cfd377e862f5b52b": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -11766,14 +11342,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.nullable_guid3.result",
       "right": "'00000000-0000-0000-0000-000000000000'",
-      "verdict": "gap"
-    },
-    "cffee5802b390f41": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.litClass.ToString().type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "d01263671265c04b": {
@@ -12208,14 +11776,6 @@
       "right": "'null'",
       "verdict": "gap"
     },
-    "d72d4b6551b635b1": {
-      "left": "'5002'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:prop_i_noset = 4003.readback.value",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "d73df8983de38773": {
       "left": "<absent>",
       "note": "hexdbg includes the value's type in a setVariable/setExpression response, which DAP allows; netcoredbg omits it. Same value, one more field.",
@@ -12512,14 +12072,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "db5c5d8478a933de": {
-      "left": "'\"112\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass.ToString().result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "db998e34f214ceb6": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -12744,14 +12296,6 @@
       "right": "'-105'",
       "verdict": "gap"
     },
-    "dfeecfc70e7ce5f0": {
-      "left": "'\"212\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.litClass.ToString().result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "e0409ed20981db68": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -12840,14 +12384,6 @@
       "right": "\"cannot convert 'decimal' to 'ulong'\"",
       "verdict": "gap"
     },
-    "e135a5bf8c3c4e1e": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetVarStruct.static_prop_i_noset.message",
-      "right": "\"'VSCodeTestVariables.TestSetVarStruct.static_prop_i_noset' is not evaluated: it is a property or method, and those are Phase 3\"",
-      "verdict": "gap"
-    },
     "e14a965d26064221": {
       "left": "'1'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -12880,28 +12416,12 @@
       "right": "'106'",
       "verdict": "gap"
     },
-    "e1dc190785eb425d": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.litClass.ToString().type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "e1e2f15f18461289": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varNullableDouble = 'A'.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "e22afc1dbc655bcb": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:prop_i_noset = 4003.readback.message",
-      "right": "\"'prop_i_noset' not listed after the set\"",
       "verdict": "gap"
     },
     "e2334755597043c8": {
@@ -13208,14 +12728,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "e741c6717fcfdf78": {
-      "left": "\"'setExprStruct.prop_i_noset' cannot be assigned to\"",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.setExprStruct.prop_i_noset = 4003.message",
-      "right": "\"'VSCodeTestVariables.TestSetExprStruct' does not contain a field named 'prop_i_noset' (properties and methods are not evaluated in Phase 1)\"",
-      "verdict": "gap"
-    },
     "e748cef48743c815": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -13382,14 +12894,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:litUInt = true.readback.value",
       "right": "'206'",
-      "verdict": "gap"
-    },
-    "e9877177686e1c58": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass2.ToString().success",
-      "right": "False",
       "verdict": "gap"
     },
     "e99c8a155d1b7491": {
@@ -13744,14 +13248,6 @@
       "right": "'\"another string\"'",
       "verdict": "gap"
     },
-    "eff4d7ae7c38d12f": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass.ToString().message",
-      "right": "\"'varClass.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
     "effc2a5738d12fe4": {
       "left": "True",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -14032,14 +13528,6 @@
       "right": "\"cannot convert 'ulong' to 'ushort'\"",
       "verdict": "gap"
     },
-    "f644373c87867108": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.litClass.ToString().message",
-      "right": "\"'litClass.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
-      "verdict": "gap"
-    },
     "f663dd8437bc1d3e": {
       "left": "\"65 'A'\"",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -14102,14 +13590,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varULong = testChar.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "f6e9bd84cf11e70b": {
-      "left": "'\"312\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.varClass2.ToString().result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "f703ab033a0d636b": {
@@ -14552,14 +14032,6 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
-    "fcb6c20903bbd5c6": {
-      "left": "<absent>",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:static_prop_i_noset = 3003.readback.message",
-      "right": "\"'static_prop_i_noset' not listed after the set\"",
-      "verdict": "gap"
-    },
     "fd0e256c149f1c98": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -14680,28 +14152,12 @@
       "right": "'\"another string\"'",
       "verdict": "gap"
     },
-    "ff8c9d1eea1c0ac2": {
-      "left": "'5001'",
-      "note": "prop_i_noset is a get-only property: netcoredbg refuses the set with an empty message and its read-back evaluates the getter; hexdbg has no property support until Phase 3 (no field of that name, read-back not listed). Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.TestSetExprStruct.static_prop_i_noset.result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "ffb120a15f2d4f92": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varClass = testChar.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "ffb865d27b2df092": {
-      "left": "<absent>",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].evaluate.varStruct3.ToString().message",
-      "right": "\"'varStruct3.ToString()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
     "ffe0af53f3d97f78": {

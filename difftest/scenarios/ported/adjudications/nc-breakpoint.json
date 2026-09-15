@@ -120,14 +120,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "6754cf89f250e10c": {
-      "left": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was 'The breakpoint condition must evaluate to a boolean operation, result type is System.Exception'.\"",
-      "note": "For the condition 'method_with_exc()' netcoredbg func-evals the call, the callee throws, and it reports the result type System.Exception is not a boolean; hexdbg refuses the call outright as Phase 3 (no method calls in the Phase 1 evaluator). Both stop and report the failure on the breakpoint, so the user sees the same outcome; the evaluator gap is hexdbg's usual one. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[5].breakpoint_messages[0].message",
-      "right": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was ''method_with_exc()' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'.\"",
-      "verdict": "gap"
-    },
     "6cef1ee3e4f0bcc5": {
       "left": "\"The condition for a breakpoint failed to execute. The condition was 'a != b'. The error returned was 'error: The name 'b' does not exist in the current context'.\"",
       "note": "Both arms stop at a breakpoint whose condition cannot be evaluated and report it on the breakpoint with netcoredbg's wording; the evaluator's own error inside differs: for 'a != b' netcoredbg names 'b' and hexdbg names 'a' (whichever name the evaluator meets first). expected.",

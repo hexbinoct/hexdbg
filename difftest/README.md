@@ -2277,6 +2277,25 @@ transcript the harness kept, and the Linux report below needed the whole of it; 
 2026-09-03 race was read from an ad-hoc one. Un-normalised on purpose: it is evidence,
 not something the differ sees.
 
+**The linux-arm64 row diffed against an unpinned sharpdbg until 2026-09-15.** The
+container clones the repo fresh and runs `get_sharpdbg.py` every time, and that script
+cloned upstream HEAD at depth 1; the only pin was `refs/sharpdbg-version.txt`, gitignored
+and per machine, which the boxes kept and the container never had. Nothing landed upstream
+between the pin (`293d77f`, 2026-09-02) and 2026-09-14, so every earlier container archive
+was at the pin by luck. On 2026-09-14 nine commits landed — "fix async stepping", "better
+tuple variable display" — and the next container run came back with 280 untriaged rows in
+four scenarios on the sharpdbg pairing: step chains leaving netcoredbg's markers, a tuple
+rendered `(1, "one", (2,3))` where every archive has `(1, one, (2,3))`. netcoredbg's chains
+were identical to the previous run step for step, which is what said the debuggee had not
+moved. That archive was set aside and nothing was recorded from it: a judgement against a
+build no other archive has seen is attributable to nothing. `tools/get_sharpdbg.py` now
+carries a committed `PIN`, as `get_netcoredbg.py` carries `BASELINE`, checks it out by a
+shallow fetch by hash, moves a drifted checkout back on a plain run, and moves forward only
+under `--update`, which says to bump `PIN`. The pinned re-run was 36 of 37 green with one
+new row, sharpdbg's synthetic async-caller frame absent at one `asynciter` stop (7 frames
+against 8 on every other archive), recorded `flaky` with its 8-frame sibling flipped from
+`expected` to `flaky` so neither shape prunes the other.
+
 **The linux-arm64 row, refreshed, and sharpdbg's stack-less stops did not come back.**
 `ci_local.py --docker` with the transcript switch on: image rebuilt from scratch (the SDK
 base image had to be pulled again, slowly), oracles fetched and hexdbg built from a bare

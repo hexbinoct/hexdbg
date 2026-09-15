@@ -8,14 +8,6 @@
       "right": "'12.5 USD'",
       "verdict": "gap"
     },
-    "01e27e8dc07a0e7b": {
-      "left": "'string'",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.person.Full.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -24,68 +16,12 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "0a6ddaa0d46c0ae7": {
-      "left": "'string'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[1:person].children[4:Full].type",
-      "right": "''",
-      "verdict": "gap"
-    },
-    "0b160de8e4be4cca": {
-      "left": "<absent>",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.person.Full.message",
-      "right": "\"'Shapes.Person' does not contain a field named 'Full' (properties and methods are not evaluated in Phase 1)\"",
-      "verdict": "gap"
-    },
-    "1317fa8300ef3b95": {
-      "left": "5 members; only here: EqualityContract, Full",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[1:person].children",
-      "right": "3 members; First, Last, Age",
-      "verdict": "gap"
-    },
     "149b4c1104065251": {
       "left": "'{Shapes.Money}'",
       "note": "hexdbg honours [DebuggerDisplay] as of 2026-09-05 (Phase 2, engine display.rs), so Money's '{Amount} {Currency,nq}' renders '12.5 USD' in Locals and in evaluate, where netcoredbg renders '{Shapes.Money}' because it honours none of the three presentation attributes. This is the same class the sharpdbg pairing already records on these two paths, and the surface is measured shape by shape in the display scenario (difftest/README.md \"DebuggerDisplay\"). Gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:money].value",
       "right": "'12.5 USD'",
-      "verdict": "gap"
-    },
-    "191797b93b9c81da": {
-      "left": "'\"Ada Lovelace\"'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[1:person].children[4:Full].value",
-      "right": "'<unavailable: ldstr at IL_0006 is an opcode this interpreter does not implement>'",
-      "verdict": "gap"
-    },
-    "1df8865fa2d2fb04": {
-      "left": "2",
-      "note": "hexdbg honours [DebuggerBrowsable(Never)] as of 2026-09-05 (Phase 2, engine browsable.rs). Bag's only field is Hidden, which carries it, so hexdbg reports Bag as a leaf with no children; netcoredbg shows Hidden and the Count property. Honouring the attribute is right - it is what the author asked and what sharpdbg does. What hexdbg lacks here is NOT a 'Raw View', as this note first said: measured 2026-09-10 (difftest/README.md 'The Raw View that was not the fix'), sharpdbg's Raw View honours Never exactly as its expansion does - its Raw View of bag holds only Count, and of Members.Mixed only Also, never the hidden field - and exists to escape a [DebuggerTypeProxy], which hexdbg does not present. What would give Bag children on hexdbg is the Count property (a func-eval) and the proxy's Total (the proxy constructed), both Phase 3. So: gap on netcoredbg for ignoring the attribute, and a gap on hexdbg for the property and the proxy, recorded together because one entry cannot be split; it re-opens when either lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:bag].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "1fd12abb5434cb12": {
-      "left": "<absent>",
-      "note": "A getter that BUILDS a string, which is the first place M2's interpreter meets a rule rather than a missing feature. 'public string Full => $\"{First} {Last}\"' compiles to ldstr, two getter calls and a String.Concat, and all three other arms answer \"Ada Lovelace\" by func-evaluating it. hexdbg refuses, naming the first thing it cannot do: 'ldstr at IL_0006 is an opcode this interpreter does not implement'. Two separate obstacles sit behind that one sentence and only the first is ordinary unfinished work. (1) ldstr: cil::Resolved::String already hands the text over already read, precisely so a literal need not be materialised in the debuggee, but cil::Value has no variant to put it on the stack, so the opcode has no arm. That is a small, known piece of work. (2) String.Concat allocates a new System.String in the debuggee, and the interpreter allocating is the rule the whole phase exists to keep -- so concatenation cannot simply be interpreted, however many opcodes are added. The way out is an intrinsic: concatenate in OUR process and answer a synthetic string, which is what the fold already does for '\"test\" + \"\"' and what Error::Synthetic with type 'string' already carries. Until that exists this is a gap and not a refusal to be blessed: a reader does expect \"Ada Lovelace\". Recorded on the hexdbg pairing only; the other arms agree with each other here.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.person.Full.message",
-      "right": "\"'Shapes.Person.Full' is not evaluated: ldstr at IL_0006 is an opcode this interpreter does not implement\"",
-      "verdict": "gap"
-    },
-    "2b62be626e0fd3f4": {
-      "left": "True",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.person.Full.success",
-      "right": "False",
       "verdict": "gap"
     },
     "342bd16a1991a828": {
@@ -128,22 +64,6 @@
       "right": "1 members; Count",
       "verdict": "gap"
     },
-    "858e7863e8e24bdd": {
-      "left": "5",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[1:person].namedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
-    "994aa99bec20e5e1": {
-      "left": "'int'",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.bag.Count.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -152,52 +72,12 @@
       "right": "True",
       "verdict": "expected"
     },
-    "9e6822e0bf46aa38": {
-      "left": "<absent>",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.bag.Count.message",
-      "right": "\"'Shapes.Bag' does not contain a field named 'Count' (properties and methods are not evaluated in Phase 1)\"",
-      "verdict": "gap"
-    },
-    "a1692dc7e5bd7dd0": {
-      "left": "'3'",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.bag.Count.result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "a2bc08469da0f9bd": {
       "left": "2",
       "note": "Bag.Hidden is a field carrying [DebuggerBrowsable(Never)], and netcoredbg shows it anyway. This is the recorded baseline for that attribute (difftest/README.md, 'DebuggerBrowsable and DebuggerTypeProxy'): netcoredbg honours it on a property and not on a field, sharpdbg honours it on both, and hexdbg honours it on both. Gap on netcoredbg: the author said not to show this member and it is shown.\n\nRe-opened by M2b, which changed the member list around it. Worth noting what M2b did NOT change here: hexdbg's single row is Count, from the [DebuggerTypeProxy] BagProxy, and the proxy path is untouched by the property walk -- a proxied value lists the proxy's members, not the underlying type's, so no property rows were added to it.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:bag].namedVariables",
       "right": "1",
-      "verdict": "gap"
-    },
-    "a5e4c54b9bd51d14": {
-      "left": "[{\"children\": [{\"name\": \"[0]\", \"type\": \"int\", \"value\": \"1\"}, {\"name\": \"[1]\", \"type\": \"int\", \"value\": \"2\"}, {\"name\": \"[2]\", \"type\": \"int\", \"value\": \"3\"}], \"name\": \"Hidden\", \"namedVariables\": 3, \"type\":",
-      "note": "hexdbg honours [DebuggerBrowsable(Never)] as of 2026-09-05 (Phase 2, engine browsable.rs). Bag's only field is Hidden, which carries it, so hexdbg reports Bag as a leaf with no children; netcoredbg shows Hidden and the Count property. Honouring the attribute is right - it is what the author asked and what sharpdbg does. What hexdbg lacks here is NOT a 'Raw View', as this note first said: measured 2026-09-10 (difftest/README.md 'The Raw View that was not the fix'), sharpdbg's Raw View honours Never exactly as its expansion does - its Raw View of bag holds only Count, and of Members.Mixed only Also, never the hidden field - and exists to escape a [DebuggerTypeProxy], which hexdbg does not present. What would give Bag children on hexdbg is the Count property (a func-eval) and the proxy's Total (the proxy constructed), both Phase 3. So: gap on netcoredbg for ignoring the attribute, and a gap on hexdbg for the property and the proxy, recorded together because one entry cannot be split; it re-opens when either lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[2:bag].children",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "b164ddbfebacb2d6": {
-      "left": "'\"Ada Lovelace\"'",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.person.Full.result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "c1cf8aacce5fcb84": {
-      "left": "True",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.bag.Count.success",
-      "right": "False",
       "verdict": "gap"
     },
     "c7fe31069e3cd955": {

@@ -32,6 +32,14 @@
       "right": "\"The name 'collected' does not exist in the current context\"",
       "verdict": "expected"
     },
+    "0dba7b8f3069e155": {
+      "left": "6 items",
+      "note": "sharpdbg's synthetic async-caller frame comes and goes on Linux. At this stop on a pool thread sharpdbg lists AsyncIter.Program.Main() below [Native to Managed Transition] - the caller it reconstructs from the awaiting continuation (its SyntheticAsyncCallerFrames) - and that frame is present in the 8-frame captures on Windows, macOS and the 2026-09-13 Linux run, and absent in the 2026-09-15 Linux run (7 frames), at the same sharpdbg pin 293d77f on the same image. The other seven frames are the Linux shape already recorded expected as 6 vs 8 (StartCallback plus the transition pseudo-frame below WorkerThreadStart). Whether the synthetic caller exists depends on Main's continuation having been registered by the time the pool thread stops, which is the debuggee's timing, not the debugger's. flaky, value-keyed (6 vs 7), so a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "0e191558563e6cb9": {
       "left": "<absent>",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",
@@ -346,11 +354,11 @@
     },
     "a5e8ec206a786bbd": {
       "left": "6 items",
-      "note": "The bottom of the stack. sharpdbg lists System.Threading.Thread.StartCallback() and the [Native to Managed Transition] pseudo-frame below WorkerThreadStart; netcoredbg's list ends earlier. The real frames above are the same, in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here too and omits ThreadPoolWorkQueue.Dispatch(), so the pairing's count differs from win-x64 and osx-arm64 (asynciter after_await: 6 against 8; sharpdbg's own count is the same on all three). Recorded per platform, value-keyed on the count.",
+      "note": "The bottom of the stack. sharpdbg lists System.Threading.Thread.StartCallback() and the [Native to Managed Transition] pseudo-frame below WorkerThreadStart; netcoredbg's list ends earlier. The real frames above are the same, in the same order. PLATFORM linux-arm64: netcoredbg (.NET 10) lists StartCallback() here too and omits ThreadPoolWorkQueue.Dispatch(), so the pairing's count differs from win-x64 and osx-arm64 (asynciter after_await: 6 against 8; sharpdbg's own count is the same on all three). Recorded per platform, value-keyed on the count. 2026-09-15: flaky, not pruned. The 2026-09-15 pinned Linux run listed 7 sharpdbg frames here, not 8: its synthetic async-caller frame AsyncIter.Program.Main() was absent (the sibling 6-vs-7 entry, same pairing, same path), which is the debuggee's timing. Both counts are the Linux shape and either can appear, so this entry is flaky rather than expected: expected would have been pruned by the run that happened to show the other count, and re-opened by the next.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[3].frames",
       "right": "8 items",
-      "verdict": "expected"
+      "verdict": "flaky"
     },
     "a7f81a8448e696a9": {
       "left": "\"error: The name 'running' does not exist in the current context\"",

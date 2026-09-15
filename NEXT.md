@@ -1,14 +1,16 @@
 # Resume here
 
-Last session: 2026-09-14, Mac (night, interrupted for sleep; **resume with "The job, written
-2026-09-14 (Mac, night)" under "Resuming on the Mac"** — three mechanical steps are left).
-Before that 2026-09-14 Windows, 2026-09-13 Windows (evening), 2026-09-13 Mac
+Last session: 2026-09-15, Mac (morning), finishing 2026-09-14 Mac (night). Before that
+2026-09-14 Windows, 2026-09-13 Windows (evening), 2026-09-13 Mac
 (evening), 2026-09-13 office (Windows), 2026-09-12 (Windows, two sittings), 2026-09-10
 (Windows) and 2026-09-09, Mac (evening). Read this first, then `WHY-RUST.md`, then
 `ROADMAP.md`.
 
-**If you are the Mac — and the 2026-09-14 evening handover says you are — pull, re-dump,
-and the prune is yours again**; see "Resuming on the Mac" below. M2a, M2b and now M3a have
+**The Mac's job is done (2026-09-15): all three archives re-dumped on the M3a engine, 822
+stale entries pruned, 0 stale left, 16 stale rules for a person, and one harness gap closed
+on the way** — the container's sharpdbg was never pinned; see "Resuming on the Mac". **If
+you are Windows: pull, run `python tools/get_sharpdbg.py` once (it now checks the pin out
+rather than trusting the version file), then M3b, item 7.** M2a, M2b and now M3a have
 each made entries stale on this box and none of them can be pruned from one platform's view.
 **Two new fetch steps before anything else**: `python tools/get_runtime_src.py` (39 MB,
 needs `git`) and `python tools/fetch_idl.py`, which will re-fetch because the pin changed.
@@ -1968,11 +1970,17 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
-### The job, written 2026-09-14 (Mac, night) — **THIS IS THE CURRENT ONE**
+### The job, written 2026-09-14 (Mac, night) — **DONE 2026-09-15 (Mac, morning)**
 
-The 2026-09-13 job below was run tonight through step 5 and the second-platform checks,
-and stopped at step 6 for sleep. **What is left is mechanical, in this order, and nothing
-else should be started before it is done:**
+**Finished 2026-09-15 morning, in the order below.** Step 1 went red for a reason that
+turned out to be the harness (the paragraph after the list), and once fixed came back
+36 of 37 green with one row to judge. The three-archive stale report read **823**, one of
+which was the 8-frame `asynciter` sibling of that row and was flipped to `flaky` rather
+than pruned; **822 pruned, 0 stale entries left, the same 16 stale rules left for a
+person**; `tests/test_diffing.py` green; every scenario re-diffed green from all three
+archives afterwards (37, 37, 37); both zips re-packed (`captures-osx-arm64.zip`, asynciter
+taken `2026-09-14T17:27:01Z`, runtimes ending 10.0.11; `captures-linux-arm64.zip`,
+`2026-09-15T01:58:28Z`, 10.0.12). The list is kept as it was written:
 
 1. `open -a Docker`, wait for `docker info` to answer, then
    `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"` and
@@ -1992,6 +2000,31 @@ else should be started before it is done:**
 3. Commit the pruned files and push, then check `git log origin/main..main` is empty (the
    pre-push hook has blocked a push here before). Then re-pack the two archives the other
    boxes carry: `captures-osx-arm64.zip` and `captures-linux-arm64.zip` (`--pack` overwrites).
+
+**Step 1 went red on 2026-09-15, and the cause was the harness, not the platform.** The
+first pinned-looking container run came back with 280 untriaged rows in four scenarios,
+every one on the netcoredbg-vs-sharpdbg pairing: sharpdbg's step chains in `nc-stepping`,
+`nc-asyncstepping` and `nc-nojmcasyncstepping` leaving netcoredbg's markers partway through
+and exiting early, and `generics` rendering a tuple as `(1, "one", (2,3))` where every other
+archive, this row's own 2026-09-13 dump included, has `(1, one, (2,3))`. netcoredbg's chains
+were identical to 2026-09-13 step for step. The recorded procedure for a red `--docker` run
+is to re-run it with `DIFFTEST_DAP_LOG` on, and that was started — and then the log of the
+run said what the log of the first had lost in its tail: `sharpdbg: 2ded2208 2026-09-15
+better tuple variable display`. **`get_sharpdbg.py` cloned upstream HEAD at depth 1 and the
+only pin was `refs/sharpdbg-version.txt`, gitignored and per machine.** The boxes kept the
+checkout they made on 2026-09-02, so they stayed at `293d77f`; the container clones the
+repo fresh and runs the script every time, so the linux row diffed against whatever upstream
+HEAD was that day. Nothing landed upstream between 2026-09-02 and 2026-09-14, so every
+earlier linux archive was at the pin by luck; on 2026-09-14 nine commits landed, "fix async
+stepping" and "better tuple variable display" among them, and the next run was the first
+to see them. Same gap `fetch_idl.py` closed the day before, same phrase in the record:
+harmless by luck. **Fixed as the netcoredbg script already does it: a committed `PIN` in
+`tools/get_sharpdbg.py`**, checked out by a shallow fetch by hash, a drifted checkout moved
+back on a plain run, `--update` the one way forward and it says to bump `PIN`. The
+fresh-clone, update and return-to-pin paths were run in a scratch copy before the commit.
+The red archive was kept aside in the session scratchpad and not diffed against; nothing
+was recorded from it, because a judgement against an oracle build no other archive has seen
+is not attributable to anything.
 
 **Done tonight, so it is not re-done.** `git pull` (already at `6470c5e`); both new fetch
 steps — `fetch_idl.py` needed the `certifi` bundle on this box (`SSL_CERT_FILE=$(python3 -c

@@ -200,14 +200,6 @@
       "right": "2",
       "verdict": "gap"
     },
-    "993e6e0fbd66dd7d": {
-      "left": "2",
-      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:captured].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "9c04182a9b661624": {
       "left": "'{System.Lazy<int>}'",
       "note": "[DebuggerDisplay] honoured or not, the class the display scenario records in full: netcoredbg renders '{Ns.Type}' for every annotated type. Two notes specific to these two. Mixed's display reads '{Real}', a field its own [DebuggerBrowsable(Never)] hides from the child list, and both sharpdbg and hexdbg render 'mixed 40' from it - hiding a member does not hide it from a display. Lazy<int>'s CoreLib display renders on sharpdbg as 'ThreadSafetyMode = , IsValueCreated = True, ...': the Mode fragment comes out empty and the booleans come out as .NET's 'True' rather than the 'true' sharpdbg shows for the same value as a variable, so its fragment rendering is not the arm's own value rendering. Gap on netcoredbg.",
@@ -223,14 +215,6 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
-    },
-    "ad941a137ea8a577": {
-      "left": "2 members; only here: Doubled",
-      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:captured].children",
-      "right": "1 members; Plain",
-      "verdict": "gap"
     },
     "c5ef8958ecde200c": {
       "left": "2 members; only here: HiddenStatic",

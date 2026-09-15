@@ -536,14 +536,6 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
-    "70691041cedef7e0": {
-      "left": "3",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children[4:siInfo].children[0:Static members].namedVariables",
-      "right": "2",
-      "verdict": "gap"
-    },
     "70b441f6f792c42d": {
       "left": "'{Views.Point}'",
       "note": "[DebuggerDisplay] on Views.Point: netcoredbg renders '{Views.Point}' for an annotated type, the recorded display class. Note what sharpdbg does with the same value inside a dictionary view, though -- 'byName' lists it as '[origin] = Views.Point', the default ToString() rather than the display it renders correctly for 'points[1]'. A ninth sharpdbg defect, still unfiled.",
@@ -1238,14 +1230,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.few.result",
       "right": "'Count = 3'",
-      "verdict": "gap"
-    },
-    "f16e72b8e6950322": {
-      "left": "3",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[3:_siInfo].children[0:Static members].namedVariables",
-      "right": "2",
       "verdict": "gap"
     },
     "f3abfc13c60c7cc9": {

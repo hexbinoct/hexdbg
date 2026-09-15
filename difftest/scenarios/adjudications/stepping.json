@@ -112,14 +112,6 @@
       "right": "0",
       "verdict": "expected"
     },
-    "2142d53ba7bbbc87": {
-      "left": "1",
-      "note": "Stepping's Box is a primary-constructor class: its only field is the compiler-generated capture <seed>P, which the compiler marks [DebuggerBrowsable(Never)], and its only other member is the Value property. hexdbg honours the attribute as of 2026-09-05 and does not list properties (Phase 1), so Box has nothing to expand; netcoredbg hides the capture too and reports one child, the property. Both arms agree the capture is hidden - the members scenario measures that on all three arms - so what is left here is the recorded Phase 1 properties gap and nothing new. Gap on hexdbg; re-opens with func-eval.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[1].scopes[0:Locals].variables[0:box].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "23210c9011f35732": {
       "left": "'Program.cs'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -231,14 +223,6 @@
       "path": ".stops[5].steps[0].frames[8:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
-    },
-    "4590289797012c3e": {
-      "left": "1",
-      "note": "Stepping's Box is a primary-constructor class: its only field is the compiler-generated capture <seed>P, which the compiler marks [DebuggerBrowsable(Never)], and its only other member is the Value property. hexdbg honours the attribute as of 2026-09-05 and does not list properties (Phase 1), so Box has nothing to expand; netcoredbg hides the capture too and reports one child, the property. Both arms agree the capture is hidden - the members scenario measures that on all three arms - so what is left here is the recorded Phase 1 properties gap and nothing new. Gap on hexdbg; re-opens with func-eval.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[3].scopes[0:Locals].variables[0:box].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "49173231b094f4c4": {
       "left": "False",
@@ -376,14 +360,6 @@
       "right": "5 items",
       "verdict": "flaky"
     },
-    "8294a2157e1d8e75": {
-      "left": "10",
-      "note": "Expanding a delegate (VSCodeTestEvaluate.Lambda): hexdbg shows System.Delegate's six fields; netcoredbg shows those plus four properties it func-evals: Method, Target, HasSingleTarget, and HasSingleTarget again as 'HasSingleTarget (System.Delegate)', the base declaration listed twice. Properties are Phase 3 for hexdbg: gap. One consequence worth recording: in netcoredbg's tree _methodBase holds a RuntimeMethodInfo where hexdbg's is null, because evaluating Delegate.Method populates that cache field. The debuggee's state changed by being looked at.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[5].scopes[0:Locals].variables[3:twice].namedVariables",
-      "right": "6",
-      "verdict": "gap"
-    },
     "89f8ef0eaf2909f3": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -455,14 +431,6 @@
       "path": ".breakpoints[5].verified",
       "right": "True",
       "verdict": "expected"
-    },
-    "9b28d2efc9ba07fa": {
-      "left": "1",
-      "note": "Stepping's Box is a primary-constructor class: its only field is the compiler-generated capture <seed>P, which the compiler marks [DebuggerBrowsable(Never)], and its only other member is the Value property. hexdbg honours the attribute as of 2026-09-05 and does not list properties (Phase 1), so Box has nothing to expand; netcoredbg hides the capture too and reports one child, the property. Both arms agree the capture is hidden - the members scenario measures that on all three arms - so what is left here is the recorded Phase 1 properties gap and nothing new. Gap on hexdbg; re-opens with func-eval.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[5].scopes[0:Locals].variables[0:box].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "9dd4f4f274b0fdcf": {
       "left": "False",
@@ -536,14 +504,6 @@
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
     },
-    "bc3227d7ac0b48fa": {
-      "left": "1",
-      "note": "Stepping's Box is a primary-constructor class: its only field is the compiler-generated capture <seed>P, which the compiler marks [DebuggerBrowsable(Never)], and its only other member is the Value property. hexdbg honours the attribute as of 2026-09-05 and does not list properties (Phase 1), so Box has nothing to expand; netcoredbg hides the capture too and reports one child, the property. Both arms agree the capture is hidden - the members scenario measures that on all three arms - so what is left here is the recorded Phase 1 properties gap and nothing new. Gap on hexdbg; re-opens with func-eval.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[2].scopes[0:Locals].variables[0:box].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "bc44ec75d44913cf": {
       "left": "59",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -551,14 +511,6 @@
       "path": ".stops[4].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].line",
       "right": "0",
       "verdict": "expected"
-    },
-    "bfa9ae5878be7689": {
-      "left": "1",
-      "note": "Stepping's Box is a primary-constructor class: its only field is the compiler-generated capture <seed>P, which the compiler marks [DebuggerBrowsable(Never)], and its only other member is the Value property. hexdbg honours the attribute as of 2026-09-05 and does not list properties (Phase 1), so Box has nothing to expand; netcoredbg hides the capture too and reports one child, the property. Both arms agree the capture is hidden - the members scenario measures that on all three arms - so what is left here is the recorded Phase 1 properties gap and nothing new. Gap on hexdbg; re-opens with func-eval.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[0:box].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
     },
     "c031855f477fd8fc": {
       "left": "13 items",
@@ -638,14 +590,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].steps[1].frames",
       "right": "14 items",
-      "verdict": "gap"
-    },
-    "e2c1011e55e794ca": {
-      "left": "1",
-      "note": "Stepping's Box is a primary-constructor class: its only field is the compiler-generated capture <seed>P, which the compiler marks [DebuggerBrowsable(Never)], and its only other member is the Value property. hexdbg honours the attribute as of 2026-09-05 and does not list properties (Phase 1), so Box has nothing to expand; netcoredbg hides the capture too and reports one child, the property. Both arms agree the capture is hidden - the members scenario measures that on all three arms - so what is left here is the recorded Phase 1 properties gap and nothing new. Gap on hexdbg; re-opens with func-eval.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[4].scopes[0:Locals].variables[0:box].namedVariables",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "e36a488ac28e2853": {
