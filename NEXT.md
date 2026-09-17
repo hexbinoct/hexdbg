@@ -12,14 +12,16 @@ Six findings, all confirmed in the code, none reached by any corpus row yet: ite
 "Do these next" has the three small fixes that go before M4 and one rule to settle, item 9's
 brief now says that interface dispatch does not exist and `dict["c"]` needs it, and item 8's
 account is corrected on one point (struct *receivers* enter as debuggee handles, not as the
-copy; the guarantee holds by refusal). The M3c re-dump of `captures-win-x64` was started
-and stopped at 26 of 37 when the session ended, so the directory on this box is a MIXED
-generation (26 M3c, 11 M3b — the 11 are `nc-generic`, the four `nc-nojmc*`, `nc-sizeof`,
-`nc-srcbreakpointresolve`, `nc-stepping`, `nc-threads`, `nc-unhandledexception`,
-`nc-variables`) and `captures-win-x64.zip` is still the whole M3b one from 10:48.** **If
+copy; the guarantee holds by refusal). **The interrupted M3c re-dump of `captures-win-x64`
+was finished 2026-09-17 (Windows): the 11 scenarios still on M3b's captures — `nc-generic`,
+the four `nc-nojmc*`, `nc-sizeof`, `nc-srcbreakpointresolve`, `nc-stepping`, `nc-threads`,
+`nc-unhandledexception`, `nc-variables` — were re-taken on the M3c binary, all 11 green, and
+`captures-win-x64.zip` was re-packed from the whole 37. The directory and the zip on this box
+are both uniformly M3c now (26 taken 2026-09-15T13:4xZ, 11 taken 2026-09-17T11:4xZ; no
+`_meta.json` `taken` is before 12:00Z on 2026-09-15).**  **If
 you are the Mac: "Resuming on the Mac", the M3c job — read its first paragraph about which
-zip you have.** **If you are Windows: finish the dump first (Windows step 0), then item 8a,
-then item 9.**
+zip you have; the Windows zip it may ask for is now the M3c one.** **If you are Windows:
+item 8a next, then item 9 — Windows step 0 is done.**
 
 **Done 2026-09-15 (Windows, day): Phase 3's M3c — the struct copy. `cargo test` 182,
 from 171; all 37 green. `Lazy<T>.Mode` closed (renders `null`); five gap classes across
@@ -2201,14 +2203,14 @@ The same job as last time, two engines later: the Mac never ran the M3b job (Win
 straight on to M3c the same day), so the osx and linux archives are still M3a's and this
 box's stale count cannot be read from one platform. **The Windows archive travels, and
 which one you have matters**: the M3c re-dump on Windows was interrupted at 26 of 37 on the
-evening of 2026-09-15, so unless Windows has since finished it (Windows step 0, and the
-top of this file will say so), `difftest/captures-win-x64.zip` is the **M3b** one, packed
-10:48 on 2026-09-15 (every `_meta.json` `taken` 2026-09-15 before 06:00Z, runtime 10.0.1).
-Tell it by content. With the M3b zip the job still works — the prune rule keeps anything
-the Windows archive still matches — but M3c's five classes will show on the Mac as rows the
-Windows archive does not yet cover; triage them by the notes already in
-`nc-evaluate`/`views`/`generics` and do not prune against them. With the M3c zip, unpack
-it over the Mac's M3a `captures-win-x64` as usual. Expect the
+evening of 2026-09-15, but **it was finished on 2026-09-17, so the zip on the Windows box is
+now the whole-37 M3c one** (no `_meta.json` `taken` before 12:00Z on 2026-09-15). Tell it by
+content, because a copy you carried earlier may still be the M3b zip packed 10:48 on
+2026-09-15 (every `taken` that day before 06:00Z, runtime 10.0.1). With the M3c zip, unpack
+it over the Mac's M3a `captures-win-x64` as usual. With an old M3b copy the job still works
+— the prune rule keeps anything the Windows archive still matches — but M3c's five classes
+will show on the Mac as rows the Windows archive does not yet cover; triage them by the
+notes already in `nc-evaluate`/`views`/`generics` and do not prune against them. Expect the
 new triage classes to be M3b's twenty (`tools/triage_classes_m3b.json`) plus M3c's five
 (`Delegate.Method` into an allocation; `SortedSet.Min`/`Max` and `ValueRef` as a struct or
 byref return no synthetic can spell; `Calc1(1.0M)` as `1.0`; `point.ToString()` at the
@@ -2555,13 +2557,13 @@ who is waiting for whom when a stop never arrives.
 
 ### Written 2026-09-15 on Windows, after M3c — **THIS IS THE CURRENT ONE; the lists below it are history**
 
-0. **Finish the interrupted M3c dump.** `captures-win-x64` on this box is mixed: 26
-   scenarios re-taken on the M3c binary the evening of 2026-09-15, 11 still M3b's (listed
-   at the top of this file). From `difftest/`, after `cargo build --release`, re-run
-   `python -m difftest.run <the 11 scenario files> --dump captures-win-x64`, check every
-   `_meta.json` `taken` is after 12:00Z on 2026-09-15 (or later), then re-pack
-   `captures-win-x64.zip` and say at the top of this file that the zip is M3c's. Until
-   then a live run is the source of truth, not the archive.
+0. ~~**Finish the interrupted M3c dump.**~~ **Done 2026-09-17 (Windows).** The 11
+   scenarios still carrying M3b captures were re-run with `--dump captures-win-x64` on the
+   M3c binary (`cargo build --release` was already current, nothing recompiled) and all 11
+   came back green; `captures-win-x64.zip` was re-packed from the whole 37. Every
+   `_meta.json` `taken` is now 2026-09-15T13:4xZ or 2026-09-17T11:4xZ, none before 12:00Z on
+   2026-09-15, so the archive and the zip are both one generation and the archive is again
+   as good as a live run.
 1. `git pull`; if the Mac has pushed its prune, `python -m difftest.run scenarios/*.json
    scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be green
    with the pruned files.
