@@ -2249,7 +2249,13 @@ new triage classes to be M3b's twenty (`tools/triage_classes_m3b.json`) plus M3c
 byref return no synthetic can spell; `Calc1(1.0M)` as `1.0`; `point.ToString()` at the
 handler local; `TestTimeOut()` at the `constrained.` call), all recorded in
 `nc-evaluate`/`views`/`generics` with a note each. Item 8a's fixes are Windows work, not
-the Mac's; do not start them here.
+the Mac's; do not start them here. **And as of 2026-09-17 they are on `main` and you will
+pull them**, unverified: `cargo test` 186 and the engine's own live test pass, but no
+difftest run has ever seen them. So if you build `hexdbg` here and run the suite, the four
+classes listed at the top of this file will appear on the Mac as well, and they are *not*
+platform divergences — do not triage them as the osx axis and do not prune against them.
+The safe move on the Mac is to do the prune with the archives as they are, or, if a live
+run is wanted, `git checkout 739e04e -- hexdbg/ difftest/corpus/` first and build that.
 
 1. `git pull`. Everything under `hexdbg/` changed; `cd hexdbg && cargo build --release &&
    cargo test` must be **182**. `--release`, not plain.
