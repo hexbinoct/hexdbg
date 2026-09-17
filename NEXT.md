@@ -2258,9 +2258,14 @@ The safe move on the Mac is to do the prune with the archives as they are, or, i
 run is wanted, `git checkout 739e04e -- hexdbg/ difftest/corpus/` first and build that.
 
 1. `git pull`. Everything under `hexdbg/` changed; `cd hexdbg && cargo build --release &&
-   cargo test` must be **182**. `--release`, not plain.
+   cargo test` must be **186** — 182 was M3c's count, and item 8a's four tests landed
+   2026-09-17 (see the warning above: those changes are unverified against difftest).
+   `--release`, not plain.
 2. Unpack the carried `captures-win-x64.zip` over `difftest/captures-win-x64`, and check by
-   content: 37 directories, `_meta.json` `taken` 2026-09-15, runtimes ending `10.0.1`.
+   content: 37 directories, runtimes ending `10.0.1`, and every `_meta.json` `taken` either
+   2026-09-15 **after 12:00Z** or 2026-09-17 — the 11 re-taken that day are the ones that
+   made the archive one generation. An archive with any `taken` before 12:00Z on 2026-09-15
+   is the old mixed one; get the current zip instead.
 3. `export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$HOME/.dotnet:$PATH"`, then
    `cd difftest && python3 -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-osx-arm64`.
    Expect untriaged rows: the platform axis has never been triaged and M3b's new generic
