@@ -28,6 +28,8 @@ pub struct Arena {
     value_ctors: HashMap<MethodId, TypeId>,
     /// Boxed values by reference, for `unbox.any`.
     boxed: HashMap<Ref, Value>,
+    /// `Nullable<T>` -> `T`, for the one boxing whose answer depends on the value.
+    nullable: HashMap<TypeId, TypeId>,
     /// Raw memory a test lays out, for `ldind` through an unmanaged pointer.
     memory: Vec<(u64, Vec<u8>)>,
     next: u64,
@@ -97,6 +99,17 @@ impl Arena {
     /// answers. A struct's zero is a `Value::Struct` with its fields at theirs.
     pub fn define_value_type(&mut self, ty: TypeId, zero: Value) {
         self.defaults.insert(ty, zero);
+    }
+
+    /// Declare `ty` to be `Nullable<inner>`, and give it the zero a nullable has: two
+    /// fields, `hasValue` then `value`, in metadata order. The interpreter builds and reads
+    /// nullables through that shape and never through field tokens of its own.
+    pub fn define_nullable(&mut self, ty: TypeId, inner: TypeId, has_value: FieldId, value: FieldId) {
+        self.nullable.insert(ty, inner);
+        self.defaults.insert(
+            ty,
+            Value::Struct { ty, fields: vec![(has_value, Value::I32(0)), (value, Value::I32(0))] },
+        );
     }
 
     /// Declare that `ctor` constructs the value type `ty`.
@@ -237,6 +250,10 @@ impl Memory for Arena {
             .get(&obj)
             .cloned()
             .ok_or_else(|| ArenaError(format!("{:#x} is not a boxed value", obj.0)))
+    }
+
+    fn nullable_of(&mut self, ty: TypeId) -> Result<Option<TypeId>, ArenaError> {
+        Ok(self.nullable.get(&ty).copied())
     }
 
     fn constructed_value_type(&mut self, ctor: MethodId, _inst: &Instantiation) -> Result<Option<TypeId>, ArenaError> {

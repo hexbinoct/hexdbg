@@ -289,12 +289,27 @@ impl<'a> DebuggeeMemory<'a> {
     fn intern_field(&mut self, module_idx: usize, class: ComPtr<ICorDebugClass>, ty: Option<ComPtr<ICorDebugType>>, token: u32) -> FieldId {
         // Only an instance field is deduped -- a static's id carries the instantiation its
         // storage belongs to, so two instantiations of one generic type keep two ids.
-        if ty.is_none() {
+        //
+        // **Which one this is has to be read off the field, not off `ty`.** It was read off
+        // `ty` until 2026-09-17, and `ty` is also attached to an *instance* field of a
+        // generic type (the FieldDef arm of `resolve` builds it from the running
+        // instantiation), so those fields were never deduped: `ldfld hasValue` inside
+        // `Nullable<int>.get_HasValue` asked for a different id than the one
+        // `zero_of`/`default_of` put in the struct it was reading, and the lookup failed
+        // with "reading a field the value type does not have" for valid IL. Statics are
+        // unaffected -- they are the case the split exists for.
+        let is_static = self
+            .modules
+            .get(module_idx)
+            .and_then(|m| m.metadata.field_props(token).ok())
+            .map(|p| p.attrs & fdStatic != 0)
+            .unwrap_or(ty.is_some());
+        let dedup = !is_static;
+        if dedup {
             if let Some(id) = self.field_ids.get(&(module_idx, token)) {
                 return *id;
             }
         }
-        let dedup = ty.is_none();
         self.fields.push(FieldSlot { class, ty, token });
         let id = FieldId(self.fields.len() as u64 - 1);
         if dedup {
@@ -687,10 +702,17 @@ impl Memory for DebuggeeMemory<'_> {
             }
         }
         // Interfaces are not on the `extends` chain `hierarchy` walks, so a false here is
-        // "not through a base class" rather than "certainly not assignable". The
-        // interpreter only reaches this from `isinst`/`castclass`, neither of which a
-        // property getter in the corpus emits; when one does, this needs the interface
-        // table and should refuse until it has it rather than answer false.
+        // "not through a base class" and nothing more. **Answering false anyway is a wrong
+        // answer, not a missing one**: a getter with `x is IFoo` takes the other branch and
+        // the evaluation goes on to succeed, confidently, down the path the program would
+        // not have taken. So where the target is an interface, refuse and say what is
+        // missing -- the interface table, which M4 builds for dispatch and which this will
+        // use when it exists (`NEXT.md` item 9).
+        if self.is_interface(&to)? {
+            return err(format!(
+                "a type test against the interface {target} needs the interface table, which this evaluator does not read yet"
+            ));
+        }
         Ok(false)
     }
 
@@ -975,6 +997,17 @@ impl Memory for DebuggeeMemory<'_> {
 }
 
 impl DebuggeeMemory<'_> {
+    /// Whether a type is an interface (II.23.1.15 `tdInterface`).
+    ///
+    /// Only a `TypeDef` can say, so a type with no class behind it -- a primitive, an
+    /// array, a generic parameter -- answers false, which is correct for all three.
+    fn is_interface(&mut self, ty: &ComPtr<ICorDebugType>) -> R<bool> {
+        let Ok(class) = com_get!(ty, GetClass => ICorDebugClass) else { return Ok(false) };
+        let Ok((module, token)) = self.modules.for_class(&class) else { return Ok(false) };
+        let Ok(props) = module.metadata.type_def_props(token) else { return Ok(false) };
+        Ok(props.flags & tdInterface != 0)
+    }
+
     /// The debuggee process, from any loaded module.
     fn process(&mut self) -> R<ComPtr<ICorDebugProcess>> {
         if let Some(p) = &self.process {
@@ -1123,6 +1156,13 @@ impl DebuggeeMemory<'_> {
                 let full = module.metadata.type_def_full_name(td)?;
                 if let Some(pet) = types::primitive_element_type(&full) {
                     return self.zero_of_primitive(pet);
+                }
+                // An enum's zero is its *underlying* zero, not a struct wrapping one.
+                // `values::stack_element_type` puts a live enum on the stack as its
+                // underlying integer, so a `{value__: 0}` here could never compare equal to
+                // one: `default(E) == e` was false for every `e`, including `E`'s own zero.
+                if let Some(underlying) = values::enum_underlying(module, td) {
+                    return self.zero_of_primitive(underlying);
                 }
                 let module_idx = self.module_index(module)?;
                 let (class_inst, _) = (types::type_parameters(ty)?, ());

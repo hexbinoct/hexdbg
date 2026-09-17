@@ -201,6 +201,34 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     let err = eval("nope").unwrap_err().to_string();
     assert!(err.contains("does not exist"), "{err}");
 
+    // 3b. The four paths the M3c review found wrong on 2026-09-15 and item 8a fixed on
+    // 2026-09-17. `Basics.Probes` exists for these and for nothing else; each one was a
+    // *wrong answer* rather than a refusal, which is the kind no scenario catches by
+    // itself, and none of them was reachable from a corpus row until these members existed.
+
+    // `(int?)(object)0`: `box` asked `nullable_of` and `unbox.any` did not, so the round
+    // trip lost the nullable and `HasValue` read the value -- false, for a nullable that
+    // holds zero.
+    let Reply::Evaluate(v) = eval("Basics.Probes.ZeroThroughObjectHasValue").unwrap() else { panic!() };
+    assert_eq!(v.value, "true", "(int?)(object)0 holds a value");
+
+    // `x is IFoo`: answered false, silently, because the class chain has no interfaces on
+    // it. Refusing is the only other honest answer until the interface table exists (M4),
+    // and the message has to say which is missing.
+    let err = eval("Basics.Probes.BoxedIsLabelled").unwrap_err().to_string();
+    assert!(err.contains("interface"), "a type test against an interface must refuse: {err}");
+
+    // `default(Colour)` through a generic: the zero of an enum is the underlying zero, so
+    // it compares equal to the enum's own zero. It was a one-field struct, equal to nothing.
+    let Reply::Evaluate(v) = eval("Basics.Probes.ZeroColourIsNone").unwrap() else { panic!() };
+    assert_eq!(v.value, "true", "an enum's zero compares equal to its own zero value");
+
+    // `(long)(object)5`: unboxing is exact (III.4.32), and the box's type was never
+    // compared with the token, so this answered 5. A throw is what the program does, and a
+    // throw reads differently from a refusal -- section 8 question 4.
+    let err = eval("Basics.Probes.FiveAsLong").unwrap_err().to_string();
+    assert!(err.contains("InvalidCastException"), "unboxing to the wrong type raises: {err}");
+
     // 4. run to the end.
     engine.request(Request::Continue).unwrap();
     let deadline = Instant::now() + Duration::from_secs(60);

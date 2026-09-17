@@ -170,12 +170,22 @@ pub(crate) fn stack_element_type(peeled: &Peeled, modules: &Modules) -> Result<u
     }
     let Ok(class) = com_get!(peeled.ty, GetClass => ICorDebugClass) else { return Ok(et) };
     let Ok((module, token)) = modules.for_class(&class) else { return Ok(et) };
-    if is_enum(module, token).unwrap_or(false) {
-        if let Some(underlying) = enum_underlying_element_type(module, token) {
-            return Ok(underlying);
-        }
+    Ok(enum_underlying(module, token).unwrap_or(et))
+}
+
+/// The element type an enum's values have on the stack, or `None` where the type is not an
+/// enum (or its `value__` is not a primitive, which valid metadata does not do).
+///
+/// **Both sides of the enum have to agree on this, and for one release they did not.**
+/// `stack_element_type` put a live enum on the stack as its underlying integer, while the
+/// *zero* side built an enum as a one-field struct `{value__: 0}` -- so `default(E)`,
+/// `initobj` on an enum local and a `Nullable<E>`'s default never compared equal to a value
+/// the debuggee held. One function, asked from both.
+pub(crate) fn enum_underlying(module: &Module, token: u32) -> Option<u32> {
+    if !is_enum(module, token).unwrap_or(false) {
+        return None;
     }
-    Ok(et)
+    enum_underlying_element_type(module, token)
 }
 
 /// The element type of an enum's `value__` field: what its values are on the stack.

@@ -48,12 +48,16 @@ fn int32_arithmetic_wraps_rather_than_panicking() {
     assert_eq!(out, Some(Value::I32(i32::MIN)));
 }
 
+/// Division by zero is the *program's* exception. It was a refusal until 2026-09-17, when
+/// section 8 question 4's rule was applied to every event it covers rather than to overflow
+/// alone; `division_by_zero_and_min_over_minus_one_are_the_programs_exceptions` at the foot
+/// of this file is the rest of that change.
 #[test]
-fn division_by_zero_is_a_refusal_with_a_sentence() {
+fn division_by_zero_is_the_programs_exception() {
     // ldc.i4.1; ldc.i4.0; div; ret
     let mut arena = Arena::new();
     let err = run(&mut arena, body(vec![0x17, 0x16, 0x5B, 0x2A], 0), vec![]).unwrap_err();
-    assert_eq!(err, "division by zero");
+    assert_eq!(err, "the evaluation threw System.DivideByZeroException");
 }
 
 #[test]
@@ -105,15 +109,18 @@ fn a_field_is_read_through_memory_and_never_by_the_interpreter() {
     assert!(arena.call_outs.is_empty(), "reading a field must not need a func-eval");
 }
 
+/// A field of null is the program's `NullReferenceException` -- and, above all, not a
+/// crash: the point of this test is the shape of the answer, and the *kind* of answer moved
+/// from a refusal to a throw on 2026-09-17 (section 8 question 4).
 #[test]
-fn a_field_of_null_is_refused_with_the_reason_not_a_crash() {
+fn a_field_of_null_is_the_programs_exception_not_a_crash() {
     let mut arena = Arena::new();
     arena.map_token(Token(0x0400_0001), Resolved::Field(FieldId(7)));
     let mut il = vec![0x02, 0x7B];
     il.extend_from_slice(&0x0400_0001u32.to_le_bytes());
     il.push(0x2A);
     let err = run(&mut arena, body(il, 0), vec![Value::Obj(cil::Ref::NULL)]).unwrap_err();
-    assert!(err.contains("null reference"), "{err}");
+    assert_eq!(err, "the evaluation threw System.NullReferenceException");
 }
 
 #[test]
@@ -494,7 +501,7 @@ fn callvirt_on_a_null_receiver_is_a_null_reference_not_a_walk_into_the_getter() 
     il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
     il.push(0x2A);
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
-    assert!(err.contains("null reference"), "{err}");
+    assert_eq!(err, "the evaluation threw System.NullReferenceException");
 }
 
 // ------------------------------------------------------------------ M4: the struct copy
@@ -719,4 +726,160 @@ fn a_constrained_call_on_a_value_type_passes_the_pointer_as_this() {
     il.push(0x2A);
     let out = run(&mut arena, body(il, 1), vec![]).unwrap();
     assert_eq!(out, Some(Value::I32(3)));
+}
+
+// ---------------------------------------------------------------- what M3c's review found
+//
+// Four tests for four findings of the 2026-09-15 review, each written to fail against the
+// code as it stood. None of them was reachable from a corpus row, which is exactly why the
+// existing tests -- one happy path per mechanism -- saw none of them: every one of these
+// exercises the branch that separates the implementation from the naive one.
+
+/// An arena where `TypeId(7)` is `Nullable<int>`: `int` is `TypeId(6)`, `long` is
+/// `TypeId(8)`, and the two nullable fields are `hasValue` then `value`.
+fn nullable_arena() -> Arena {
+    let mut arena = Arena::new();
+    arena.define_value_type(TypeId(6), Value::I32(0));
+    arena.define_value_type(TypeId(8), Value::I64(0));
+    arena.define_nullable(TypeId(7), TypeId(6), FieldId(10), FieldId(11));
+    arena.map_token(Token(0x1B00_0006), Resolved::Type(TypeId(6))); // int
+    arena.map_token(Token(0x1B00_0007), Resolved::Type(TypeId(7))); // int?
+    arena.map_token(Token(0x1B00_0008), Resolved::Type(TypeId(8))); // long
+    arena.map_token(Token(0x0400_000A), Resolved::Field(FieldId(10)));
+    arena.map_token(Token(0x0400_000B), Resolved::Field(FieldId(11)));
+    arena
+}
+
+/// `box` asked `nullable_of` and nothing else did, so the round trip through `object` lost
+/// the nullable: `(int?)(object)5` came back a bare `I32`, and a bare `I32` has no
+/// `hasValue` to read. `(int?)(object)0` therefore read as `HasValue == false` -- everyday
+/// C#, and a wrong value rather than a refusal.
+#[test]
+fn a_nullable_survives_the_round_trip_through_object() {
+    // ldc.i4.0; box int; unbox.any int?; ldfld hasValue; ret
+    //
+    // Zero is the case that matters: with `unbox.any` answering the bare value, `hasValue`
+    // read the value itself, so the assert below passed for 5 and failed for 0.
+    let mut arena = nullable_arena();
+    let mut il = vec![0x16];
+    tok(&mut il, &[0x8C], 0x1B00_0006);
+    tok(&mut il, &[0xA5], 0x1B00_0007);
+    tok(&mut il, &[0x7B], 0x0400_000A);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(1)), "(int?)(object)0 has a value, and the value is 0");
+
+    // ... and the value under it is the zero that was boxed, not the flag.
+    let mut arena = nullable_arena();
+    let mut il = vec![0x16];
+    tok(&mut il, &[0x8C], 0x1B00_0006);
+    tok(&mut il, &[0xA5], 0x1B00_0007);
+    tok(&mut il, &[0x7B], 0x0400_000B);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(0)));
+
+    // III.4.33: `unbox.any Nullable<T>` on null is the *empty* nullable, not a throw.
+    // ldnull; unbox.any int?; ldfld hasValue; ret
+    let mut arena = nullable_arena();
+    let mut il = vec![0x14];
+    tok(&mut il, &[0xA5], 0x1B00_0007);
+    tok(&mut il, &[0x7B], 0x0400_000A);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(0)), "(int?)(object)null is the empty nullable");
+
+    // III.4.6: `o as int?` is `isinst Nullable<int>`, which tests for a **boxed int**.
+    // Testing against the nullable struct itself answered false for every box a program
+    // can hold, so `o as int?` was always null.
+    // ldc.i4.5; box int; isinst int?; unbox.any int?; ldfld value; ret
+    let mut arena = nullable_arena();
+    let mut il = vec![0x1B];
+    tok(&mut il, &[0x8C], 0x1B00_0006);
+    tok(&mut il, &[0x75], 0x1B00_0007);
+    tok(&mut il, &[0xA5], 0x1B00_0007);
+    tok(&mut il, &[0x7B], 0x0400_000B);
+    il.push(0x2A);
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(5)));
+}
+
+/// Unboxing is exact (III.4.32). `unbox.any` never compared the box's type with the token,
+/// so `(long)(object)5` answered `5` where the CLR raises.
+#[test]
+fn unboxing_to_the_wrong_type_is_the_programs_invalid_cast() {
+    // ldc.i4.5; box int; unbox.any long; ret
+    let mut arena = nullable_arena();
+    let mut il = vec![0x1B];
+    tok(&mut il, &[0x8C], 0x1B00_0006);
+    tok(&mut il, &[0xA5], 0x1B00_0008);
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.InvalidCastException");
+
+    // The same box to its own type still answers, so the check is a check and not a wall.
+    let mut arena = nullable_arena();
+    let mut il = vec![0x1B];
+    tok(&mut il, &[0x8C], 0x1B00_0006);
+    tok(&mut il, &[0xA5], 0x1B00_0006);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]).unwrap(), Some(Value::I32(5)));
+}
+
+/// A dereference of null is a **throw**, not a refusal: the program did the read and the
+/// runtime would have raised. `EVALUATOR.md` section 8 question 4, applied to the older
+/// opcodes 2026-09-17 -- M3c's new ones already threw, which left the interpreter giving
+/// two different answers to one event depending on which opcode reached it.
+#[test]
+fn dereferencing_null_is_the_programs_exception_whichever_opcode_reaches_it() {
+    // ldarg.0; ldlen; ret  -- `x.Length` with `x == null`
+    let mut arena = Arena::new();
+    let mut entry = body(vec![0x02, 0x8E, 0x2A], 0);
+    entry.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, entry, vec![Value::Obj(cil::value::Ref::NULL)]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.NullReferenceException");
+
+    // ldarg.0; ldfld f1; ret  -- a field of null
+    let mut arena = struct_arena();
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.push(0x2A);
+    let mut entry = body(il, 0);
+    entry.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, entry, vec![Value::Obj(cil::value::Ref::NULL)]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.NullReferenceException");
+
+    // ldarg.0; ldc.i4.0; ldelem.i4; ret  -- an element of a null array
+    let mut arena = Arena::new();
+    let mut entry = body(vec![0x02, 0x16, 0x94, 0x2A], 0);
+    entry.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, entry, vec![Value::Obj(cil::value::Ref::NULL)]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.NullReferenceException");
+}
+
+/// Division by zero is the program's exception too, and `int.MinValue / -1` has no
+/// representable answer: both were a refusal, and the second wrapped to `MinValue` silently
+/// where the program raises.
+#[test]
+fn division_by_zero_and_min_over_minus_one_are_the_programs_exceptions() {
+    // ldc.i4.1; ldc.i4.0; div; ret
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(vec![0x17, 0x16, 0x5B, 0x2A], 0), vec![]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.DivideByZeroException");
+
+    // ldc.i4 i32::MIN; ldc.i4.m1; div; ret
+    let mut il = vec![0x20];
+    il.extend_from_slice(&i32::MIN.to_le_bytes());
+    il.extend_from_slice(&[0x15, 0x5B, 0x2A]);
+    let mut arena = Arena::new();
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert_eq!(err, "the evaluation threw System.ArithmeticException");
+
+    // `div.un` reads the same bits as unsigned, where the pair is ordinary: 0x80000000 / 1.
+    let mut il = vec![0x20];
+    il.extend_from_slice(&i32::MIN.to_le_bytes());
+    il.extend_from_slice(&[0x15, 0x5C, 0x2A]);
+    let mut arena = Arena::new();
+    let out = run(&mut arena, body(il, 0), vec![]).unwrap();
+    assert_eq!(out, Some(Value::I32(0)));
 }

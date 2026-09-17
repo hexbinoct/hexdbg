@@ -128,6 +128,8 @@ const INDEX_OUT_OF_RANGE: &str = "System.IndexOutOfRangeException";
 const OVERFLOW: &str = "System.OverflowException";
 const NULL_REFERENCE: &str = "System.NullReferenceException";
 const INVALID_CAST: &str = "System.InvalidCastException";
+const DIVIDE_BY_ZERO: &str = "System.DivideByZeroException";
+const ARITHMETIC: &str = "System.ArithmeticException";
 
 pub struct Interpreter {
     pub budget: Budget,
@@ -268,8 +270,21 @@ impl Interpreter {
         self.top().stack.push(value);
     }
 
-    fn null_reference<E>(&self, what: &str) -> ExecError<E> {
-        ExecError::Refused(format!("reading {what} a null reference"))
+    /// A dereference of null.
+    ///
+    /// **This is a throw, not a refusal** (`EVALUATOR.md` section 8 question 4, settled
+    /// 2026-09-17): the program did the read, the runtime would have raised, and a refusal
+    /// says something else entirely -- that this interpreter declined. `what` is kept for
+    /// the reader even though the exception type carries the meaning, because the
+    /// interpreter's own sentence is what a watch window shows when the throw is not
+    /// presented as a value.
+    ///
+    /// The rule has one edge that is deliberately *not* a throw: a null we were handed as
+    /// a receiver by the engine rather than one the IL produced is still a refusal, because
+    /// nothing was executed. There is no such path today; the note is here so that adding
+    /// one is a decision.
+    fn null_reference<E>(&self, _what: &str) -> ExecError<E> {
+        thrown(NULL_REFERENCE)
     }
 
     /// One level deeper into a native helper. The limit is generous -- a real pointer
@@ -747,12 +762,30 @@ impl Interpreter {
                     };
                     self.push(out);
                 }
-                Instr::Unbox(_) => {
+                Instr::Unbox(token) => {
                     let v = self.pop()?;
+                    let ty = self.type_token(memory, token)?;
+                    // III.4.32 does not define `unbox` on a `Nullable<T>` -- the box is a
+                    // boxed `T` and there is no `Nullable<T>` in the heap to point at -- and
+                    // C# never emits it, because `(int?)o` is `unbox.any`. Handing back a
+                    // pointer to the boxed `T` as though it were the nullable would read
+                    // `hasValue` off the value; refuse instead.
+                    if memory.nullable_of(ty).map_err(ExecError::Memory)?.is_some() {
+                        return Err(ExecError::Refused(format!(
+                            "unbox to {}, a nullable, has no defined pointer to hand back",
+                            memory.describe_type(ty)
+                        )));
+                    }
                     let ptr = match v {
                         Value::Obj(r) if r.is_null() => return Err(thrown(NULL_REFERENCE)),
-                        Value::Obj(r) => ManagedPtr::Unboxed { obj: r },
-                        Value::Boxed { value, .. } => self.pin(*value),
+                        Value::Obj(r) => {
+                            self.check_boxed_type(memory, Some(r), None, ty)?;
+                            ManagedPtr::Unboxed { obj: r }
+                        }
+                        Value::Boxed { ty: actual, value } => {
+                            self.check_boxed_type(memory, None, Some(actual), ty)?;
+                            self.pin(*value)
+                        }
                         other => {
                             return Err(ExecError::Invalid(format!("unbox on {}", other.kind().describe())))
                         }
@@ -762,21 +795,7 @@ impl Interpreter {
                 Instr::UnboxAny(token) => {
                     let v = self.pop()?;
                     let ty = self.type_token(memory, token)?;
-                    let is_value_type = memory.is_value_type(ty).map_err(ExecError::Memory)?;
-                    let out = match v {
-                        // `(int)(object)null` throws; `(string)(object)null` is null.
-                        Value::Obj(r) if r.is_null() => {
-                            if is_value_type {
-                                return Err(thrown(NULL_REFERENCE));
-                            }
-                            Value::Obj(r)
-                        }
-                        Value::Obj(r) if is_value_type => memory.unbox(r).map_err(ExecError::Memory)?,
-                        // A reference type: `castclass`, whose check is below.
-                        Value::Obj(r) => self.cast(memory, Value::Obj(r), ty, true)?,
-                        Value::Boxed { value, .. } if is_value_type => *value,
-                        other => other,
-                    };
+                    let out = self.unbox_any(memory, v, ty)?;
                     self.push(out);
                 }
                 Instr::IsInst(token) => {
@@ -1164,9 +1183,119 @@ impl Interpreter {
         }
     }
 
+    /// `unbox.any` (III.4.33): the value inside a box, or, for a `Nullable<T>`, the
+    /// nullable that box stands for.
+    ///
+    /// **`box` asked [`Memory::nullable_of`] and nothing else did**, which is the whole of
+    /// the bug this answers: `(int?)(object)5` is `box int32` on the way in and
+    /// `unbox.any Nullable<int32>` on the way back, and the second half handed back a bare
+    /// `I32`. A bare `I32` has no `hasValue`, so `(int?)(object)0` read as `HasValue ==
+    /// false` -- a wrong value from everyday C#, not a refusal.
+    fn unbox_any<M: Memory>(&mut self, memory: &mut M, v: Value, ty: TypeId) -> Exec<Value, M::Error> {
+        if let Some(inner) = memory.nullable_of(ty).map_err(ExecError::Memory)? {
+            // III.4.33: the null reference is the *empty* nullable here, not a throw. It is
+            // the inverse of `box` on a `Nullable<T>` with no value, which is null.
+            if matches!(&v, Value::Obj(r) if r.is_null()) {
+                return self.nullable_holding(memory, ty, None);
+            }
+            let held = self.unboxed_value(memory, v, inner)?;
+            return self.nullable_holding(memory, ty, Some(held));
+        }
+        let is_value_type = memory.is_value_type(ty).map_err(ExecError::Memory)?;
+        match v {
+            // `(int)(object)null` throws; `(string)(object)null` is null.
+            Value::Obj(r) if r.is_null() => {
+                if is_value_type {
+                    Err(thrown(NULL_REFERENCE))
+                } else {
+                    Ok(Value::Obj(r))
+                }
+            }
+            v if is_value_type => self.unboxed_value(memory, v, ty),
+            // A reference type: `castclass`, whose check is below.
+            v => self.cast(memory, v, ty, true),
+        }
+    }
+
+    /// The value inside a box, **checked against the type the instruction named**.
+    ///
+    /// III.4.32: a box whose type is not `ty` is an `InvalidCastException`, which is what
+    /// makes `(long)(object)5` throw rather than answer `5`. Unboxing is exact -- value
+    /// types are sealed, and the runtime refuses even an enum to its own underlying type --
+    /// so the assignability question here is only ever "the same type", asked through
+    /// [`Memory::is_assignable`] because that is the implementation that knows how two
+    /// type identities compare.
+    fn unboxed_value<M: Memory>(&mut self, memory: &mut M, v: Value, ty: TypeId) -> Exec<Value, M::Error> {
+        match v {
+            Value::Obj(r) if r.is_null() => Err(thrown(NULL_REFERENCE)),
+            Value::Obj(r) => {
+                self.check_boxed_type(memory, Some(r), None, ty)?;
+                memory.unbox(r).map_err(ExecError::Memory)
+            }
+            Value::Boxed { ty: actual, value } => {
+                self.check_boxed_type(memory, None, Some(actual), ty)?;
+                Ok(*value)
+            }
+            // A primitive that never became a box, because the `box` that would have made
+            // one was ours and we elided it. Its type was checked where it was pushed.
+            other => Ok(other),
+        }
+    }
+
+    /// `InvalidCastException` unless the box really holds a `ty`. Either the box is the
+    /// debuggee's (`obj`, whose type only [`Memory`] can say) or one this evaluation made
+    /// (`boxed`, which carries its own).
+    fn check_boxed_type<M: Memory>(&mut self, memory: &mut M, obj: Option<Ref>, boxed: Option<TypeId>, ty: TypeId) -> Exec<(), M::Error> {
+        let actual = match (obj, boxed) {
+            (Some(r), _) => memory.type_of(r).map_err(ExecError::Memory)?,
+            (_, Some(t)) => t,
+            _ => return Ok(()),
+        };
+        if actual == ty || memory.is_assignable(actual, ty).map_err(ExecError::Memory)? {
+            return Ok(());
+        }
+        Err(thrown(INVALID_CAST))
+    }
+
+    /// A `Nullable<T>` holding `value`, or the empty one for `None`.
+    ///
+    /// Built from the type's own zero rather than from field tokens this crate would have
+    /// to know: [`Memory::default_of`] already answers a struct as a field map in metadata
+    /// order, which for `Nullable<T>` is `hasValue` then `value` -- the same two fields,
+    /// in the same order, that `box` reads on the way out.
+    fn nullable_holding<M: Memory>(&mut self, memory: &mut M, ty: TypeId, value: Option<Value>) -> Exec<Value, M::Error> {
+        let zero = memory.default_of(ty).map_err(ExecError::Memory)?;
+        let Value::Struct { ty: zero_ty, mut fields } = zero else {
+            return Err(ExecError::Invalid(format!(
+                "the zero of {} is not a value type, so it cannot be a nullable",
+                memory.describe_type(ty)
+            )));
+        };
+        if fields.len() != 2 {
+            return Err(ExecError::Invalid(format!(
+                "{} has {} fields where a nullable has two",
+                memory.describe_type(ty),
+                fields.len()
+            )));
+        }
+        if let Some(v) = value {
+            fields[0].1 = Value::I32(1);
+            fields[1].1 = v;
+        }
+        Ok(Value::Struct { ty: zero_ty, fields })
+    }
+
     /// `isinst` and `castclass`: the value if it is a `ty`, else null or an
     /// `InvalidCastException`.
     fn cast<M: Memory>(&mut self, memory: &mut M, value: Value, ty: TypeId, throwing: bool) -> Exec<Value, M::Error> {
+        // III.4.6: where `typeTok` is `Nullable<T>`, the test is for a **boxed `T`** --
+        // there is no `Nullable<T>` in the heap to find. `o as int?` is `isinst
+        // Nullable<int32>` followed by `unbox.any`, so testing against the nullable struct
+        // itself answered false for every box the program can actually hold.
+        let ty = match memory.nullable_of(ty).map_err(ExecError::Memory)? {
+            Some(inner) => inner,
+            None => ty,
+        };
         let fits = match &value {
             Value::Obj(r) if r.is_null() => return Ok(value),
             Value::Obj(r) => {
@@ -1687,8 +1816,16 @@ fn int_op32<E>(a: i32, b: i32, op: &str) -> Exec<i32, E> {
         "sub" => a.wrapping_sub(b),
         "mul" => a.wrapping_mul(b),
         "div" | "div.un" | "rem" | "rem.un" => {
+            // III.3.31/3.55: dividing by zero raises, and it raises in the *program*, so
+            // it is a throw rather than this interpreter declining (section 8 question 4).
             if b == 0 {
-                return Err(ExecError::Refused("division by zero".to_string()));
+                return Err(thrown(DIVIDE_BY_ZERO));
+            }
+            // III.3.31: `int.MinValue / -1` has no representable answer and raises
+            // ArithmeticException -- `wrapping_div` would have quietly answered MinValue.
+            // `div.un`/`rem.un` read the same bits as unsigned, where the pair is ordinary.
+            if matches!(op, "div" | "rem") && a == i32::MIN && b == -1 {
+                return Err(thrown(ARITHMETIC));
             }
             match op {
                 "div" => a.wrapping_div(b),
@@ -1707,8 +1844,12 @@ fn int_op64<E>(a: i64, b: i64, op: &str) -> Exec<i64, E> {
         "sub" => a.wrapping_sub(b),
         "mul" => a.wrapping_mul(b),
         "div" | "div.un" | "rem" | "rem.un" => {
+            // The same two rules as `int_op32`, at 64 bits.
             if b == 0 {
-                return Err(ExecError::Refused("division by zero".to_string()));
+                return Err(thrown(DIVIDE_BY_ZERO));
+            }
+            if matches!(op, "div" | "rem") && a == i64::MIN && b == -1 {
+                return Err(thrown(ARITHMETIC));
             }
             match op {
                 "div" => a.wrapping_div(b),

@@ -916,6 +916,29 @@ netcoredbg#239.
    no body on a failed response, so answering `false` is choosing to throw the exception
    away. `sinull[0]` is today's evidence that we get this wrong already — a real
    `NullReferenceException` from a real read, reported as though we had declined.
+
+   **Applied to the interpreter 2026-09-17 (item 8a).** M3c's opcodes threw and the older
+   ones refused, so which answer one event got depended on which opcode reached it: `ldind`,
+   `stind`, `ldobj`, `stobj`, `unbox` and `unbox.any` threw `NullReferenceException` where
+   `ldfld`, `stfld`, `ldflda`, `ldlen`, `ldelem` and `callvirt` refused, `element_at`
+   refused a null array and threw on a bad index, and division by zero refused while
+   `int.MinValue / -1` wrapped silently to `MinValue`. Now: **a dereference of null, a
+   division by zero, and `MinValue / -1` are all throws**
+   (`NullReferenceException`, `DivideByZeroException`, `ArithmeticException`), because in
+   every one of them the program did the thing and the runtime would have raised. A refusal
+   stays what it was: we will not (section 8 question 1's `stfld`) or cannot (an opcode not
+   built, a budget) — a statement about this evaluator, never about the program. The one
+   edge deliberately left a refusal is a null the *engine* hands in as a receiver, where
+   nothing was executed; there is no such path today, and `Interpreter::null_reference`
+   carries that note so adding one is a decision rather than a default.
+
+   **What this does not change yet is the response shape.** A throw still reaches the client
+   as `success: false` with a message — now "the getter threw System.NullReferenceException"
+   rather than "reading a field of a null reference", which is the truer sentence but the
+   same DAP shape. The vsdbg-shaped answer this question settles on (`success: true`, the
+   exception behind a `variablesReference`, `presentationHint.attributes:
+   ["failedEvaluation"]`) is a protocol-layer change and its own item: the interpreter now
+   classifies correctly, so that item has something correct to render.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —

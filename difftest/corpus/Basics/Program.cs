@@ -49,3 +49,58 @@ public static class Program
                                  $"flag={flag} ratio={ratio} missing={missing ?? "(null)"}");
     }
 }
+
+/// <summary>
+/// Members that exist for the engine's own tests and for nothing else — no scenario reads
+/// them, and nothing here is reachable from <c>Main</c>, so adding to this file cannot move
+/// a captured value or a captured line. They are appended rather than inserted for the same
+/// reason: every existing line keeps its number.
+///
+/// Each one reaches a path the M3c review found wrong on 2026-09-15, none of which any
+/// corpus row reached — which is why they were wrong answers nobody had seen.
+/// <c>hexdbg/crates/engine/tests/basics.rs</c> asserts what each must say.
+/// </summary>
+public enum Colour
+{
+    None = 0,
+    Red = 1,
+    Green = 2,
+}
+
+public interface ILabelled
+{
+    string Label { get; }
+}
+
+public sealed class Tag : ILabelled
+{
+    public string Label => "tag";
+}
+
+public static class Probes
+{
+    /// <summary>`box int32` in, `unbox.any Nullable&lt;int32&gt;` out. Must be true: the
+    /// nullable holds a value, and the value is zero.</summary>
+    public static bool ZeroThroughObjectHasValue => ((int?)(object)0).HasValue;
+
+    /// <summary>`isinst` against an interface. The interface table is not read yet, so the
+    /// only honest answers are "yes" or a refusal — never the silent `false` that sends a
+    /// getter down the branch the program would not have taken.</summary>
+    public static bool BoxedIsLabelled => Id<object>(0) is ILabelled;
+
+    /// <summary>`initobj` on an enum through a generic, which is the one spelling C# does
+    /// not fold to a constant. The zero of an enum has to be the underlying zero, or it
+    /// compares equal to nothing the debuggee holds — not even the enum's own zero.</summary>
+    public static bool ZeroColourIsNone => Zero<Colour>() == Colour.None;
+
+    /// <summary>Unboxing is exact (III.4.32), so this raises rather than answering 5.</summary>
+    public static long FiveAsLong => (long)(object)5;
+
+    // No static *storage* anywhere in this class, deliberately. Nothing in `Main` touches
+    // `Probes`, so the runtime never loads it, and a static field of an unloaded type reads
+    // as the section 8 question 3 refusal rather than as a value — which would make every
+    // assertion below pass for the wrong reason.
+    private static T Zero<T>() => default!;
+
+    private static T Id<T>(T value) => value;
+}

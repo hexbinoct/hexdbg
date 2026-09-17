@@ -20,8 +20,41 @@ the four `nc-nojmc*`, `nc-sizeof`, `nc-srcbreakpointresolve`, `nc-stepping`, `nc
 are both uniformly M3c now (26 taken 2026-09-15T13:4xZ, 11 taken 2026-09-17T11:4xZ; no
 `_meta.json` `taken` is before 12:00Z on 2026-09-15).**  **If
 you are the Mac: "Resuming on the Mac", the M3c job — read its first paragraph about which
-zip you have; the Windows zip it may ask for is now the M3c one.** **If you are Windows:
-item 8a next, then item 9 — Windows step 0 is done.**
+zip you have; the Windows zip it may ask for is now the M3c one.** **If you are Windows: read the
+paragraph below first — item 8a is written but NOT yet differentially verified.**
+
+**IN PROGRESS 2026-09-17 (Windows), STOPPED MID-VERIFICATION: item 8a is coded and its
+tests pass, but the difftest suite has never been run against it.** The working tree is
+**uncommitted** and holds all of it: `cil/src/interp.rs`, `cil/src/arena.rs`,
+`cil/tests/interpret.rs`, `engine/src/eval/memory.rs`, `engine/src/values.rs`,
+`engine/tests/basics.rs`, `difftest/corpus/Basics/Program.cs`, `hexdbg/EVALUATOR.md`.
+`cargo test` is **186** (from 182) and the live `engine --test basics` passes, so the
+engine is self-consistent; what is missing is the only gate that matters here, because
+every one of these changes alters what a *user* sees. **Do not commit it as done and do not
+re-dump `captures-win-x64` until the live suite has been run and every new class triaged.**
+The live run `python -m difftest.run scenarios/*.json scenarios/ported/*.json` was started
+at 12:06Z and stopped by hand at 12:29Z, about 23 minutes in, before it printed anything —
+it was piped through `tail`, so nothing flushed and **no partial result was seen, green or
+red**. It wrote nothing: no `--dump`, so `captures-win-x64` is untouched and is still the
+clean whole-37 M3c archive from step 0. Next session, step 1 is that run, unpiped, and then
+the triage below.
+
+**Expect these classes to move, and triage them per class rather than in bulk:**
+- Every message that was a refusal about a null dereference is now `the getter threw
+  System.NullReferenceException`, and `division by zero` is now `the evaluation threw
+  System.DivideByZeroException`. Entries fingerprinted on the old sentences **re-open by
+  design** — that is the fingerprint rule working, not a regression.
+- A getter with `x is IFoo` now refuses where it silently answered false. Anything that got
+  a value through such a branch changes answer; that is the fix, but each one wants its own
+  note saying which branch it had been taking.
+- An enum's zero now compares equal to a live enum value, so `default(E)`-shaped rows can
+  go from wrong to right without any row having been marked wrong before.
+- **The interface refusal is the one to watch for over-reach**: `is_assignable` refuses for
+  *any* interface target, and M3b/M3c getters that reached one and got away with `false`
+  will now fail instead. If a row that used to answer correctly starts refusing, that is
+  this, and it is a `gap` until M4's interface table lands (item 9) — not something to undo.
+
+**If you are Windows: after that, item 9.**
 
 **Done 2026-09-15 (Windows, day): Phase 3's M3c — the struct copy. `cargo test` 182,
 from 171; all 37 green. `Lazy<T>.Mode` closed (renders `null`); five gap classes across
@@ -2568,11 +2601,24 @@ who is waiting for whom when a stop never arrives.
    scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be green
    with the pruned files.
 2. `cd hexdbg && cargo build --release && cargo test`: **182**. `--release`, not plain.
-3. **Item 8a under "Do these next" first** — the three small M3c fixes (`Nullable<T>`
-   after `box`, `isinst` on an interface refuses, an enum's zero), each with the test
-   that would have caught it, and settle the throw-versus-refuse rule for null and
-   division. Small, and they are wrong answers rather than refusals, so they go before
-   M4 builds on them.
+3. **Item 8a — written 2026-09-17, NOT verified. Finish it before anything else.** All
+   three fixes and the rule are in the working tree, uncommitted, with tests: `cargo test`
+   186, live `engine --test basics` green. What is left is the differential gate and the
+   triage it produces — run `python -m difftest.run scenarios/*.json scenarios/ported/*.json`
+   from `difftest/` **unpiped**, so progress is visible (it takes about 26 minutes for 37
+   scenarios on four arms; piping it through `tail` hides everything until it exits, which
+   is how the first attempt ended with nothing to show for 23 minutes). Then triage per
+   class against the four expected classes listed at the top of this file, and only then
+   commit and re-dump.
+
+   A fourth fix rode along, and it is the one worth knowing about: **an instance field of a
+   generic type was never deduped to one `FieldId`**, because `intern_field` decided
+   dedup-versus-not from whether a `ty` was attached, and the FieldDef arm of `resolve`
+   attaches one to instance fields of generic types too. So `ldfld hasValue` inside
+   `Nullable<int>.get_HasValue` asked for a different id than the one `zero_of` had put in
+   the struct it was reading, and valid IL failed with "reading a field the value type does
+   not have". It is now read off `fdStatic`, which is the question that was always meant.
+   Nothing in the corpus reached it either; the `(int?)(object)0` probe did, immediately.
 4. **Then item 9 under "Do these next" — M4, the indexer expression.** M3c built the struct copy
    the indexer stands on (item 8, done); what is left is routing `simpleInt[0]`, `dict["c"]`
    and `grid[i, j]` through `get_Item` with a bound argument, the array-type `Get` that
