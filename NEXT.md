@@ -276,13 +276,15 @@ M4's interface table (item 9), not something to undo.
 **CLEARED 2026-09-18 (Windows, second sitting) — the archive is whole again, twice over.**
 The block that stood here said `captures-win-x64` was a mixed archive, 17 scenarios on the
 item 8a binary and 20 still older, and that finishing it was step 1. It was finished: all 37
-re-run, all green, every `_meta.json` on 2026-09-18T05Z. It was then re-dumped a second time
-on the M4 binary and is now uniformly M4 (2026-09-18T06Z). **The check is the one that block
-named and it is worth repeating: a finished re-dump has all 37 `_meta.json` `taken` values on
-one date. That is the check, not the scenario count.**
+re-run, all green, every `_meta.json` on 2026-09-18T05Z. It has been re-dumped twice since,
+and **as of the third sitting it is the item 10 generation** (2026-09-18, 07-08Z). **The check
+is the one that block named and it is worth repeating: a finished re-dump has all 37
+`_meta.json` `taken` values on one DATE. That is the check, not the scenario count — and not
+the hour either, because a full run takes long enough to straddle an hour boundary, which is
+exactly what this one did.**
 
 ```
-python -c "import json,glob,collections; print(collections.Counter(json.load(open(f))['taken'][:13] for f in glob.glob('captures-win-x64/*/_meta.json')))"
+python -c "import json,glob,collections; print(collections.Counter(json.load(open(f))['taken'][:10] for f in glob.glob('captures-win-x64/*/_meta.json')))"
 ```
 
 **`captures-win-x64.zip` is still the M3c archive** — two generations behind the directory
