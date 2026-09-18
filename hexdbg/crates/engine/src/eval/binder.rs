@@ -46,6 +46,7 @@ use crate::frames::{self, FrameInfo};
 use crate::module::Modules;
 use crate::types;
 use crate::values;
+use crate::values::{Resolved, UninitialisedStatic};
 use crate::{Error, Result};
 
 const MD_STATIC: u32 = 0x0010;
@@ -237,6 +238,10 @@ fn run_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) -
 
 fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<Carried> {
     let locals = frames::locals(frame, modules)?;
+    // What the root turned out to be, where that changes what a refusal on it can say.
+    // The chain walk in `mod.rs` keeps the same note for the same reason: `str[2 + 2]` is
+    // this path rather than that one only because `2 + 2` is an operator.
+    let mut origin: Option<UninitialisedStatic> = None;
     let current = match &chain.root {
         Root::Literal(lit) => Carried::Computed(
             primitive::literal(lit).map_err(|e| Error::Message(e.message()))?,
@@ -285,7 +290,7 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
         Root::Name { name, type_args } => {
             let as_local = if type_args.is_empty() {
                 match locals.iter().find(|(n, _)| *n == *name) {
-                    Some((_, v)) => Ok(v.clone()),
+                    Some((_, v)) => Ok(Resolved { value: v.clone(), may_be_uninitialised: None }),
                     None => super::resolve_bare_identifier(name, &locals, frame, modules),
                 }
             } else {
@@ -293,7 +298,10 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                 Err(Error::Message(format!("The name '{name}' does not exist in the current context")))
             };
             match as_local {
-                Ok(v) => Carried::Live(v),
+                Ok(read) => {
+                    origin = read.may_be_uninitialised;
+                    Carried::Live(read.value)
+                }
                 Err(not_found) => {
                     // `Ns.Type.Method(...)`, `TestGeneric<int, string>.static_i1`: the
                     // leading dotted segments name a type and the next one is a static
@@ -356,7 +364,7 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                                 _ => return Err(not_found),
                             };
                             let rest: Vec<Link> = chain.links[start + 1..].to_vec();
-                            return continue_chain(first, rest, source, frame, modules);
+                            return continue_chain(first, rest, None, source, frame, modules);
                         }
                         _ => return Err(not_found),
                     }
@@ -365,18 +373,24 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
         }
     };
 
-    continue_chain(current, chain.links, source, frame, modules)
+    continue_chain(current, chain.links, origin, source, frame, modules)
 }
 
 fn continue_chain(
     mut current: Carried,
     links: Vec<Link>,
+    origin: Option<UninitialisedStatic>,
     source: &str,
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<Carried> {
     let raw_frame = Some(&frame.frame);
+    // Only the first link can be refused because the root read as a default; see the same
+    // comment in `mod.rs`'s chain walk.
+    let mut taken = 0usize;
     for link in links {
+        let note = if taken == 0 { origin.clone() } else { None };
+        taken += 1;
         match link {
             Link::Member { name, type_args, null_conditional } => {
                 let Carried::Live(value) = &current else {
@@ -396,7 +410,7 @@ fn continue_chain(
                     return Ok(Carried::Live(value.clone()));
                 }
                 if name == "Length" {
-                    if let Some(n) = values::array_length(value)? {
+                    if let Some(n) = super::explained(values::array_length(value), &note)? {
                         current = Carried::Computed(CsValue::Int(n as i32));
                         continue;
                     }
@@ -418,7 +432,7 @@ fn continue_chain(
                             }
                         }
                         Some(Err(e)) => return Err(e),
-                        None => return Err(no_field),
+                        None => return Err(super::grown(no_field, &note)),
                     },
                 };
             }
@@ -444,12 +458,12 @@ fn continue_chain(
                     })?);
                 }
                 let by_position = match positions(&evaluated, frame, modules) {
-                    Some(indices) => values::element_by_position(&value, &indices, modules)?,
+                    Some(indices) => super::explained(values::element_by_position(&value, &indices, modules), &note)?,
                     None => None,
                 };
                 current = match by_position {
                     Some(element) => Carried::Live(element),
-                    None => indexer_call(&value, evaluated, quoted, frame, modules)?,
+                    None => super::explained(indexer_call(&value, evaluated, quoted, frame, modules), &note)?,
                 };
             }
             Link::Call { name, type_args, args, null_conditional, span } => {
@@ -482,7 +496,7 @@ fn continue_chain(
                                 return Ok(Carried::Live(value.clone()));
                             }
                             return Err(Error::Message(
-                                "Object reference not set to an instance of an object.".to_string(),
+                                values::NULL_REFERENCE.to_string(),
                             ));
                         }
                         let peeled = values::peel(value)?;
@@ -507,7 +521,7 @@ fn continue_chain(
                                 return Ok(Carried::Computed(CsValue::Null));
                             }
                             return Err(Error::Message(
-                                "Object reference not set to an instance of an object.".to_string(),
+                                values::NULL_REFERENCE.to_string(),
                             ));
                         }
                         match (name.as_str(), args.is_empty() && type_args.is_empty()) {
@@ -515,7 +529,7 @@ fn continue_chain(
                                 Some(text) => Carried::Computed(CsValue::String(text)),
                                 None => {
                                     return Err(Error::Message(
-                                        "Object reference not set to an instance of an object.".to_string(),
+                                        values::NULL_REFERENCE.to_string(),
                                     ))
                                 }
                             },
@@ -723,7 +737,7 @@ fn indexer_call(
     modules: &Modules,
 ) -> Result<Carried> {
     if values::is_null_reference(value) {
-        return Err(Error::Message("Object reference not set to an instance of an object.".to_string()));
+        return Err(Error::Message(values::NULL_REFERENCE.to_string()));
     }
     let peeled = values::peel(value)?;
     let name = indexer_getter(&peeled.ty, modules);

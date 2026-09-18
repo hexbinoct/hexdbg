@@ -900,6 +900,22 @@ netcoredbg#239.
    Phase 4 agent surface can say so even though DAP's `evaluate` response has nowhere to put
    it. The `gap` verdict on the class stays — a reader does expect `5` — but its note becomes
    a decision rather than an omission.
+
+   **Built 2026-09-18 (item 11), and the flag was the smaller half.** `Variable` carries
+   `may_be_uninitialised`, set on an evaluated expression and on every static row in the
+   variables tree, from `values::uninitialised_static`: a `.cctor` in the declaring type's
+   metadata, and storage that reads as null or as all-zero bytes. The half that a reader
+   actually sees is the *refusal*. A static that reads as null is very often indexed or
+   dereferenced next, and until this the answer was a bare "Object reference not set to an
+   instance of an object." — the value is right, and the sentence says nothing about why the
+   reference is null. Both chain walks (`eval/mod.rs` for `str[2]`, `eval/binder.rs` for
+   `str[2 + 2]`, which is the same read on the other side of the operator) now keep the
+   origin of the *root* value and grow that one message into a sentence that names the
+   static, names its declaring type, and states both readings without choosing between them.
+   It is dropped as soon as a step replaces the value: a field of an uninitialised static's
+   object is a different value, and only the first step can be refused for the root's sake.
+   35 rows in `nc-evalarraysindexers` re-opened on the new message and were re-triaged as one
+   class; the verdict is still `gap`, because a reader does expect the element.
 4. **Exceptions inside interpreted code. Answered 2026-09-12, and the upstream reply to
    netcoredbg#239 is why the first answer was wrong.** What stood here was "a thrown
    exception is a failed `evaluate`, never `success: true` with the exception as the value".

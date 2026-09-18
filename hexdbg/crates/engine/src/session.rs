@@ -1058,11 +1058,15 @@ impl Controller {
                         *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to evaluate in".into()))?
                     }
                 };
-                match eval::evaluate(&expression, &s.frames[idx].1, &s.process.modules) {
-                    Ok(value) => {
+                match eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules) {
+                    Ok(evaluated) => {
                         let raw_frame = s.frames[idx].1.frame.clone();
                         let source = Source::Expression { frame: idx, expression: expression.clone() };
-                        let v = values::variable(expression, &value, source, &s.process.modules, &mut s.values, Some(&raw_frame));
+                        let mut v =
+                            values::variable(expression, &evaluated.value, source, &s.process.modules, &mut s.values, Some(&raw_frame));
+                        // Section 8 question 3's flag. It rides on the engine's `Variable`
+                        // and not on the DAP response, which has no field for it.
+                        v.may_be_uninitialised = evaluated.may_be_uninitialised.is_some();
                         Ok(Reply::Evaluate(v))
                     }
                     Err(Error::Synthetic { value, type_name }) => Ok(Reply::Evaluate(Variable {
@@ -1072,6 +1076,7 @@ impl Controller {
                         reference: 0,
                         named: None,
                         indexed: None,
+                        may_be_uninitialised: false,
                     })),
                     Err(e) => Err(e),
                 }

@@ -171,7 +171,7 @@ impl<'a> DebuggeeMemory<'a> {
     fn handle(&self, r: Ref) -> R<ComPtr<ICorDebugValue>> {
         match self.value_of(r) {
             Some(v) => Ok(v.clone()),
-            None if r.is_null() => err("Object reference not set to an instance of an object."),
+            None if r.is_null() => err(values::NULL_REFERENCE),
             None => err(format!("the evaluation used a value handle ({}) it was never given", r.0)),
         }
     }
@@ -568,7 +568,7 @@ impl Memory for DebuggeeMemory<'_> {
         let (class, token) = (slot.class.clone(), slot.token);
         let peeled = values::peel(&value)?;
         if peeled.is_null {
-            return err("Object reference not set to an instance of an object.");
+            return err(values::NULL_REFERENCE);
         }
         // `System.String._stringLength` is not a field ICorDebug will read. A string is an
         // `ICorDebugStringValue`, and `GetFieldValue` answers E_INVALIDARG for its
@@ -822,7 +822,7 @@ impl Memory for DebuggeeMemory<'_> {
             ("System.Object" | "System.ValueType", "ToString") if args.len() == 1 => {
                 let Some(Value::Obj(r)) = args.first() else { return Ok(None) };
                 if r.is_null() {
-                    return err("Object reference not set to an instance of an object.");
+                    return err(values::NULL_REFERENCE);
                 }
                 let value = self.handle(*r)?;
                 let peeled = values::peel(&value)?;
@@ -856,7 +856,7 @@ impl Memory for DebuggeeMemory<'_> {
             ("System.Array", "get_Length") if args.len() == 1 => {
                 let Some(Value::Obj(r)) = args.first() else { return Ok(None) };
                 if r.is_null() {
-                    return err("Object reference not set to an instance of an object.");
+                    return err(values::NULL_REFERENCE);
                 }
                 let length = self.array_length(*r)?;
                 Ok(Some(Value::I32(length as i32)))
@@ -1013,7 +1013,7 @@ impl Memory for DebuggeeMemory<'_> {
         let value = self.handle(obj)?;
         let peeled = values::peel(&value)?;
         if peeled.is_null {
-            return err("Object reference not set to an instance of an object.");
+            return err(values::NULL_REFERENCE);
         }
         self.to_stack(&value)
     }

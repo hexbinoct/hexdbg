@@ -201,7 +201,13 @@ class HexDbg(Adapter):
 
         A stale binary is the one failure mode of this harness that produces a *green* run
         rather than a red one, so it has to be loud. Compared against every `.rs` under
-        `hexdbg/crates`, which is where a change that would move a judgement lives.
+        `hexdbg/crates`, which is where a change that would move a judgement lives --
+        except the integration tests under `crates/*/tests/`, which are never linked into
+        the binary. Editing one of those used to make every later scenario cry wolf while
+        the binary was genuinely current (recorded 2026-09-18, hit again the same day), and
+        a warning that fires when nothing is wrong is how the real one gets ignored. A
+        `#[cfg(test)] mod tests` inside a `src/` file still trips it; that one cannot be
+        told apart from the code beside it by path.
         """
         if not self.path or not os.path.isfile(self.path):
             return None
@@ -211,6 +217,8 @@ class HexDbg(Adapter):
         newest = 0.0
         newest_file = None
         for source in crates.rglob("*.rs"):
+            if "tests" in source.relative_to(crates).parts[1:2]:
+                continue
             stamp = source.stat().st_mtime
             if stamp > newest:
                 newest, newest_file = stamp, source

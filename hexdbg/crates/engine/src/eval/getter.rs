@@ -155,9 +155,7 @@ pub fn read_instance(
         return None;
     }
     if peeled.is_null {
-        return Some(Err(Error::Message(
-            "Object reference not set to an instance of an object.".into(),
-        )));
+        return Some(Err(Error::Message(values::NULL_REFERENCE.into())));
     }
     Some(run(&found, modules, frame, Some(value.clone()), Asked::ByName))
 }

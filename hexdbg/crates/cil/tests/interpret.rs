@@ -416,6 +416,25 @@ fn a_method_with_no_il_is_the_only_thing_that_reaches_a_func_eval() {
 
 #[test]
 fn recursion_runs_out_of_frames_rather_than_out_of_the_hosts_stack() {
+    // Runs on a thread of its own with a stack size we name, because the default is not
+    // the same everywhere and this test is the one place where running out of it aborts
+    // the process instead of failing. Measured 2026-09-18 on win-x64, by running this
+    // test under falling `RUST_MIN_STACK`: 64 frames need <= 384 KiB in release and
+    // <= 3 MiB in debug -- ~6 KiB and ~48 KiB of host stack per interpreted frame. The
+    // libtest default is 2 MiB, so the *debug* build of this test overflowed and took the
+    // harness down with it, while release passed; 8 MiB covers both with room to spare.
+    // The engine itself is fine either way: no thread in `engine` or `hexdbg` sets a
+    // stack size, so the controller thread has Rust's 2 MiB default and 384 KiB of it is
+    // the most `max_frames: 64` can ask for.
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(recursion_runs_out_of_frames_body)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn recursion_runs_out_of_frames_body() {
     // `call self; ret`: unbounded recursion. The budget has to stop it *before* the
     // recursive call, because a nested call is a recursive `run_frame` and the failure
     // this bounds would otherwise be a stack overflow of the debugger's own process --

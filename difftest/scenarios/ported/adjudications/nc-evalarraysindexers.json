@@ -104,6 +104,14 @@
       "right": "\"'dictmims[myInts[5]]' is not evaluated: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
+    "03255d9b90e6db60": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "033b6fa60b05a947": {
       "left": "'101'",
       "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
@@ -142,6 +150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i1+i4].message",
       "right": "\"'twoDimInt[i1+i4]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "03f7319d2c69ca85": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2 + 2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "042b4f109a02b077": {
@@ -254,6 +270,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[ \"four\"].message",
       "right": "'\\'dictsi[ \"four\"]\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "074f4ab43fe74b5d": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, str[10]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "077bbc1421394ae2": {
@@ -582,6 +606,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:slist].children",
       "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
+      "verdict": "gap"
+    },
+    "10187d9e5d4740e0": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[1,str[1]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "101c6bc658990b3f": {
@@ -1168,6 +1200,14 @@
       "right": "\"'indexAsString[ i1 ]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "1dc569e008a1f79e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "1dc9d8232f807a92": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1312,6 +1352,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "2246587888755914": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[4, str[4]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "225c6ab6062287c2": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1326,6 +1374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[i1 + i2].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "22b018b915b37484": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2+2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "22db18e0272b8206": {
@@ -1632,6 +1688,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2a68a17b072ed10a": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11,str[10]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "2a6a0727880ff775": {
       "left": "'System.IndexOutOfRangeException'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -1672,12 +1736,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2b10ddae7418b63e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2 + 2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "2b312754e8fdde6a": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[ 2 + 2 ]].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "2b65d18757181290": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2 + 2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "2bc4a375ac03980e": {
@@ -1702,6 +1782,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[ i4 ].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "2cd4cb386958a437": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2+2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "2d40b62702747f57": {
@@ -1918,6 +2006,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[i1].message",
       "right": "\"'simpleInt[i1]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "31eeb2ccbb590def": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "31f46f94bd7b7f45": {
@@ -2304,6 +2400,14 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.IndexAsString' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
+    "3bd4600e6d8afe93": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2 + 2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "3c3e458233baa40d": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2670,6 +2774,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[ \"one\" ].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "45f7d1791e61e8fa": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[ 5, str[5] ].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "45fcd8c3f72076f5": {
@@ -3094,6 +3206,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i7].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "52470a8ad494d1c9": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[5]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "5293c860ffc4bc34": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "53896e7909b3b019": {
@@ -4032,6 +4160,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "6c1b7db292f5d3b3": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "6c3e2a4ac26f679e": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4328,6 +4464,14 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.TwoDimInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
+    "75ba67f7873101aa": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[2, str[2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "75c503faeb4c932b": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4398,6 +4542,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i4].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "7708d246bae7b61b": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2+2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "771bf1f2de110f79": {
@@ -4598,6 +4750,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[ 1 ].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7bfef31632ca825a": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2 + 2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "7c045e6dc98a1749": {
@@ -4934,6 +5094,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[5].message",
       "right": "\"indexing a 'System.Collections.Generic.Dictionary<int, string>' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
+      "verdict": "gap"
+    },
+    "861f50054224e6b6": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2+2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "8634744e4d694fa9": {
@@ -5504,6 +5672,14 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.IndexAsString' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
+    "92c864a9ee0afb3e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "93266cf8632a8ddf": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5576,6 +5752,14 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.SimpleInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
+    "9654a76156551cc2": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[3,str[3] ].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "967ccc71b9d35896": {
       "left": "'55'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5614,6 +5798,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[ 1, 1 ].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9737132d870845f4": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "9779aecc73830c57": {
@@ -5782,6 +5974,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[str[2 + 2]].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9cf1aecf8a0fa826": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2+2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "9d1686d28a08089a": {
@@ -6014,6 +6214,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[\"four\"].message",
       "right": "'\\'slist[\"four\"]\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "a31b3fde3f868f69": {
+      "left": "'error: 0xADDR'",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[str[4]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "a34459e3a2aa8a3f": {
@@ -6592,6 +6800,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b592b3ab4ff0c69d": {
+      "left": "'error: 0xADDR'",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[str[4]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "b593f7b6829c3fc9": {
       "left": "<absent>",
       "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
@@ -6726,6 +6942,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[2+2 ]].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b9a4d70fbecbc6a0": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2+2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "b9d32908da7537a4": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "ba03eaaf477d08b6": {
@@ -7288,6 +7520,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c724fed09485d0bf": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2 + 2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "c7254efd835b4894": {
       "left": "'{System.IndexOutOfRangeException}'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -7744,6 +7984,14 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "d7e8e359ac8dda43": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2+2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "d7f278591e15ba56": {
       "left": "8 members; only here: Item (VSCodeTestEvalArraysIndexers.SimpleInt), Item (VSCodeTestEvalArraysIndexers.TwoDimInt)",
       "note": "Overloaded indexers in the variables tree. A type with several `this[...]` overloads gets one child per overload, and netcoredbg disambiguates them by declaring type -- 'Item (VSCodeTestEvalArraysIndexers.SimpleInt)', 'Item (VSCodeTestEvalArraysIndexers.TwoDimInt)' -- where sharpdbg emits several children all named plain 'Item'. A client cannot tell sharpdbg's apart, and DAP gives it nothing else to tell them apart by, so netcoredbg is right here. The member ORDER also differs, which is why this is reported as a membership difference rather than a value one.",
@@ -7766,6 +8014,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:slist].children",
       "right": "6 members; only here: Raw View, [\"four\"], [\"one\"], [\"three\"], [\"two\"], [\"zero\"]",
+      "verdict": "gap"
+    },
+    "d8ad9f2786753594": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2 + 2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "d8ee944a14434210": {
@@ -8048,6 +8304,14 @@
       "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
+    "e078a1472f21a684": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2+2]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "e0978680a7a3394f": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -8094,6 +8358,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[4].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "e1877e8e77ef038e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[ 6 , str[6] ].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "e2cac2f09952c47b": {
@@ -8566,6 +8838,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[6].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "eef34a36f5524205": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2 + 2 ]].message",
+      "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "ef2ff78be8f3c6c8": {

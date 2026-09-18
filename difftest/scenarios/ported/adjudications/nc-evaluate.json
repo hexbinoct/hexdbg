@@ -6632,6 +6632,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "99ce5472a06e7a0d": {
+      "left": "<absent>",
+      "note": "The same unrun-.cctor class as the 35 in nc-evalarraysindexers, reaching this scenario through a field access rather than an index: cl is a static of test_static_class1_t whose initializer has not run at this stop, so it reads null and cl.field_d1 is a null dereference. The value and the verdict are unchanged -- both oracles force the initializer with NewParameterizedObjectNoConstructor plus a GC.SuppressFinalize func-eval and answer what the source says, which is user code run and objects allocated as a side effect of looking at a value, and hexdbg will not do that. What changed is item 11, and it closes the open question the previous note on this row ended with: the design chose answering the raw value with a flag over running initializers, so the engine API carries may_be_uninitialised and the refusal now names the static and its declaring type and gives both readings of the default instead of a bare null reference. Still gap on hexdbg: a reader expects the field.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.cl.field_d1.message",
+      "right": "\"Object reference not set to an instance of an object. 'cl' is a static field of 'VSCodeTestEvaluate.test_static_class1_t', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "99fc363d90349d9f": {
       "left": "'{VSCodeTestEvaluate.conditional_access2[2]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",

@@ -39,6 +39,7 @@ use primitive::{CsValue, Operand};
 use crate::frames::{self, FrameInfo};
 use crate::module::Modules;
 use crate::values;
+use crate::values::{Resolved, UninitialisedStatic};
 use crate::{Error, Result};
 
 /// One link of the chain Phase 1 can walk.
@@ -115,6 +116,21 @@ fn unsupported(expr: &str) -> Error {
 /// Evaluate `expr` in the frame. The result is a live value handle, stop-scoped like every
 /// other.
 pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+    Ok(evaluate_reported(expr, frame, modules)?.value)
+}
+
+/// An evaluated value and what the engine can say about it beyond its rendering.
+///
+/// `EVALUATOR.md` section 8 question 3 promised this shape and the code never had it: DAP's
+/// `evaluate` response has nowhere to put "this may be an unrun type initializer", so it
+/// rides here, where Phase 4's agent surface can read it.
+pub struct Evaluated {
+    pub value: ComPtr<ICorDebugValue>,
+    pub may_be_uninitialised: Option<UninitialisedStatic>,
+}
+
+/// [`evaluate`], keeping the origin note the chain walk works out.
+pub fn evaluate_reported(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<Evaluated> {
     // A parse failure and an expression outside the evaluator get the same answer,
     // deliberately: both mean "not evaluated", and the parser's own diagnostic ("expected
     // an expression, found ')'") would be a worse thing to tell a user than the sentence
@@ -123,10 +139,16 @@ pub fn evaluate(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComP
     let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else {
         return Err(unsupported(expr));
     };
+    // Only a chain can have an origin: a call's result was computed, whatever it was
+    // computed from.
+    if phase1_chain(tree, expr).is_ok() {
+        let (value, may_be_uninitialised) = evaluate_chain_reporting(tree, expr, frame, modules)?;
+        return Ok(Evaluated { value, may_be_uninitialised });
+    }
     // `expr` is quoted back verbatim, trailing space and all. A span would trim it, and
     // `dictmims[myInts[4]].s ` — with the space — is a real corpus entry whose recorded
     // refusal quotes what the user typed. Cost one re-triage to learn.
-    evaluate_in(tree, expr, expr, frame, modules)
+    Ok(Evaluated { value: evaluate_in(tree, expr, expr, frame, modules)?, may_be_uninitialised: None })
 }
 
 /// Evaluate `expr` as the *target of a write*: a field, a local, an element -- never a
@@ -247,15 +269,37 @@ pub(super) fn evaluate_chain_public(
 /// The Phase 1 chain walk, unchanged: an identifier at the root and member accesses and
 /// integer indexes hanging off it.
 fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+    Ok(evaluate_chain_reporting(tree, expr, frame, modules)?.0)
+}
+
+/// The same walk, reporting what it knows about the value's *origin* as well as the value.
+///
+/// Only one origin is worth carrying so far: a static read that may be showing an unrun
+/// type initializer (`EVALUATOR.md` section 8 question 3). It is worth carrying because
+/// the value it describes is very often null, and `str[2]` on that null answers a bare
+/// "Object reference not set to an instance of an object." which tells a reader nothing
+/// about *why* the string is null. The note is dropped the moment a step replaces the
+/// value: a field of an uninitialised static's object is a different value, and this
+/// engine does not guess about it.
+fn evaluate_chain_reporting(
+    tree: &Expr,
+    expr: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<(ComPtr<ICorDebugValue>, Option<UninitialisedStatic>)> {
     let (name, steps) = phase1_chain(tree, expr)?;
 
     let locals = frames::locals(frame, modules)?;
     let raw_frame = Some(&frame.frame);
     let mut skip = 0usize;
+    let mut uninitialised: Option<UninitialisedStatic> = None;
     let mut current = match locals.iter().find(|(n, _)| *n == name) {
         Some((_, v)) => v.clone(),
         None => match resolve_bare_identifier(&name, &locals, frame, modules) {
-            Ok(v) => v,
+            Ok(read) => {
+                uninitialised = read.may_be_uninitialised;
+                read.value
+            }
             Err(not_found) => {
                 // `Ns.Type.Nested.member`: the leading dotted chain names a type (by simple
                 // name, relative to the frame's namespace, nested in the frame's class or
@@ -271,11 +315,12 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
                     return Err(not_found);
                 }
                 match type_static(&chain, frame, modules)? {
-                    Some((v, used)) => {
+                    Some((read, used)) => {
                         // `used` chain segments were the type and its member; the rest are
                         // ordinary member accesses and are walked below.
                         skip = used - 1;
-                        v
+                        uninitialised = read.may_be_uninitialised;
+                        read.value
                     }
                     None => return Err(not_found),
                 }
@@ -283,12 +328,18 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
         },
     };
 
+    // Only the *first* step can be refused because the root read as a default: a second
+    // step runs only if the first handed back a different value, and that value's nulls
+    // are its own.
+    let mut taken = 0usize;
     for step in steps.into_iter().skip(skip) {
+        let note = if taken == 0 { uninitialised.clone() } else { None };
+        taken += 1;
         match step {
             Step::Member(member) => {
                 if member == "Length" {
-                    if let Some(n) = values::array_length(&current)? {
-                        return synthesize_int(n as i32, frame, modules, &current);
+                    if let Some(n) = explained(values::array_length(&current), &note)? {
+                        return Ok((synthesize_int(n as i32, frame, modules, &current)?, None));
                     }
                 }
                 // `Count` is a property, so Phase 1 refuses it in general -- but a value
@@ -296,7 +347,7 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
                 // this one needs no func-eval (Phase 2, `collections.rs`).
                 if member == "Count" {
                     if let Some(n) = values::view_count(&current, modules) {
-                        return synthesize_int(n as i32, frame, modules, &current);
+                        return Ok((synthesize_int(n as i32, frame, modules, &current)?, None));
                     }
                 }
                 // The field first, always. An auto-property's backing field *is* the
@@ -308,7 +359,7 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
                     Ok(v) => v,
                     Err(no_field) => match getter::read_instance(&current, &member, modules, raw_frame) {
                         Some(read) => read?,
-                        None => return Err(no_field),
+                        None => return Err(grown(no_field, &note)),
                     },
                 };
             }
@@ -317,17 +368,32 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
                 // lives, so this needs no func-eval: `element_by_position` answers an
                 // array of any rank and that view, and nothing else.
                 let positions: Vec<i64> = indices.iter().map(|i| i64::from(*i)).collect();
-                current = match values::element_by_position(&current, &positions, modules)? {
+                current = match explained(values::element_by_position(&current, &positions, modules), &note)? {
                     Some(element) => element,
                     // Anything else is C#'s *indexer* -- `simpleInt[0]`, `dictis[4]` -- a
                     // property that takes arguments, which M4 runs the way M2 runs a plain
                     // getter. Before M4 this was a refusal naming the type.
-                    None => binder::index_by_positions(&current, &indices, expr, frame, modules)?,
+                    None => explained(binder::index_by_positions(&current, &indices, expr, frame, modules), &note)?,
                 };
             }
         }
     }
-    Ok(current)
+    Ok((current, uninitialised))
+}
+
+/// Grow a bare null reference into the sentence that says where the null came from. Any
+/// other refusal is left exactly as it was written: the note explains one thing, and a
+/// message about a missing field is not it.
+pub(super) fn explained<T>(r: Result<T>, note: &Option<UninitialisedStatic>) -> Result<T> {
+    r.map_err(|e| grown(e, note))
+}
+
+/// The same, for a caller that is already holding the error.
+pub(super) fn grown(e: Error, note: &Option<UninitialisedStatic>) -> Error {
+    match (&e, note) {
+        (Error::Message(m), Some(u)) if m == values::NULL_REFERENCE => Error::Message(u.sentence()),
+        _ => e,
+    }
 }
 
 /// The fold's leaves, resolved against the debuggee: an identifier, a field, an element —
@@ -559,7 +625,7 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
 /// does not is the member. Returns the member's value and how many chain segments were
 /// used (type segments plus the member). Generic types need their arguments to make an
 /// `ICorDebugType`; Phase 3.
-fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(ComPtr<ICorDebugValue>, usize)>> {
+fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(Resolved, usize)>> {
     let Some(module_idx) = frame.module else { return Ok(None) };
     let module = modules.get(module_idx).unwrap();
     let meta = &module.metadata;
@@ -572,14 +638,14 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
     };
     let member = &chain[next];
     let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
-    if let Some(v) = values::static_of_class(&class, member, modules, Some(&frame.frame))? {
-        return Ok(Some((v, next + 1)));
+    if let Some(read) = values::static_of_class(&class, member, modules, Some(&frame.frame))? {
+        return Ok(Some((read, next + 1)));
     }
     // M2: a static property is answered by interpreting its getter. A *method* of the same
     // name still refuses below, which is why this asks for the property specifically rather
     // than reusing `class_has_accessor`'s "property or method".
     if let Some(read) = getter::read_static(&class, member, modules, Some(&frame.frame)) {
-        return read.map(|v| Some((v, next + 1)));
+        return read.map(|value| Some((Resolved { value, may_be_uninitialised: None }, next + 1)));
     }
     let type_name = meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
     if values::class_has_accessor(&class, member, modules) {
@@ -600,20 +666,20 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
 
 /// An identifier that is not a local: a member of `this` (an instance field, or a static
 /// through it), else a static field of the method's declaring class.
-pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>)], frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
+pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICorDebugValue>)], frame: &FrameInfo, modules: &Modules) -> Result<Resolved> {
     let not_found = || Error::Message(format!("The name '{name}' does not exist in the current context"));
     if let Some((_, this)) = locals.iter().find(|(n, _)| n == "this") {
         if let Ok(v) = values::member(this, name, modules, Some(&frame.frame)) {
-            return Ok(v);
+            return Ok(Resolved { value: v, may_be_uninitialised: None });
         }
     }
     if let Some(function) = &frame.function {
         if let Ok(class) = com_get!(function, GetClass => ICorDebugClass) {
-            if let Some(v) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
-                return Ok(v);
+            if let Some(read) = values::static_of_class(&class, name, modules, Some(&frame.frame))? {
+                return Ok(read);
             }
             if let Some(read) = getter::read_static(&class, name, modules, Some(&frame.frame)) {
-                return read;
+                return read.map(|value| Resolved { value, may_be_uninitialised: None });
             }
             if values::class_has_accessor(&class, name, modules) {
                 return Err(Error::Unsupported(format!(
@@ -706,5 +772,43 @@ mod tests {
     fn an_index_too_large_for_an_array_says_so_in_its_own_words() {
         let error = chain("a[99999999999999999999]").unwrap_err();
         assert_eq!(error, "'99999999999999999999' is not a valid index");
+    }
+
+    /// The whole point of the origin note: the sentence has to say the null *might* be an
+    /// unrun initializer, never that it is. Nothing in ICorDebug can tell the two apart
+    /// (`EVALUATOR.md` section 8 question 3), and a message that claimed it could would be
+    /// a confident wrong answer in the one place this engine exists not to give one.
+    #[test]
+    fn the_unrun_initializer_sentence_hedges_because_the_runtime_cannot_be_asked() {
+        let note = UninitialisedStatic { declaring: "Program".into(), field: "str".into() };
+        let said = note.sentence();
+        assert!(said.starts_with(values::NULL_REFERENCE), "{said}");
+        assert!(said.contains("'str' is a static field of 'Program'"), "{said}");
+        assert!(said.contains("may not have run yet"), "{said}");
+        assert!(said.contains("nothing in ICorDebug tells the two apart"), "{said}");
+        // One line, single spaced. A wrapped Rust literal that loses its continuation puts
+        // the source's own indentation into a user's message, and the first draft did.
+        assert!(said.lines().count() == 1 && !said.contains("  "), "{said:?}");
+        for claim in ["has not run", "is uninitialised", "is uninitialized"] {
+            assert!(!said.contains(claim), "the sentence claims {claim:?}: {said}");
+        }
+    }
+
+    /// `explained` grows one message and leaves every other alone. A refusal that names a
+    /// missing field is not about the null, and replacing it would lose what it said.
+    #[test]
+    fn only_a_bare_null_reference_grows_the_sentence() {
+        let note = Some(UninitialisedStatic { declaring: "Program".into(), field: "str".into() });
+        let grown = explained::<()>(Err(Error::Message(values::NULL_REFERENCE.into())), &note).unwrap_err();
+        assert!(grown.to_string().contains("static constructor"), "{grown}");
+
+        let other = "'Program' does not contain a definition for 'nope'";
+        let left = explained::<()>(Err(Error::Message(other.into())), &note).unwrap_err();
+        assert_eq!(left.to_string(), other);
+
+        // And with no note, the null reference is exactly what it always was: the message
+        // 1,100 recorded entries are fingerprinted on.
+        let bare = explained::<()>(Err(Error::Message(values::NULL_REFERENCE.into())), &None).unwrap_err();
+        assert_eq!(bare.to_string(), values::NULL_REFERENCE);
     }
 }

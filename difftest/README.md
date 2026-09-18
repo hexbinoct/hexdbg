@@ -899,7 +899,10 @@ adjudicated. Findings:
   know that. Recorded as `gap` on hexdbg: a reader expects `5`. But the choice is a Phase 3
   design decision, not a bug to copy: running an initializer on inspection executes user
   code the user did not ask to run, and nothing in ICorDebug says whether a zero is a
-  value or an uninitialized slot. A type the runtime has not loaded at all
+  value or an uninitialized slot. **Since item 11 (2026-09-18) the engine says that out
+  loud rather than leaving it implied**: a refusal on a null that came from such a static
+  names the static and its declaring type and gives both readings of the default, and
+  `Variable::may_be_uninitialised` carries the same fact beside a value that reads. A type the runtime has not loaded at all
   (`test_nested_3`) fails `GetStaticFieldValue` with `CORDBG_E_CLASS_NOT_LOADED`; hexdbg
   now says so in words, and every `ComError` names its HRESULT when it can, so the
   engine cannot produce its own `error: 0xADDR`.
@@ -3047,8 +3050,9 @@ property and func-eval classes recorded under ten other notes:
 | M4 indexers | 697 | 688 of them in `nc-evalarraysindexers` alone |
 | M6 the rest | 98 | string assignment 77, the tree-backed views 21 |
 
-A further 35 are the unrun-`.cctor` class, which is an open design question rather than a
-milestone, and 1,127 entries in 43 classes are not Phase 3's to close at all - gaps on the
+A further 35 are the unrun-`.cctor` class, which is a settled design question rather than a
+milestone (§8 question 3; answered in the message rather than in the value by item 11,
+2026-09-18, and still `gap` because a reader does expect the element), and 1,127 entries in 43 classes are not Phase 3's to close at all - gaps on the
 oracle, or Phase 2 presentation - and are listed by the tool rather than dropped, so a new
 class shows up the next time someone runs it.
 

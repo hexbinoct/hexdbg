@@ -29,6 +29,50 @@ pub struct Variable {
     pub reference: u32,
     pub named: Option<u32>,
     pub indexed: Option<u32>,
+    /// The value was read out of a static whose declaring type has a `.cctor`, and the
+    /// storage reads as that type's default. `EVALUATOR.md` section 8 question 3: the
+    /// initializer may not have run, or the program may really hold a default there, and
+    /// nothing in ICorDebug tells the two apart. DAP's `evaluate` response has nowhere to
+    /// put this, which is why it rides on the engine's own type and not on the wire.
+    pub may_be_uninitialised: bool,
+}
+
+/// The one message four layers spell out, kept in one place because the chain walk has to
+/// recognise its own null reference in order to say more about it than this.
+pub const NULL_REFERENCE: &str = "Object reference not set to an instance of an object.";
+
+/// A static field whose storage reads as its type's default, where the declaring type
+/// declares a `.cctor`. Named, because the sentence a refusal grows is only worth reading
+/// if it says *which* static and *which* type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UninitialisedStatic {
+    pub declaring: String,
+    pub field: String,
+}
+
+impl UninitialisedStatic {
+    /// What a null-reference refusal says once it knows where the null came from. It does
+    /// not claim the initializer has not run, because nothing in ICorDebug can tell it
+    /// that; it says the two readings exist and which one this engine will not resolve by
+    /// running code (`EVALUATOR.md` section 8 question 3).
+    pub fn sentence(&self) -> String {
+        format!(
+            concat!(
+                "{} '{}' is a static field of '{}', which declares a static constructor, and its ",
+                "storage reads as the default: the initializer may not have run yet, or the program may hold a ",
+                "default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it ",
+                "is and will not run a type initializer to find out.",
+            ),
+            NULL_REFERENCE, self.field, self.declaring
+        )
+    }
+}
+
+/// A value an identifier resolved to, and what the engine can honestly say about it
+/// beyond the value itself. A local resolves with nothing to add; a static may not.
+pub struct Resolved {
+    pub value: ComPtr<ICorDebugValue>,
+    pub may_be_uninitialised: Option<UninitialisedStatic>,
 }
 
 /// How a value was reached from the frame, so it can be reached again. mscordbi's
@@ -404,9 +448,9 @@ pub fn variable(name: String, v: &ComPtr<ICorDebugValue>, source: Source, module
                 Expand::Object => table.add(Node::Object { source, frame: frame.cloned() }),
                 Expand::Array => table.add(Node::Array { source }),
             };
-            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed }
+            Variable { name, value: d.value, type_name: d.type_name, reference, named: d.named, indexed: d.indexed, may_be_uninitialised: false }
         }
-        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None },
+        Err(e) => Variable { name, value: format!("<error: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false },
     }
 }
 
@@ -457,7 +501,7 @@ fn raw_children(peeled: &Peeled, source: &Source, modules: &Modules, table: &mut
     let statics = static_field_count(&peeled.ty, modules);
     if statics > 0 {
         let reference = table.add(Node::Statics { source: source.clone(), frame: frame.cloned() });
-        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None });
+        out.push(Variable { name: "Static members".into(), value: String::new(), type_name: String::new(), reference, named: Some(statics), indexed: None, may_be_uninitialised: false });
     }
     Ok(out)
 }
@@ -594,6 +638,7 @@ fn collection_children(
         reference,
         named: Some(raw.max(1)),
         indexed: None,
+        may_be_uninitialised: false,
     });
     Ok(out)
 }
@@ -919,7 +964,7 @@ pub fn view_child_source(source: &Source, resolved: &ComPtr<ICorDebugValue>, nam
 /// A child that exists but could not be read. It is listed rather than dropped so that the
 /// count a client was given still matches what it gets back.
 fn unreadable(name: String, why: &str) -> Variable {
-    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None }
+    Variable { name, value: format!("<unavailable: {why}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false }
 }
 
 /// How many static, non-constant fields the type (bases included) declares.
@@ -974,10 +1019,57 @@ fn static_read_error(e: icordebug::ComError) -> crate::Error {
     }
 }
 
+/// Whether a type declares a static constructor. `.cctor` is a name the compiler reserves,
+/// so the name is the whole test; a type without one has no initializer to have not run.
+pub(crate) fn declares_cctor(module: &Module, token: u32) -> bool {
+    let Ok(methods) = module.metadata.enum_methods(token) else { return false };
+    methods.iter().any(|md| module.metadata.method_props(*md).map(|p| p.name == ".cctor").unwrap_or(false))
+}
+
+/// Whether a value reads as its type's default: null for a reference, all-zero storage
+/// for a value type.
+///
+/// The reference case is answered on the value **as it was handed over**, not on
+/// [`peel`]'s result, because `peel` unboxes: a static `object` holding a boxed `0` would
+/// otherwise read as all zeroes and be called a default, when the default for that static
+/// is null and a reference is a thing the program put there.
+pub(crate) fn reads_as_default(v: &ComPtr<ICorDebugValue>) -> bool {
+    let Ok(et) = element_type(v) else { return false };
+    if matches!(
+        et,
+        ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY
+    ) {
+        return is_null_reference(v);
+    }
+    let Ok(peeled) = peel(v) else { return false };
+    read_generic(&peeled.value).map(|bytes| bytes.iter().all(|b| *b == 0)).unwrap_or(false)
+}
+
+/// `EVALUATOR.md` section 8 question 3, as a predicate. Both halves are needed: a type
+/// with no `.cctor` has nothing to be waiting on, and a static holding a value the program
+/// put there is not in doubt however lazy its type is.
+pub(crate) fn uninitialised_static(
+    module: &Module,
+    token: u32,
+    field: &str,
+    value: &ComPtr<ICorDebugValue>,
+) -> Option<UninitialisedStatic> {
+    if !reads_as_default(value) || !declares_cctor(module, token) {
+        return None;
+    }
+    Some(UninitialisedStatic {
+        declaring: module.metadata.type_def_full_name(token).unwrap_or_else(|_| String::from("<unknown type>")),
+        field: field.to_string(),
+    })
+}
+
 fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&ComPtr<ICorDebugFrame>>, modules: &Modules, table: &mut ValueTable) -> Result<Vec<Variable>> {
     let mut out = Vec::new();
     for (t, _, module_idx, token) in hierarchy(ty, modules)? {
         let module = modules.get(module_idx).unwrap();
+        // Once per type, not once per field: the answer is the same for every static this
+        // type declares and the lookup enumerates all of its methods.
+        let has_cctor = declares_cctor(module, token);
         let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
@@ -991,8 +1083,12 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
             let child = Source::Member { parent: Box::new(source.clone()), name: name.clone() };
             shown.push(name.clone());
             match static_field_value(&t, fd, frame) {
-                Ok(v) => out.push(variable(name, &v, child, modules, table, frame)),
-                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
+                Ok(v) => {
+                    let mut row = variable(name.clone(), &v, child, modules, table, frame);
+                    row.may_be_uninitialised = has_cctor && reads_as_default(&v);
+                    out.push(row);
+                }
+                Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false }),
             }
         }
         // A static property has no receiver, so its getter is run with none. The unrun
@@ -1322,7 +1418,7 @@ fn object_children(object: &ComPtr<ICorDebugObjectValue>, ty: &ComPtr<ICorDebugT
             let value = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd) {
                 Ok(v) => v,
                 Err(e) => {
-                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None });
+                    out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false });
                     continue;
                 }
             };
@@ -1383,7 +1479,7 @@ fn property_row(
         // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`
         // uses, and carries its own rendering and type.
         Err(crate::Error::Synthetic { value, type_name }) => {
-            Variable { name, value, type_name, reference: 0, named: None, indexed: None }
+            Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false }
         }
         Err(e) => Variable {
             name,
@@ -1392,6 +1488,7 @@ fn property_row(
             reference: 0,
             named: None,
             indexed: None,
+            may_be_uninitialised: false,
         },
     }
 }
@@ -1445,7 +1542,7 @@ fn array_children(array: &ComPtr<ICorDebugArrayValue>, source: &Source, modules:
         let child = Source::Element { parent: Box::new(source.clone()), indices };
         match com_get!(array, GetElementAtPosition => ICorDebugValue, position as u32) {
             Ok(v) => out.push(variable(name, &v, child, modules, table, None)),
-            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None }),
+            Err(e) => out.push(Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false }),
         }
     }
     Ok(out)
@@ -1471,7 +1568,7 @@ pub fn is_null_reference(v: &ComPtr<ICorDebugValue>) -> bool {
 pub fn array_length(v: &ComPtr<ICorDebugValue>) -> Result<Option<u32>> {
     let peeled = peel(v)?;
     if peeled.is_null {
-        return msg("Object reference not set to an instance of an object.");
+        return msg(NULL_REFERENCE);
     }
     let Ok(a) = peeled.value.cast::<ICorDebugArrayValue>() else { return Ok(None) };
     let mut n = 0u32;
@@ -1568,7 +1665,7 @@ pub fn element_by_position(
     for i in indices {
         match u32::try_from(*i) {
             Ok(u) => flat.push(u),
-            Err(_) if peeled.is_null => return msg("Object reference not set to an instance of an object."),
+            Err(_) if peeled.is_null => return msg(NULL_REFERENCE),
             Err(_) => return msg("Index was outside the bounds of the array."),
         }
     }
@@ -1585,7 +1682,7 @@ pub fn element_by_position(
 pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;
     if peeled.is_null {
-        return msg("Object reference not set to an instance of an object.");
+        return msg(NULL_REFERENCE);
     }
     let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
     let mut n = 0u32;
@@ -1636,7 +1733,7 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: 
                 return static_field_value(&t, fd, frame);
             }
             let Some(object) = &object else {
-                return msg("Object reference not set to an instance of an object.");
+                return msg(NULL_REFERENCE);
             };
             return Ok(com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), fd)?);
         }
@@ -1649,7 +1746,7 @@ pub fn member(v: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: 
 /// member of `this` (a static method's own statics). Generic instantiations need an
 /// `ICorDebugType`, which `ICorDebugClass2::GetParameterizedType` cannot give without the
 /// arguments, so those fail with a message until the evaluator knows the frame's type.
-pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<ComPtr<ICorDebugValue>>> {
+pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<Resolved>> {
     // C# lets a base class's static be named through a derived type (`Child.ParentStatic`),
     // so the search walks `extends`. A base in another module is a TypeRef, which this does
     // not resolve yet; the walk stops there.
@@ -1660,7 +1757,9 @@ pub fn static_of_class(class: &ComPtr<ICorDebugClass>, name: &str, modules: &Mod
             let f = module.metadata.field_props(fd)?;
             if f.attrs & fdStatic != 0 && f.attrs & fdLiteral == 0 && (f.name == name || display_field_name(&f.name) == name) {
                 let frame_ptr = frame.map_or(std::ptr::null_mut(), |f| f.as_raw());
-                return Ok(Some(com_get!(class, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr).map_err(static_read_error)?));
+                let value = com_get!(class, GetStaticFieldValue => ICorDebugValue, fd, frame_ptr).map_err(static_read_error)?;
+                let may_be_uninitialised = uninitialised_static(module, token, &display_field_name(&f.name), &value);
+                return Ok(Some(Resolved { value, may_be_uninitialised }));
             }
         }
         let extends = module.metadata.type_def_props(token)?.extends;
@@ -1783,7 +1882,7 @@ pub fn display_field_name(name: &str) -> String {
 pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;
     if peeled.is_null {
-        return msg("Object reference not set to an instance of an object.");
+        return msg(NULL_REFERENCE);
     }
     let a = peeled.value.cast::<ICorDebugArrayValue>().map_err(|_| not_indexable(&peeled, modules))?;
     let mut rank = 0u32;

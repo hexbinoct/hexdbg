@@ -1,8 +1,9 @@
 # Resume here
 
-Last session: **2026-09-18, Windows (third sitting)** — **item 10, `SortedList`'s
-`E_INVALIDARG`, diagnosed and fixed**, after the same day's second sitting (**item 9, M4,
-the indexer expression**) and its first (item 8a verified),
+Last session: **2026-09-18, Windows (fourth sitting)** — **item 11,
+`may_be_uninitialised`, built and re-triaged**, after the same day's third sitting (**item
+10, `SortedList`'s `E_INVALIDARG`**), its second (**item 9, M4, the indexer expression**)
+and its first (item 8a verified),
 2026-09-17 Windows (item 8a written), 2026-09-15 Windows (evening, a review), 2026-09-15 Windows (day),
 2026-09-15 Mac (morning) and 2026-09-14 Mac (night). Before that 2026-09-14 Windows,
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
@@ -30,8 +31,81 @@ you are the Mac: "Resuming on the Mac", the M3c job — read its first paragraph
 zip you have; the Windows zip it may ask for is still the M3c one, because the 2026-09-18
 re-dump never got as far as re-packing it. **Item 8a is verified as of 2026-09-18, so the
 Mac's warning about pulling it unverified no longer applies** — but nothing newer than M3c
-has travelled yet.** **If you are Windows: item 8a is done; finish the re-dump (STOP block
-below), then item 9.**
+has travelled yet.** **If you are Windows: items 8a, 9, 10 and 11 are all done and the
+re-dump is finished; the next thing is M5 — see "Resuming on Windows".**
+
+**Done 2026-09-18 (Windows, fourth sitting): item 11 — `may_be_uninitialised` — is built,
+and a gate was red before any of it started.** `cargo test` **191**, from 189.
+
+**The gate first, because it was failing and the record said it passed.** Plain `cargo test`
+— the gate step 1 of "Resuming on Windows" names — aborted in
+`cil`'s `recursion_runs_out_of_frames_rather_than_out_of_the_hosts_stack` with
+`STATUS_STACK_OVERFLOW`, taking the test harness process down with it; `cargo test --release`
+was 189 green at the same commit. It is not a logic failure and the budget is not wrong.
+**Measured, by running that one test under a falling `RUST_MIN_STACK`: 64 interpreter frames
+need at most 384 KiB of host stack in release and at most 3 MiB in debug** — about 6 KiB and
+about 48 KiB per interpreted frame — and libtest's default thread stack is 2 MiB. So the
+release build had room to spare and the debug build did not, and the test whose whole claim
+is "the frame budget stops this before the host stack does" was the one thing in the suite
+that could not survive being wrong about it. It now runs its body on a thread whose stack
+size it names (8 MiB) and records those numbers in a comment. **The engine is unaffected and
+that was checked, not assumed**: nothing in `engine` or `hexdbg` sets a thread stack size, so
+the controller thread has Rust's 2 MiB default, and 384 KiB is the most `max_frames: 64` can
+ask of it.
+
+**Item 11, what it built.** `values::uninitialised_static` is §8 question 3 as a predicate:
+a `.cctor` in the declaring type's metadata, **and** storage that reads as null or as all
+zero bytes. Both halves are needed — a type with no initializer has nothing to be waiting
+on, and a static holding a value the program put there is not in doubt however lazy its type
+is. The flag rides on `Variable::may_be_uninitialised`, set for an evaluated expression and
+for every static row in the variables tree, which is where §8 said to put it: DAP's
+`evaluate` response has no field for it and Phase 4's agent surface does.
+
+**The flag was the smaller half.** What a reader actually meets is the *refusal*. A static
+that reads as null is usually indexed or dereferenced next, and the answer was a bare
+"Object reference not set to an instance of an object." — a true statement that explains
+nothing. Both chain walks now keep the origin of the **root** value and grow that one
+message into a sentence naming the static and its declaring type. **It hedges on purpose**:
+it says the initializer may not have run *or* the program may hold a default there, and that
+nothing in ICorDebug tells the two apart. §8 is explicit that the engine cannot know which
+zero this is, so a message that claimed to know would be a confident wrong answer in exactly
+the place this engine exists not to give one. A unit test asserts the hedge and asserts the
+absence of the three phrasings that would drop it.
+
+**The brief said 35 rows; the work found they live in two evaluators.** 19 of them go
+through the Phase 1 chain walk (`eval/mod.rs`) and 16 through the binder
+(`eval/binder.rs`), and the only difference between `str[2]` and `str[2 + 2]` is that one
+has an operator inside the index. The first patch fixed 19 and the live run said 19
+untriaged where the record predicted 35 — **which is the only reason the other evaluator
+was found**. A green-looking half-fix was one run away. The note is dropped as soon as a
+step replaces the value, and only the first step can be refused for the root's sake: a
+field of an uninitialised static's object is a different value.
+
+**Two things found while reading the finished code, both fixed before the archive was
+taken.** `reads_as_default` first asked [`peel`] whether the storage was all zeroes, and
+`peel` *unboxes*: a static `object` holding a boxed `0` would have read as a default and
+been flagged, when the default for that static is null and a boxed zero is a reference the
+program put there. It now answers the reference case on the value as handed over and only
+falls through to the bytes for a value type. Nothing in the corpus reaches it, which is
+exactly why it was worth fixing before it was recorded as correct. Second, the harness's
+own **stale-binary warning no longer cries wolf on an integration test**: it compared the
+binary against every `.rs` under `hexdbg/crates`, and `crates/*/tests/` is never linked
+into the binary, so editing a test made every later scenario print a warning that was not
+true — which the third sitting recorded as worth fixing and this one hit again within the
+hour. A `#[cfg(test)] mod tests` inside a `src/` file still trips it and cannot be told
+apart by path; that is now written down where the check is.
+
+**The re-triage was the task, and it came out exactly as predicted.** 35 rows, one shape,
+one class, claimed exactly once by `tools/triage_coverage.py` before anything was accepted.
+The verdict is unchanged at `gap` — a reader does expect the element both oracles print, and
+the value hexdbg gives is still not it — but the note is now a decision a reader can follow
+rather than an omission. **The "and some elsewhere" the brief predicted was one row**, in
+`nc-evaluate`: `test_static_class1_t.cl.field_d1`, the same class reached through a field
+access rather than an index, and its old note ended by saying the design still had to choose
+between running initializers and answering the raw value with a flag. It chose, so that note
+is now closed rather than open. The 35 superseded entries are stale and were **not** pruned:
+the other two platforms' archives predate this engine, and this repo's prune rule wants the
+archive no older than the engine on all three.
 
 **Done 2026-09-18 (Windows, third sitting): item 10 — `SortedList`'s `E_INVALIDARG` — is
 diagnosed and fixed, and the diagnosis was not what the hypothesis said.** `cargo test` stays
@@ -92,8 +166,12 @@ the indexer expression — is built, measured and triaged. `cargo test` 189, fro
 item 8a binary: **37 of 37 green, every `_meta.json` on one timestamp** (2026-09-18T05Z),
 which is the check that block specifies — all 37 on one date, not the scenario count. The
 archive was then re-dumped again on the M4 binary (2026-09-18T06Z) — and again in the third
-sitting, so **as of the end of that day it is the item 10 generation** (2026-09-18, 07-08Z). **`captures-win-x64.zip` was NOT re-packed and is still the M3c
-archive**, two generations behind the directory; pack it before carrying it anywhere.
+sitting, so **as of the end of that day it is the item 10 generation** (2026-09-18, 07-08Z).
+**SUPERSEDED by the fourth sitting: the directory AND the zip are both the item 11
+generation** (2026-09-18, 10:29-11:49Z, all 37 on one date, every capture newer than the
+binary that produced it, 37 green with no stale-binary warning in the log). The zip was
+re-packed with `--pack`, so for the first time in three milestones the two agree and a copy
+of the zip is safe to carry.
 
 **One thing to know about that first re-dump.** Engine sources were edited while it ran, so
 from its third scenario on it printed the harness's stale-binary warning. The binary itself
@@ -102,7 +180,9 @@ uniform — but the warning is in the log. It also turned up a real wrinkle in t
 itself: **the warning compares the binary against every `*.rs`, test files included**, and
 `cargo test --release` does not relink the exe for a test-only change. So editing a test
 makes every later run cry wolf while the binary is genuinely current. Worth fixing, because
-this file's own rule is "do not rely on reading the warning".
+this file's own rule is "do not rely on reading the warning". **Fixed 2026-09-18 (fourth
+sitting): the check skips `crates/*/tests/`.** A `#[cfg(test)] mod tests` inside a `src/`
+file still trips it and cannot be told apart from the code beside it by path.
 
 **M4, what it built.** All of it in one milestone because each piece is the next one's
 precondition:
@@ -1331,14 +1411,17 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     which is right whatever the cause and will probably reveal it. Do not start from the
     assumption that the dispatch is wrong.
 
-11. **`may_be_uninitialised` — the promise §8 made and the code never kept.** §8 question 3
-    settled that an unrun `.cctor` is not forced, and said the engine API would carry
-    `may_be_uninitialised` where metadata says a `.cctor` exists and the value reads as the
-    default. `grep` finds only a comment. The cost is visible: 35 rows answer a bare "Object
-    reference not set to an instance of an object." for `str[...]` where the truth is that
-    `Program`'s type initializer has not run. The value is right; the message is not
-    actionable (ROADMAP §5). It re-opens those 35 and some elsewhere, so give it its own
-    sitting — the re-triage is the task, not a side effect.
+11. ~~**`may_be_uninitialised` — the promise §8 made and the code never kept.**~~ **Done
+    2026-09-18 (fourth sitting).** Built as written: the flag comes from
+    `values::uninitialised_static` (a `.cctor` in the declaring type's metadata, and storage
+    that reads as null or all-zero bytes) and rides on `Variable`, set for an evaluated
+    expression and for every static row in the variables tree. The re-triage was the task and
+    it was exactly the 35 predicted rows, one class, still `gap`. **One thing the brief did
+    not say and the work found:** the 35 split across *two* evaluators, 19 through the Phase 1
+    chain walk and 16 through the binder, and the only difference between them is that
+    `str[2 + 2]` has an operator inside the index where `str[2]` does not. Fixing one and
+    calling it done would have left 16 rows on the old message and a green-looking half-fix;
+    the live run is what said so.
 
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
@@ -2550,18 +2633,22 @@ decision to price first, not a default to drift back into.
 The job below still stands, but two of its facts have moved and one of them would waste a
 morning:
 
-- **The Windows `captures-win-x64` DIRECTORY is now the item 10 generation** (2026-09-18,
-  07-08Z, all 37 on one date), two milestones past the M3c archive that job was written around.
-  **`captures-win-x64.zip` was NOT re-packed and is still M3c**, so a zip copied from that box
-  without re-packing is two generations old. Tell them apart by content as the job says, and
-  if you want the current one, ask Windows to re-pack it (`--pack`) rather than trusting the
-  zip's date.
-- **Item 8a is verified and committed** (`fa12d8b`), and **M4 has landed on top of it**:
-  interface dispatch, the indexer expression, `int[,]::Get`, `is_assignable` from the
-  interface table. `cargo test` is **189**. So the M3c-era expectations below — five new
-  classes, the `TestTimeOut()` note, the `constrained.` call — are out of date in one specific
-  way: `TestTimeOut()`'s recorded cause was **wrong** and M4 corrected it. Do not re-derive
-  that; the account is at the top of this file.
+- **The Windows `captures-win-x64` directory AND zip are both the item 11 generation**
+  (2026-09-18, 10:29-11:49Z, all 37 on one date, 37 green), four milestones past the M3c
+  archive that job was written around. **The zip was re-packed in the fourth sitting**, so
+  the warning that used to live here — a zip two generations behind its own directory — no
+  longer applies, and a copy of it is the current archive. Take it as it is.
+- **Item 8a is verified and committed** (`fa12d8b`), and **M4, item 10 and item 11 have all
+  landed on top of it**: interface dispatch, the indexer expression, `int[,]::Get`,
+  `is_assignable` from the interface table, a string's length read as UTF-16 code units, and
+  the unrun-`.cctor` flag and refusal sentence. `cargo test` is **191**. So the M3c-era
+  expectations below — five new classes, the `TestTimeOut()` note, the `constrained.` call —
+  are out of date in one specific way: `TestTimeOut()`'s recorded cause was **wrong** and M4
+  corrected it. Do not re-derive that; the account is at the top of this file.
+- **One thing to expect when you re-dump on the Mac**: the 35 `str[...]` entries in
+  `nc-evalarraysindexers` and one in `nc-evaluate` now carry a longer refusal that names the
+  static and its declaring type. Those are triaged on Windows and travel in the store, so a
+  Mac run should be green on them; if it is not, the arm ran an older binary.
 - The Mac's own archives are still M3a's. That has not changed and is still the reason the
   prune cannot be finished from one platform.
 
@@ -2968,14 +3055,14 @@ who is waiting for whom when a stop never arrives.
    the first move is to make the refusal *name the field and the declaring type* rather than
    only the HRESULT — which is worth doing whatever the cause turns out to be, and will
    likely say what the cause is. `values.rs` `field_of` is where the call is made.
-4. **Then item 11 — `may_be_uninitialised`, the promise §8 made and the code never kept.**
-   35 rows in `nc-evalarraysindexers` answer a bare "Object reference not set to an instance
-   of an object." for `str[...]`, where the truth is that `Program`'s `.cctor` has not run and
-   this evaluator will not force it. The *value* is right and settled (§8 question 3); the
-   message gives a reader nothing to act on. §8's answer says to carry
-   `may_be_uninitialised` on the engine API where metadata says a `.cctor` exists and the
-   value reads as the default. Expect this to re-open those 35 and a handful elsewhere, which
-   is the point: the re-triage IS the task, so do it in a sitting of its own.
+4. ~~**Then item 11 — `may_be_uninitialised`.**~~ **Done 2026-09-18 (fourth sitting).** The
+   flag is on `Variable`, and the half a reader sees is the refusal: both chain walks keep
+   the root's origin and grow the bare null reference into a sentence that names the static,
+   names its declaring type and states both readings of a default without choosing. The
+   predicted 35 rows re-opened plus one in `nc-evaluate`, re-triaged as two classes, both
+   still `gap`. `captures-win-x64` was re-dumped whole on the item 11 binary
+   (2026-09-18, one date across all 37, which is the check). The account is at the top of
+   this file and in EVALUATOR.md §8 question 3. **Next is M5.**
 5. **Then M5 — lambdas and LINQ** (EVALUATOR.md §5). Delegates as AST closures,
    `invoke_delegate`. M4's argument binding is what it stands on.
 
