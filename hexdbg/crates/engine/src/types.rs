@@ -342,6 +342,14 @@ impl<'a> SigReader<'a> {
     }
 }
 
+/// A bare `Type` blob's name, in C#'s spelling: a `TypeSpec`, which is how a generic
+/// interface is named in an `InterfaceImpl` row. `type_generics` says what `!0` means, so
+/// `IEquatable<!0>` on `Box<int>` renders `IEquatable<int>` and compares with a name built
+/// from a live type.
+pub fn type_name_from_sig(metadata: &Metadata, signature: &[u8], type_generics: &[String], method_generics: &[String]) -> String {
+    SigReader { data: signature, pos: 0, metadata, type_generics, method_generics }.type_name()
+}
+
 /// The return type name from a MethodDef signature, in C#'s spelling.
 ///
 /// A property's value is rendered at the type the *property* declares, not at the CLR

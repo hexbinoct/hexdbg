@@ -194,10 +194,11 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     let err = eval("names[9]").unwrap_err().to_string();
     assert!(err.contains("outside the bounds"), "{err}");
     // But a dictionary is NOT indexed by position -- `lookup[0]` is C# for "the value
-    // under the key 0", which needs the real indexer, so it must still refuse rather than
-    // hand back the first entry.
+    // under the key 0", so it must never hand back the first entry. M4 runs the real
+    // indexer, and the refusal is now the one C# gives (CS1503): the key is a `string` and
+    // `0` is not one. Before M4 this was the generic "get_Item is a func-eval and Phase 3".
     let err = eval("lookup[0]").unwrap_err().to_string();
-    assert!(err.contains("indexer") || err.contains("Phase 3"), "must not answer positionally: {err}");
+    assert!(err.contains("cannot convert from 'int' to 'string'"), "must not answer positionally: {err}");
     let err = eval("nope").unwrap_err().to_string();
     assert!(err.contains("does not exist"), "{err}");
 
@@ -213,10 +214,18 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     assert_eq!(v.value, "true", "(int?)(object)0 holds a value");
 
     // `x is IFoo`: answered false, silently, because the class chain has no interfaces on
-    // it. Refusing is the only other honest answer until the interface table exists (M4),
-    // and the message has to say which is missing.
-    let err = eval("Basics.Probes.BoxedIsLabelled").unwrap_err().to_string();
-    assert!(err.contains("interface"), "a type test against an interface must refuse: {err}");
+    // it; then refused, because refusing was the only other honest answer. M4 reads the
+    // interface table, so it is answered -- and `false` here is the *right* false, from a
+    // walk that saw every row rather than from a walk that could not see any. Both oracles
+    // answer `false` too, which is what makes this one corroborated rather than asserted.
+    let Reply::Evaluate(v) = eval("Basics.Probes.BoxedIsLabelled").unwrap() else { panic!() };
+    assert_eq!(v.value, "false", "a boxed int does not implement ILabelled");
+    // The same line, the same boxed int, against an interface it does implement: this is
+    // what says the walk is looking rather than defaulting to false. It also exercises the
+    // half that was wrong first time round -- `System.Int32` carries a dozen *generic*
+    // interface rows, and treating each as a hole made the walk never complete.
+    let Reply::Evaluate(v) = eval("Basics.Probes.BoxedIsComparable").unwrap() else { panic!() };
+    assert_eq!(v.value, "true", "a boxed int does implement IComparable");
 
     // `default(Colour)` through a generic: the zero of an enum is the underlying zero, so
     // it compares equal to the enum's own zero. It was a one-field struct, equal to nothing.

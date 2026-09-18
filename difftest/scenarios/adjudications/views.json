@@ -1040,6 +1040,14 @@
       "right": "5",
       "verdict": "gap"
     },
+    "b5d709e1b1bd3e3c": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.byName[\"unit\"].message",
+      "right": "'\\'byName[\"unit\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "b776e4fc57cf21bc": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -1470,6 +1478,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:empty].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "fd4ee67ac6cce140": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[\"c\"].message",
+      "right": "'\\'dict[\"c\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "fdb24b5a18c1ed33": {

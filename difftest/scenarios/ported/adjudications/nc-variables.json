@@ -520,6 +520,14 @@
       "right": "'206'",
       "verdict": "gap"
     },
+    "0961616458c4f07b": {
+      "left": "<absent>",
+      "note": "setVariable of varClass = varClass.GetDecimal(): the target's type declares an implicit user-defined conversion from decimal, and hexdbg's set does not apply one, so it refuses naming both types. netcoredbg performs the conversion. A user-defined conversion operator is a method call on the write path, which is the set half of what M3 built for the read half; nothing in the evaluator refuses it on purpose, it was simply never asked before this row began evaluating. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].set.Locals:varClass = varClass.GetDecimal().message",
+      "right": "\"cannot convert '11.1' to 'VSCodeTestVariables.TestImplicitCast1'\"",
+      "verdict": "gap"
+    },
     "09fedbe3d060a3a5": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",

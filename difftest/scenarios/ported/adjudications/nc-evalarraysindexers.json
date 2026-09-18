@@ -88,6 +88,22 @@
       "right": "\"'indexAsString[2, str[2]]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "02808a562ac3849e": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. The lookup reaches a static of a type the runtime has never loaded -- the comparer for MyInt -- so its statics have no storage and reading one means running its type initializer, a func-eval. Same section 8 question 3 decision as the str[...] class above, reached through a different door, and here the message already says exactly that. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s.message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
+    "0317de26c3b70563": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. The lookup reaches a static of a type the runtime has never loaded -- the comparer for MyInt -- so its statics have no storage and reading one means running its type initializer, a func-eval. Same section 8 question 3 decision as the str[...] class above, reached through a different door, and here the message already says exactly that. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[5]].message",
+      "right": "\"'dictmims[myInts[5]]' is not evaluated: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "033b6fa60b05a947": {
       "left": "'101'",
       "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
@@ -134,6 +150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i11].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "04c5dc049ee8c995": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "04feb428075cdf66": {
@@ -376,6 +400,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0af2cfd5c54ff7fa": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[1,str[1]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "0b7aa680cf10e0c6": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -432,12 +464,28 @@
       "right": "\"error: Argument 1: cannot convert from 'double' to 'int'\"",
       "verdict": "gap"
     },
+    "0d074496cdbd2f06": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[i4].message",
+      "right": "\"'dictsi[i4]' is not evaluated: argument 1: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
     "0d38f9bec9eaafe1": {
       "left": "'{System.Collections.Generic.Dictionary<VSCodeTestEvalArraysIndexers.MyString, VSCodeTestEvalArraysIndexers.MyInt>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].value",
       "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "0d546e89a008a603": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i1 + i2 ].message",
+      "right": "\"'dictis[i1 + i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "0d923cfad2d914cc": {
@@ -502,6 +550,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[0].message",
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.IndexAsString' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
+      "verdict": "gap"
+    },
+    "0f969fd9c1aaa419": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2 + 2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "0f9807879b65d34d": {
@@ -592,6 +648,14 @@
       "right": "4",
       "verdict": "gap"
     },
+    "10ecfd78099e3dbc": {
+      "left": "<absent>",
+      "note": "An indexer whose getter genuinely throws: simpleInt[11] runs the real get_Item and ints[11] throws IndexOutOfRangeException. The VALUE is right and the TRANSPORT is wrong. EVALUATOR.md section 8 question 4's settled rule follows vsdbg -- a throw is success:true with the exception and presentationHint.attributes ['failedEvaluation'], and only a refusal is success:false -- and hexdbg reports the throw in its refusal shape. This is the finding item 8a recorded on one probe reaching a dozen corpus rows, which is what M4 was always going to do: a milestone that runs real getters runs the ones that throw. It is a session change, not evaluator work. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i11].message",
+      "right": "\"'twoDimInt[i11]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
+      "verdict": "gap"
+    },
     "11085251a7bd95b1": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -606,6 +670,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[1, 1].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1181e1bba14be4a9": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2+2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "11926786da981936": {
@@ -686,6 +758,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[1,1].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "13021de2e6e9d1cf": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\" ].message",
+      "right": "'\\'slist[\"four\" ]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
       "verdict": "gap"
     },
     "131dfe5619f94865": {
@@ -776,6 +856,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "161200abb3d1a6e9": {
+      "left": "<absent>",
+      "note": "A lookup that reaches a CoreLib method the runtime provides rather than compiles: RuntimeHelpers.TryGetHashCode for the Dictionary<MyString,MyInt> keys. There is no IL to interpret and running it would be a func-eval, so it refuses and names the method. That is the answer CLAUDE.md asks for -- refuse and say so, never reimplement what the runtime would have done. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myStrings[5]].message",
+      "right": "\"'dictmsmi[myStrings[5]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
+      "verdict": "gap"
+    },
     "161c4972c970aa68": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -792,12 +880,36 @@
       "right": "\"'dictmims[ myInts[4]].s' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "1681bdae071bb9da": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\"].message",
+      "right": "'\\'dictsi[\"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "16d458af1c6644f1": {
       "left": "'2'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[2]].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "16efed911eae28c0": {
+      "left": "<absent>",
+      "note": "An indexer whose getter genuinely throws: simpleInt[11] runs the real get_Item and ints[11] throws IndexOutOfRangeException. The VALUE is right and the TRANSPORT is wrong. EVALUATOR.md section 8 question 4's settled rule follows vsdbg -- a throw is success:true with the exception and presentationHint.attributes ['failedEvaluation'], and only a refusal is success:false -- and hexdbg reports the throw in its refusal shape. This is the finding item 8a recorded on one probe reaching a dozen corpus rows, which is what M4 was always going to do: a milestone that runs real getters runs the ones that throw. It is a session change, not evaluator work. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[11].message",
+      "right": "\"'twoDimInt[11]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
+      "verdict": "gap"
+    },
+    "17103e6b8e253d63": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i1 + i2].message",
+      "right": "\"'dictis[i1 + i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "17348ff4682bb061": {
@@ -830,6 +942,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "17ae31c29a256c4e": {
+      "left": "<absent>",
+      "note": "A lookup that reaches a CoreLib method the runtime provides rather than compiles: RuntimeHelpers.TryGetHashCode for the Dictionary<MyString,MyInt> keys. There is no IL to interpret and running it would be a func-eval, so it refuses and names the method. That is the answer CLAUDE.md asks for -- refuse and say so, never reimplement what the runtime would have done. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myStrings[4]].i .message",
+      "right": "\"'dictmsmi[myStrings[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
     "18151d1f3c090ddc": {
@@ -1440,6 +1560,22 @@
       "right": "\"'twoDimInt[i1 + i4]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "28b40246bad23384": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[ 5, str[5] ].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
+    "2908b0b8853744e1": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\"].message",
+      "right": "'\\'dictsi[ \"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "291a798577652858": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1502,6 +1638,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2aa27a107833aa4e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2+2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "2ab9e445e622f493": {
@@ -1600,6 +1744,14 @@
       "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
       "verdict": "gap"
     },
+    "2ea5b8f4767c01d6": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i1+i2 ].message",
+      "right": "\"'dictis[i1+i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "2edbc715bc3957cf": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1664,6 +1816,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2f6c5647b8c39a4f": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[4, str[4]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "2f7436e16aa4b1de": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1702,6 +1862,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[ 1, 1 ].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "30ff63ce6b8f3efc": {
+      "left": "<absent>",
+      "note": "An indexer whose getter genuinely throws: simpleInt[11] runs the real get_Item and ints[11] throws IndexOutOfRangeException. The VALUE is right and the TRANSPORT is wrong. EVALUATOR.md section 8 question 4's settled rule follows vsdbg -- a throw is success:true with the exception and presentationHint.attributes ['failedEvaluation'], and only a refusal is success:false -- and hexdbg reports the throw in its refusal shape. This is the finding item 8a recorded on one probe reaching a dozen corpus rows, which is what M4 was always going to do: a milestone that runs real getters runs the ones that throw. It is a session change, not evaluator work. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i11].message",
+      "right": "\"'indexAsString[i11]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
       "verdict": "gap"
     },
     "31227ea394a5f026": {
@@ -1760,6 +1928,14 @@
       "right": "\"'multiArray[i0,i1]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "31fb065dd8d8b25c": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\"].message",
+      "right": "'\\'slist[ \"four\"]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
+      "verdict": "gap"
+    },
     "321612050e4089be": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1798,6 +1974,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[i1 ].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "3256151df186e8de": {
+      "left": "<absent>",
+      "note": "The same throw-as-refusal cause as the entry above, one layer lower: here the out-of-range index is caught by the engine's own array read (twoDimInt[5,1] on a 5x5, lists[i7] on a shorter list) rather than by an interpreted throw, so the sentence is the engine's rather than the exception's. Both are the same disagreement -- the program raises, hexdbg presents a refusal, netcoredbg presents a successful evaluation carrying the exception -- and both re-open when the response shape is fixed. Kept as its own entry rather than folded into the one above because the sentence has a different source and a fix to one will not change the other. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].message",
+      "right": "\"'indexAsString[i1, i2+i4]' is not evaluated: Index was outside the bounds of the array.\"",
+      "verdict": "gap"
+    },
+    "32dc42e055d41ffb": {
+      "left": "<absent>",
+      "note": "A lookup that reaches a CoreLib method the runtime provides rather than compiles: RuntimeHelpers.TryGetHashCode for the Dictionary<MyString,MyInt> keys. There is no IL to interpret and running it would be a func-eval, so it refuses and names the method. That is the answer CLAUDE.md asks for -- refuse and say so, never reimplement what the runtime would have done. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[ myStrings[4]].i.message",
+      "right": "\"'dictmsmi[ myStrings[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
     "332a52c5a24ea45e": {
@@ -1888,6 +2080,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "34920ab4714bf5d4": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2 + 2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "34b0ec07ec00b670": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1902,6 +2102,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[ 1, 1 ].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "3587272cadbefb3e": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i1+i2].message",
+      "right": "\"'dictis[i1+i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "35b201c74ec9f324": {
@@ -2016,6 +2224,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "387e48c5040f8c77": {
+      "left": "<absent>",
+      "note": "A lookup that reaches a CoreLib method the runtime provides rather than compiles: RuntimeHelpers.TryGetHashCode for the Dictionary<MyString,MyInt> keys. There is no IL to interpret and running it would be a func-eval, so it refuses and names the method. That is the answer CLAUDE.md asks for -- refuse and say so, never reimplement what the runtime would have done. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[ myStrings[4]].i .message",
+      "right": "\"'dictmsmi[ myStrings[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
+      "verdict": "gap"
+    },
     "389b7bb4197773e6": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2048,12 +2264,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "39f2ce7299b75931": {
+      "left": "<absent>",
+      "note": "An indexer whose getter genuinely throws: simpleInt[11] runs the real get_Item and ints[11] throws IndexOutOfRangeException. The VALUE is right and the TRANSPORT is wrong. EVALUATOR.md section 8 question 4's settled rule follows vsdbg -- a throw is success:true with the exception and presentationHint.attributes ['failedEvaluation'], and only a refusal is success:false -- and hexdbg reports the throw in its refusal shape. This is the finding item 8a recorded on one probe reaching a dozen corpus rows, which is what M4 was always going to do: a milestone that runs real getters runs the ones that throw. It is a session change, not evaluator work. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.simpleInt[11].message",
+      "right": "\"'simpleInt[11]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
+      "verdict": "gap"
+    },
     "3a014a8e7ba764c4": {
       "left": "'{System.IndexOutOfRangeException}'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[11].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3a2282be81eecbde": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ i1 + i2 ].message",
+      "right": "\"'dictis[ i1 + i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "3b469ff9ba0bc00d": {
@@ -2102,6 +2334,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[i7].message",
       "right": "\"'lists[i7]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "3c92d6608dc280af": {
+      "left": "<absent>",
+      "note": "A lookup that reaches a CoreLib method the runtime provides rather than compiles: RuntimeHelpers.TryGetHashCode for the Dictionary<MyString,MyInt> keys. There is no IL to interpret and running it would be a func-eval, so it refuses and names the method. That is the answer CLAUDE.md asks for -- refuse and say so, never reimplement what the runtime would have done. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myStrings[1]].i.message",
+      "right": "\"'dictmsmi[myStrings[1]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
     "3cdca772e5c371a1": {
@@ -2232,6 +2472,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "3f8f0c5ddb64bc20": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. The lookup reaches a static of a type the runtime has never loaded -- the comparer for MyInt -- so its statics have no storage and reading one means running its type initializer, a func-eval. Same section 8 question 3 decision as the str[...] class above, reached through a different door, and here the message already says exactly that. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s .message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "3fb3f3d721ed00e6": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2248,12 +2496,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "40b45ccf18f5727b": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[\"four\"].message",
+      "right": "'\\'dictis[\"four\"]\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'int\\''",
+      "verdict": "gap"
+    },
     "40c4938b11879c68": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[i11].message",
       "right": "\"'simpleInt[i11]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "40e7972dd66ed44a": {
+      "left": "<absent>",
+      "note": "The same throw-as-refusal cause as the entry above, one layer lower: here the out-of-range index is caught by the engine's own array read (twoDimInt[5,1] on a 5x5, lists[i7] on a shorter list) rather than by an interpreted throw, so the sentence is the engine's rather than the exception's. Both are the same disagreement -- the program raises, hexdbg presents a refusal, netcoredbg presents a successful evaluation carrying the exception -- and both re-open when the response shape is fixed. Kept as its own entry rather than folded into the one above because the sentence has a different source and a fix to one will not change the other. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[i7].message",
+      "right": "'Index was outside the bounds of the array.'",
       "verdict": "gap"
     },
     "40ef44d337a06855": {
@@ -2432,6 +2696,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4622e57de8be2c0c": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[myStrings[4]].message",
+      "right": "\"'listms[myStrings[4]]' is not evaluated: argument 1: cannot convert from 'VSCodeTestEvalArraysIndexers.MyString' to 'int'\"",
+      "verdict": "gap"
+    },
     "4642ce6427c855a5": {
       "left": "'{System.Collections.Generic.KeyNotFoundException}'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -2608,6 +2880,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4cfce93adf6d4e3c": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i7].message",
+      "right": "\"'dictis[i7]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "4d2ef3ad471fee5b": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2694,6 +2974,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmsmi[ myStrings[4]].i.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4fee59e301ec2958": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[ 6 , str[6] ].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "4ffa32ec21737784": {
@@ -2880,6 +3168,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "556437bc7ba6590a": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\" ].message",
+      "right": "'\\'dictsi[\"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
+    "559ead4792201f3b": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\" ].message",
+      "right": "'\\'dictsi[\"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "55c26cf78855aece": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2984,12 +3288,28 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.TwoDimInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
+    "5933ca861b3c971e": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\" ].message",
+      "right": "'\\'dictsi[ \"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "5969dcde3f2beebf": {
       "left": "'string'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[ i4].s.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "59ef286a9632811e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2+2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "5a03670f9062e3ef": {
@@ -3038,6 +3358,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmsmi[ myStrings[4]].i.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5b13216e55937cc2": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\"].message",
+      "right": "'\\'slist[\"four\"]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
       "verdict": "gap"
     },
     "5b912da08ffde589": {
@@ -3168,6 +3496,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "5eac8f8cd03d5021": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2+2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "5f0fa6f8b58ba91c": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3198,6 +3534,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[5].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "5f8e136b2674f0fa": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2+2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "5f9be3b09955a756": {
@@ -3246,6 +3590,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[1].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "619710e7c66aee13": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "61fb324f254ccb72": {
@@ -3326,6 +3678,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[i11].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "637a1f1043ebec58": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ 4].message",
+      "right": "\"'dictis[ 4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "638e83965e4c9587": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11,str[10]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "63e8b93aebdcddb4": {
@@ -3504,6 +3872,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "6834e12f4aca3cb4": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "683e64e2530e529f": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -3552,6 +3928,14 @@
       "right": "\"'listms[i4 ].s' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "696ce70e6cac551e": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i4 ].message",
+      "right": "\"'dictis[i4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "697ae3502481778b": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3566,6 +3950,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[ i1+i2].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "69d87cdc576ca70b": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. The lookup reaches a static of a type the runtime has never loaded -- the comparer for MyInt -- so its statics have no storage and reading one means running its type initializer, a func-eval. Same section 8 question 3 decision as the str[...] class above, reached through a different door, and here the message already says exactly that. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s .message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
     "69ed0c4a04873824": {
@@ -3590,6 +3982,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[i1+i2 ].message",
       "right": "\"'lists[i1+i2 ]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "6a6d3d7186a24349": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[\"four\"].message",
+      "right": "'\\'lists[\"four\"]\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'int\\''",
       "verdict": "gap"
     },
     "6ac3e90a5dbb8822": {
@@ -3672,6 +4072,14 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.SimpleInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
+    "6d833e7a2cf4f6df": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\"].message",
+      "right": "'\\'slist[ \"one\"]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
+      "verdict": "gap"
+    },
     "6d8e6cb4962f3f42": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3694,6 +4102,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6defd2b236c66a5b": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ i1+i2].message",
+      "right": "\"'dictis[ i1+i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "6f01778b07191864": {
@@ -3878,6 +4294,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i4 ].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7565677a656f9c72": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\"].message",
+      "right": "'\\'slist[\"one\"]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
       "verdict": "gap"
     },
     "7595f3500d4d2d8b": {
@@ -4078,6 +4502,30 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "79cab05c3bc45366": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2 + 2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
+    "7aed37871884bc66": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\" ].message",
+      "right": "'\\'slist[ \"four\" ]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
+      "verdict": "gap"
+    },
+    "7b2fd503dd4dd1bb": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[4].message",
+      "right": "\"'dictis[4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "7b49ea48489cf1d9": {
@@ -4352,12 +4800,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "81c0bbcc8bad08c2": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[2, str[2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "81d59bcaeaa8a8ab": {
       "left": "'77'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[i7].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "81ff7ea738cdca67": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2 + 2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "823db0c9ea29c487": {
@@ -4430,6 +4894,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.multiArray[i0,i1].result",
       "right": "'error: CIL execution failed at IL_0005 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "854666a3dda309fe": {
+      "left": "<absent>",
+      "note": "A lookup that reaches a CoreLib method the runtime provides rather than compiles: RuntimeHelpers.TryGetHashCode for the Dictionary<MyString,MyInt> keys. There is no IL to interpret and running it would be a func-eval, so it refuses and names the method. That is the answer CLAUDE.md asks for -- refuse and say so, never reimplement what the runtime would have done. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myStrings[4]].i.message",
+      "right": "\"'dictmsmi[myStrings[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
     "85849fb14876b656": {
@@ -4600,6 +5072,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8a61d6a889a7f42a": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\" ].message",
+      "right": "'\\'slist[\"one\" ]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
+      "verdict": "gap"
+    },
     "8aac6c8211a15c3e": {
       "left": "'105'",
       "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
@@ -4632,6 +5112,14 @@
       "right": "\"'listms[i1 + i2].s' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "8b7a12fd236ddcbc": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myStrings[4]].message",
+      "right": "\"'dictmims[myStrings[4]]' is not evaluated: argument 1: cannot convert from 'VSCodeTestEvalArraysIndexers.MyString' to 'VSCodeTestEvalArraysIndexers.MyInt'\"",
+      "verdict": "gap"
+    },
     "8b99f82538c3cf0f": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4646,6 +5134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[i1+i2 ].s.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8c089649ff1efeba": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\" ].message",
+      "right": "'\\'dictsi[ \"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "8c13da86c48e7b8e": {
@@ -4678,6 +5174,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[ i1+i2].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8cb29065283c1c3f": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[5]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "8cd0a640b8ca2532": {
@@ -4790,6 +5294,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[str[ 2+2 ]].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8f46444561280a75": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].message",
+      "right": "'\\'dictsi[\"five\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "8f6391a35c299a9f": {
@@ -5000,6 +5512,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "93e804e6cad479fa": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i4].message",
+      "right": "\"'dictis[i4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "93fcb5be40e2f0ce": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -5046,6 +5566,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[ i1+i4].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "969b8906a4c8a9af": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[4 ].message",
+      "right": "\"'dictis[4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "96b8a1cb843c4f4b": {
@@ -5288,6 +5816,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9e33787950c73b6a": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ i4 ].message",
+      "right": "\"'dictis[ i4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "9e580f5851e90276": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5424,6 +5960,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a2775877fc4c940e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2+2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "a2d0fafab6ebc743": {
       "left": "'{System.IndexOutOfRangeException}'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -5454,6 +5998,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[ i1 + i2].s.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a356baad289c8d84": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[4.4].message",
+      "right": "\"'listms[4.4]' is not evaluated: argument 1: cannot convert from 'double' to 'int'\"",
       "verdict": "gap"
     },
     "a37049219f8cb672": {
@@ -5600,6 +6152,14 @@
       "right": "\"error: Argument 1: cannot convert from 'int' to 'string'\"",
       "verdict": "gap"
     },
+    "a71824146feabfcc": {
+      "left": "<absent>",
+      "note": "An indexer whose getter genuinely throws: simpleInt[11] runs the real get_Item and ints[11] throws IndexOutOfRangeException. The VALUE is right and the TRANSPORT is wrong. EVALUATOR.md section 8 question 4's settled rule follows vsdbg -- a throw is success:true with the exception and presentationHint.attributes ['failedEvaluation'], and only a refusal is success:false -- and hexdbg reports the throw in its refusal shape. This is the finding item 8a recorded on one probe reaching a dozen corpus rows, which is what M4 was always going to do: a milestone that runs real getters runs the ones that throw. It is a session change, not evaluator work. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11].message",
+      "right": "\"'indexAsString[11]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
+      "verdict": "gap"
+    },
     "a757ad02944f67e2": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5648,12 +6208,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a9bef3fa607f21ab": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. The lookup reaches a static of a type the runtime has never loaded -- the comparer for MyInt -- so its statics have no storage and reading one means running its type initializer, a func-eval. Same section 8 question 3 decision as the str[...] class above, reached through a different door, and here the message already says exactly that. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[1]].s.message",
+      "right": "\"'dictmims[myInts[1]]' is not evaluated: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "a9c98d0025224d5f": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[ 1 , 1 ].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a9fcb07498735ba1": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2 + 2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "aa2882b6e8ab1462": {
@@ -5694,6 +6270,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i1+i2,i4].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "aaaacc304bd18d2e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2 + 2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
+    "aadfb5d8f313a0e8": {
+      "left": "<absent>",
+      "note": "The same throw-as-refusal cause as the entry above, one layer lower: here the out-of-range index is caught by the engine's own array read (twoDimInt[5,1] on a 5x5, lists[i7] on a shorter list) rather than by an interpreted throw, so the sentence is the engine's rather than the exception's. Both are the same disagreement -- the program raises, hexdbg presents a refusal, netcoredbg presents a successful evaluation carrying the exception -- and both re-open when the response shape is fixed. Kept as its own entry rather than folded into the one above because the sentence has a different source and a fix to one will not change the other. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1, i2+i4].message",
+      "right": "\"'twoDimInt[i1, i2+i4]' is not evaluated: Index was outside the bounds of the array.\"",
       "verdict": "gap"
     },
     "ab428940e9dd6452": {
@@ -5864,6 +6456,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b26e1cb4ff9da2a6": {
+      "left": "'error: 0xADDR'",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[str[4]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "b304289472a44914": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5952,6 +6552,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b593f7b6829c3fc9": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2+2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "b5c47794bbc96c01": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5990,6 +6598,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[ 2+2 ]].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b68fcdedd75f37f2": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "b6e74d28bfed1080": {
@@ -6144,6 +6760,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "bcde04812981f36c": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[\"a string\"].message",
+      "right": "'\\'dictmims[\"a string\"]\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'VSCodeTestEvalArraysIndexers.MyInt\\''",
+      "verdict": "gap"
+    },
     "bcec3d820b1c8ea3": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6222,6 +6846,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sinull[0].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bec1055a737e238e": {
+      "left": "<absent>",
+      "note": "An indexer whose getter genuinely throws: simpleInt[11] runs the real get_Item and ints[11] throws IndexOutOfRangeException. The VALUE is right and the TRANSPORT is wrong. EVALUATOR.md section 8 question 4's settled rule follows vsdbg -- a throw is success:true with the exception and presentationHint.attributes ['failedEvaluation'], and only a refusal is success:false -- and hexdbg reports the throw in its refusal shape. This is the finding item 8a recorded on one probe reaching a dozen corpus rows, which is what M4 was always going to do: a milestone that runs real getters runs the ones that throw. It is a session change, not evaluator work. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.simpleInt[i11].message",
+      "right": "\"'simpleInt[i11]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
       "verdict": "gap"
     },
     "bed3f002e99c3b7d": {
@@ -6384,12 +7016,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c2200683570c2cb8": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ i1 + i2].message",
+      "right": "\"'dictis[ i1 + i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "c220d0c27728e6a4": {
       "left": "'\"four\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[i4 ].s.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c25f6b01ccdc8bf5": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists[4.4].message",
+      "right": "\"'lists[4.4]' is not evaluated: argument 1: cannot convert from 'double' to 'int'\"",
       "verdict": "gap"
     },
     "c26d5f89f1b33224": {
@@ -6440,6 +7088,14 @@
       "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
       "verdict": "gap"
     },
+    "c40942fd83bfa9cb": {
+      "left": "'error: 0xADDR'",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[str[4]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "c430fa9fee08698a": {
       "left": "'{System.Collections.Generic.SortedList<string, int>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -6454,6 +7110,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[2+2]].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c4a17e4a1333f0a3": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[1].message",
+      "right": "\"'dictis[1]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "c5293b1db891e178": {
@@ -6496,6 +7160,14 @@
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.TwoDimInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
       "verdict": "gap"
     },
+    "c583bf346e9d67a5": {
+      "left": "<absent>",
+      "note": "The same throw-as-refusal cause as the entry above, one layer lower: here the out-of-range index is caught by the engine's own array read (twoDimInt[5,1] on a 5x5, lists[i7] on a shorter list) rather than by an interpreted throw, so the sentence is the engine's rather than the exception's. Both are the same disagreement -- the program raises, hexdbg presents a refusal, netcoredbg presents a successful evaluation carrying the exception -- and both re-open when the response shape is fixed. Kept as its own entry rather than folded into the one above because the sentence has a different source and a fix to one will not change the other. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].message",
+      "right": "\"'twoDimInt[i1+i4,1]' is not evaluated: Index was outside the bounds of the array.\"",
+      "verdict": "gap"
+    },
     "c5870829beda5737": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -6518,6 +7190,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[i1 + i2 ].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c5eb74cdf94f8dc6": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2+2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "c5f124a12a922e2e": {
@@ -6752,6 +7432,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "cc85d6bbabd4e450": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, str[10]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "cce8238ba72d4a7c": {
       "left": "'System.ArgumentOutOfRangeException'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -6848,6 +7536,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d01f9a93a795f925": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. The lookup reaches a static of a type the runtime has never loaded -- the comparer for MyInt -- so its statics have no storage and reading one means running its type initializer, a func-eval. Same section 8 question 3 decision as the str[...] class above, reached through a different door, and here the message already says exactly that. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s.message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "d0296a26e1eadcd3": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6878,6 +7574,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dictmims[myInts[5]].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d200c209fe7ecee6": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2 ]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "d21bb87e29a89268": {
@@ -6928,12 +7632,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d4be1ec15ecb8e50": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[4].message",
+      "right": "\"'dictsi[4]' is not evaluated: argument 1: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
     "d512612d170051fa": {
       "left": "'\"three\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[i1 + i2].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d5df0c4d43cd370b": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups. M4's interface dispatch now resolves IComparable<string>::CompareTo to String.CompareTo(string) -- before this milestone it refused on the interface method itself -- and the comparison then runs into CoreLib's culture path, where a field read fails with E_INVALIDARG. THE CAUSE IS NOT DIAGNOSED. E_INVALIDARG from GetFieldValue usually means the field is being read with a class that does not declare it, which would point at a wrong type or instantiation somewhere in that path, but that has not been confirmed and this note does not claim it. Recorded as gap on hexdbg so the row re-opens the moment the message changes; identifying the failing read is the next thing to do here, and the refusal should name the field and the type rather than only the HRESULT.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\" ].message",
+      "right": "'\\'slist[ \"one\" ]\\' is not evaluated: GetFieldValue failed: E_INVALIDARG (0xADDR)'",
       "verdict": "gap"
     },
     "d63dc42a12e89265": {
@@ -7136,6 +7856,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "dc3d1d699a0a2c29": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ 4 ].message",
+      "right": "\"'dictis[ 4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "dc6b7c570bedb672": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7174,6 +7902,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.simpleInt[6].message",
       "right": "\"indexing a 'VSCodeTestEvalArraysIndexers.SimpleInt' goes through its indexer, a property (get_Item), which is a func-eval and Phase 3\"",
+      "verdict": "gap"
+    },
+    "dd257cdd7b81a94e": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ i4].message",
+      "right": "\"'dictis[ i4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "dd3829f5f6ba0c4c": {
@@ -7256,12 +7992,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "df97ea3adb72486e": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "e0978680a7a3394f": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[i4].message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e099ee2911f784b2": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\"].message",
+      "right": "'\\'dictsi[ \"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "e0b2b4a6a1c83046": {
@@ -7408,6 +8160,14 @@
       "right": "'int[5, 5]'",
       "verdict": "gap"
     },
+    "e5064aaf03daf571": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[3,str[3] ].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "e54b59e066cc4d3a": {
       "left": "'System.IndexOutOfRangeException'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -7430,6 +8190,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[9].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e6254b1cf564636b": {
+      "left": "<absent>",
+      "note": "The same throw-as-refusal cause as the entry above, one layer lower: here the out-of-range index is caught by the engine's own array read (twoDimInt[5,1] on a 5x5, lists[i7] on a shorter list) rather than by an interpreted throw, so the sentence is the engine's rather than the exception's. Both are the same disagreement -- the program raises, hexdbg presents a refusal, netcoredbg presents a successful evaluation carrying the exception -- and both re-open when the response shape is fixed. Kept as its own entry rather than folded into the one above because the sentence has a different source and a fix to one will not change the other. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1+i4,1].message",
+      "right": "\"'indexAsString[i1+i4,1]' is not evaluated: Index was outside the bounds of the array.\"",
+      "verdict": "gap"
+    },
+    "e634b64741f22fd6": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[ i1+i2 ].message",
+      "right": "\"'dictis[ i1+i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "e663de4891aa0c17": {
@@ -7624,6 +8400,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "ec355ed0cfa33b42": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "ec56dd315f3792e2": {
       "left": "'11'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7646,6 +8430,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[1].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ecbbe03760718034": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[ 2 + 2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
       "verdict": "gap"
     },
     "ece83c31a8ecbec3": {
@@ -7758,6 +8550,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[\"four\"].result",
       "right": "\"error: Argument 1: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "f026296b707a1d06": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myInts[4]].message",
+      "right": "\"'dictmsmi[myInts[4]]' is not evaluated: argument 1: cannot convert from 'VSCodeTestEvalArraysIndexers.MyInt' to 'VSCodeTestEvalArraysIndexers.MyString'\"",
+      "verdict": "gap"
+    },
+    "f02909caa1dddf17": {
+      "left": "<absent>",
+      "note": "The same throw-as-refusal cause as the entry above, one layer lower: here the out-of-range index is caught by the engine's own array read (twoDimInt[5,1] on a 5x5, lists[i7] on a shorter list) rather than by an interpreted throw, so the sentence is the engine's rather than the exception's. Both are the same disagreement -- the program raises, hexdbg presents a refusal, netcoredbg presents a successful evaluation carrying the exception -- and both re-open when the response shape is fixed. Kept as its own entry rather than folded into the one above because the sentence has a different source and a fix to one will not change the other. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.listms[i7].message",
+      "right": "'Index was outside the bounds of the array.'",
       "verdict": "gap"
     },
     "f04ac031043d022c": {
@@ -7904,6 +8712,14 @@
       "right": "\"'slist[str[2 + 2]]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "f3f2fcd49c26d57b": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[2 + 2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "f3fdede49e4928ac": {
       "left": "'VSCodeTestEvalArraysIndexers.SimpleInt'",
       "note": "The static type reported for an expression whose value is null. For `sinull?[0]` -- a null-conditional index whose indexer returns int -- netcoredbg reports the RECEIVER's type ('VSCodeTestEvalArraysIndexers.SimpleInt') and sharpdbg reports 'int?'. C# says the type of `a?[i]` is the nullable-lifted type of the indexer's result, so sharpdbg is right here. On `uninitialized?.test3<string>(...)` sharpdbg falls back to 'object', which is not right either. Recorded rather than blessed: our engine has to report the expression's type, not the receiver's and not object.",
@@ -7984,6 +8800,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f710c8b8f5c6f4bc": {
+      "left": "'error: 0xADDR'",
+      "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[\"a string\"].message",
+      "right": "'\\'dictmsmi[\"a string\"]\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'VSCodeTestEvalArraysIndexers.MyString\\''",
+      "verdict": "gap"
+    },
     "f74a6a3d491aeb4e": {
       "left": "'11'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8054,6 +8878,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.listms[ i4].s.message",
       "right": "\"'listms[ i4].s' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "f8cc7748785f4c76": {
+      "left": "<absent>",
+      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[5].message",
+      "right": "\"'dictis[5]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "f9ab03f0585edf7c": {
@@ -8248,6 +9080,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "fdffefba67809790": {
+      "left": "<absent>",
+      "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. This is the recorded unrun-.cctor class reaching rows that M4 made evaluable for the first time -- the verdict and the design decision are both unchanged. What is NOT good enough is the message: a bare 'Object reference not set to an instance of an object.' does not say the null is an unrun initializer rather than a null the program holds, and section 8's answer promised a may_be_uninitialised flag on the engine API that does not exist in the code. Gap on hexdbg, and the message is its own item.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[str[ 2]].message",
+      "right": "'Object reference not set to an instance of an object.'",
+      "verdict": "gap"
+    },
     "fee6f9bf1705f61a": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8262,6 +9102,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1+i4].message",
       "right": "\"'indexAsString[i1+i4]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
+      "verdict": "gap"
+    },
+    "ff3ce5fbf2d21913": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\"].message",
+      "right": "'\\'dictsi[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "ff661a40017d5f58": {

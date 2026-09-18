@@ -313,17 +313,16 @@ fn evaluate_chain(tree: &Expr, expr: &str, frame: &FrameInfo, modules: &Modules)
                 };
             }
             Step::Index(indices) => {
-                current = if let [index] = indices[..] {
-                    // A `List<T>` indexes by position, and the view knows where element i
-                    // lives, so this needs no func-eval either. Only `List<T>`: a
-                    // dictionary's `d[0]` is a lookup of the key 0 and the rest have no
-                    // indexer, so those still refuse (`collections::indexes_by_position`).
-                    match values::view_element(&current, index, modules)? {
-                        Some(v) => v,
-                        None => values::array_element(&current, index, modules)?,
-                    }
-                } else {
-                    values::array_element_at(&current, &indices, modules)?
+                // A `List<T>` indexes by position, and the view knows where element i
+                // lives, so this needs no func-eval: `element_by_position` answers an
+                // array of any rank and that view, and nothing else.
+                let positions: Vec<i64> = indices.iter().map(|i| i64::from(*i)).collect();
+                current = match values::element_by_position(&current, &positions, modules)? {
+                    Some(element) => element,
+                    // Anything else is C#'s *indexer* -- `simpleInt[0]`, `dictis[4]` -- a
+                    // property that takes arguments, which M4 runs the way M2 runs a plain
+                    // getter. Before M4 this was a refusal naming the type.
+                    None => binder::index_by_positions(&current, &indices, expr, frame, modules)?,
                 };
             }
         }

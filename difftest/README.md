@@ -2802,6 +2802,86 @@ cause as `static_property_i2`); and `point.ToString()`, whose interpolation hand
 allocates. Five classes, in `nc-evaluate`, `views` and `generics`, each recorded with its
 own note. What is left of M4 is the indexer expression, which the copy unblocks.
 
+### Indexers, and the interface table that turned out to gate them (2026-09-18, Windows)
+
+M4. `simpleInt[0]`, `dict["c"]`, `grid[i, j]`, `twoDimInt[i1, i4]` — the 697-entry slice the
+evaluator backlog put last, and the one concentrated almost entirely in a single scenario.
+
+**The headline is a corroboration, not a count.** Every indexer value hexdbg now answers is
+answered identically by netcoredbg *and* sharpdbg — value and type, on all three arms:
+
+| expression | netcoredbg | sharpdbg | hexdbg |
+|---|---|---|---|
+| `simpleInt[0]` | `0` | `0` | `0` |
+| `simpleInt[i1 + i4]` | `555` | `555` | `555` |
+| `twoDimInt[1,1]` | `111` | `111` | `111` |
+| `twoDimInt[i1,i4]` | `9` | `9` | `9` |
+| `indexAsString[1,1]` | `6` | `6` | `6` |
+| `multiArray[i1,i0]` | `104` | `104` | `104` |
+| `grid[1,2]` | `9` | `9` | `9` |
+
+**564 of the 1,142 entries in `nc-evalarraysindexers` went stale** — half the file's recorded
+gaps stopped describing anything. (Not all 564 are M4's: the file carried staleness from
+earlier milestones too, and the prune still waits on the other two platforms' archives.)
+
+**Interface dispatch was not on the milestone's list and gated most of it.**
+`override_on_type` walked the class chain, matched on name and *signature bytes*, and skipped
+`newslot` methods — which is what C# marks every implicit interface implementation with. So
+`callvirt IEqualityComparer<T>::GetHashCode` on a real comparer, and a `constrained.` call to
+`IComparable<T>::CompareTo` on an `int`, both came back as the interface method itself and
+refused for having no IL body. Three things had to be true before a dictionary lookup could
+run at all:
+
+- The table read from `InterfaceImpl` and `MethodImpl`, in **two passes** — a type whose own
+  rows name the interface first, then the plain most-derived match. C# maps an interface
+  method on the type that *declares* the interface, and a `new` method with the same name and
+  parameters has its own slot; one pass cannot tell them apart.
+- Signatures compared as **C# names rendered under the instantiation**.
+  `IComparable<int>::CompareTo(!0)` and `Int32::CompareTo(int32)` are never the same bytes and
+  are always the same method.
+- The implementation the map names put back through the **ordinary override walk**, because a
+  derived class may override an implementing method without re-declaring the interface, and
+  that override is what runs.
+
+**A string has no class chain, and that is worth writing down.** `values::hierarchy` walks
+`GetBase` from a `CLASS` or a `VALUETYPE`; a string's element type is `ELEMENT_TYPE_STRING`,
+so the walk came back empty and every interface on `System.String` was invisible —
+`SortedList<string, V>` dispatches on `IComparable<string>::CompareTo` for every lookup. The
+same mapping `virtual_target_of_type` already made for primitives fixes it.
+
+**What the milestone measured that it could not fix, each a recorded class:**
+
+- **A literal string key.** `dict["c"]` finds `get_Item`, binds it, interprets it, and the
+  real comparer then hashes the key by reading its characters through the address of
+  `_firstChar` — which a string this evaluation built does not have. A *live* string key gets
+  further (`dictmsmi[myStrings[4]]` reaches `RuntimeHelpers.TryGetHashCode`), so this is about
+  synthetic strings, not about string keys. The alternatives are allocating the string or
+  reimplementing the runtime's hash; both are ruled out.
+- **`Dictionary<int,V>`.** Reaches `EqualityComparer<TKey>.Default` for a value-type key,
+  which the runtime creates on demand. An allocation is a func-eval.
+- **`Span<T>`.** Reaches `RuntimeHelpers.GetMethodTable`, whose IL calls itself with its own
+  arguments — the placeholder shape the JIT replaces. The engine detects it and refuses by
+  name. netcoredbg answers `error: 0xADDR` here, so the refusal is the more useful of the two.
+- **`SortedList<string,V>`.** Now dispatches, runs into CoreLib's culture path, and fails with
+  `GetFieldValue failed: E_INVALIDARG`. **The cause is not diagnosed**, and the entry says so
+  rather than inventing one.
+
+**Two things the milestone corrected in the record rather than in the code.**
+`TestTimeOut()`'s entry in `nc-evaluate` had the wrong cause: it was recorded as a func-eval,
+and the real blocker was `ArgumentOutOfRangeException.ThrowIfLessThan`'s `constrained.` call
+on `IComparable<T>`. With the table built, the guard runs and the evaluation stops at
+`Thread.SleepInternal`, which is where it always should have stopped. And the `views` indexer
+row's note said "the fix is M4" — it is not. Both oracles list an `Item` row whose value is
+`{System.Reflection.TargetParameterCountException}`, because both func-eval `get_Item` with no
+argument. Listing the row is defensible; copying that value is not, and hexdbg cannot produce
+it without the func-eval it refuses. Left unbuilt.
+
+**A throw is still presented as a refusal**, and M4 is where that stopped being a
+one-row curiosity: `simpleInt[11]` runs the real getter, `ints[11]` throws, and hexdbg reports
+`success: false` with a reason. §8 question 4's settled rule follows vsdbg — `success: true`,
+the exception, `presentationHint.attributes ["failedEvaluation"]`. Twelve rows now sit on it.
+It is a session change, not evaluator work.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

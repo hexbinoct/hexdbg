@@ -86,6 +86,20 @@ pub enum Resolved {
     /// `System.String` in the debuggee is an allocation and the interpreter does not
     /// allocate.
     String(String),
+    /// One of the pseudo-methods a multi-dimensional array type carries -- `Get`, `Set`,
+    /// `Address` (II.14.2). The runtime provides them; there is no IL and no
+    /// [`MethodId`] that could name one, so the token resolves to the operation itself
+    /// and the interpreter performs it. `int[,]::Get(int32, int32)` is what C# emits for
+    /// `ints2dim[i, j]`, so every rank-2 indexer body in the corpus reaches this.
+    ArrayAccessor { op: ArrayOp, rank: usize },
+}
+
+/// Which array pseudo-method (II.14.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArrayOp {
+    Get,
+    Set,
+    Address,
 }
 
 /// A delegate the interpreter received and cannot itself run — most often a lambda from

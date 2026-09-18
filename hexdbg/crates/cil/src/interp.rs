@@ -16,7 +16,7 @@
 //! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
 //! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{Body, FieldId, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{ArrayOp, Body, FieldId, Memory, MethodId, Resolved, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -818,7 +818,7 @@ impl Interpreter {
                                 "ldtoken of a field handle is not implemented".to_string(),
                             ))
                         }
-                        Resolved::Method(_) | Resolved::Instantiated(..) => {
+                        Resolved::Method(_) | Resolved::Instantiated(..) | Resolved::ArrayAccessor { .. } => {
                             return Err(ExecError::Unsupported(
                                 "ldtoken of a method handle is not implemented".to_string(),
                             ))
@@ -1163,6 +1163,58 @@ impl Interpreter {
     /// a null array is a `NullReferenceException` and an index outside the array is an
     /// `IndexOutOfRangeException` -- a *throw*, which is what the program would have done,
     /// and not a refusal, which is what this interpreter says about itself.
+    /// `Get`, `Set` or `Address` on a multi-dimensional array (II.14.2). The receiver is
+    /// under the indices on the stack, exactly as a call's arguments are, and `Get` is a
+    /// read of an element the debuggee already holds -- no allocation, no func-eval.
+    fn array_accessor<M: Memory>(&mut self, memory: &mut M, op: ArrayOp, rank: usize) -> Exec<Option<Value>, M::Error> {
+        if op == ArrayOp::Address {
+            // A managed pointer into a multi-dimensional array element. `ManagedPtr`
+            // carries a flat index only, and inventing one here would be a pointer to the
+            // wrong element rather than a refusal.
+            return Err(ExecError::Invalid(
+                "taking the address of a multi-dimensional array element is not interpreted".to_string(),
+            ));
+        }
+        let wanted = rank + 1 + usize::from(op == ArrayOp::Set);
+        let stack_len = self.top_ref().stack.len();
+        if stack_len < wanted {
+            return Err(ExecError::Invalid(format!(
+                "an array accessor of rank {rank} needs {wanted} value(s) on the stack, and there are {stack_len}"
+            )));
+        }
+        let stored = (op == ArrayOp::Set).then(|| self.top().stack.pop().expect("checked above"));
+        let stack_len = self.top_ref().stack.len();
+        let indices = self.top().stack.split_off(stack_len - rank);
+        let array = self.pop()?;
+        let mut at = Vec::with_capacity(rank);
+        for index in indices {
+            let i = index
+                .as_i64()
+                .ok_or_else(|| ExecError::Invalid("an array index must be an integer".to_string()))?;
+            match u32::try_from(i) {
+                Ok(i) => at.push(i),
+                Err(_) => return Err(thrown(INDEX_OUT_OF_RANGE)),
+            }
+        }
+        let r = match array {
+            Value::Obj(r) if r.is_null() => return Err(self.null_reference("an element of")),
+            Value::Obj(r) => r,
+            other => {
+                return Err(ExecError::Invalid(format!(
+                    "an array accessor on a {}, which is not an array",
+                    other.kind().describe()
+                )))
+            }
+        };
+        match stored {
+            Some(value) => {
+                memory.write_element(r, &at, value).map_err(ExecError::Memory)?;
+                Ok(None)
+            }
+            None => memory.read_element(r, &at).map(Some).map_err(ExecError::Memory),
+        }
+    }
+
     fn element_at<M: Memory>(&mut self, memory: &mut M, array: Value, index: Value, what: &str) -> Exec<(Ref, u32), M::Error> {
         let index = index.as_i64().ok_or_else(|| {
             ExecError::Invalid("an array index must be an integer".to_string())
@@ -1339,7 +1391,19 @@ impl Interpreter {
         virtual_dispatch: bool,
     ) -> Exec<Option<Value>, M::Error> {
         let constrained = self.constrained.take();
-        let (method, instantiation) = self.method(memory, token)?;
+        // An array pseudo-method is not a method at all: there is no body to enter and
+        // nothing to dispatch on, only the read the runtime would have done.
+        let (method, instantiation) = match self.resolve(memory, token)? {
+            Resolved::ArrayAccessor { op, rank } => return self.array_accessor(memory, op, rank),
+            Resolved::Method(m) => (m, Instantiation::default()),
+            Resolved::Instantiated(m, inst) => (m, inst),
+            other => {
+                return Err(ExecError::Invalid(format!(
+                    "token 0x{:08x} is {other:?}, not a method",
+                    token.0
+                )))
+            }
+        };
         let count = memory
             .method_body(method, &instantiation)
             .map_err(ExecError::Memory)?

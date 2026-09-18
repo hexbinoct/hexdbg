@@ -1,8 +1,8 @@
 # Resume here
 
-Last session: **2026-09-18, Windows** (item 8a verified; the `captures-win-x64` re-dump
-started and stopped 17 of 37 in — read the STOP block below before touching that archive),
-after 2026-09-17 Windows (item 8a written), 2026-09-15 Windows (evening, a review), 2026-09-15 Windows (day),
+Last session: **2026-09-18, Windows (second sitting)** — the archive finished, then **item 9,
+M4, the indexer expression, built and measured**, after 2026-09-18 Windows (item 8a verified),
+2026-09-17 Windows (item 8a written), 2026-09-15 Windows (evening, a review), 2026-09-15 Windows (day),
 2026-09-15 Mac (morning) and 2026-09-14 Mac (night). Before that 2026-09-14 Windows,
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
@@ -31,6 +31,144 @@ re-dump never got as far as re-packing it. **Item 8a is verified as of 2026-09-1
 Mac's warning about pulling it unverified no longer applies** — but nothing newer than M3c
 has travelled yet.** **If you are Windows: item 8a is done; finish the re-dump (STOP block
 below), then item 9.**
+
+**Done 2026-09-18 (Windows, second sitting): the archive is whole again, and item 9 — M4,
+the indexer expression — is built, measured and triaged. `cargo test` 189, from 186.**
+
+**First, the STOP block below is cleared.** `captures-win-x64` was re-dumped whole on the
+item 8a binary: **37 of 37 green, every `_meta.json` on one timestamp** (2026-09-18T05Z),
+which is the check that block specifies — all 37 on one date, not the scenario count. The
+archive has since been re-dumped again on the M4 binary, so it is now one generation of
+**M4** (2026-09-18T06Z). **`captures-win-x64.zip` was NOT re-packed and is still the M3c
+archive**, two generations behind the directory; pack it before carrying it anywhere.
+
+**One thing to know about that first re-dump.** Engine sources were edited while it ran, so
+from its third scenario on it printed the harness's stale-binary warning. The binary itself
+was never rebuilt, so every capture in it came from the same build and the archive is
+uniform — but the warning is in the log. It also turned up a real wrinkle in the check
+itself: **the warning compares the binary against every `*.rs`, test files included**, and
+`cargo test --release` does not relink the exe for a test-only change. So editing a test
+makes every later run cry wolf while the binary is genuinely current. Worth fixing, because
+this file's own rule is "do not rely on reading the warning".
+
+**M4, what it built.** All of it in one milestone because each piece is the next one's
+precondition:
+
+- **Interface dispatch**, which item 9 said did not exist. `interface_target` /
+  `implementation_on` / `declares_interface` in `engine/src/eval/memory.rs`, over three new
+  `metadata.rs` wrappers (`enum_interface_impls`, `interface_impl_props`,
+  `enum_method_impls`) on bindings that were already committed — item 9 was right that no
+  `fetch_idl.py` regeneration was needed. **Two passes**: a type whose own `InterfaceImpl`
+  rows name the interface first, then the plain most-derived match, because C# maps an
+  interface method on the type that *declares* the interface and a `new` method with the
+  same name and parameters must not be mistaken for the implementation. Signatures are
+  compared as **C# names rendered under the instantiation** — `IComparable<int>::CompareTo(!0)`
+  and `Int32::CompareTo(int32)` are never the same bytes and are always the same method —
+  which is the use item 9 predicted for `rendered_params`. What the map names is then put
+  through the ordinary override walk, so a derived class that overrides an implementing
+  method without re-declaring the interface still runs its override.
+- **The indexer expression.** `Link::Index` carries the argument *expressions* rather than
+  integer literals; `values::element_by_position` answers an array of any rank and a
+  positional view and `None` for everything else, and everything else goes to `get_Item`,
+  `[DefaultMember]`-aware so `string` reaches `get_Chars`. Phase 1 keeps its literal path
+  and hands a non-array receiver over, so `a[0]` on an array did not change route.
+- **`int[,]::Get`/`Set`/`Address`** as `Resolved::ArrayAccessor` in the interpreter
+  (II.14.2), the pseudo-methods `ints2dim[i, j]` compiles to. Three tests.
+- **`is_assignable` from the interface table**, refusing when the walk was *incomplete*
+  rather than answering a wrong `false`.
+- **Two intrinsics**: `Type.GetTypeFromHandle` (the identity on a `Value::TypeHandle`) and
+  `Type.IsValueType` (`Memory::is_value_type`). `Dictionary.FindValue` opens with
+  `typeof(TKey).IsValueType`, so every dictionary lookup stopped there without them.
+
+**The result, and it is the one that matters: every indexer value hexdbg now answers is
+corroborated by both oracles.** `simpleInt[0]`, `simpleInt[i1 + i4]`, `twoDimInt[1,1]`,
+`twoDimInt[i1,i4]`, `indexAsString[1,1]`, `multiArray[i1,i0]`, `grid[1,2]`, `jagged[0][1]`,
+`list[999]`, `many[299]` — netcoredbg, sharpdbg and hexdbg agree exactly, value and type.
+**564 of the 1,142 entries in `nc-evalarraysindexers` are now stale**: half that file's
+recorded gaps no longer describe anything. Do not read all 564 as M4's own — the file also
+carried staleness from earlier milestones, and the prune still needs the Mac and Linux
+archives beside this one (item 3).
+
+**32 of 37 green live; the other five triaged into twelve classes, one cause and one note
+each, then 37 green from the dump with nothing untriaged.** `tools/triage_coverage.py`
+reported 111 of 112 claimed exactly once, none claimed twice, and the one left over was a
+genuinely separate class (a `set` needing an implicit user-defined conversion). The classes,
+short: the unrun `.cctor` reached through an index (35); a literal string key, where the
+comparer hashes a string this evaluation built and it has no address (12); the default
+comparer for a value-type key, whose creation is an allocation (19); an index of the wrong
+type, where hexdbg gives CS1503 and netcoredbg gives `error: 0xADDR` (11, gap on
+**netcoredbg**); `SortedList` (8, see below); bodies the runtime provides rather than
+compiles (7 + 1); a type never loaded (6); and a throw presented as a refusal (12).
+
+**The survey after, which is the next milestone's brief** (`python
+difftest/tools/survey_evaluator_gaps.py --captures captures-win-x64`, read from the M4
+archive):
+
+|  | before M4 | after M4 |
+|---|---|---|
+| M4 indexers | 697 | **8** |
+| M3 method calls | 0 | 0 |
+| M2 properties | 0 | 0 |
+| M1 parser | 420 | 284 |
+| stale | — | **810** (198 expressions the engine now answers) |
+| renote | — | 392 (answered, divergent for another reason) |
+
+The 8 that are left are one type and two expressions — `SimpleInt`'s `simpleInt[11]` and
+`simpleInt[i11]`, which are the throw-presented-as-a-refusal class and not indexer work at
+all. **M4's own slice is closed.** The largest remaining is **M1, the parser** — 284 entries
+over literals, operators, casts, `?:`, `??`, `?.` and `?[` — and the tool's own note still
+applies: M1 is overstated and M3 understated by the same ~168 entries, because a user-defined
+`operator +` is a method call and the classifier reads syntax.
+
+**Three findings worth carrying forward.**
+
+1. **`TestTimeOut()`'s recorded cause was wrong and is now corrected**, exactly as item 9
+   predicted. The old note called it a func-eval; the real blocker was
+   `ArgumentOutOfRangeException.ThrowIfLessThan`'s `constrained.` call on `IComparable<T>`.
+   M4 built the table, the guard runs, and it now stops at `Thread.SleepInternal`, which
+   has no IL body. That guard pattern is all over .NET 8+ CoreLib.
+2. **`slist["one"]` fails with a raw `GetFieldValue failed: E_INVALIDARG` and the cause is
+   NOT diagnosed.** Interface dispatch now resolves `IComparable<string>::CompareTo` to
+   `String.CompareTo(string)`, the comparison runs into CoreLib's culture path, and a field
+   read fails. E_INVALIDARG from `GetFieldValue` usually means a field read with a class
+   that does not declare it, but that is a hypothesis and the entry's note says so rather
+   than claiming it. **This is the first thing to look at next**, and the refusal should
+   name the field and the type rather than only the HRESULT.
+3. **`may_be_uninitialised` does not exist in the code.** §8 question 3's settled answer
+   promised it on the engine API "where metadata says a `.cctor` exists and the value reads
+   as the default"; `grep` finds only a comment. That is why 35 rows answer a bare "Object
+   reference not set to an instance of an object." when the truth is "`Program`'s type
+   initializer has not run and this evaluator will not force it". The value is right and
+   defensible; the message gives a reader nothing to act on (ROADMAP §5).
+
+**A fourth, small and found by re-reading the code rather than by the suite — not fixed,
+deliberately.** `values::element_by_position` treats a receiver as positional if it is an
+array *or* has a positional view, and only then looks at how many indices there are. So a
+multi-index on a positional view — `list[1, 2]` on a `List<T>` — passes the positional test,
+falls through to `array_element_at`, fails the array cast, and comes back with the M2-era
+sentence "goes through its indexer, a property (get_Item), which is a func-eval and Phase 3".
+That sentence is now false: the indexer is implemented, and the right answer is the
+overload-resolution one ("no overload takes 2 arguments"). **No corpus row reaches it**, which
+is exactly why it is written down here instead of patched in at the end of the session: item
+8a's lesson was that a fix made after the verifying run is an unverified fix, however small.
+The one-line change is to require a single index before consulting the view.
+
+**The `views` indexer row: do not build it the way the oracles build it.** The recorded note
+says "the fix is M4". It is not, quite. Both oracles list an `Item` row whose *value* is
+`{System.Reflection.TargetParameterCountException}` — they func-eval `get_Item` with no
+argument and show what comes back. Listing the row is defensible; copying that value is not,
+and hexdbg cannot produce it without the func-eval it refuses. Left unbuilt and still a gap.
+
+**One prediction here was wrong, kept because the way it was wrong is the lesson.** The
+first M4 build refused `Probes.BoxedIsLabelled` with "needs more of the interface table than
+this evaluator could read". `System.Int32` carries a dozen *generic* interface rows and the
+completeness test marked every `TypeSpec` row a hole, so no primitive ever completed. The
+conservative half did its job — it refused rather than answering a wrong `false` — and only
+the test was too strict: **a non-generic target can follow a `TypeSpec` row**, because a
+non-generic base interface's name is the same under every instantiation. `Probes` now
+carries `BoxedIsComparable` as the positive control (`Id<object>(0) is IComparable`, no
+allocation, because `new Tag()` would need one), and all three arms answer `true` for it and
+`false` for `BoxedIsLabelled`.
 
 **Done 2026-09-18 (Windows): item 8a is verified, and the verification is worth more than
 the fixes.** The live suite ran whole, unpiped, on the item 8a binary: **37 of 37 green,
@@ -82,33 +220,26 @@ the note below warned to watch for, and it is real**: `Id<object>(0) is ILabelle
 answers `false` for a type that *does* implement the interface — so it stays a `gap` until
 M4's interface table (item 9), not something to undo.
 
-**STOP — `captures-win-x64` IS A MIXED ARCHIVE RIGHT NOW (2026-09-18, Windows).** The
-re-dump was started and **stopped by hand 17 scenarios in**, so the directory holds two
-generations and **is not safe to prune against, crossdiff against, or `--from-dump`
-against** until it is finished. Do not trust a `--from-dump` green off it. Finishing it is
-**step 1 of the next Windows session**, and the whole 37 have to be re-run rather than the
-20 — `--dump` rewrites only what it runs, but the harness's own archive checks read the
-directory as one thing:
+**CLEARED 2026-09-18 (Windows, second sitting) — the archive is whole again, twice over.**
+The block that stood here said `captures-win-x64` was a mixed archive, 17 scenarios on the
+item 8a binary and 20 still older, and that finishing it was step 1. It was finished: all 37
+re-run, all green, every `_meta.json` on 2026-09-18T05Z. It was then re-dumped a second time
+on the M4 binary and is now uniformly M4 (2026-09-18T06Z). **The check is the one that block
+named and it is worth repeating: a finished re-dump has all 37 `_meta.json` `taken` values on
+one date. That is the check, not the scenario count.**
 
 ```
-cd hexdbg && cargo build --release          # must still be 186 tests, --release
-cd ../difftest && python -u -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win-x64
+python -c "import json,glob,collections; print(collections.Counter(json.load(open(f))['taken'][:13] for f in glob.glob('captures-win-x64/*/_meta.json')))"
 ```
 
-- **On the item 8a binary already (17, `taken` 2026-09-18T04/05Z):** `asynciter`, `basics`,
-  `collections`, `display`, `generics`, `graphs`, `members`, `nc-asynclambdaevaluate`,
-  `nc-asyncstepping`, `nc-attach`, `nc-break`, `nc-breakpoint`, `nc-breakpointwithoutstop`,
-  `shapes`, `stepping`, `threads`, `views`.
-- **Still pre-8a (20, `taken` 2026-09-15T13Z or 2026-09-17T11Z):** `nc-disconnect`,
-  `nc-enum`, `nc-env`, `nc-evalarraysindexers`, `nc-evalnotenglish`, `nc-evaluate`,
-  `nc-exceptionbreakpoint`, `nc-extensionmethods`, `nc-funcbreak`, `nc-generic`,
-  `nc-nojmcasyncstepping`, `nc-nojmcbreakpoint`, `nc-nojmcexceptionbreakpoint`,
-  `nc-nojmcnofilterstepping`, `nc-sizeof`, `nc-srcbreakpointresolve`, `nc-stepping`,
-  `nc-threads`, `nc-unhandledexception`, `nc-variables`.
-- `captures-win-x64.zip` was **not** re-packed and is still the clean whole-37 M3c archive,
-  so it is the thing to trust if the directory has to be rebuilt or carried.
-- Check the split at any time with the `_meta.json` `taken` dates: a finished re-dump has
-  **all 37** on one date. That is the check, not the scenario count.
+**`captures-win-x64.zip` is still the M3c archive** — two generations behind the directory
+now. Nothing needs it on this box; re-pack it from the directory before carrying it anywhere
+or before rebuilding the directory from it.
+
+**And the lesson that block cost twice: do not edit engine sources while a dump is running.**
+It does not corrupt the captures — the binary is only replaced by a build — but it makes the
+harness print its stale-binary warning for every scenario after the first edit, which buries
+the one case where that warning is real.
 
 **The work of this session is UNCOMMITTED** — `NEXT.md`, `hexdbg/EVALUATOR.md`,
 `difftest/scenarios/basics.json` (four probe expressions, purely additive) and
@@ -1084,7 +1215,19 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    that separates it from the naive implementation, which is why `cargo test` saw none of
    the above.
 
-9. **M4 — indexers.** `EVALUATOR.md` §5: M2's getter interpretation plus M3's argument
+9. ~~**M4 — indexers.**~~ **Done 2026-09-18 (Windows, second sitting).** Built: interface
+   dispatch (the thing this item said did not exist), the indexer expression through
+   `get_Item`, the array pseudo-methods `int[,]::Get`/`Set`/`Address`, `is_assignable` from
+   the interface table, and the two `System.Type` intrinsics `Dictionary.FindValue` opens
+   with. `cargo test` 189. **Every indexer value hexdbg answers is corroborated by both
+   oracles**, and 564 of the 1,142 entries in `nc-evalarraysindexers` went stale. The full
+   account is at the top of this file; what it did *not* build is the `views` indexer row,
+   and the reason is there too. Two items came out of it, 10 and 11 below. The brief it was
+   written from follows, kept because its predictions were checked against the result: the
+   interface-table half was right, `rendered_params` was the right tool, and `TestTimeOut()`'s
+   recorded cause was wrong exactly as it said.
+
+   **M4 — indexers.** `EVALUATOR.md` §5: M2's getter interpretation plus M3's argument
    binding, and the survey's 688 entries, 640 of them in `nc-evalarraysindexers` under a
    dozen spellings each. The lowering oracle has already answered what `dict["c"]` and
    `grid[i, j]` compile to (item 6). Also the array-type `Get` that `TestArray2Arg` reaches
@@ -1123,6 +1266,25 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    **The first row that proves the gap is in the suite now**: `Probes.BoxedIsLabelled` in
    `basics` — both oracles answer `false`, hexdbg refuses, recorded as a `gap` that re-opens
    by itself when this lands.
+10. **`SortedList`'s `E_INVALIDARG` — diagnose before fixing.** Eight rows in
+    `nc-evalarraysindexers` (`slist["one"]` and its spacing variants) refuse with
+    `GetFieldValue failed: E_INVALIDARG (0xADDR)`. M4's interface dispatch resolves
+    `IComparable<string>::CompareTo` to `String.CompareTo(string)` and the comparison runs
+    into CoreLib's culture path, where a field read fails. **The cause is not diagnosed and
+    the entry's note says so** rather than claiming one. First move: make the refusal name
+    the field and the declaring type instead of only the HRESULT (`values.rs` `field_of`),
+    which is right whatever the cause and will probably reveal it. Do not start from the
+    assumption that the dispatch is wrong.
+
+11. **`may_be_uninitialised` — the promise §8 made and the code never kept.** §8 question 3
+    settled that an unrun `.cctor` is not forced, and said the engine API would carry
+    `may_be_uninitialised` where metadata says a `.cctor` exists and the value reads as the
+    default. `grep` finds only a comment. The cost is visible: 35 rows answer a bare "Object
+    reference not set to an instance of an object." for `str[...]` where the truth is that
+    `Program`'s type initializer has not run. The value is right; the message is not
+    actionable (ROADMAP §5). It re-opens those 35 and some elsewhere, so give it its own
+    sitting — the re-triage is the task, not a side effect.
+
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
 have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression, nor, as
@@ -2328,6 +2490,26 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
+### Read this first, added 2026-09-18 on Windows after M4 — it changes two facts below
+
+The job below still stands, but two of its facts have moved and one of them would waste a
+morning:
+
+- **The Windows `captures-win-x64` DIRECTORY is now the M4 generation** (2026-09-18T06Z, all
+  37 on one date), two milestones past the M3c archive that job was written around.
+  **`captures-win-x64.zip` was NOT re-packed and is still M3c**, so a zip copied from that box
+  without re-packing is two generations old. Tell them apart by content as the job says, and
+  if you want the current one, ask Windows to re-pack it (`--pack`) rather than trusting the
+  zip's date.
+- **Item 8a is verified and committed** (`fa12d8b`), and **M4 has landed on top of it**:
+  interface dispatch, the indexer expression, `int[,]::Get`, `is_assignable` from the
+  interface table. `cargo test` is **189**. So the M3c-era expectations below — five new
+  classes, the `TestTimeOut()` note, the `constrained.` call — are out of date in one specific
+  way: `TestTimeOut()`'s recorded cause was **wrong** and M4 corrected it. Do not re-derive
+  that; the account is at the top of this file.
+- The Mac's own archives are still M3a's. That has not changed and is still the reason the
+  prune cannot be finished from one platform.
+
 ### The job, written 2026-09-15 on Windows (evening), after M3c — **THIS IS THE CURRENT ONE**
 
 The same job as last time, two engines later: the Mac never ran the M3b job (Windows went
@@ -2703,65 +2885,49 @@ who is waiting for whom when a stop never arrives.
 
 ## Resuming on Windows
 
-### Written 2026-09-15 on Windows, after M3c — **THIS IS THE CURRENT ONE; the lists below it are history**
+### Written 2026-09-18 on Windows, after M4 — **THIS IS THE CURRENT ONE; the lists below it are history**
 
-0. ~~**Finish the interrupted M3c dump.**~~ **Done 2026-09-17 (Windows).** The 11
-   scenarios still carrying M3b captures were re-run with `--dump captures-win-x64` on the
-   M3c binary (`cargo build --release` was already current, nothing recompiled) and all 11
-   came back green; `captures-win-x64.zip` was re-packed from the whole 37. Every
-   `_meta.json` `taken` is now 2026-09-15T13:4xZ or 2026-09-17T11:4xZ, none before 12:00Z on
-   2026-09-15, so the archive and the zip are both one generation and the archive is again
-   as good as a live run.
-0b. **FIRST, 2026-09-18: finish the interrupted re-dump.** `captures-win-x64` is mixed — 17
-   scenarios on the item 8a binary, 20 still pre-8a. The STOP block at the top of this file
-   has the two lists and the command. Until it is done, **step 1 below cannot be run**,
-   because `--from-dump` against a mixed archive diffs two engines and can come back either
-   green or red for reasons that have nothing to do with the question being asked. The
-   working tree from that session (`NEXT.md`, `hexdbg/EVALUATOR.md`, the two `basics` files)
-   was left **uncommitted**; it is verified and ready to commit, and committing it does not
-   depend on the archive.
-1. `git pull`; if the Mac has pushed its prune, `python -m difftest.run scenarios/*.json
-   scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be green
-   with the pruned files. **Only after 0b — see the warning there.**
-2. `cd hexdbg && cargo build --release && cargo test`: **186**. `--release`, not plain.
-3. ~~**Item 8a — written 2026-09-17, NOT verified. Finish it before anything else.**~~
-   **Done 2026-09-18 (Windows); the account is at the top of this file.** 37 of 37 green,
-   ten entries in three classes. **The re-dump that should have followed it was started and
-   interrupted — that is item 0b, not something already done.** **Two method notes worth
-   keeping, because both cost time here:**
-   - Run it **unpiped, and with `python -u`**. Redirecting to a file is fine; what is not
-     fine is leaving Python's stdout block-buffered, which is what actually hid the output
-     on 2026-09-17 — `tail` got the blame, but a plain `>` would have hidden it too.
-   - **A green run does not by itself mean the binary under test is the one you changed.**
-     `cargo build --release` printing `Finished in 0.14s` says only that cargo agrees with
-     itself. The cheap positive check is to look for a string that only the new code has:
-     `grep -c "needs the interface table" hexdbg/target/release/hexdbg.exe`. And a green run
-     does not mean the change was *exercised* — grep the run log for the new sentences. Here
-     they appeared zero times, which is how the vacuous green was caught.
+"Let's resume" on Windows means this, in order.
 
-   A fourth fix rode along, and it is the one worth knowing about: **an instance field of a
-   generic type was never deduped to one `FieldId`**, because `intern_field` decided
-   dedup-versus-not from whether a `ty` was attached, and the FieldDef arm of `resolve`
-   attaches one to instance fields of generic types too. So `ldfld hasValue` inside
-   `Nullable<int>.get_HasValue` asked for a different id than the one `zero_of` had put in
-   the struct it was reading, and valid IL failed with "reading a field the value type does
-   not have". It is now read off `fdStatic`, which is the question that was always meant.
-   Nothing in the corpus reached it either; the `(int?)(object)0` probe did, immediately.
-4. **Then item 9 under "Do these next" — M4, the indexer expression.** M3c built the struct copy
-   the indexer stands on (item 8, done); what is left is routing `simpleInt[0]`, `dict["c"]`
-   and `grid[i, j]` through `get_Item` with a bound argument, the array-type `Get` that
-   `TestArray2Arg` reaches, and the indexer *row* on an expansion. Re-run
-   `python difftest/tools/survey_evaluator_gaps.py --captures captures-win-x64` first (after
-   a fresh live dump): its M4 row, 697 entries, is the brief, `nc-evalarraysindexers`
-   concentrated. The indexer getters are mostly pure array reads (`this[int] => ints[i]`),
-   so the array-backed ones close cheaply; `dict["c"]` needs the real comparer's hash walk
-   (the `ldind`/`read_memory` that M3c added over a string's `_firstChar` is what that
-   needs), which is the harder half.
-   **Note the M3c crash lesson:** the depth guard on the value walk exists because
-   interpreting `decimal`'s ctor recursed into CoreLib generic math and overflowed the
-   controller stack. If an M4 body reaches a similar cycle, it will refuse ("nests deeper
-   than the interpreter follows") rather than crash — that is the right behaviour, but it
-   means a row that *should* close may be refusing for that reason, so read the message.
+1. `git pull`. Then `cd hexdbg && cargo build --release && cargo test`: **189**. `--release`,
+   not plain — the difftest arm prefers `target/release/hexdbg.exe`, and a plain
+   `cargo build` leaves an older release binary in place while the suite comes back green.
+2. `cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
+   --from-dump captures-win-x64` must be **37 green, nothing untriaged**. The archive is the
+   M4 generation (2026-09-18T06Z, all 37 on one date), so it is as good as a live run until
+   the engine changes again.
+3. **Then item 10 — `SortedList`'s `E_INVALIDARG`, and it is a diagnosis job before it is a
+   fixing job.** `slist["one"]` refuses with `GetFieldValue failed: E_INVALIDARG (0xADDR)`,
+   eight rows in `nc-evalarraysindexers`, recorded as a gap whose note says outright that the
+   cause is not known. M4's interface dispatch now resolves `IComparable<string>::CompareTo`
+   to `String.CompareTo(string)` — before M4 it refused on the interface method itself — and
+   the comparison runs into CoreLib's culture path where a field read fails. **Do not assume
+   the dispatch is wrong**; that is the hypothesis, not the finding. E_INVALIDARG from
+   `GetFieldValue` usually means a field read against a class that does not declare it, so
+   the first move is to make the refusal *name the field and the declaring type* rather than
+   only the HRESULT — which is worth doing whatever the cause turns out to be, and will
+   likely say what the cause is. `values.rs` `field_of` is where the call is made.
+4. **Then item 11 — `may_be_uninitialised`, the promise §8 made and the code never kept.**
+   35 rows in `nc-evalarraysindexers` answer a bare "Object reference not set to an instance
+   of an object." for `str[...]`, where the truth is that `Program`'s `.cctor` has not run and
+   this evaluator will not force it. The *value* is right and settled (§8 question 3); the
+   message gives a reader nothing to act on. §8's answer says to carry
+   `may_be_uninitialised` on the engine API where metadata says a `.cctor` exists and the
+   value reads as the default. Expect this to re-open those 35 and a handful elsewhere, which
+   is the point: the re-triage IS the task, so do it in a sitting of its own.
+5. **Then M5 — lambdas and LINQ** (EVALUATOR.md §5). Delegates as AST closures,
+   `invoke_delegate`. M4's argument binding is what it stands on.
+
+**Two standing method notes, both of which cost time this milestone:**
+
+- **Do not edit sources while a dump or a suite run is going.** The captures are safe — only
+  a build replaces the binary — but every scenario after the first edit prints the harness's
+  stale-binary warning, which buries the one case where it is real.
+- **A green run does not mean the binary under test is the one you changed, and it does not
+  mean the change was exercised.** Check the binary for a string only the new code has
+  (`grep -c "Cannot apply indexing with \[\]" hexdbg/target/release/hexdbg.exe`), and grep the
+  run log for the new sentences. On 2026-09-17 a green run measured nothing at all.
+
 
 ### Written 2026-09-15 on the Mac — done that day on Windows; kept as history
 

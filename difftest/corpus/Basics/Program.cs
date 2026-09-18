@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Basics;
@@ -87,6 +88,14 @@ public static class Probes
     /// only honest answers are "yes" or a refusal — never the silent `false` that sends a
     /// getter down the branch the program would not have taken.</summary>
     public static bool BoxedIsLabelled => Id<object>(0) is ILabelled;
+
+    /// <summary>The positive half of the pair above, and the reason the negative one means
+    /// anything: the same line, the same boxed int, against an interface it *does*
+    /// implement. A `false` from a walk that can see no rows looks exactly like a `false`
+    /// from a walk that saw them all, and only this one says which happened. `new Tag()`
+    /// would have been the obvious spelling and is deliberately not used: allocating in the
+    /// debuggee is the one thing this evaluator will not do.</summary>
+    public static bool BoxedIsComparable => Id<object>(0) is IComparable;
 
     /// <summary>`initobj` on an enum through a generic, which is the one spelling C# does
     /// not fold to a constant. The zero of an enum has to be the underlying zero, or it

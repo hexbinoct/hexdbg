@@ -36,6 +36,10 @@ pub struct Arena {
     /// Every `call_out` the interpreter asked for. A test asserts on this: the interpreter
     /// exists so that these do not happen.
     pub call_outs: Vec<(MethodId, Vec<Value>)>,
+    /// Every element read, with the whole index vector. The arena's own arrays are flat and
+    /// read by the first index, so this is how a test sees that a rank-2 `Get` took both
+    /// indices off the stack and in which order.
+    pub elements_read: Vec<(Ref, Vec<u32>)>,
     /// What `call_out` should answer, in order. Empty means it refuses.
     pub call_out_results: Vec<Value>,
     pub delegate_invocations: Vec<(Delegate, Vec<Value>)>,
@@ -162,6 +166,7 @@ impl Memory for Arena {
     }
 
     fn read_element(&mut self, array: Ref, index: &[u32]) -> Result<Value, ArenaError> {
+        self.elements_read.push((array, index.to_vec()));
         let elements = self
             .arrays
             .get(&array)

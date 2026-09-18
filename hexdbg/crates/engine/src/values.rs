@@ -1543,6 +1543,44 @@ pub fn view_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -
     Ok(Some(com_get!(raw, GetElementAtPosition => ICorDebugValue, index)?))
 }
 
+/// An element by *position*: an array of any rank, or a view that knows where element `i`
+/// lives (`List<T>`). `None` where the receiver does not index by position at all -- which
+/// is C#'s *indexer*, a property that takes arguments, and needs its getter run (M4).
+///
+/// A null receiver is answered here rather than handed on: `sinull[0]` is a
+/// NullReferenceException whatever `sinull` was declared as, and running an indexer on it
+/// would be the wrong question. A negative index is answered here too, for the same shape
+/// of reason: an array rejects it, and falling through to a `get_Item` the type may not
+/// have would report the wrong thing about it.
+pub fn element_by_position(
+    v: &ComPtr<ICorDebugValue>,
+    indices: &[i64],
+    modules: &Modules,
+) -> Result<Option<ComPtr<ICorDebugValue>>> {
+    let peeled = peel(v)?;
+    let positional = peeled.is_null
+        || peeled.value.cast::<ICorDebugArrayValue>().is_ok()
+        || backing(&peeled, modules).is_some_and(|view| collections::indexes_by_position(view.layout));
+    if !positional {
+        return Ok(None);
+    }
+    let mut flat = Vec::with_capacity(indices.len());
+    for i in indices {
+        match u32::try_from(*i) {
+            Ok(u) => flat.push(u),
+            Err(_) if peeled.is_null => return msg("Object reference not set to an instance of an object."),
+            Err(_) => return msg("Index was outside the bounds of the array."),
+        }
+    }
+    if let [index] = flat[..] {
+        if let Some(element) = view_element(v, index, modules)? {
+            return Ok(Some(element));
+        }
+        return Ok(Some(array_element(v, index, modules)?));
+    }
+    Ok(Some(array_element_at(v, &flat, modules)?))
+}
+
 /// An element of an array value by flat position.
 pub fn array_element(v: &ComPtr<ICorDebugValue>, index: u32, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
     let peeled = peel(v)?;

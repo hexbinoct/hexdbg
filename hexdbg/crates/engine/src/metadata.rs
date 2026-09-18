@@ -294,6 +294,67 @@ impl Metadata {
         })
     }
 
+    /// The `InterfaceImpl` rows of a type: every interface it declares directly. The
+    /// *whole* set a type implements is this plus its bases' plus each named interface's
+    /// own bases, which is `Metadata`'s caller's walk to do, not this wrapper's.
+    pub fn enum_interface_impls(&self, td: u32) -> Result<Vec<u32>> {
+        self.enumerate(|henum, buf, n, fetched| unsafe {
+            (self.import.vtbl().EnumInterfaceImpls)(self.import.as_raw(), henum, td, buf, n, fetched)
+        })
+    }
+
+    /// `(implementing class, interface)` for an `InterfaceImpl` row. The interface token is
+    /// a TypeDef, TypeRef or TypeSpec -- a `TypeSpec` whenever the interface is generic,
+    /// which is most of the ones an evaluation asks about.
+    pub fn interface_impl_props(&self, ii: u32) -> Result<(u32, u32)> {
+        let mut class = 0u32;
+        let mut iface = 0u32;
+        com_call!(self.import, GetInterfaceImplProps, ii, &mut class, &mut iface)?;
+        Ok((class, iface))
+    }
+
+    /// `(body, declaration)` for each `MethodImpl` row of a type: C#'s *explicit* interface
+    /// implementation, `void IFoo.Bar()`, where the body carries a name the interface does
+    /// not have and only this table connects the two. The declaration is a MethodDef or a
+    /// MemberRef; the body is a MethodDef on `td`.
+    pub fn enum_method_impls(&self, td: u32) -> Result<Vec<(u32, u32)>> {
+        const CHUNK: usize = 64;
+        let mut henum: *mut c_void = std::ptr::null_mut();
+        let mut out = Vec::new();
+        let mut bodies = [0u32; CHUNK];
+        let mut decls = [0u32; CHUNK];
+        loop {
+            let mut fetched = 0u32;
+            let hr = unsafe {
+                (self.import.vtbl().EnumMethodImpls)(
+                    self.import.as_raw(),
+                    &mut henum,
+                    td,
+                    bodies.as_mut_ptr(),
+                    decls.as_mut_ptr(),
+                    CHUNK as u32,
+                    &mut fetched,
+                )
+            };
+            if hr < 0 {
+                if !henum.is_null() {
+                    unsafe { (self.import.vtbl().CloseEnum)(self.import.as_raw(), henum) };
+                }
+                return Err(icordebug::ComError { hr, what: "IMetaDataImport::EnumMethodImpls" });
+            }
+            if fetched == 0 {
+                break;
+            }
+            for i in 0..fetched as usize {
+                out.push((bodies[i], decls[i]));
+            }
+        }
+        if !henum.is_null() {
+            unsafe { (self.import.vtbl().CloseEnum)(self.import.as_raw(), henum) };
+        }
+        Ok(out)
+    }
+
     pub fn enum_params(&self, md: u32) -> Result<Vec<u32>> {
         self.enumerate(|henum, buf, n, fetched| unsafe {
             (self.import.vtbl().EnumParams)(self.import.as_raw(), henum, md, buf, n, fetched)

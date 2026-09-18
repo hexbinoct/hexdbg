@@ -480,6 +480,14 @@
       "right": "\"Operator '~' cannot be applied to operand of type 'bool'\"",
       "verdict": "expected"
     },
+    "0915a778d22d9d46": {
+      "left": "'Evaluation timed out.'",
+      "note": "TestTimeOut(), and this entry CORRECTS the cause its predecessor recorded. The old note called it a func-eval; the real blocker was that Thread.Sleep(int) opens with ArgumentOutOfRangeException.ThrowIfLessThan, a generic guard whose value.CompareTo(other) is a constrained. call on IComparable<T> -- and interface dispatch did not exist, so the refusal named the interface method. M4 built the interface table, the guard now runs, and the evaluation stops where it always should have: Thread.SleepInternal, which has no IL body. netcoredbg answers 'Evaluation timed out.' because it really does run the sleep. Gap on hexdbg, and the guard pattern this unblocked is all over .NET 8+ CoreLib.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].evaluate.TestTimeOut().message",
+      "right": "\"'TestTimeOut()' is not evaluated: 'System.Threading.Thread.SleepInternal' has no IL body to interpret, and running it would be a func-eval\"",
+      "verdict": "gap"
+    },
     "0932f44c83276e00": {
       "left": "'IntPtr'",
       "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. Re-opened at a new child index by M2b, which added property rows above these fields and shifted every later one; same cause, same verdict, and the note is the one already recorded on this class.",

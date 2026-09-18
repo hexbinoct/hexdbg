@@ -140,7 +140,7 @@ the largest slice" and are the *smallest* of the three.
 | **M1** parser | **1,000** | 251 expressions, `nc-evaluate` 199 / `nc-evalarraysindexers` 28 / `nc-sizeof` 24 |
 | M2 properties | 436 | 32 in the evaluator class, 404 at *expansion* paths under ten other notes |
 | M3 method calls | 767 | 157 expressions over five scenarios, `nc-generic` 78 and `nc-evaluate` 59 |
-| M4 indexers | 697 | 181 expressions, **all but nine in `nc-evalarraysindexers`** |
+| M4 indexers | 697 -> **8** | 181 expressions, **all but nine in `nc-evalarraysindexers`**. Closed 2026-09-18; the 8 left are two expressions of one type and are the throw-presentation class, not indexer work. |
 | M5 lambdas | 0 | nothing recorded; the gate is a new scenario, not a backlog item |
 | M6 the rest | 98 | string assignment (77) and the tree-backed views (21) |
 
@@ -788,10 +788,25 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   netcoredbg, once `zero_of` stopped treating `System.Int32` (a value type through
   `GetParameterizedType`) as a struct and recursing its `m_value`; five classes stay `gap`
   across `nc-evaluate`, `views` and `generics`.
-- **M4 — indexers.** `dict["c"]` through the real indexer with the real comparer (the
-  reason `collections.rs` refuses a rendered-key match), `Span<T>` indexing, `this[int]` on
-  user types. 697 entries but concentrated: `IndexAsString` 168, `TwoDimInt` 140,
-  `SimpleInt` 100, the four `Dictionary<K,V>` instantiations 200, `SortedList` 80.
+- **M4 — indexers. Built 2026-09-18.** `cargo test` 189, from 186. The expression half is
+  done and **every value it answers is corroborated by both oracles**: `simpleInt[i1 + i4]`,
+  `twoDimInt[i1,i4]`, `indexAsString[1,1]`, `grid[1,2]`, `jagged[0][1]`, `list[999]`.
+  `Link::Index` carries the argument *expressions*, a receiver that does not index by
+  position goes to `get_Item` (`[DefaultMember]`-aware, so `string` reaches `get_Chars`), and
+  `int[,]::Get` is a `Resolved::ArrayAccessor` rather than a method (II.14.2).
+  **Interface dispatch is the half that was not on the list and turned out to gate the
+  rest** — `override_on_type` walked the class chain only, so every implicit interface
+  implementation was invisible. It is now a two-pass walk over `InterfaceImpl` and
+  `MethodImpl`, matching signatures as C# names *under the instantiation*, which is what
+  `rendered_params` was already built for. `is_assignable` answers a type test from the same
+  table, and refuses when the walk was incomplete rather than answering a wrong `false`.
+  **What is still open, each with a recorded class**: `dict["literal"]` (the comparer hashes
+  a string this evaluation built, which has no address), `Dictionary<int,V>` (the default
+  comparer's creation is an allocation), `Span<T>` (`RuntimeHelpers.GetMethodTable` is a
+  placeholder the JIT rewrites), `SortedList` (an undiagnosed `E_INVALIDARG`), and the
+  indexer *row* on an expansion — deliberately not built, because both oracles produce that
+  row's value by func-evalling `get_Item` with no argument and showing the
+  `TargetParameterCountException` that comes back.
 - **M5 — lambdas and LINQ.** The gate. Delegates as AST closures; `invoke_delegate`.
 - **M6 — what was waiting on this.** `[DebuggerTypeProxy]` (construct the proxy by
   interpreting its constructor, `call_out` if it allocates); string assignment via

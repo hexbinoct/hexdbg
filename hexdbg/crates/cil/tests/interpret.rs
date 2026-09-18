@@ -883,3 +883,71 @@ fn division_by_zero_and_min_over_minus_one_are_the_programs_exceptions() {
     let out = run(&mut arena, body(il, 0), vec![]).unwrap();
     assert_eq!(out, Some(Value::I32(0)));
 }
+
+// ---------------------------------------------------------------------------- M4: indexers
+//
+// A multi-dimensional array's `Get`, `Set` and `Address` are pseudo-methods the runtime
+// provides (II.14.2), so there is no body to enter and no dispatch to do. C# emits
+// `Get` for `ints2dim[i, j]`, which is what every rank-2 indexer body in the corpus runs.
+
+/// The receiver is under the indices, exactly as a call's arguments are, and all of them
+/// come off the stack in order. The arena's arrays are flat and read by the first index,
+/// so the *whole* index vector is asserted through `elements_read` rather than through the
+/// value, which is the part that would be wrong if the stack discipline were.
+#[test]
+fn a_rank_two_array_get_takes_the_receiver_from_under_its_indices() {
+    let mut arena = Arena::new();
+    let array = arena.array(vec![Value::I32(10), Value::I32(11), Value::I32(12)]);
+    arena.map_token(Token(0x0A00_0007), Resolved::ArrayAccessor { op: cil::memory::ArrayOp::Get, rank: 2 });
+
+    // ldarg.0; ldc.i4.1; ldc.i4.2; call int32[,]::Get(int32, int32); ret
+    let mut il = vec![0x02, 0x17, 0x18];
+    tok(&mut il, &[0x28], 0x0A00_0007);
+    il.push(0x2A);
+    let mut method = body(il, 0);
+    method.arguments = vec![TypeId(0)];
+    let out = run(&mut arena, method, vec![Value::Obj(array)]).unwrap();
+
+    assert_eq!(out, Some(Value::I32(11)));
+    assert_eq!(arena.elements_read, vec![(array, vec![1, 2])]);
+    assert!(arena.call_outs.is_empty(), "a Get is a read, never a func-eval: {:?}", arena.call_outs);
+}
+
+/// A negative index is an IndexOutOfRangeException, not a refusal and not a read of some
+/// other element: `u32::try_from` would wrap it into a huge index the memory might answer.
+#[test]
+fn a_negative_index_to_an_array_get_throws_rather_than_wrapping() {
+    let mut arena = Arena::new();
+    let array = arena.array(vec![Value::I32(10), Value::I32(11)]);
+    arena.map_token(Token(0x0A00_0007), Resolved::ArrayAccessor { op: cil::memory::ArrayOp::Get, rank: 2 });
+
+    // ldarg.0; ldc.i4.m1; ldc.i4.0; call Get; ret
+    let mut il = vec![0x02, 0x15, 0x16];
+    tok(&mut il, &[0x28], 0x0A00_0007);
+    il.push(0x2A);
+    let mut method = body(il, 0);
+    method.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, method, vec![Value::Obj(array)]).unwrap_err();
+
+    assert!(err.contains("IndexOutOfRangeException"), "{err}");
+    assert!(arena.elements_read.is_empty(), "nothing was read: {:?}", arena.elements_read);
+}
+
+/// `Address` hands back a managed pointer into an element, and `ManagedPtr::Element`
+/// carries one flat index. Inventing one for a rank-2 array would be a pointer to the
+/// wrong element, so it refuses and says which operation it is.
+#[test]
+fn a_multi_dimensional_element_address_refuses_rather_than_guessing() {
+    let mut arena = Arena::new();
+    let array = arena.array(vec![Value::I32(10)]);
+    arena.map_token(Token(0x0A00_0007), Resolved::ArrayAccessor { op: cil::memory::ArrayOp::Address, rank: 2 });
+
+    let mut il = vec![0x02, 0x16, 0x16];
+    tok(&mut il, &[0x28], 0x0A00_0007);
+    il.push(0x2A);
+    let mut method = body(il, 0);
+    method.arguments = vec![TypeId(0)];
+    let err = run(&mut arena, method, vec![Value::Obj(array)]).unwrap_err();
+
+    assert!(err.contains("address of a multi-dimensional array element"), "{err}");
+}

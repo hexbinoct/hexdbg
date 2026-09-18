@@ -28,7 +28,7 @@
 
 use std::fmt;
 
-use cil::memory::{Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, TypeId};
+use cil::memory::{ArrayOp, Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, TypeId};
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
@@ -378,10 +378,26 @@ impl<'a> DebuggeeMemory<'a> {
                 let mut et = 0u32;
                 com_call!(ty, GetType, &mut et)?;
                 if matches!(et, ELEMENT_TYPE_ARRAY | ELEMENT_TYPE_SZARRAY) {
-                    let spelt = types::type_name(&ty, self.modules).unwrap_or_else(|_| "an array".into());
-                    return err(format!(
-                        "'{name}' is a method of the array type '{spelt}', which the runtime implements without IL; an element of a multi-dimensional array read from interpreted code is M4"
-                    ));
+                    // II.14.2: an array type carries `Get`, `Set` and `Address` as
+                    // pseudo-methods the runtime provides rather than as IL. `ints2dim[i, j]`
+                    // inside a rank-2 indexer is a call to `Get`, which is how every
+                    // `twoDimInt[i, j]` in the corpus arrives here.
+                    let mut rank = 1u32;
+                    if et == ELEMENT_TYPE_ARRAY {
+                        com_call!(ty, GetRank, &mut rank)?;
+                    }
+                    let op = match name.as_str() {
+                        "Get" => ArrayOp::Get,
+                        "Set" => ArrayOp::Set,
+                        "Address" => ArrayOp::Address,
+                        _ => {
+                            let spelt = types::type_name(&ty, self.modules).unwrap_or_else(|_| "an array".into());
+                            return err(format!(
+                                "'{name}' is a method of the array type '{spelt}', which the runtime implements without IL"
+                            ));
+                        }
+                    };
+                    return Ok(Resolved::ArrayAccessor { op, rank: rank as usize });
                 }
                 let class = com_get!(ty, GetClass => ICorDebugClass)?;
                 let (owner_module, td) = self.modules.for_class(&class)?;
@@ -709,12 +725,23 @@ impl Memory for DebuggeeMemory<'_> {
         // missing -- the interface table, which M4 builds for dispatch and which this will
         // use when it exists (`NEXT.md` item 9).
         if self.is_interface(&to)? {
-            return err(format!(
-                "a type test against the interface {target} needs the interface table, which this evaluator does not read yet"
-            ));
+            // M4 reads the interface table, so the question is answerable -- but only when
+            // the walk that answers it was *complete*. A `false` from an incomplete walk is
+            // the wrong answer item 8a refused to give: `x is IFoo` takes the other branch
+            // and the evaluation goes on down a path the program would not have taken.
+            let (matched, complete) = self.implements(&from, &target)?;
+            if matched {
+                return Ok(true);
+            }
+            if !complete {
+                return err(format!(
+                    "a type test against the interface {target} needs more of the interface table than this evaluator could read"
+                ));
+            }
         }
         Ok(false)
     }
+
 
     fn describe(&mut self, method: MethodId) -> String {
         self.method_name(method)
@@ -755,6 +782,24 @@ impl Memory for DebuggeeMemory<'_> {
             // `Memory::array_length` computes, so it is answered here under the same rule
             // that admits `Concat`. `LongLength` and `GetLength(int)` are deliberately not:
             // nothing in the corpus asks, and each is a separate contract to get right.
+            // `typeof(T)` is `ldtoken` then `Type.GetTypeFromHandle`, whose body reads the
+            // one field of the `RuntimeTypeHandle` struct the token pushed. The interpreter
+            // holds the type itself -- `Value::TypeHandle` -- so the call is the identity on
+            // it, and stepping into the body only reaches a field of a handle we made.
+            // `Dictionary.FindValue` opens with `typeof(TKey).IsValueType`, so every
+            // dictionary lookup in the corpus stops here without these two.
+            ("System.Type", "GetTypeFromHandle") if args.len() == 1 => {
+                let Some(Value::TypeHandle(ty)) = args.first() else { return Ok(None) };
+                Ok(Some(Value::TypeHandle(*ty)))
+            }
+            // A pure function of a type already in hand, which is this module's rule for
+            // admitting an intrinsic: `Memory::is_value_type` answers it from the same
+            // `ICorDebugType` the handle names. A bool is an I32 on the stack (III.1.1).
+            ("System.Type" | "System.RuntimeType", "get_IsValueType") if args.len() == 1 => {
+                let Some(Value::TypeHandle(ty)) = args.first() else { return Ok(None) };
+                let is_value = self.is_value_type(*ty)?;
+                Ok(Some(Value::I32(i32::from(is_value))))
+            }
             ("System.Array", "get_Length") if args.len() == 1 => {
                 let Some(Value::Obj(r)) = args.first() else { return Ok(None) };
                 if r.is_null() {
@@ -1232,6 +1277,14 @@ impl DebuggeeMemory<'_> {
         if declared.attrs & MD_VIRTUAL == 0 {
             return Ok((method, inst.clone()));
         }
+        // An interface method is not in the receiver's class chain at all, so the walk
+        // below would run to `System.Object` and find nothing. It dispatches through the
+        // interface table instead, which is a different question and a different match.
+        const TD_INTERFACE: u32 = 0x0000_0020;
+        let declaring = module.metadata.type_def_props(declared.class)?;
+        if declaring.flags & TD_INTERFACE != 0 {
+            return self.interface_target(method, &declared, ty, inst);
+        }
         // `hierarchy` is most-derived first, so the first match is the one that runs. The
         // walk stops at the type that *declared* the method: nothing at or above it can
         // override it, and continuing past it would find the declaration itself.
@@ -1259,6 +1312,348 @@ impl DebuggeeMemory<'_> {
             }
         }
         Ok((method, inst.clone()))
+    }
+
+    /// The implementation of an *interface* method that a receiver's type runs.
+    ///
+    /// Two things make this a different question from the class walk above. The declaring
+    /// type is not in the receiver's chain at all, so there is nothing to walk *to*; and an
+    /// implicit implementation is `newslot` -- C# marks every one of them so -- which that
+    /// walk skips by design, because there `newslot` means shadowing. The match is by name
+    /// and by parameters **rendered under the instantiation**: `IComparable<int>::
+    /// CompareTo(!0)` and `Int32::CompareTo(int32)` are never the same signature bytes and
+    /// are always the same method.
+    fn interface_target(
+        &mut self,
+        method: MethodId,
+        declared: &crate::metadata::MethodProps,
+        ty: &ComPtr<ICorDebugType>,
+        inst: &Instantiation,
+    ) -> R<(MethodId, Instantiation)> {
+        let (module, _) = self.method_module(method)?;
+        let iface_full = module.metadata.type_def_full_name(declared.class).unwrap_or_default();
+        let class_names = self.type_names(&inst.class)?;
+        let method_names = self.type_names(&inst.method)?;
+        let wanted = types::method_param_types(&module.metadata, &declared.signature, &class_names, &method_names);
+        // The interface as a *name*, which is how an `InterfaceImpl` row is compared:
+        // `System.IComparable`1` under `[int]` is `System.IComparable<int>`, and that is
+        // what the row on `System.Int32` renders to as well.
+        let iface_name = types::apply_generic_args(&iface_full, &class_names);
+        // A string has no class chain: `values::hierarchy` walks `GetBase` from a CLASS or
+        // VALUETYPE, and a string's element type is neither, so the walk comes back empty
+        // and every interface on `System.String` is missed -- `IComparable<string>
+        // ::CompareTo`, which is what `SortedList<string, V>` dispatches on every lookup.
+        // Its interfaces are its framework class's, the mapping `virtual_target_of_type`
+        // already makes for a primitive.
+        let receiver = self.class_type_of(ty)?;
+        let ty = &receiver;
+
+        // Two passes, because C# maps an interface method on the type that *declares* the
+        // interface. The first pass takes only a type whose own rows name it, which is what
+        // keeps a `new` method on a derived class -- same name, same parameters, its own
+        // slot -- from being mistaken for the implementation. The second is the plain
+        // most-derived match, for the types whose rows this cannot render.
+        for declares_it in [true, false] {
+            if let Some(found) = self.implementation_on(ty, &declared.name, &wanted, inst, &iface_full, &iface_name, declares_it)? {
+                return Ok(found);
+            }
+        }
+        // Nothing found: the caller gets the interface method back and refuses on its
+        // missing body, which is a truthful refusal rather than a guess.
+        Ok((method, inst.clone()))
+    }
+
+    /// One pass of the interface search. With `declares_it`, only a type whose own
+    /// `InterfaceImpl` rows name the interface is considered -- and what it finds is then
+    /// put through the ordinary override walk, because a derived class may override the
+    /// implementing method without re-declaring the interface, and that override is what
+    /// runs.
+    #[allow(clippy::too_many_arguments)]
+    fn implementation_on(
+        &mut self,
+        ty: &ComPtr<ICorDebugType>,
+        name: &str,
+        wanted: &[String],
+        inst: &Instantiation,
+        iface_full: &str,
+        iface_name: &str,
+        declares_it: bool,
+    ) -> R<Option<(MethodId, Instantiation)>> {
+        const MD_VIRTUAL: u32 = 0x0040;
+        // The method's own arguments, as names, for rendering a candidate's `!!0`. A
+        // generic interface method keeps them; a plain one has none.
+        let method_names = self.type_names(&inst.method)?;
+        for (found_ty, _, module_idx, td) in values::hierarchy(ty, self.modules)? {
+            let Some(candidate) = self.modules.get(module_idx) else { continue };
+            // The implementing type's own arguments name what its methods' `!0` means:
+            // `GenericEqualityComparer<string>::GetHashCode(!0)` is `GetHashCode(string)`,
+            // which is what the interface method renders to as well.
+            let args = types::type_parameters(&found_ty)?;
+            let mut owner_names = Vec::with_capacity(args.len());
+            for a in &args {
+                owner_names.push(types::type_name(a, self.modules)?);
+            }
+            if declares_it && !self.declares_interface(module_idx, td, &owner_names, iface_name)? {
+                continue;
+            }
+
+            // An explicit implementation first: `void IFoo.Bar()` carries a name the
+            // interface does not have, and only the `MethodImpl` table connects the two.
+            let mut found = candidate
+                .metadata
+                .enum_method_impls(td)
+                .unwrap_or_default()
+                .into_iter()
+                .find(|(body, decl)| explicit_impl_matches(candidate, *body, *decl, iface_full, name))
+                .map(|(body, _)| body);
+
+            if found.is_none() {
+                for md in candidate.metadata.enum_methods(td).unwrap_or_default() {
+                    let Ok(props) = candidate.metadata.method_props(md) else { continue };
+                    if props.name != name || props.attrs & MD_VIRTUAL == 0 {
+                        continue;
+                    }
+                    if types::method_param_types(&candidate.metadata, &props.signature, &owner_names, &method_names) != wanted {
+                        continue;
+                    }
+                    found = Some(md);
+                    break;
+                }
+            }
+
+            if let Some(md) = found {
+                let class: Vec<TypeId> = args.into_iter().map(|t| self.intern_type(t)).collect();
+                let inst = Instantiation { class, method: inst.method.clone() };
+                // The implementation the map names, then the override of it that the
+                // receiver's own type declares. Without this second step a derived class
+                // that overrides an implementing method without re-declaring the interface
+                // would run the base's body.
+                return self.override_on_type(method_id(module_idx, md), ty, &inst).map(Some);
+            }
+        }
+        Ok(None)
+    }
+
+    /// Whether `from` implements the interface named `target`, and whether the walk that
+    /// answered was complete. See [`DebuggeeMemory::is_assignable`] for why the second
+    /// half is not a detail.
+    fn implements(&mut self, from: &ComPtr<ICorDebugType>, target: &str) -> R<(bool, bool)> {
+        // A primitive or a string has no class to walk, and its interfaces are its
+        // framework class's: `5 is IComparable` is true, and answering it from an empty
+        // hierarchy would say false.
+        let walked = self.class_type_of(from)?;
+
+        let mut complete = true;
+        let mut pending: Vec<String> = Vec::new();
+        let chain = values::hierarchy(&walked, self.modules)?;
+        if chain.is_empty() {
+            return Ok((false, false));
+        }
+        for (ty, _, module_idx, td) in chain {
+            let args = types::type_parameters(&ty)?;
+            let mut names = Vec::with_capacity(args.len());
+            for a in &args {
+                names.push(types::type_name(a, self.modules)?);
+            }
+            match self.interfaces_of(module_idx, td, &names, target, &mut pending) {
+                Ok((true, _)) => return Ok((true, true)),
+                Ok((false, whole)) => complete &= whole,
+                Err(_) => complete = false,
+            }
+        }
+        // An interface extends other interfaces through `InterfaceImpl` rows of its own, so
+        // the walk goes on into each one named. They are followed by *name*, because a row
+        // may name a type in another module and a name is the vocabulary both sides share.
+        let mut seen: Vec<String> = Vec::new();
+        while let Some(full) = pending.pop() {
+            if seen.contains(&full) {
+                continue;
+            }
+            seen.push(full.clone());
+            let Some((idx, module, td)) = self.modules.find_type(&full) else {
+                complete = false;
+                continue;
+            };
+            // A generic base interface's arguments are not carried by its name. That is
+            // only a hole when the target is generic too; for a non-generic target its rows
+            // render the same under any instantiation, so walking it with no arguments is
+            // sound (a row that needs them renders as a placeholder and cannot match).
+            let generic = !module.metadata.generic_param_names(td).map(|p| p.is_empty()).unwrap_or(false);
+            if generic && target.contains('<') {
+                complete = false;
+                continue;
+            }
+            match self.interfaces_of(idx, td, &[], target, &mut pending) {
+                Ok((true, _)) => return Ok((true, true)),
+                Ok((false, whole)) => complete &= whole,
+                Err(_) => complete = false,
+            }
+        }
+        Ok((false, complete))
+    }
+
+    /// The `InterfaceImpl` rows of one type: whether any names `target`, whether every row
+    /// could be followed, and the names of the ones to look into next.
+    fn interfaces_of(
+        &mut self,
+        module_idx: usize,
+        td: u32,
+        class_names: &[String],
+        target: &str,
+        pending: &mut Vec<String>,
+    ) -> R<(bool, bool)> {
+        let module = self
+            .modules
+            .get(module_idx)
+            .ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+        let mut complete = true;
+        for ii in module.metadata.enum_interface_impls(td)? {
+            let (_, token) = module.metadata.interface_impl_props(ii)?;
+            let (rendered, full) = match token >> 24 {
+                // A TypeDef or TypeRef row names a non-generic interface: a generic one is
+                // always a TypeSpec, because the arguments have to live somewhere.
+                0x02 => {
+                    let full = module.metadata.type_def_full_name(token)?;
+                    (types::strip_arity(&full).to_string(), Some(full))
+                }
+                0x01 => {
+                    let full = module.metadata.type_ref_full_name(token)?;
+                    (types::strip_arity(&full).to_string(), Some(full))
+                }
+                0x1B => {
+                    let blob = module.metadata.type_spec_sig(token)?;
+                    let rendered = types::type_name_from_sig(&module.metadata, &blob, class_names, &[]);
+                    if rendered == target {
+                        return Ok((true, true));
+                    }
+                    // A generic interface's *own* base rows cannot be rendered without its
+                    // arguments, which this row does not carry over. When the target is not
+                    // generic that does not matter -- a non-generic base interface's name is
+                    // the same under every instantiation -- so the row can still be followed.
+                    // `System.Int32` carries a dozen of these, and marking every one a hole
+                    // is why no primitive ever completed.
+                    match generic_type_token(&blob).and_then(|t| token_full_name(module, t)) {
+                        Some(full) if !target.contains('<') => pending.push(full),
+                        _ => complete = false,
+                    }
+                    continue;
+                }
+                _ => {
+                    complete = false;
+                    continue;
+                }
+            };
+            if rendered == target {
+                return Ok((true, true));
+            }
+            match full {
+                Some(full) => pending.push(full),
+                // A generic interface's own bases are named under *its* arguments, which
+                // this row does not carry over; not following it is a hole in the walk and
+                // is reported as one.
+                None => complete = false,
+            }
+        }
+        Ok((false, complete))
+    }
+    /// The class-bearing spelling of a type: a primitive or a string mapped to its
+    /// framework class, anything else unchanged. `values::hierarchy` needs one -- a bare
+    /// `I4` or a `STRING` has no class to walk, and an empty chain reads as "implements
+    /// nothing", which is a wrong answer rather than a missing one.
+    fn class_type_of(&mut self, ty: &ComPtr<ICorDebugType>) -> R<ComPtr<ICorDebugType>> {
+        let mut et = 0u32;
+        com_call!(ty, GetType, &mut et)?;
+        let Some(keyword) = types::keyword(et) else { return Ok(ty.clone()) };
+        Ok(super::instantiate::framework_name(keyword)
+            .and_then(|full| super::instantiate::named_type(full, self.modules).ok())
+            .unwrap_or_else(|| ty.clone()))
+    }
+
+    /// Whether a type's own `InterfaceImpl` rows name this interface, rendered under the
+    /// type's own arguments.
+    fn declares_interface(&mut self, module_idx: usize, td: u32, class_names: &[String], iface_name: &str) -> R<bool> {
+        let mut pending = Vec::new();
+        Ok(self.interfaces_of(module_idx, td, class_names, iface_name, &mut pending)?.0)
+    }
+
+    /// The C# names of a list of type handles -- the one vocabulary a signature comparison
+    /// across two modules can be made in. See [`rendered_params`].
+    fn type_names(&self, ids: &[TypeId]) -> R<Vec<String>> {
+        let mut out = Vec::with_capacity(ids.len());
+        for id in ids {
+            let ty = self.type_at(*id)?;
+            out.push(types::type_name(&ty, self.modules)?);
+        }
+        Ok(out)
+    }
+}
+
+/// The `TypeDefOrRef` token a `GENERICINST` TypeSpec blob names: `IEquatable<!0>` names
+/// `IEquatable`1`. II.23.2.14 for the blob, II.24.2.6 for the coded index -- two tag bits
+/// choosing the table, the rest the row.
+fn generic_type_token(blob: &[u8]) -> Option<u32> {
+    const ELEMENT_TYPE_GENERICINST: u8 = 0x15;
+    if blob.first().copied()? != ELEMENT_TYPE_GENERICINST {
+        return None;
+    }
+    // The kind byte (CLASS or VALUETYPE) sits between the prefix and the token.
+    let mut pos = 2usize;
+    let coded = types::compressed_at(blob, &mut pos)?;
+    let table = match coded & 3 {
+        0 => 0x02u32, // TypeDef
+        1 => 0x01,    // TypeRef
+        _ => return None,
+    };
+    Some((table << 24) | (coded >> 2))
+}
+
+/// A TypeDef or TypeRef token's full metadata name, the form `Modules::find_type` takes.
+fn token_full_name(module: &Module, token: u32) -> Option<String> {
+    match token >> 24 {
+        0x02 => module.metadata.type_def_full_name(token).ok(),
+        0x01 => module.metadata.type_ref_full_name(token).ok(),
+        _ => None,
+    }
+}
+
+/// Whether a `MethodImpl` row is the explicit implementation of `name` on `iface_full`.
+fn explicit_impl_matches(module: &Module, body: u32, decl: u32, iface_full: &str, name: &str) -> bool {
+    const MDT_TYPE_REF: u32 = 0x0100_0000;
+    const MDT_TYPE_DEF: u32 = 0x0200_0000;
+    const MDT_METHOD_DEF: u32 = 0x0600_0000;
+    const MDT_MEMBER_REF: u32 = 0x0A00_0000;
+    let (owner, decl_name) = match decl & 0xFF00_0000 {
+        MDT_METHOD_DEF => match module.metadata.method_props(decl) {
+            Ok(p) => (module.metadata.type_def_full_name(p.class).ok(), p.name),
+            Err(_) => return false,
+        },
+        MDT_MEMBER_REF => match module.metadata.member_ref_props(decl) {
+            Ok(p) => {
+                let owner = match p.parent & 0xFF00_0000 {
+                    MDT_TYPE_DEF => module.metadata.type_def_full_name(p.parent).ok(),
+                    MDT_TYPE_REF => module.metadata.type_ref_full_name(p.parent).ok(),
+                    // A `TypeSpec` parent is the generic case, and naming it would need the
+                    // blob decoded under an instantiation this has none of. The body's own
+                    // name carries the interface, which is enough to pair the row.
+                    _ => None,
+                };
+                (owner, p.name)
+            }
+            Err(_) => return false,
+        },
+        _ => return false,
+    };
+    if decl_name != name {
+        return false;
+    }
+    match owner {
+        Some(owner) => types::strip_arity(&owner) == types::strip_arity(iface_full),
+        // C# names the body `Namespace.IFace<T>.Method`, so the body says which interface
+        // it is even where the declaration's parent cannot be named here.
+        None => match module.metadata.method_props(body) {
+            Ok(p) => p.name.starts_with(types::strip_arity(iface_full)) && p.name.ends_with(&format!(".{name}")),
+            Err(_) => false,
+        },
     }
 }
 

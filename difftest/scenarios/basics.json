@@ -66,6 +66,7 @@
     "total",
     "Probes.ZeroThroughObjectHasValue",
     "Probes.BoxedIsLabelled",
+    "Probes.BoxedIsComparable",
     "Probes.ZeroColourIsNone",
     "Probes.FiveAsLong"
   ],

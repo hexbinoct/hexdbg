@@ -61,7 +61,10 @@ enum Link {
     /// `.b`, `?.b`, or a generic type segment `.Nested<char, bool>` on the way to a
     /// static member.
     Member { name: String, type_args: Vec<TypeRef>, null_conditional: bool },
-    Index(Vec<u32>),
+    /// `a[0]`, `dict["c"]`, `grid[i, j]`: the arguments as written, because an indexer
+    /// binds them the way a call binds its own (M4). Phase 1 keeps its integer-literal
+    /// form; this one has to carry the expressions.
+    Index { args: Vec<Expr>, span: Span },
     Call { name: String, type_args: Vec<TypeRef>, args: Vec<Expr>, null_conditional: bool, span: Span },
 }
 
@@ -100,7 +103,19 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
         || links.iter().any(|l| matches!(l, Link::Call { .. }));
     let has_type_args = matches!(&root, Root::Name { type_args, .. } if !type_args.is_empty())
         || links.iter().any(|l| matches!(l, Link::Member { type_args, .. } if !type_args.is_empty()));
-    (has_call || has_type_args).then_some(Chain { root, links })
+    // An index whose arguments are not all integer literals is a shape Phase 1 cannot
+    // walk at all -- `dict["c"]`, `a[i1 + i4]` -- so it comes here. An index that *is* all
+    // literals stays with Phase 1, which hands a non-array receiver back to the indexer
+    // below rather than round-tripping every `a[0]` in the corpus through the binder.
+    let has_index_expr = links
+        .iter()
+        .any(|l| matches!(l, Link::Index { args, .. } if !args.iter().all(is_index_literal)));
+    (has_call || has_type_args || has_index_expr).then_some(Chain { root, links })
+}
+
+/// Whether the index is the integer literal Phase 1's own walk accepts.
+fn is_index_literal(arg: &Expr) -> bool {
+    matches!(&arg.kind, ExprKind::Literal(Literal::Int { value, .. }) if u32::try_from(*value).is_ok())
 }
 
 fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
@@ -115,12 +130,7 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
             walk(receiver, links)
         }
         ExprKind::Index { receiver, args, null_conditional: false } if !args.is_empty() => {
-            let mut indices = Vec::with_capacity(args.len());
-            for arg in args {
-                let ExprKind::Literal(Literal::Int { value, .. }) = &arg.kind else { return None };
-                indices.push(u32::try_from(*value).ok()?);
-            }
-            links.push(Link::Index(indices));
+            links.push(Link::Index { args: args.clone(), span: expr.span });
             walk(receiver, links)
         }
         ExprKind::Invoke { callee, args } => {
@@ -298,7 +308,7 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                                 segments.push((name.clone(), Vec::new()));
                                 break;
                             }
-                            Link::Index(_) => break,
+                            Link::Index { .. } => break,
                         }
                     }
                     if segments.len() < 2 {
@@ -412,20 +422,35 @@ fn continue_chain(
                     },
                 };
             }
-            Link::Index(indices) => {
+            Link::Index { args, span } => {
+                let quoted = span.slice(source).unwrap_or_default();
                 let Carried::Live(value) = &current else {
                     return Err(Error::Unsupported(
                         "a computed value cannot be indexed".to_string(),
                     ));
                 };
-                current = Carried::Live(if let [index] = indices[..] {
-                    match values::view_element(value, index, modules)? {
-                        Some(v) => v,
-                        None => values::array_element(value, index, modules)?,
-                    }
-                } else {
-                    values::array_element_at(value, &indices, modules)?
-                });
+                let value = value.clone();
+                // The arguments first, and once: `a[i1 + i4]` is the same read as `a[5]`
+                // whether the receiver turns out to index by position or by indexer, and
+                // an argument that cannot be evaluated is the better thing to report.
+                let mut evaluated = Vec::with_capacity(args.len());
+                for expr in &args {
+                    evaluated.push(argument(expr, source, frame, modules).map_err(|e| match e {
+                        Error::Unsupported(m) if m.is_empty() => Error::Unsupported(format!(
+                            "'{quoted}' is not evaluated: its index '{}' is not evaluated",
+                            expr.span.slice(source).unwrap_or_default()
+                        )),
+                        other => other,
+                    })?);
+                }
+                let by_position = match positions(&evaluated, frame, modules) {
+                    Some(indices) => values::element_by_position(&value, &indices, modules)?,
+                    None => None,
+                };
+                current = match by_position {
+                    Some(element) => Carried::Live(element),
+                    None => indexer_call(&value, evaluated, quoted, frame, modules)?,
+                };
             }
             Link::Call { name, type_args, args, null_conditional, span } => {
                 let quoted = span.slice(source).unwrap_or(&name);
@@ -685,6 +710,127 @@ fn call_on_type(
 
     let receiver = if chosen.candidate.extension { None } else { receiver.into_value() };
     run_call(&chosen, receiver, args, &lead, frame, modules)
+}
+
+/// `receiver[a, b]` where the receiver does not index by position: C#'s *indexer*, which
+/// is a property that takes arguments and in IL is a call to its getter. M4 is M2's getter
+/// interpretation with M3's argument binding, and this is the line where the two meet.
+fn indexer_call(
+    value: &ComPtr<ICorDebugValue>,
+    args: Vec<Arg>,
+    quoted: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<Carried> {
+    if values::is_null_reference(value) {
+        return Err(Error::Message("Object reference not set to an instance of an object.".to_string()));
+    }
+    let peeled = values::peel(value)?;
+    let name = indexer_getter(&peeled.ty, modules);
+    let lead = format!("'{quoted}' is not evaluated: ");
+    let candidates = candidates_on_type(&peeled.ty, &name, modules);
+    if candidates.is_empty() {
+        // C#'s CS0021, and the receiver is named the way it is everywhere else here: from
+        // the value, so a generic type is spelt with its arguments.
+        let declaring = values::describe(value, modules, Some(&frame.frame))
+            .map(|d| d.type_name)
+            .unwrap_or_else(|_| type_display_name(&peeled.ty, modules));
+        return Err(Error::Message(format!(
+            "Cannot apply indexing with [] to an expression of type '{declaring}'"
+        )));
+    }
+    let chosen = resolve_overload(&candidates, &[], &args, &name, &lead, modules)?;
+    run_call(&chosen, Some(value.clone()), args, &lead, frame, modules)
+}
+
+/// `receiver[1, 2]` with every index an integer literal -- Phase 1's shape -- on a receiver
+/// that does not index by position. Phase 1 reaches the indexer through this and nothing
+/// else, so `simpleInt[0]` is answered without every `array[0]` in the corpus changing path.
+pub(super) fn index_by_positions(
+    value: &ComPtr<ICorDebugValue>,
+    indices: &[u32],
+    quoted: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<ComPtr<ICorDebugValue>> {
+    let args = indices
+        .iter()
+        .map(|i| computed_argument(CsValue::Int(*i as i32), true, modules))
+        .collect();
+    match indexer_call(value, args, quoted, frame, modules)? {
+        Carried::Live(v) => Ok(v),
+        Carried::Computed(v) => Err(super::synthetic(&v)),
+        Carried::Void => Err(Error::Synthetic {
+            value: "Expression has been evaluated and has no value".to_string(),
+            type_name: "void".to_string(),
+        }),
+    }
+}
+
+/// The name of a type's indexer getter: `get_Item`, unless `[DefaultMember]` renames it,
+/// which is how `System.String` spells `get_Chars`. The attribute sits on the type that
+/// declares the indexer, so the walk is the same one the candidates take.
+fn indexer_getter(ty: &ComPtr<ICorDebugType>, modules: &Modules) -> String {
+    const DEFAULT_MEMBER: &str = "System.Reflection.DefaultMemberAttribute";
+    let mut current = Some(ty.clone());
+    while let Some(t) = current {
+        if let Ok(class) = com_get!(t, GetClass => ICorDebugClass) {
+            if let Ok((module, td)) = modules.for_class(&class) {
+                if let Some(name) = module
+                    .metadata
+                    .custom_attribute(td, DEFAULT_MEMBER)
+                    .as_deref()
+                    .and_then(attribute_string)
+                {
+                    return format!("get_{name}");
+                }
+            }
+        }
+        current = com_get!(t, GetBase => ICorDebugType).ok();
+    }
+    "get_Item".to_string()
+}
+
+/// The single string constructor argument of a custom attribute blob (II.23.3): the
+/// prolog, then a `SerString`.
+fn attribute_string(blob: &[u8]) -> Option<String> {
+    if blob.len() < 3 || u16::from_le_bytes([blob[0], blob[1]]) != 0x0001 {
+        return None;
+    }
+    // 0xFF is the null string, which is not a name.
+    if blob[2] == 0xFF {
+        return None;
+    }
+    let mut pos = 2usize;
+    let len = types::compressed_at(blob, &mut pos)? as usize;
+    String::from_utf8(blob.get(pos..pos.checked_add(len)?)?.to_vec()).ok()
+}
+
+/// Every argument read as an integer, or `None` if any is not one -- indices a receiver
+/// could use by position. A `char` is one: C# converts it implicitly, and `a['']` is
+/// an index rather than a type error.
+fn positions(args: &[Arg], frame: &FrameInfo, modules: &Modules) -> Option<Vec<i64>> {
+    let mut out = Vec::with_capacity(args.len());
+    for arg in args {
+        let value = match &arg.value {
+            Carried::Computed(v) => v.clone(),
+            Carried::Live(v) => super::primitive_of(v, modules, frame)?,
+            Carried::Void => return None,
+        };
+        out.push(match value {
+            CsValue::SByte(v) => i64::from(v),
+            CsValue::Byte(v) => i64::from(v),
+            CsValue::Short(v) => i64::from(v),
+            CsValue::UShort(v) => i64::from(v),
+            CsValue::Char(v) => i64::from(v),
+            CsValue::Int(v) => i64::from(v),
+            CsValue::UInt(v) => i64::from(v),
+            CsValue::Long(v) => v,
+            CsValue::ULong(v) => i64::try_from(v).ok()?,
+            _ => return None,
+        });
+    }
+    Some(out)
 }
 
 /// Every method of this type or a base of it under `name`.

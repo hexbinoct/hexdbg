@@ -320,6 +320,14 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "777416d7491f484d": {
+      "left": "'error: 0xADDR'",
+      "note": "span[3]. M4 runs Span<T>'s real get_Item, which reaches RuntimeHelpers.GetMethodTable -- a body whose IL calls itself with its own arguments, the placeholder shape the JIT replaces when it compiles the method. The engine detects that shape and refuses by name rather than interpreting a body that is not a program. netcoredbg answers 'error: 0xADDR' here, so hexdbg's refusal is the more useful of the two. Gap on hexdbg on the value, and worth reading as evidence that the placeholder detector earns its place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.span[3].message",
+      "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "81cdd3f480fadc62": {
       "left": "'{System.Collections.Generic.Queue<int>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -431,6 +439,14 @@
       "path": ".breakpoints[0].line",
       "right": "46",
       "verdict": "expected"
+    },
+    "c5d0343cd68ac530": {
+      "left": "<absent>",
+      "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictionary[\"a\"].message",
+      "right": "'\\'dictionary[\"a\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
     },
     "c9c95c3d09a6358a": {
       "left": "<absent>",
