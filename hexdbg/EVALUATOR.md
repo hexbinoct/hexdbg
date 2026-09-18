@@ -939,6 +939,20 @@ netcoredbg#239.
    exception behind a `variablesReference`, `presentationHint.attributes:
    ["failedEvaluation"]`) is a protocol-layer change and its own item: the interpreter now
    classifies correctly, so that item has something correct to render.
+
+   **Measured 2026-09-18, and the corpus row for it is `Probes.FiveAsLong` in `basics`.**
+   `(long)(object)5` is an inexact unbox, so III.4.32 says it raises, and **all four
+   implementations agree that it does** — which is item 8a's exactness fix corroborated by
+   two independent oracles rather than by our own test. What they do not agree on is the
+   shape, and hexdbg is the outlier in the direction this question already called wrong:
+   netcoredbg answers `success: true` with `result '{System.InvalidCastException}'` and
+   `type 'System.InvalidCastException'`; sharpdbg answers `success: true` with
+   `'error: Evaluation threw System.InvalidCastException'`; vsdbg answers `success: true`
+   with the `failedEvaluation` hint; **hexdbg answers `success: false`**, its refusal shape,
+   for a throw. So the rule is settled, the interpreter honours it, the surface does not, and
+   there is now a fingerprinted `gap` entry in `scenarios/adjudications/basics.json` that
+   re-opens the moment the surface changes. Nothing else in the corpus reaches a throw
+   through the interpreter, which is why this row had to be written to see it at all.
 5. **Runaway interpretation. Answered, and built: `cil::Budget`.** Four limits, because they
    bound different failures: 1,000,000 instructions (a loop that makes progress), two seconds
    of wall clock checked every 1,024 instructions (a loop that blocks inside a `Memory` call —

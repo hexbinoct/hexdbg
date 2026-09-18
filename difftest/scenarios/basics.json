@@ -63,7 +63,11 @@
     "ratio",
     "missing",
     "numbers[2]",
-    "total"
+    "total",
+    "Probes.ZeroThroughObjectHasValue",
+    "Probes.BoxedIsLabelled",
+    "Probes.ZeroColourIsNone",
+    "Probes.FiveAsLong"
   ],
   "arms": [
     {

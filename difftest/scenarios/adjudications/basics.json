@@ -104,12 +104,44 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2275651cf1642324": {
+      "left": "'System.InvalidCastException'",
+      "note": "A THROW PRESENTED AS A REFUSAL, and the first corpus row that proves it. All three implementations agree that `(long)(object)5` raises InvalidCastException -- III.4.32, unboxing is exact -- which is item 8a's fix corroborated by two independent oracles; before it hexdbg answered 5, silently, because `unbox.any` never compared the box's type with the token. What still differs is how a throw is PRESENTED. netcoredbg answers success:true with the exception object as the value; sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException'; vsdbg answers success:true naming the expression and the type with presentationHint.attributes ['failedEvaluation'] (measured for netcoredbg#239). hexdbg answers success:false with a reason, which is its REFUSAL shape. EVALUATOR.md section 8 question 4 settles the rule: a refusal is success:false with a reason, a throw follows vsdbg. So this is hexdbg wrong by its own recorded rule -- item 8a settled that rule inside the interpreter, where a null dereference and a division by zero became throws, and did not carry it out to the DAP surface, which still renders every interpreter error as a refusal. This is the `sinull[0]` observation in section 8 question 4 with a row behind it for the first time. It is its own item because the response shape is a session change that re-opens every recorded throw, not evaluator work. gap on hexdbg until then.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "262d211bd3ce0966": {
+      "left": "'false'",
+      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "27c5be6c352df9d3": {
+      "left": "'System.InvalidCastException'",
+      "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by `(long)(object)5`, whose InvalidCastException both oracles agree on. netcoredbg answers success:true with the exception object as the value (result '{System.InvalidCastException}', type 'System.InvalidCastException'); sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a cast that raised is reported as a successful evaluation, so an agent reads the exception as the value. Neither carries presentationHint, which is the one field that would say so. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "28ae77133e97fddd": {
       "left": "<absent>",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/chain:Name = \"renamed\".message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "2a1ed8766e20271c": {
+      "left": "True",
+      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.success",
+      "right": "False",
       "verdict": "gap"
     },
     "2a5cca07a1982273": {
@@ -166,6 +198,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:names].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "46c1bd52290855c8": {
+      "left": "'{System.InvalidCastException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by `(long)(object)5`, whose InvalidCastException both oracles agree on. netcoredbg answers success:true with the exception object as the value (result '{System.InvalidCastException}', type 'System.InvalidCastException'); sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a cast that raised is reported as a successful evaluation, so an agent reads the exception as the value. Neither carries presentationHint, which is the one field that would say so. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.result",
+      "right": "'error: Evaluation threw System.InvalidCastException'",
       "verdict": "gap"
     },
     "480876c8b1aacee9": {
@@ -240,6 +280,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "57c8ec8fb454fe22": {
+      "left": "'bool'",
+      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "5ac7e302b7918590": {
       "left": "'\"deep\"'",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
@@ -312,6 +360,14 @@
       "right": "'\"tail\"'",
       "verdict": "gap"
     },
+    "6a7c37414fe0bb2a": {
+      "left": "<absent>",
+      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.message",
+      "right": "\"'Basics.Probes.BoxedIsLabelled' is not evaluated: a type test against the interface Basics.ILabelled needs the interface table, which this evaluator does not read yet\"",
+      "verdict": "gap"
+    },
     "6e9d22ba1e370350": {
       "left": "'\"changed\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -365,6 +421,14 @@
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.numbers[0] = -1.success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "7c5e4705febcdc40": {
+      "left": "True",
+      "note": "A THROW PRESENTED AS A REFUSAL, and the first corpus row that proves it. All three implementations agree that `(long)(object)5` raises InvalidCastException -- III.4.32, unboxing is exact -- which is item 8a's fix corroborated by two independent oracles; before it hexdbg answered 5, silently, because `unbox.any` never compared the box's type with the token. What still differs is how a throw is PRESENTED. netcoredbg answers success:true with the exception object as the value; sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException'; vsdbg answers success:true naming the expression and the type with presentationHint.attributes ['failedEvaluation'] (measured for netcoredbg#239). hexdbg answers success:false with a reason, which is its REFUSAL shape. EVALUATOR.md section 8 question 4 settles the rule: a refusal is success:false with a reason, a throw follows vsdbg. So this is hexdbg wrong by its own recorded rule -- item 8a settled that rule inside the interpreter, where a null dereference and a division by zero became throws, and did not carry it out to the DAP surface, which still renders every interpreter error as a refusal. This is the `sinull[0]` observation in section 8 question 4 with a row behind it for the first time. It is its own item because the response shape is a session change that re-opens every recorded throw, not evaluator work. gap on hexdbg until then.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.success",
       "right": "False",
       "verdict": "gap"
     },
@@ -496,6 +560,14 @@
       "right": "\"Request 'setVariable' is not supported.\"",
       "verdict": "gap"
     },
+    "bc5cc0b285c190e3": {
+      "left": "'{System.InvalidCastException}'",
+      "note": "A THROW PRESENTED AS A REFUSAL, and the first corpus row that proves it. All three implementations agree that `(long)(object)5` raises InvalidCastException -- III.4.32, unboxing is exact -- which is item 8a's fix corroborated by two independent oracles; before it hexdbg answered 5, silently, because `unbox.any` never compared the box's type with the token. What still differs is how a throw is PRESENTED. netcoredbg answers success:true with the exception object as the value; sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException'; vsdbg answers success:true naming the expression and the type with presentationHint.attributes ['failedEvaluation'] (measured for netcoredbg#239). hexdbg answers success:false with a reason, which is its REFUSAL shape. EVALUATOR.md section 8 question 4 settles the rule: a refusal is success:false with a reason, a throw follows vsdbg. So this is hexdbg wrong by its own recorded rule -- item 8a settled that rule inside the interpreter, where a null dereference and a division by zero became throws, and did not carry it out to the DAP surface, which still renders every interpreter error as a refusal. This is the `sinull[0]` observation in section 8 question 4 with a row behind it for the first time. It is its own item because the response shape is a session change that re-opens every recorded throw, not evaluator work. gap on hexdbg until then.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "bf9c8dd249836bf6": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -566,6 +638,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].set.chain.Next.Name = \"deep\".message",
       "right": "'assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which is Phase 3; only null can be assigned to a string yet'",
+      "verdict": "gap"
+    },
+    "edd4c2cdf836d23c": {
+      "left": "<absent>",
+      "note": "A THROW PRESENTED AS A REFUSAL, and the first corpus row that proves it. All three implementations agree that `(long)(object)5` raises InvalidCastException -- III.4.32, unboxing is exact -- which is item 8a's fix corroborated by two independent oracles; before it hexdbg answered 5, silently, because `unbox.any` never compared the box's type with the token. What still differs is how a throw is PRESENTED. netcoredbg answers success:true with the exception object as the value; sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException'; vsdbg answers success:true naming the expression and the type with presentationHint.attributes ['failedEvaluation'] (measured for netcoredbg#239). hexdbg answers success:false with a reason, which is its REFUSAL shape. EVALUATOR.md section 8 question 4 settles the rule: a refusal is success:false with a reason, a throw follows vsdbg. So this is hexdbg wrong by its own recorded rule -- item 8a settled that rule inside the interpreter, where a null dereference and a division by zero became throws, and did not carry it out to the DAP surface, which still renders every interpreter error as a refusal. This is the `sinull[0]` observation in section 8 question 4 with a row behind it for the first time. It is its own item because the response shape is a session change that re-opens every recorded throw, not evaluator work. gap on hexdbg until then.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Probes.FiveAsLong.message",
+      "right": "\"'Basics.Probes.FiveAsLong' is not evaluated: the getter threw System.InvalidCastException\"",
       "verdict": "gap"
     },
     "eeaf2767d2eec6d6": {

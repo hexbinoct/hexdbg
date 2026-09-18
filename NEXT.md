@@ -1,12 +1,15 @@
 # Resume here
 
-Last session: 2026-09-15, Windows (evening, a review), after 2026-09-15 Windows (day),
+Last session: **2026-09-18, Windows** (item 8a verified; the `captures-win-x64` re-dump
+started and stopped 17 of 37 in — read the STOP block below before touching that archive),
+after 2026-09-17 Windows (item 8a written), 2026-09-15 Windows (evening, a review), 2026-09-15 Windows (day),
 2026-09-15 Mac (morning) and 2026-09-14 Mac (night). Before that 2026-09-14 Windows,
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
-**Reviewed 2026-09-15 (Windows, evening, LATEST): M3c read end to end by a second model,
+**Reviewed 2026-09-15 (Windows, evening — superseded by the 2026-09-18 section below, kept
+because its findings are what item 8a and item 9 are): M3c read end to end by a second model,
 with every gate re-measured on this box — `cargo test` 182, 37 green live, controls pass.
 Six findings, all confirmed in the code, none reached by any corpus row yet: item 8a under
 "Do these next" has the three small fixes that go before M4 and one rule to settle, item 9's
@@ -17,44 +20,119 @@ was finished 2026-09-17 (Windows): the 11 scenarios still on M3b's captures — 
 the four `nc-nojmc*`, `nc-sizeof`, `nc-srcbreakpointresolve`, `nc-stepping`, `nc-threads`,
 `nc-unhandledexception`, `nc-variables` — were re-taken on the M3c binary, all 11 green, and
 `captures-win-x64.zip` was re-packed from the whole 37. The directory and the zip on this box
-are both uniformly M3c now (26 taken 2026-09-15T13:4xZ, 11 taken 2026-09-17T11:4xZ; no
-`_meta.json` `taken` is before 12:00Z on 2026-09-15).**  **If
+were both uniformly M3c at that point (26 taken 2026-09-15T13:4xZ, 11 taken 2026-09-17T11:4xZ;
+no `_meta.json` `taken` is before 12:00Z on 2026-09-15). **SUPERSEDED 2026-09-18 for the
+DIRECTORY ONLY: 17 of its 37 have since been re-taken on the item 8a binary and the rest have
+not, so the directory is mixed — see the STOP block below. The ZIP is untouched and is still
+the clean whole-37 M3c archive this paragraph describes.**  **If
 you are the Mac: "Resuming on the Mac", the M3c job — read its first paragraph about which
-zip you have; the Windows zip it may ask for is now the M3c one.** **If you are Windows: read the
-paragraph below first — item 8a is written but NOT yet differentially verified.**
+zip you have; the Windows zip it may ask for is still the M3c one, because the 2026-09-18
+re-dump never got as far as re-packing it. **Item 8a is verified as of 2026-09-18, so the
+Mac's warning about pulling it unverified no longer applies** — but nothing newer than M3c
+has travelled yet.** **If you are Windows: item 8a is done; finish the re-dump (STOP block
+below), then item 9.**
 
-**IN PROGRESS 2026-09-17 (Windows), STOPPED MID-VERIFICATION: item 8a is coded and its
-tests pass, but the difftest suite has never been run against it.** The working tree is
-**uncommitted** and holds all of it: `cil/src/interp.rs`, `cil/src/arena.rs`,
-`cil/tests/interpret.rs`, `engine/src/eval/memory.rs`, `engine/src/values.rs`,
-`engine/tests/basics.rs`, `difftest/corpus/Basics/Program.cs`, `hexdbg/EVALUATOR.md`.
-`cargo test` is **186** (from 182) and the live `engine --test basics` passes, so the
-engine is self-consistent; what is missing is the only gate that matters here, because
-every one of these changes alters what a *user* sees. **Do not commit it as done and do not
-re-dump `captures-win-x64` until the live suite has been run and every new class triaged.**
-The live run `python -m difftest.run scenarios/*.json scenarios/ported/*.json` was started
-at 12:06Z and stopped by hand at 12:29Z, about 23 minutes in, before it printed anything —
-it was piped through `tail`, so nothing flushed and **no partial result was seen, green or
-red**. It wrote nothing: no `--dump`, so `captures-win-x64` is untouched and is still the
-clean whole-37 M3c archive from step 0. Next session, step 1 is that run, unpiped, and then
-the triage below.
+**Done 2026-09-18 (Windows): item 8a is verified, and the verification is worth more than
+the fixes.** The live suite ran whole, unpiped, on the item 8a binary: **37 of 37 green,
+zero untriaged**, `cargo test` 186, and the release binary was checked to *contain* item
+8a's strings rather than assumed current (`grep -c "needs the interface table"
+target/release/hexdbg.exe`), because a stale-binary green is the one failure this harness
+cannot catch by itself. **But that green was vacuous, and the commit had said so**: the
+`Probes` class item 8a appended to `corpus/Basics` is read by `engine/tests/basics.rs` and
+by **no scenario**, so none of the four changes was on any captured path. Not one of the
+classes predicted below moved — zero occurrences of `threw System.NullReferenceException`,
+`threw System.DivideByZeroException` or `needs the interface table` in the whole run log.
+The prediction was wrong and the commit message was right; **do not re-derive that.**
 
-**Expect these classes to move, and triage them per class rather than in bulk:**
-- Every message that was a refusal about a null dereference is now `the getter threw
-  System.NullReferenceException`, and `division by zero` is now `the evaluation threw
-  System.DivideByZeroException`. Entries fingerprinted on the old sentences **re-open by
-  design** — that is the fingerprint rule working, not a regression.
-- A getter with `x is IFoo` now refuses where it silently answered false. Anything that got
-  a value through such a branch changes answer; that is the fix, but each one wants its own
-  note saying which branch it had been taking.
-- An enum's zero now compares equal to a live enum value, so `default(E)`-shaped rows can
-  go from wrong to right without any row having been marked wrong before.
-- **The interface refusal is the one to watch for over-reach**: `is_assignable` refuses for
-  *any* interface target, and M3b/M3c getters that reached one and got away with `false`
-  will now fail instead. If a row that used to answer correctly starts refusing, that is
-  this, and it is a `gap` until M4's interface table lands (item 9) — not something to undo.
+**So the probes were put on a scenario, which is what actually verified item 8a.**
+`scenarios/basics.json` asks four more expressions — `Probes.ZeroThroughObjectHasValue`,
+`Probes.BoxedIsLabelled`, `Probes.ZeroColourIsNone`, `Probes.FiveAsLong` — and the oracles
+answer them by func-eval, which is exactly the independent evidence the fixes lacked:
 
-**If you are Windows: after that, item 9.**
+| probe | netcoredbg net10/net9 | sharpdbg | hexdbg |
+|---|---|---|---|
+| `ZeroThroughObjectHasValue` | `true` | `true` | **`true`** — agrees |
+| `ZeroColourIsNone` | `true` | `true` | **`true`** — agrees |
+| `FiveAsLong` | `{System.InvalidCastException}` | `error: Evaluation threw …` | raises, *as a refusal* |
+| `BoxedIsLabelled` | `false` | `false` | refuses |
+
+**Two of the four fixes are now corroborated by two independent oracles** rather than by our
+own test alone: the `Nullable<T>` unbox (which answered `HasValue == false` before, a wrong
+value) and the enum zero. **A third is corroborated on the answer and divergent on the
+shape**: all three implementations agree `(long)(object)5` raises InvalidCastException, so
+III.4.32 exactness is confirmed, and what differs is only how a throw is *presented*.
+
+**One finding came out of it, and it is the one to carry forward.** hexdbg reports a *throw*
+as `success: false` with a reason — its **refusal** shape. EVALUATOR.md §8 q4's settled rule
+is that a refusal is `success: false` and a throw follows vsdbg (`success: true`, the
+exception, `presentationHint.attributes ["failedEvaluation"]`). **Item 8a settled that rule
+inside the interpreter and never carried it out to the DAP surface**, which still renders
+every interpreter error as a refusal. This is the `sinull[0]` observation in §8 q4 with a
+corpus row behind it for the first time. It is its own item — the response shape is a
+session change that re-opens every recorded throw, not evaluator work — and it is recorded
+as a `gap` on hexdbg in `scenarios/adjudications/basics.json`.
+
+**Ten new entries, three classes, one note each**, all `gap`, all fingerprinted so they
+re-open by themselves: `FiveAsLong` under the hexdbg pairing (the throw-as-refusal finding
+above, 4), `FiveAsLong` under the sharpdbg pairing (the recorded 52-entry "an expression
+that throws" class from `nc-evaluate`, reached by a second row, 2), and `BoxedIsLabelled`
+under the hexdbg pairing (the interface refusal, 4). **`BoxedIsLabelled` is the over-reach
+the note below warned to watch for, and it is real**: `Id<object>(0) is ILabelled` is
+`false`, both oracles say so, and hexdbg refuses. The refusal is still right — the same line
+answers `false` for a type that *does* implement the interface — so it stays a `gap` until
+M4's interface table (item 9), not something to undo.
+
+**STOP — `captures-win-x64` IS A MIXED ARCHIVE RIGHT NOW (2026-09-18, Windows).** The
+re-dump was started and **stopped by hand 17 scenarios in**, so the directory holds two
+generations and **is not safe to prune against, crossdiff against, or `--from-dump`
+against** until it is finished. Do not trust a `--from-dump` green off it. Finishing it is
+**step 1 of the next Windows session**, and the whole 37 have to be re-run rather than the
+20 — `--dump` rewrites only what it runs, but the harness's own archive checks read the
+directory as one thing:
+
+```
+cd hexdbg && cargo build --release          # must still be 186 tests, --release
+cd ../difftest && python -u -m difftest.run scenarios/*.json scenarios/ported/*.json --dump captures-win-x64
+```
+
+- **On the item 8a binary already (17, `taken` 2026-09-18T04/05Z):** `asynciter`, `basics`,
+  `collections`, `display`, `generics`, `graphs`, `members`, `nc-asynclambdaevaluate`,
+  `nc-asyncstepping`, `nc-attach`, `nc-break`, `nc-breakpoint`, `nc-breakpointwithoutstop`,
+  `shapes`, `stepping`, `threads`, `views`.
+- **Still pre-8a (20, `taken` 2026-09-15T13Z or 2026-09-17T11Z):** `nc-disconnect`,
+  `nc-enum`, `nc-env`, `nc-evalarraysindexers`, `nc-evalnotenglish`, `nc-evaluate`,
+  `nc-exceptionbreakpoint`, `nc-extensionmethods`, `nc-funcbreak`, `nc-generic`,
+  `nc-nojmcasyncstepping`, `nc-nojmcbreakpoint`, `nc-nojmcexceptionbreakpoint`,
+  `nc-nojmcnofilterstepping`, `nc-sizeof`, `nc-srcbreakpointresolve`, `nc-stepping`,
+  `nc-threads`, `nc-unhandledexception`, `nc-variables`.
+- `captures-win-x64.zip` was **not** re-packed and is still the clean whole-37 M3c archive,
+  so it is the thing to trust if the directory has to be rebuilt or carried.
+- Check the split at any time with the `_meta.json` `taken` dates: a finished re-dump has
+  **all 37** on one date. That is the check, not the scenario count.
+
+**The work of this session is UNCOMMITTED** — `NEXT.md`, `hexdbg/EVALUATOR.md`,
+`difftest/scenarios/basics.json` (four probe expressions, purely additive) and
+`difftest/scenarios/adjudications/basics.json` (ten new entries, +80 lines / −0). All of it
+is verified: the live suite is green, `basics` was re-confirmed green live after triage, and
+`cargo test` is 186. Nothing here is waiting on the archive; the archive is the only loose
+end.
+
+**The prediction that was wrong, kept because it says what to watch for.** These were the
+classes item 8a expected to move, and none did, because no captured row reaches them:
+- Refusals about a null dereference becoming `the getter threw System.NullReferenceException`
+  and `division by zero` becoming `the evaluation threw System.DivideByZeroException`.
+  Entries fingerprinted on the old sentences would re-open by design. **None exists** — no
+  corpus row reaches a null dereference or a division by zero *through the interpreter*.
+- A getter with `x is IFoo` refusing where it silently answered false: only the new probe
+  reaches one.
+- An enum's zero comparing equal to a live enum value: only the new probe reaches one.
+
+**If you are Windows: item 9 — M4, the indexer expression. Prep already done this session:**
+`EnumInterfaceImpls`, `GetInterfaceImplProps` and `EnumMethodImpls` are **already in the
+committed `bindings.rs`**, so the interface table needs no `fetch_idl.py` regeneration —
+only the metadata wrapper and a signature comparison made under the instantiation, for which
+`rendered_params` (`engine/src/eval/memory.rs`, by C# name rather than by signature bytes,
+built for `member_ref`) is the tool that already exists.
 
 **Done 2026-09-15 (Windows, day): Phase 3's M3c — the struct copy. `cargo test` 182,
 from 171; all 37 green. `Lazy<T>.Mode` closed (renders `null`); five gap classes across
@@ -931,7 +1009,13 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    M4 is item 9: the *indexer expression*, `simpleInt[0]` and `dict["c"]`, which the copy
    unblocks but does not itself build.**
 
-8a. **Before M4 — what a second read of M3c found (2026-09-15, Windows, evening).** M3c
+8a. ~~**Before M4 — what a second read of M3c found (2026-09-15, Windows, evening).**~~
+   **Written 2026-09-17, verified 2026-09-18 (Windows) — the account of the verification is
+   at the top of this file, and it left one thing open that is now its own item: hexdbg
+   presents a *throw* as a refusal (`success: false`), where §8 q4's settled rule says a
+   throw follows vsdbg. The rule was applied inside the interpreter and never carried out to
+   the DAP surface. That is a session change, not evaluator work, and it re-opens every
+   recorded throw, so it wants its own sitting.** The brief as written: M3c
    was reviewed end to end by a second model after the session that built it, against
    ECMA-335 and the engine, with every gate re-measured on this box (`cargo test` 182, 37
    green live, controls pass). Six findings, each confirmed in the code. None is a wrong
@@ -1025,6 +1109,20 @@ the lexer's tokens rather than a character scan that had to know about quotes.
    *under the instantiation* rather than byte for byte, since `IComparable<T>.CompareTo(!0)`
    and `Int32.CompareTo(int32)` never match as bytes. `is_assignable` (item 8a) wants the
    same table.
+   **Two things checked on 2026-09-18 so the next session does not re-derive them.**
+   `EnumInterfaceImpls`, `GetInterfaceImplProps` and `EnumMethodImpls` are **already in the
+   committed `bindings.rs`** (`crates/icordebug/src/bindings.rs`, the `IMetaDataImport`
+   vtable), so the interface table needs **no `fetch_idl.py` regeneration and no pin bump** —
+   what is missing is the `metadata.rs` wrapper over them, not the binding. And the
+   "signature comparison under the instantiation rather than byte for byte" already has its
+   tool: `rendered_params` (`engine/src/eval/memory.rs`) renders a signature's parameters as
+   **C# type names**, which is the one vocabulary two modules share, and exists because
+   `member_ref` hit exactly this problem. `override_on_type` still compares `props.signature`
+   bytes and skips `newslot`, which is why no implicit interface implementation is ever
+   found; those are the two lines to change.
+   **The first row that proves the gap is in the suite now**: `Probes.BoxedIsLabelled` in
+   `basics` — both oracles answer `false`, hexdbg refuses, recorded as a `gap` that re-opens
+   by itself when this lands.
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
 have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression, nor, as
@@ -2249,17 +2347,23 @@ new triage classes to be M3b's twenty (`tools/triage_classes_m3b.json`) plus M3c
 byref return no synthetic can spell; `Calc1(1.0M)` as `1.0`; `point.ToString()` at the
 handler local; `TestTimeOut()` at the `constrained.` call), all recorded in
 `nc-evaluate`/`views`/`generics` with a note each. Item 8a's fixes are Windows work, not
-the Mac's; do not start them here. **And as of 2026-09-17 they are on `main` and you will
-pull them**, unverified: `cargo test` 186 and the engine's own live test pass, but no
-difftest run has ever seen them. So if you build `hexdbg` here and run the suite, the four
-classes listed at the top of this file will appear on the Mac as well, and they are *not*
-platform divergences — do not triage them as the osx axis and do not prune against them.
-The safe move on the Mac is to do the prune with the archives as they are, or, if a live
-run is wanted, `git checkout 739e04e -- hexdbg/ difftest/corpus/` first and build that.
+the Mac's; do not start them here. **The 2026-09-17 warning that they were unverified is
+withdrawn: Windows verified them on 2026-09-18** — 37 of 37 green, ten new entries in three
+classes. Build and run freely; there is nothing here to check out an older commit for.
+**But the Windows archive was NOT re-dumped**: that run was interrupted 17 of 37 in, so
+`captures-win-x64` on the Windows box is mixed and `captures-win-x64.zip` is still the
+whole-37 M3c one. **Do not crossdiff against a Windows archive carried before Windows has
+finished that re-dump** — half of it would be a different engine, and the platform axis
+cannot tell that apart from a platform difference. **One thing to know before you triage the osx
+axis**: `scenarios/basics.json` now asks four `Probes.*` expressions, so `basics` has four
+more `evaluate` paths than any archive taken before 2026-09-18. Their hexdbg answers are
+platform-independent (the interpreter reads metadata and debuggee memory, not the host), so a
+*platform* divergence on one of them would be a real finding rather than noise — but an older
+Mac archive simply will not have the paths, which reads as stale, not as a difference.
 
 1. `git pull`. Everything under `hexdbg/` changed; `cd hexdbg && cargo build --release &&
    cargo test` must be **186** — 182 was M3c's count, and item 8a's four tests landed
-   2026-09-17 (see the warning above: those changes are unverified against difftest).
+   2026-09-17, verified against difftest on Windows 2026-09-18.
    `--release`, not plain.
 2. Unpack the carried `captures-win-x64.zip` over `difftest/captures-win-x64`, and check by
    content: 37 directories, runtimes ending `10.0.1`, and every `_meta.json` `taken` either
@@ -2608,19 +2712,32 @@ who is waiting for whom when a stop never arrives.
    `_meta.json` `taken` is now 2026-09-15T13:4xZ or 2026-09-17T11:4xZ, none before 12:00Z on
    2026-09-15, so the archive and the zip are both one generation and the archive is again
    as good as a live run.
+0b. **FIRST, 2026-09-18: finish the interrupted re-dump.** `captures-win-x64` is mixed — 17
+   scenarios on the item 8a binary, 20 still pre-8a. The STOP block at the top of this file
+   has the two lists and the command. Until it is done, **step 1 below cannot be run**,
+   because `--from-dump` against a mixed archive diffs two engines and can come back either
+   green or red for reasons that have nothing to do with the question being asked. The
+   working tree from that session (`NEXT.md`, `hexdbg/EVALUATOR.md`, the two `basics` files)
+   was left **uncommitted**; it is verified and ready to commit, and committing it does not
+   depend on the archive.
 1. `git pull`; if the Mac has pushed its prune, `python -m difftest.run scenarios/*.json
    scenarios/ported/*.json --from-dump captures-win-x64` from `difftest/` must be green
-   with the pruned files.
-2. `cd hexdbg && cargo build --release && cargo test`: **182**. `--release`, not plain.
-3. **Item 8a — written 2026-09-17, NOT verified. Finish it before anything else.** All
-   three fixes and the rule are in the working tree, uncommitted, with tests: `cargo test`
-   186, live `engine --test basics` green. What is left is the differential gate and the
-   triage it produces — run `python -m difftest.run scenarios/*.json scenarios/ported/*.json`
-   from `difftest/` **unpiped**, so progress is visible (it takes about 26 minutes for 37
-   scenarios on four arms; piping it through `tail` hides everything until it exits, which
-   is how the first attempt ended with nothing to show for 23 minutes). Then triage per
-   class against the four expected classes listed at the top of this file, and only then
-   commit and re-dump.
+   with the pruned files. **Only after 0b — see the warning there.**
+2. `cd hexdbg && cargo build --release && cargo test`: **186**. `--release`, not plain.
+3. ~~**Item 8a — written 2026-09-17, NOT verified. Finish it before anything else.**~~
+   **Done 2026-09-18 (Windows); the account is at the top of this file.** 37 of 37 green,
+   ten entries in three classes. **The re-dump that should have followed it was started and
+   interrupted — that is item 0b, not something already done.** **Two method notes worth
+   keeping, because both cost time here:**
+   - Run it **unpiped, and with `python -u`**. Redirecting to a file is fine; what is not
+     fine is leaving Python's stdout block-buffered, which is what actually hid the output
+     on 2026-09-17 — `tail` got the blame, but a plain `>` would have hidden it too.
+   - **A green run does not by itself mean the binary under test is the one you changed.**
+     `cargo build --release` printing `Finished in 0.14s` says only that cargo agrees with
+     itself. The cheap positive check is to look for a string that only the new code has:
+     `grep -c "needs the interface table" hexdbg/target/release/hexdbg.exe`. And a green run
+     does not mean the change was *exercised* — grep the run log for the new sentences. Here
+     they appeared zero times, which is how the vacuous green was caught.
 
    A fourth fix rode along, and it is the one worth knowing about: **an instance field of a
    generic type was never deduped to one `FieldId`**, because `intern_field` decided
