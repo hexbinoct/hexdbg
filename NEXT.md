@@ -1,7 +1,8 @@
 # Resume here
 
-Last session: **2026-09-18, Windows (second sitting)** — the archive finished, then **item 9,
-M4, the indexer expression, built and measured**, after 2026-09-18 Windows (item 8a verified),
+Last session: **2026-09-18, Windows (third sitting)** — **item 10, `SortedList`'s
+`E_INVALIDARG`, diagnosed and fixed**, after the same day's second sitting (**item 9, M4,
+the indexer expression**) and its first (item 8a verified),
 2026-09-17 Windows (item 8a written), 2026-09-15 Windows (evening, a review), 2026-09-15 Windows (day),
 2026-09-15 Mac (morning) and 2026-09-14 Mac (night). Before that 2026-09-14 Windows,
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
@@ -31,6 +32,58 @@ re-dump never got as far as re-packing it. **Item 8a is verified as of 2026-09-1
 Mac's warning about pulling it unverified no longer applies** — but nothing newer than M3c
 has travelled yet.** **If you are Windows: item 8a is done; finish the re-dump (STOP block
 below), then item 9.**
+
+**Done 2026-09-18 (Windows, third sitting): item 10 — `SortedList`'s `E_INVALIDARG` — is
+diagnosed and fixed, and the diagnosis was not what the hypothesis said.** `cargo test` stays
+**189** — the new check is an assertion inside the existing golden test, not a new test.
+
+**The hypothesis in the note was wrong, and saying so is the point of having written it
+down.** That note said E_INVALIDARG from `GetFieldValue` "usually means a field read against
+a class that does not declare it, which would point at a wrong type or instantiation" — and
+flagged it as unconfirmed. It is none of those. **Making the refusal name what it was reading
+gave the answer in a single run**, which is why "name the field and the declaring type" was
+the recorded first move rather than a fix:
+
+```
+reading 'System.String._stringLength' declared by 'System.String' on a 'string' failed:
+GetFieldValue failed: E_INVALIDARG (0xADDR)
+```
+
+The class and the receiver agree perfectly. **ICorDebug will not read a string's internals
+through `GetFieldValue` at all** — a string is an `ICorDebugStringValue`, and `_stringLength`
+is not reachable that way. So `String.CompareTo` stopped on its own first line, and that is
+the method every `SortedList<string, V>` lookup runs.
+
+**The fix reads the length from the string itself, in UTF-16 code units** — what the CLR's
+`Length` counts, and not what a Rust `String::len()` returns. `nc-evalnotenglish` is in the
+corpus, so that distinction is not hypothetical. It sits in `read_field` rather than in
+`eval::intrinsic` because it is a field read, but it is admitted under that module's rule: a
+pure function of a value already in hand.
+
+**Pinned two ways, per the probes lesson.** A golden test asserts `text.Length == 5` on a
+*live debuggee* string, and `text.Length` is now on `scenarios/basics.json` so both oracles
+score it rather than us asserting it alone. That second half paid immediately: **netcoredbg
+cannot resolve `text.Length`** ("The name 'text.Length' does not exist in the current
+context") while sharpdbg and hexdbg both answer `5`. That is the recorded ROADMAP §4B finding,
+already on record for an *array* local, now measured on a string — and it is a gap on
+netcoredbg with a second independent arm agreeing with us.
+
+**`slist["one"]` now joins the class it always belonged to**, the literal-string key: the
+comparison wants the address of the characters of a string this evaluation built, and such a
+string has characters but no object in the debuggee. Eight opaque rows became one understood
+class. 34 of 37 green live, the rest triaged into three classes (the eight above, the four
+`text.Length` rows, and one more instance of the recorded non-deterministic thread count,
+`flaky`), then 37 green from the dump with nothing untriaged.
+
+**A project rule needs a caveat, because it produced a false negative here.** "Grep the
+release binary for a string only the new code has" is the check `NEXT.md` records against a
+stale binary. It said the fix was absent when it was present, and the behaviour disagreed
+with the grep. Cause: `"_stringLength"` is only ever **compared against**, and rustc compiles
+a short `&str` comparison into inline constants rather than storing the literal in the
+binary. **The check is sound only for a string the new code *emits*** — a message, a format
+string. Every earlier use of it in this project happened to pick an emitted string, which is
+why it has worked until now. Behaviour remains the ground truth; a single scenario run answers
+it in two minutes.
 
 **Done 2026-09-18 (Windows, second sitting): the archive is whole again, and item 9 — M4,
 the indexer expression — is built, measured and triaged. `cargo test` 189, from 186.**
@@ -2896,8 +2949,14 @@ who is waiting for whom when a stop never arrives.
    --from-dump captures-win-x64` must be **37 green, nothing untriaged**. The archive is the
    M4 generation (2026-09-18T06Z, all 37 on one date), so it is as good as a live run until
    the engine changes again.
-3. **Then item 10 — `SortedList`'s `E_INVALIDARG`, and it is a diagnosis job before it is a
-   fixing job.** `slist["one"]` refuses with `GetFieldValue failed: E_INVALIDARG (0xADDR)`,
+3. ~~**Item 10 — `SortedList`'s `E_INVALIDARG`.**~~ **Done 2026-09-18 (third sitting).** It
+   was `System.String._stringLength`, which ICorDebug will not read through `GetFieldValue`;
+   the account is at the top of this file. The kept advice below is still the right first
+   move for the next opaque HRESULT, which is why it stays here rather than being deleted.
+   **Next is item 11.**
+
+   **Item 10, as it was written —** `SortedList`'s `E_INVALIDARG`, a diagnosis job before a
+   fixing job. `slist["one"]` refuses with `GetFieldValue failed: E_INVALIDARG (0xADDR)`,
    eight rows in `nc-evalarraysindexers`, recorded as a gap whose note says outright that the
    cause is not known. M4's interface dispatch now resolves `IComparable<string>::CompareTo`
    to `String.CompareTo(string)` — before M4 it refused on the interface method itself — and

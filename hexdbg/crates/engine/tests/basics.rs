@@ -180,6 +180,13 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
     assert_eq!(v.value, "\"tail\"");
     let Reply::Evaluate(v) = eval("numbers[2]").unwrap() else { panic!() };
     assert_eq!(v.value, "4");
+    // `text.Length` runs String's getter, which reads `_stringLength` -- a field ICorDebug
+    // will not hand over, because a string is an `ICorDebugStringValue` and `GetFieldValue`
+    // answers E_INVALIDARG for its internals. The engine answers it from the string itself,
+    // in UTF-16 code units. Before this, every `String.CompareTo` stopped on its first line,
+    // which is what `SortedList<string, V>` runs for every lookup.
+    let Reply::Evaluate(v) = eval("text.Length").unwrap() else { panic!() };
+    assert_eq!((v.value.as_str(), v.type_name.as_str()), ("5", "int"), "\"hello\" is five UTF-16 units");
     let Reply::Evaluate(v) = eval("numbers.Length").unwrap() else { panic!() };
     assert_eq!((v.value.as_str(), v.type_name.as_str()), ("5", "int"));
     // A collection view answers `Count` and a positional index without a func-eval: the

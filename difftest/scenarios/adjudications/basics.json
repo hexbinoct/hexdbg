@@ -1,5 +1,13 @@
 {
   "entries": {
+    "01c73a6fb9ad06fb": {
+      "left": "\"error: The name 'text.Length' does not exist in the current context\"",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "03886abbc457ade9": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -30,6 +38,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:ratio = 2.5.value",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0dbe26a446aaa362": {
+      "left": "False",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.success",
+      "right": "True",
       "verdict": "gap"
     },
     "0f0cb1c8849375c3": {
@@ -102,6 +118,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/chain:Name = \"renamed\".value",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "21faa71895c2bc11": {
+      "left": "False",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.success",
+      "right": "True",
       "verdict": "gap"
     },
     "2275651cf1642324": {
@@ -368,6 +392,14 @@
       "right": "\"'Basics.Probes.BoxedIsLabelled' is not evaluated: a type test against the interface Basics.ILabelled needs the interface table, which this evaluator does not read yet\"",
       "verdict": "gap"
     },
+    "6de72a9c25baa860": {
+      "left": "<absent>",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "6e9d22ba1e370350": {
       "left": "'\"changed\"'",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
@@ -552,12 +584,28 @@
       "right": "\"cannot convert '1' to 'string'\"",
       "verdict": "gap"
     },
+    "b2d88b781db4ca71": {
+      "left": "\"error: The name 'text.Length' does not exist in the current context\"",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "b33bd291c37d1ad9": {
       "left": "''",
       "note": "sharpdbg 0.1.17 (sharpdbg#48 fixed) answers a setVariable or setExpression it does not implement with success:false and \"Request 'setVariable' is not supported.\" instead of ending the process; its initialize still says supportsSetVariable=false, so the refusal is legitimate, and the process now survives the whole scenario. netcoredbg performs the set. Gap on sharpdbg: it cannot change a value. The read-back after each set, and every later read of a variable netcoredbg changed, differ as the consequence and are recorded under this note.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:missing = 1.message",
       "right": "\"Request 'setVariable' is not supported.\"",
+      "verdict": "gap"
+    },
+    "b4071e06fafc8541": {
+      "left": "<absent>",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.result",
+      "right": "'5'",
       "verdict": "gap"
     },
     "bc5cc0b285c190e3": {
@@ -607,6 +655,14 @@
       "path": ".stops[0].set.numbers[0] = -1.type",
       "right": "'int'",
       "verdict": "expected"
+    },
+    "e10020d832a0bde4": {
+      "left": "<absent>",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.result",
+      "right": "'5'",
+      "verdict": "gap"
     },
     "e1f65038812eb7f8": {
       "left": "'{System.Collections.Generic.List<string>}'",
@@ -678,6 +734,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:numbers].value",
       "right": "'int[5]'",
+      "verdict": "gap"
+    },
+    "fd4ab1b9627043e7": {
+      "left": "<absent>",
+      "note": "text.Length on a string local. netcoredbg answers \"The name 'text.Length' does not exist in the current context\"; sharpdbg and hexdbg both answer 5 typed int. This is the recorded ROADMAP 4B finding -- netcoredbg cannot resolve .Length through a local -- already on record for an array local, and this is the same failure on a string. It is worth having on a scenario for a second reason: hexdbg answers it by reading String._stringLength from the string itself, because ICorDebug refuses that field, and this row is what stops that answer regressing silently. Recorded on BOTH pairings, because the disagreement is netcoredbg against the other two rather than anything about hexdbg. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.text.Length.type",
+      "right": "'int'",
       "verdict": "gap"
     }
   },

@@ -3320,6 +3320,14 @@
       "right": "\"'lists[i4]' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "5a3cd5bb1763500d": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\" ].message",
+      "right": "'\\'slist[\"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "5a43b30945797227": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3806,6 +3814,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i4].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "66e9522fc9116e3c": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\" ].message",
+      "right": "'\\'slist[\"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "67039efa57c1fc51": {
@@ -5728,6 +5744,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9bb5a37a28d8515f": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\"].message",
+      "right": "'\\'slist[\"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "9bbaf164e40e0d51": {
       "left": "'11'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6168,6 +6192,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a78a3323415fbb7b": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\"].message",
+      "right": "'\\'slist[ \"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "a7a90de7639f9ca7": {
       "left": "'string'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6222,6 +6254,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[ 1 , 1 ].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a9d6a28f91977d40": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\" ].message",
+      "right": "'\\'slist[ \"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "a9fcb07498735ba1": {
@@ -7070,6 +7110,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.listms[5].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c3bb8c995450608a": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\"].message",
+      "right": "'\\'slist[ \"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "c3c3924380ba72c3": {
@@ -8016,6 +8064,14 @@
       "right": "'\\'dictsi[ \"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
+    "e0abda316e16d99b": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\" ].message",
+      "right": "'\\'slist[ \"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
     "e0b2b4a6a1c83046": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation -- Dictionary<K,V> into 28 children, SortedList into 25, List<T> into 13, every explicit interface member included -- where sharpdbg shows the elements as [0], [1], ... plus one 'Raw View'. The ported corpus adds the multi-dimensional case: netcoredbg expands int[2,3] into six flat children [0, 0] .. [1, 2], sharpdbg into two row nodes '[0, ...]' and '[1, ...]'. Same judgement as the hand-written suite.",
@@ -8694,6 +8750,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists[ i4 ].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "f2e08504ce77c017": {
+      "left": "<absent>",
+      "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\"].message",
+      "right": "'\\'slist[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
       "verdict": "gap"
     },
     "f32008a6c1d6681b": {

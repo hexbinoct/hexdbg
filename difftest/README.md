@@ -2863,8 +2863,9 @@ same mapping `virtual_target_of_type` already made for primitives fixes it.
   arguments — the placeholder shape the JIT replaces. The engine detects it and refuses by
   name. netcoredbg answers `error: 0xADDR` here, so the refusal is the more useful of the two.
 - **`SortedList<string,V>`.** Now dispatches, runs into CoreLib's culture path, and fails with
-  `GetFieldValue failed: E_INVALIDARG`. **The cause is not diagnosed**, and the entry says so
-  rather than inventing one.
+  `GetFieldValue failed: E_INVALIDARG`. **Diagnosed and fixed the same day** — see the section
+  below; it was `System.String._stringLength`, and these eight rows now join the literal-string
+  key class above.
 
 **Two things the milestone corrected in the record rather than in the code.**
 `TestTimeOut()`'s entry in `nc-evaluate` had the wrong cause: it was recorded as a func-eval,
@@ -2881,6 +2882,40 @@ one-row curiosity: `simpleInt[11]` runs the real getter, `ints[11]` throws, and 
 `success: false` with a reason. §8 question 4's settled rule follows vsdbg — `success: true`,
 the exception, `presentationHint.attributes ["failedEvaluation"]`. Twelve rows now sit on it.
 It is a session change, not evaluator work.
+
+### A string's length is not a field ICorDebug will read (2026-09-18, Windows)
+
+Item 10, and it is a small finding with a disproportionate reach: every `SortedList<string,V>`
+lookup runs `String.CompareTo`, and `String.CompareTo` stops on its own first line.
+
+The eight `slist["one"]` rows M4 left behind refused with a bare
+`GetFieldValue failed: E_INVALIDARG (0xADDR)`, recorded as a gap whose note said outright that
+the cause was **not** diagnosed. The recorded first move was not a fix but a message: name the
+field, the type that declares it and the receiver's runtime type. One run later:
+
+```
+reading 'System.String._stringLength' declared by 'System.String' on a 'string' failed:
+GetFieldValue failed: E_INVALIDARG (0xADDR)
+```
+
+The class and the receiver agree. **ICorDebug does not expose a string's internals as fields**
+— a string is an `ICorDebugStringValue` — so the read was never going to work, and the
+hypothesis in the note (a wrong type or instantiation from M4's new interface dispatch) was
+wrong. `_stringLength` is now answered from the string itself, **in UTF-16 code units**, which
+is what the CLR's `Length` counts and not what a Rust `String::len()` returns.
+
+**The scenario gained `text.Length` for it, and that immediately scored a second finding.**
+netcoredbg answers `The name 'text.Length' does not exist in the current context`; sharpdbg
+and hexdbg both answer `5` typed `int`. This is the ROADMAP §4B finding already on record for
+an *array* local, now measured on a string, with a second independent arm agreeing against
+netcoredbg.
+
+**A caveat on a check this repo relies on.** `NEXT.md` says to grep the release binary for a
+string only the new code has, because a green suite cannot catch a stale binary. Here that
+check produced a **false negative**: `"_stringLength"` is only ever *compared against*, and
+rustc compiles a short `&str` comparison into inline constants rather than storing the
+literal. The check is sound for a string the code **emits** and unsound for one it only
+compares. Behaviour is the ground truth, and one scenario answers it in two minutes.
 
 ## Reported upstream
 

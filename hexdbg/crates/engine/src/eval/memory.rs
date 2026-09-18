@@ -517,6 +517,41 @@ impl<'a> DebuggeeMemory<'a> {
         }
     }
 
+    /// The value of `System.String._stringLength`, read from the string itself, or `None`
+    /// when this is some other field of some other type.
+    ///
+    /// **In UTF-16 code units**, because that is what the CLR's `Length` counts and it is
+    /// not what a Rust `String`'s `len()` returns. A corpus that asks about non-English
+    /// strings (`nc-evalnotenglish`) is exactly where the difference shows.
+    fn string_length(&mut self, peeled: &values::Peeled, class: &ComPtr<ICorDebugClass>, token: u32) -> R<Option<i32>> {
+        let Ok((module, td)) = self.modules.for_class(class) else { return Ok(None) };
+        if module.metadata.type_def_full_name(td).ok().as_deref() != Some("System.String") {
+            return Ok(None);
+        }
+        if module.metadata.field_props(token).map(|f| f.name).as_deref() != Ok("_stringLength") {
+            return Ok(None);
+        }
+        let Some(text) = values::string_text(&peeled.value)? else { return Ok(None) };
+        Ok(Some(text.encode_utf16().count() as i32))
+    }
+
+    /// "reading 'Ns.Type.field' (declared by 'Ns.Type') on a 'Ns.Other'" -- what a failed
+    /// field read was actually asking for. Every part is best-effort: this runs on a path
+    /// that has already failed, and a refusal that cannot name something must still be a
+    /// refusal rather than a second error.
+    fn describe_field_read(&self, class: &ComPtr<ICorDebugClass>, token: u32, receiver: &ComPtr<ICorDebugType>) -> String {
+        let declared = match self.modules.for_class(class) {
+            Ok((module, td)) => {
+                let owner = module.metadata.type_def_full_name(td).unwrap_or_else(|_| "an unnamed type".into());
+                let name = module.metadata.field_props(token).map(|f| f.name).unwrap_or_else(|_| format!("field 0x{token:08x}"));
+                format!("'{}.{name}' declared by '{owner}'", types::strip_arity(&owner))
+            }
+            Err(_) => format!("field 0x{token:08x} of a class this engine cannot name"),
+        };
+        let on = types::type_name(receiver, self.modules).unwrap_or_else(|_| "a value of an unnamed type".into());
+        format!("reading {declared} on a '{on}' failed")
+    }
+
     fn field_at(&self, id: FieldId) -> R<&FieldSlot> {
         self.fields
             .get(id.0 as usize)
@@ -535,8 +570,26 @@ impl Memory for DebuggeeMemory<'_> {
         if peeled.is_null {
             return err("Object reference not set to an instance of an object.");
         }
+        // `System.String._stringLength` is not a field ICorDebug will read. A string is an
+        // `ICorDebugStringValue`, and `GetFieldValue` answers E_INVALIDARG for its
+        // internals, so a body that reads `this.Length` on a real debuggee string stops
+        // dead. The length is a pure function of a value already in hand -- the rule
+        // `eval::intrinsic` is admitted under -- and it is the first thing
+        // `String.CompareTo` reads, which is every `SortedList<string, V>` lookup.
+        if let Some(length) = self.string_length(&peeled, &class, token)? {
+            return Ok(Value::I32(length));
+        }
         let object = peeled.value.cast::<ICorDebugObjectValue>()?;
-        let read = com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), token)?;
+        // A failure here is nearly always a field read against a class that does not
+        // declare it -- E_INVALIDARG is what `GetFieldValue` answers when the object is not
+        // an instance of `class` -- and the bare HRESULT says none of that. Naming the
+        // field, the type that declares it and the receiver's runtime type turns an opaque
+        // refusal into a diagnosis, which is the whole of ROADMAP section 5's complaint
+        // about `error: 0xADDR`.
+        let read = match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), token) {
+            Ok(read) => read,
+            Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_field_read(&class, token, &peeled.ty)))),
+        };
         self.to_stack(&read)
     }
 

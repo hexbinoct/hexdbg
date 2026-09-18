@@ -59,6 +59,7 @@
     "chain.Name",
     "chain.Next.Name",
     "text",
+    "text.Length",
     "flag",
     "ratio",
     "missing",
