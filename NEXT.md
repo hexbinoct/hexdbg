@@ -1,14 +1,98 @@
 # Resume here
 
-Last session: **2026-09-18, Windows (fourth sitting)** — **item 11,
-`may_be_uninitialised`, built and re-triaged**, after the same day's third sitting (**item
-10, `SortedList`'s `E_INVALIDARG`**), its second (**item 9, M4, the indexer expression**)
-and its first (item 8a verified),
+Last session: **2026-09-18, Mac** — **the three-platform prune, finished at last: 1304
+stale entries pruned with all three archives on one engine, and one new divergence class
+triaged.** Before it, the same day on Windows: **item 11, `may_be_uninitialised`, built and
+re-triaged** (fourth sitting), **item 10, `SortedList`'s `E_INVALIDARG`** (third), **item 9,
+M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-17 Windows (item 8a written), 2026-09-15 Windows (evening, a review), 2026-09-15 Windows (day),
 2026-09-15 Mac (morning) and 2026-09-14 Mac (night). Before that 2026-09-14 Windows,
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+
+**Done 2026-09-18 (Mac): the prune the last four sessions could not finish, and a new
+divergence class that says something it does not know.** All three archives are now the same
+engine (`0c5477c`) for the first time: `captures-win-x64` carried in as the item 11 archive,
+`captures-osx-arm64` re-dumped here, `captures-linux-arm64` from a clean-clone container run.
+**1304 stale entries pruned**, 0 stale entries left, the same **16 stale rules** left for a
+person. 37 of 37 green from all three archives afterwards, negative controls pass,
+`cargo test` **191** — the Windows number exactly. Commits `2878a10` (the triage) and
+`7d0eac3` (the prune).
+
+**Two environment faults on this box, neither of them the code, and both cost time before
+anything could run.** They are in the Mac's Claude memory now; they are written here because
+the next Mac session will hit them again if the box is not fixed.
+
+- **Nothing links.** `cargo build --release` dies in tapi with `unknown architecture
+  arm64e.x1-macos` reading `MacOSX27.0.sdk/usr/lib/libSystem.tbd`. The Command Line Tools SDK
+  was updated to 27.0, whose `.tbd` files declare an `arm64e.x1` target; the `ld` actually
+  invoked is Xcode's `ld-1267` (Jun 2026), which does not know that arch string, and
+  Xcode.app ships only SDK 26.5. `xcrun --show-sdk-path` returns the CLT path even with
+  `DEVELOPER_DIR` pointed at Xcode. Workaround, used for everything below:
+  `export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`. The real fix is
+  updating Xcode or reinstalling the CLT, and it is not a thing a session can do.
+- **The `dotnet` on PATH is the wrong one.** Bare `dotnet` is `/usr/local/share/dotnet`, SDK
+  8.0.412 only. Under it `crates/engine/tests/basics.rs` does not fail cleanly — it hangs 60
+  seconds and dies with `launch: Timeout("the runtime to start in the debuggee")`, which
+  reads like an engine or dbgshim fault. The right one is `~/.dotnet` (SDK 10.0.400, runtime
+  10.0.11, the osx pin). **"Resuming on the Mac" only exports it for the difftest step; the
+  cargo gate needs it too**, and the step list below now says so.
+
+**A stale corpus made a live test red, and the reason is a line-number shift nobody
+intended.** With the environment fixed, `basics.rs` still failed: `total` read `9` where
+every archive on all three platforms records `0`. `total` is assigned *on* the `// BREAK:
+probe` line (`numbers.Length + names.Count + lookup.Count` = 5+2+2), so the stop had landed
+after the assignment. The debuggee on this box was built 14 Sep, before `232fbbd` and
+`d552318` touched `Basics/Program.cs` — and **that commit added `using System;` at line 1,
+which moved every line in the file down by one.** The breakpoint resolved to source line 48
+and the stale PDB mapped it to the next statement. Confirmed in the archives themselves:
+`Basics.Program.Probe` is line **47** in both 2026-09-14 archives and **48** in the item 11
+one. Rebuilding the corpus fixed it.
+
+**Two things follow, and neither is the rebuild.** First, the appended block's own comment
+says it was appended so that "every existing line keeps its number" — the `using System;` on
+line 1 broke that guarantee in the same commit that made the promise. The current archives
+are self-consistent at the new numbering, so this is a correction to the record, not a change
+to make. Second, `crates/engine/tests/basics.rs:24` builds the debuggee `if !dll.is_file()` —
+**only when it is absent, never when it is stale.** Today that surfaced as a red test; the
+same gap can as easily produce a green run against old IL. It is the corpus-side twin of the
+stale-binary trap `CLAUDE.md` already warns about for `target/release/hexdbg.exe`.
+
+**The new divergence class: `dictis[...]`, 19 spellings of one expression, in
+`nc-evalarraysindexers`.** The osx re-dump came back 36 of 37. NEXT.md predicted that
+scenario would be green and said that **if it was not, the arm had run an older binary** — it
+had not, and the prediction was wrong for a better reason. Measured by temporarily making the
+refusal name the field, the instantiation and the raw HRESULT, then reverting: evaluating
+`dictis[1]` interprets `Dictionary<int,string>.get_Item`, which reaches a read of
+`EqualityComparer<int>.<Default>k__BackingField`. `GetStaticFieldValue` answers a bare
+**E_FAIL (0x80004005)**, and `values.rs::static_read_error` maps E_FAIL to *"the type has not
+been loaded by the runtime"* — **a sentence E_FAIL does not license.** The mapping is
+deliberate and documented, because macOS answers a bare E_FAIL for a genuinely unloaded type
+where Windows answers `CORDBG_E_CLASS_NOT_LOADED`. Here it misfires.
+
+**What the two other platforms add.** The instantiation handed over is correct
+(`EqualityComparer<int>`, not the open generic), so this is **not** the "generic name without
+its type arguments" class; the six `dictmims` rows at the same stop take
+`EqualityComparer<MyInt>` and a specific CLR HRESULT (0x80131522), which is exactly why those
+did not re-open and these 19 did. **linux-arm64 produces byte-identical messages and shares
+the entry, so it is not a macOS quirk.** Windows gets further and refuses at `newobj`, which
+is the value these entries were keyed to — the fingerprinting doing its job. Recorded as
+**`gap`**: a reader wants the element both oracles print, and hexdbg additionally asserts a
+type is unloaded when all it has is E_FAIL. `triage_coverage.py`: 19 claimed exactly once, 0
+unclaimed, 0 double-claimed. **The note says what was not established and this file does
+too**: whether the earlier stop is a Unix-vs-Windows ICorDebug difference or the CoreLib
+patch (10.0.1 against 10.0.11 and 10.0.12) — nothing measured here separates them — and
+whether linux reaches the sentence through E_FAIL at all, since three HRESULTs map to it and
+only the Mac's was read.
+
+**A `--docker` run cannot see uncommitted adjudications, and it looks exactly like a failed
+triage.** The container run reported `nc-evalarraysindexers` untriaged after the 19 had been
+accepted. `tools/ci_local.py` does `git clone --quiet /src /work` — the clean-clone guarantee
+that is the whole point of `--docker` — so it only ever sees committed state. The archive it
+wrote is valid and re-diffs green in the working tree. **Commit a triage before the container
+run, or read its untriaged report as "not committed yet" rather than "not accepted".**
+
 
 **Reviewed 2026-09-15 (Windows, evening — superseded by the 2026-09-18 section below, kept
 because its findings are what item 8a and item 9 are): M3c read end to end by a second model,
@@ -23,16 +107,13 @@ the four `nc-nojmc*`, `nc-sizeof`, `nc-srcbreakpointresolve`, `nc-stepping`, `nc
 `nc-unhandledexception`, `nc-variables` — were re-taken on the M3c binary, all 11 green, and
 `captures-win-x64.zip` was re-packed from the whole 37. The directory and the zip on this box
 were both uniformly M3c at that point (26 taken 2026-09-15T13:4xZ, 11 taken 2026-09-17T11:4xZ;
-no `_meta.json` `taken` is before 12:00Z on 2026-09-15). **SUPERSEDED 2026-09-18 for the
-DIRECTORY ONLY: 17 of its 37 have since been re-taken on the item 8a binary and the rest have
-not, so the directory is mixed — see the STOP block below. The ZIP is untouched and is still
-the clean whole-37 M3c archive this paragraph describes.**  **If
-you are the Mac: "Resuming on the Mac", the M3c job — read its first paragraph about which
-zip you have; the Windows zip it may ask for is still the M3c one, because the 2026-09-18
-re-dump never got as far as re-packing it. **Item 8a is verified as of 2026-09-18, so the
-Mac's warning about pulling it unverified no longer applies** — but nothing newer than M3c
-has travelled yet.** **If you are Windows: items 8a, 9, 10 and 11 are all done and the
-re-dump is finished; the next thing is M5 — see "Resuming on Windows".**
+no `_meta.json` `taken` is before 12:00Z on 2026-09-15). **ALL OF THIS IS HISTORY AS OF THE
+2026-09-18 MAC SESSION**, which is the section above: the item 11 zip travelled, all three
+archives are on engine `0c5477c`, and the prune is done. **If you are the Mac: the job under
+"Resuming on the Mac" is finished — do not re-run it. Read the 2026-09-18 section above and
+then "Do these next".** **If you are Windows: items 8a, 9, 10 and 11 are all done, the
+re-dump is finished, and the Mac has since pruned; the next thing is M5 — see "Resuming on
+Windows".**
 
 **Done 2026-09-18 (Windows, fourth sitting): item 11 — `may_be_uninitialised` — is built,
 and a gate was red before any of it started.** `cargo test` **191**, from 189.
@@ -1423,6 +1504,42 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     calling it done would have left 16 rows on the old message and a green-looking half-fix;
     the live run is what said so.
 
+12. **A bare E_FAIL must not be reported as "the type has not been loaded".** Found on the
+    Mac 2026-09-18 and recorded as a `gap` over 19 rows in `nc-evalarraysindexers` (the
+    `dictis[...]` account at the top of this file). `values.rs::static_read_error` maps three
+    HRESULTs — `CORDBG_E_CLASS_NOT_LOADED`, `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` and plain
+    `E_FAIL` — onto one confident sentence. The first two say what the sentence says; **E_FAIL
+    says nothing**, and it is what the Mac returns for
+    `EqualityComparer<int>.<Default>k__BackingField` on a type the program is demonstrably
+    using. The mapping was added for a real reason (macOS answers a bare E_FAIL where Windows
+    answers `CORDBG_E_CLASS_NOT_LOADED`, `nc-evaluate`'s `test_nested_3`) and the fix is not
+    to drop it but to **stop claiming to know which case it is when the HRESULT does not
+    say** — the same hedge item 11 wrote for a static that reads as null, for the same
+    reason. **This is Windows work or a coordinated change, not a Mac one**: it alters
+    refusal text on all three platforms and re-opens every entry keyed to it, so the re-triage
+    is the task rather than a passenger. **Second half, cheap and independently right**: the
+    static read path still does not name what it was reading. Item 10 gave instance field
+    reads that treatment (`describe_field_read`) and it answered that question in a single
+    run; `read_static` in `eval/memory.rs` has the field token and the instantiated type in
+    hand and says neither. Naming them is what turned this divergence from a mystery into a
+    diagnosis, and it was done as a throwaway patch and reverted — it should just be there.
+
+13. **Two staleness guards the corpus does not have.** Both found on the Mac 2026-09-18 while
+    chasing a red `basics.rs`; neither is the rebuild that fixed it.
+    * `crates/engine/tests/basics.rs:24` builds the debuggee `if !dll.is_file()` — **only
+      when it is absent, never when it is stale.** This time it produced a red test with a
+      baffling value (`total` = 9, assigned on the BREAK line, because a stale PDB mapped
+      line 48 to the next statement); it can as easily produce a green run against old IL.
+      `CLAUDE.md` already warns about exactly this shape for `target/release/hexdbg.exe`.
+      Compare mtimes against the project's sources, or always build.
+    * **`difftest/corpus/Basics/Program.cs` carries a promise it broke.** The appended
+      `Probes` block says it was appended so that "every existing line keeps its number" —
+      and the same commit (`232fbbd`) added `using System;` at line 1, moving every line down
+      by one. The archives show it: `Basics.Program.Probe` is line 47 before and 48 after.
+      Nothing to fix in the code — the current archives are self-consistent at the new
+      numbering — but **the comment should say that it happened once**, or the next reader
+      will trust a guarantee the file does not keep.
+
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
 have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression, nor, as
@@ -2649,10 +2766,19 @@ morning:
   `nc-evalarraysindexers` and one in `nc-evaluate` now carry a longer refusal that names the
   static and its declaring type. Those are triaged on Windows and travel in the store, so a
   Mac run should be green on them; if it is not, the arm ran an older binary.
-- The Mac's own archives are still M3a's. That has not changed and is still the reason the
-  prune cannot be finished from one platform.
+- ~~The Mac's own archives are still M3a's.~~ **No longer true as of 2026-09-18: both were
+  re-dumped on this engine and the prune is done.**
 
-### The job, written 2026-09-15 on Windows (evening), after M3c — **THIS IS THE CURRENT ONE**
+### The job, written 2026-09-15 on Windows (evening), after M3c — **DONE 2026-09-18 (Mac). Kept as history; the account of the run is at the top of this file.**
+
+**Done in the order below, with two departures worth knowing.** Step 1's gate needed the two
+environment fixes at the top of this file (SDKROOT, and `~/.dotnet` rather than the 8.0
+install on PATH) and a corpus rebuild before it read 191. Step 2 took the **item 11** zip,
+not the M3c one this job was written around — four milestones newer, verified by content (37
+scenarios, all `taken` 2026-09-18 10:29–11:49Z, runtime 10.0.1). Step 3 came back 36 of 37
+with one new class, triaged as `gap` (the `dictis[...]` account above). Steps 4–6 ran clean:
+container archive green, **1304 pruned**, 0 stale entries, 16 stale rules left for a person,
+both zips re-packed.
 
 The same job as last time, two engines later: the Mac never ran the M3b job (Windows went
 straight on to M3c the same day), so the osx and linux archives are still M3a's and this

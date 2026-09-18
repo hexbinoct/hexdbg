@@ -57,6 +57,13 @@ public static class Program
 /// a captured value or a captured line. They are appended rather than inserted for the same
 /// reason: every existing line keeps its number.
 ///
+/// That promise was broken once, by the commit that made it: it also added `using System;`
+/// at line 1, which moved every line below it down by one. `Basics.Program.Probe` is line 47
+/// in the archives taken before it and line 48 in the ones after, and a box whose corpus
+/// binary predated the change bound `// BREAK: probe` to the *next* statement and read
+/// `total` as 9 rather than 0. Nothing above this block may move again. Anything added here
+/// goes below, and a new `using` goes nowhere -- spell the type out instead.
+///
 /// Each one reaches a path the M3c review found wrong on 2026-09-15, none of which any
 /// corpus row reached — which is why they were wrong answers nobody had seen.
 /// <c>hexdbg/crates/engine/tests/basics.rs</c> asserts what each must say.
