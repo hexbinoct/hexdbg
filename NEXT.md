@@ -91,8 +91,8 @@ the indexer expression — is built, measured and triaged. `cargo test` 189, fro
 **First, the STOP block below is cleared.** `captures-win-x64` was re-dumped whole on the
 item 8a binary: **37 of 37 green, every `_meta.json` on one timestamp** (2026-09-18T05Z),
 which is the check that block specifies — all 37 on one date, not the scenario count. The
-archive has since been re-dumped again on the M4 binary, so it is now one generation of
-**M4** (2026-09-18T06Z). **`captures-win-x64.zip` was NOT re-packed and is still the M3c
+archive was then re-dumped again on the M4 binary (2026-09-18T06Z) — and again in the third
+sitting, so **as of the end of that day it is the item 10 generation** (2026-09-18, 07-08Z). **`captures-win-x64.zip` was NOT re-packed and is still the M3c
 archive**, two generations behind the directory; pack it before carrying it anywhere.
 
 **One thing to know about that first re-dump.** Engine sources were edited while it ran, so
@@ -2550,8 +2550,8 @@ decision to price first, not a default to drift back into.
 The job below still stands, but two of its facts have moved and one of them would waste a
 morning:
 
-- **The Windows `captures-win-x64` DIRECTORY is now the M4 generation** (2026-09-18T06Z, all
-  37 on one date), two milestones past the M3c archive that job was written around.
+- **The Windows `captures-win-x64` DIRECTORY is now the item 10 generation** (2026-09-18,
+  07-08Z, all 37 on one date), two milestones past the M3c archive that job was written around.
   **`captures-win-x64.zip` was NOT re-packed and is still M3c**, so a zip copied from that box
   without re-packing is two generations old. Tell them apart by content as the job says, and
   if you want the current one, ask Windows to re-pack it (`--pack`) rather than trusting the
@@ -2949,8 +2949,8 @@ who is waiting for whom when a stop never arrives.
    `cargo build` leaves an older release binary in place while the suite comes back green.
 2. `cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
    --from-dump captures-win-x64` must be **37 green, nothing untriaged**. The archive is the
-   M4 generation (2026-09-18T06Z, all 37 on one date), so it is as good as a live run until
-   the engine changes again.
+   item 10 generation (2026-09-18, 07-08Z — all 37 on one DATE, which is the check; a full
+   run straddles an hour boundary), so it is as good as a live run until the engine changes.
 3. ~~**Item 10 — `SortedList`'s `E_INVALIDARG`.**~~ **Done 2026-09-18 (third sitting).** It
    was `System.String._stringLength`, which ICorDebug will not read through `GetFieldValue`;
    the account is at the top of this file. The kept advice below is still the right first
