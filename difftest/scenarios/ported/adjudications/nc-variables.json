@@ -7768,14 +7768,6 @@
       "right": "'104'",
       "verdict": "gap"
     },
-    "8ecc12d309f511b1": {
-      "left": "<absent>",
-      "note": "VSCodeTestVariables.TestImplicitCast1 declares user-defined implicit conversion operators; netcoredbg func-evals the operator to convert the literal (or variable), hexdbg has no func-eval until Phase 3 and refuses. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals:varClass = varClass.GetDecimal().message",
-      "right": "\"'varClass.GetDecimal()' is neither a literal nor an expression the Phase 1 evaluator resolves (identifiers, fields, array elements)\"",
-      "verdict": "gap"
-    },
     "8ed98f90f4ac596e": {
       "left": "'12'",
       "note": "netcoredbg performed an earlier set in this scenario that hexdbg refused (a user-defined implicit conversion operator, or a string), so from that point the two debuggees hold different values and later reads differ. The cause is the refusal, recorded under its own note; this is its consequence. Gap on hexdbg.",
@@ -7822,14 +7814,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals:varULong = testFloat.message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "8f5ec3819fd52f48": {
-      "left": "''",
-      "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:prop_i_noset = 4003.message",
-      "right": "\"'VSCodeTestVariables.TestSetVarStruct' does not contain a field named 'prop_i_noset' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
     "8f70dcc0d60b9647": {
@@ -13894,14 +13878,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.varNullableDouble = true.message",
       "right": "\"Request 'setExpression' is not supported.\"",
-      "verdict": "gap"
-    },
-    "fa99d952b1d05e56": {
-      "left": "''",
-      "note": "Both arms refuse the assignment; netcoredbg's message is empty (280 of its 286 refusals are, the recorded finding), hexdbg says what it cannot convert to what, or what needs a func-eval. Gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].set.Locals/setVarStruct:static_prop_i_noset = 3003.message",
-      "right": "\"'VSCodeTestVariables.TestSetVarStruct' does not contain a field named 'static_prop_i_noset' (properties and methods are not evaluated in Phase 1)\"",
       "verdict": "gap"
     },
     "fa9fea88a60e8f6b": {

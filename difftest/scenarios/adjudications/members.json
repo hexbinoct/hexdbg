@@ -80,14 +80,6 @@
       "right": "'mixed 40'",
       "verdict": "gap"
     },
-    "462b16a58ebac08d": {
-      "left": "7 members; only here: IsValueCreated, IsValueFaulted, Mode, ValueForDebugDisplay",
-      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children",
-      "right": "3 members; _state, _factory, _value",
-      "verdict": "gap"
-    },
     "489549ed499a8ff3": {
       "left": "2",
       "note": "[DebuggerBrowsable(RootHidden)] drops the member and gives its children to the parent, so LiftedArray reads as Label plus [0], [1], [2] and LiftedObject as Label plus A, B. netcoredbg lists Items and Part instead. A member with nothing to give - LiftedNothing's int and its null - is shown as itself on every arm, so those produce no divergence. Gap on netcoredbg. hexdbg lifts an array AND an object; sharpdbg lifts only the array, so LiftedObject diverges here and not there. A lifted child's path still runs through the hidden member, so a re-read after a setVariable follows the path the value was reached by, and a chain of RootHidden members stops at four deep.",
@@ -142,14 +134,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:liftedArray].children",
       "right": "4 members; only here: [0], [1], [2]",
-      "verdict": "gap"
-    },
-    "61c238f4e5ca6299": {
-      "left": "'System.Threading.LazyThreadSafetyMode?'",
-      "note": "Lazy<int>.Mode is LazyHelper.GetMode(_state), which returns LazyThreadSafetyMode? and builds its null with initobj on a Nullable<T> local -- a struct on the stack, section 8 question 1's copy. The refusal names the opcode; M3b's decoder names every FE-prefixed opcode now because this row's refusal used to read `fe-prefixed (0xADDR)`, an unnamed opcode with its byte masked by the capture normaliser, which is the worst thing a debugger can hand an agent. The three sibling rows -- ValueForDebugDisplay, IsValueCreated, IsValueFaulted -- agree with netcoredbg now that `volatile.` is stepped over. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children[4:Mode].type",
-      "right": "''",
       "verdict": "gap"
     },
     "6623f36c24a3fe6b": {
@@ -230,22 +214,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:statics].children[1:Static members].children",
       "right": "1 members; ShownStatic",
-      "verdict": "gap"
-    },
-    "c5fb940a24e00407": {
-      "left": "7",
-      "note": "hexdbg lists an object's instance fields; netcoredbg also lists its properties - Captured.Doubled, and Lazy<T>'s IsValueCreated, IsValueFaulted, Mode and ValueForDebugDisplay. Reading a property needs func-eval, which is Phase 3. Gap on hexdbg; re-opens when func-eval lands. Captured is worth reading twice: its primary constructor's parameter lives in a compiler-generated `<seed>P` field that the compiler marks [DebuggerBrowsable(Never)], and ALL THREE arms hide it - the two oracles surface the captured value through the Doubled property instead. So hexdbg hiding it is right and only the property is missing.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].namedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
-    "c71d7236745e9bd5": {
-      "left": "'null'",
-      "note": "Lazy<int>.Mode is LazyHelper.GetMode(_state), which returns LazyThreadSafetyMode? and builds its null with initobj on a Nullable<T> local -- a struct on the stack, section 8 question 1's copy. The refusal names the opcode; M3b's decoder names every FE-prefixed opcode now because this row's refusal used to read `fe-prefixed (0xADDR)`, an unnamed opcode with its byte masked by the capture normaliser, which is the worst thing a debugger can hand an agent. The three sibling rows -- ValueForDebugDisplay, IsValueCreated, IsValueFaulted -- agree with netcoredbg now that `volatile.` is stepped over. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:lazy].children[4:Mode].value",
-      "right": "'<unavailable: initobj at IL_0005 is an opcode this interpreter does not implement>'",
       "verdict": "gap"
     },
     "dc1408b3daf889ea": {

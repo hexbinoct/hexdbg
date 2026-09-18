@@ -88,14 +88,6 @@
       "right": "3",
       "verdict": "gap"
     },
-    "59d79b7b61111a2a": {
-      "left": "4",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[9:plain].namedVariables",
-      "right": "2",
-      "verdict": "gap"
-    },
     "621ede532f038fd7": {
       "left": "<absent>",
       "note": "point.ToString() is $\"({X},{Y})\", which Roslyn lowers to a DefaultInterpolatedStringHandler constructed in place in a struct local via `ldloca.0; call .ctor`. M4's struct copy lets the getter run that far -- M3b stopped at the struct receiver -- and it now refuses at the handler local, which `.locals init` would zero but the interpreter cannot type without an instance, so a `stfld` through the pointer to it reads an unwritten local. The row does not close either way: the handler's ToStringAndClear allocates. netcoredbg func-evals the getter and shows \"(2,3)\". gap on hexdbg; re-recorded from M3b's a-struct-receiver-needs-the-copy class because the message moved one indirection deeper.",
@@ -118,14 +110,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "68894c256e52d84b": {
-      "left": "4 members; only here: System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[9:plain].children",
-      "right": "2 members; Item1, Item2",
       "verdict": "gap"
     },
     "6b6c54507be444ba": {
@@ -216,14 +200,6 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
-    "a4b31b5877f90a76": {
-      "left": "5 members; only here: System.Runtime.CompilerServices.ITuple.Item, System.Runtime.CompilerServices.ITuple.Length",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:named].children",
-      "right": "3 members; Item1, Item2, Item3",
-      "verdict": "gap"
-    },
     "a4beaa3baf495bd1": {
       "left": "'\"(2,3)\"'",
       "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
@@ -310,22 +286,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.named.Where.Y.type",
       "right": "'int'",
-      "verdict": "gap"
-    },
-    "cd2859fa0b564a44": {
-      "left": "<absent>",
-      "note": "Point.ToString() is $\"({X},{Y})\", which Roslyn lowers to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer -- section 8 question 1's struct copy, deferred out of M3b. Same judgement as M3a's; re-recorded because the refusal's doubled article (\"a field of a a managed pointer\") is fixed. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.point.ToString().message",
-      "right": "\"'point.ToString()' is not evaluated: writing a field of a managed pointer on the stack is not implemented\"",
-      "verdict": "gap"
-    },
-    "cd7b1ae3db34e4eb": {
-      "left": "<absent>",
-      "note": "A struct has no stack type of its own: EVALUATOR.md section 8 question 1 says one on the interpreter's stack is Value::Struct, a copy of the debuggee's bytes that we hold and never write back, and that copy is M3b. mcTest3.Calc1(1.0M) refuses on the argument side, a decimal; point.ToString() refuses on the write side, because $\"({X},{Y})\" has int holes and Roslyn lowers it to a DefaultInterpolatedStringHandler held in a local and written through a managed pointer. That lowering is the whole reason this differs from Shapes.Person.Full, whose holes are strings and which lowers to String.Concat and is answered. netcoredbg answers both by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.point.ToString().message",
-      "right": "\"'point.ToString()' is not evaluated: writing a field of a a managed pointer on the stack is not implemented\"",
       "verdict": "gap"
     },
     "d1a13684491f1758": {
@@ -422,14 +382,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.someInt.HasValue.success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "f272a176ff380ee9": {
-      "left": "5",
-      "note": "hexdbg Phase 1 expands an object to its instance fields only and its evaluator does identifiers, fields, array Length and integer indexing only: no properties (Count, Capacity, Item, IsEmpty, a record's EqualityContract, explicit interface members), no indexers (list[999], dictionary[\"a\"]), no method calls (ToString(), GetType()), no synthetic 'Static members' node and no collection view; all of those need func-eval (Phase 3) or presentation work (Phase 2), and each is refused with a message saying so rather than answered wrongly. netcoredbg evaluates and lists them. Gap on hexdbg; re-opens as each lands.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[8:named].namedVariables",
-      "right": "3",
       "verdict": "gap"
     },
     "f347c8d7b486686a": {

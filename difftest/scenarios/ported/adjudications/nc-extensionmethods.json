@@ -40,36 +40,12 @@
       "right": "\"'lists.ElementAt(3)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
-    "069612c600f99692": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
-    "06cec74f9609f4d4": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
     "073778ae2ead77de": {
       "left": "'error: 0xADDR'",
       "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(\"first\").message",
       "right": "'\\'s.WordCount(\"first\")\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'int\\''",
-      "verdict": "gap"
-    },
-    "0a7b7ec68038e710": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(2).message",
-      "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
       "verdict": "gap"
     },
     "0b34915b595f061c": {
@@ -96,14 +72,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "15737da7a14c65b0": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount( 1+1).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
     "160524b000bda0d3": {
       "left": "<absent>",
       "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
@@ -118,14 +86,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists.ElementAt(0).success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "1acf81c64c845b68": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(1).message",
-      "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
       "verdict": "gap"
     },
     "1b921affeb3e2d1e": {
@@ -168,14 +128,6 @@
       "right": "\"'lists.ElementAt(1,2)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
-    "2ee20071d4b07a4c": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(1).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
     "31872bc9d09d5c97": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -190,14 +142,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount().success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "31c41b54d78b7748": {
-      "left": "'error: 0xADDR'",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(1,1,1).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
       "verdict": "gap"
     },
     "32c509131e0bf721": {
@@ -248,14 +192,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "485f77259464ba8a": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
     "4b387b47747c8fc5": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -296,14 +232,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "5211d8a869a5aa3c": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(4).message",
-      "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
-      "verdict": "gap"
-    },
     "52b6c5202865266f": {
       "left": "'error: 0xADDR'",
       "note": "s.WordCount(1,1,1): three overloads take a receiver and zero, one or two ints; none takes three. hexdbg says C#'s CS1501, 'No overload for method 'WordCount' takes 3 arguments'; netcoredbg says `error: 0xADDR`. gap on netcoredbg. Reached only because M3b finds extension methods at all -- M3a's message here was CS1061, true of the type and wrong about the language.",
@@ -318,30 +246,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1,1).success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "573a27de8c3eadf1": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(1+1 ).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
-    "599f64c11c147ebf": {
-      "left": "'error: 0xADDR'",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(1,2).message",
-      "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
-      "verdict": "gap"
-    },
-    "5a711c41fcc72bb6": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(1,1).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
       "verdict": "gap"
     },
     "5af3ebfcaa894255": {
@@ -480,22 +384,6 @@
       "right": "\"'s.WordCount( 1 + 1 )' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
       "verdict": "gap"
     },
-    "7f6ff546d507341d": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(0).message",
-      "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
-      "verdict": "gap"
-    },
-    "81f2786d4fdd6c86": {
-      "left": "'error: 0xADDR'",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(1, \"first\").message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
     "8e2cde1147210fd6": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -510,14 +398,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "90631dc074071cce": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(1+1).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
       "verdict": "gap"
     },
     "919552be695799a6": {
@@ -574,22 +454,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1+1).type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "a26f7303ba05598b": {
-      "left": "'error: 0xADDR'",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(\"first\").message",
-      "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
-      "verdict": "gap"
-    },
-    "a2e4c684f9bc02e8": {
-      "left": "'error: 0xADDR'",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(\"first\").message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
       "verdict": "gap"
     },
     "a9577e7a8ce78489": {
@@ -752,14 +616,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "dd4a229b88ac5c8f": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(3).message",
-      "right": "\"'System.Collections.Generic.List<string>' does not contain a definition for 'ElementAt' and no accessible extension method 'ElementAt' accepting a first argument of type 'System.Collections.Generic.List<string>' could be found\"",
-      "verdict": "gap"
-    },
     "dfa0ae271f4f5430": {
       "left": "'error: 0xADDR'",
       "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
@@ -816,14 +672,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "ea79e635b4cf8b16": {
-      "left": "<absent>",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount().message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
-      "verdict": "gap"
-    },
     "ec5b7a8ebdf44225": {
       "left": "<absent>",
       "note": "s.WordCount(...) binds to CustomExtensions.StringExtension.WordCount(this string, ...) -- the right one of three overloads, by the same resolution as any call, with the receiver as the first argument -- and its body is str.Split(new char[] {' ', '.', '?'}, ...).Length, which reaches newarr on its first line. The interpreter does not allocate, and M3b decodes newarr so the refusal says that in newobj's words rather than 'an opcode this interpreter does not implement'. netcoredbg answers 9, 10, 11 by func-eval. gap on hexdbg; the class moved from a sentence wrong about the language to one right about the engine.",
@@ -870,14 +718,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount( 1+1 ).success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "f1bf544505114b17": {
-      "left": "'error: 0xADDR'",
-      "note": "An extension method is a static method of some other class entirely, reached by a syntax that looks like an instance call, so binding one is a scan of every [Extension] type in scope rather than a lookup on the receiver's hierarchy. M3a binds the hierarchy and refuses these with C#'s own CS1061 including its extension-method clause, so the message names the missing machinery rather than claiming the type has no such member. M3b owns the scan. netcoredbg answers ElementAt and WordCount by func-eval, and answers the malformed ones (ElemetAt, wrong argument types) with error: 0xADDR. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.s.WordCount(\"first\", 1).message",
-      "right": "\"'string' does not contain a definition for 'WordCount' and no accessible extension method 'WordCount' accepting a first argument of type 'string' could be found\"",
       "verdict": "gap"
     },
     "f585c93be01c4087": {

@@ -368,14 +368,6 @@
       "right": "''",
       "verdict": "gap"
     },
-    "6e04b94ef7e5ac6d": {
-      "left": "'\"Graphs\"'",
-      "note": "M3a implemented ldloca, which is exactly where M2b's refusals for Exception.Source and Exception.TargetSite stopped, so both getters now run further and halt at a MethodSpec token -- a generic method instantiation. EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently; M3b resolves the token. netcoredbg answers both by func-eval, and its own capture records what that costs: reading Source writes the computed value into the exception's _source field, which is netcoredbg#238 and is why _source reads back non-null on netcoredbg and null on hexdbg. gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[21:Source].value",
-      "right": "'<unavailable: a MethodSpec token (a generic method instantiation) is not resolved yet>'",
-      "verdict": "gap"
-    },
     "711c1dd10f30b17d": {
       "left": "'\"   at Graphs.Program.Boom(Int32 id) in Program.cs:line 55/n   at Graphs.Program.Main() in Program.cs:line 38\"'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -526,14 +518,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:head].children[4:Peers].namedVariables",
       "right": "1",
-      "verdict": "gap"
-    },
-    "ac45d73db301d4a0": {
-      "left": "'\"Graphs\"'",
-      "note": "M3a implemented ldloca, which is exactly where M2b's refusals for Exception.Source and Exception.TargetSite stopped, so both getters now run further and halt at a MethodSpec token -- a generic method instantiation. EVALUATOR.md section 8 question 2 says an instantiation is required and never defaulted, because a body run under the wrong one reads the wrong field offsets and answers confidently; M3b resolves the token. netcoredbg answers both by func-eval, and its own capture records what that costs: reading Source writes the computed value into the exception's _source field, which is netcoredbg#238 and is why _source reads back non-null on netcoredbg and null on hexdbg. gap on hexdbg -- the row is listed and refused with the reason, never omitted and never func-evaled to fill it.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
-      "right": "'<unavailable: a MethodSpec token (a generic method instantiation) is not resolved yet>'",
       "verdict": "gap"
     },
     "b15cdf2beef264fe": {

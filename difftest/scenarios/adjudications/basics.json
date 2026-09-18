@@ -136,14 +136,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "262d211bd3ce0966": {
-      "left": "'false'",
-      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "27c5be6c352df9d3": {
       "left": "'System.InvalidCastException'",
       "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by `(long)(object)5`, whose InvalidCastException both oracles agree on. netcoredbg answers success:true with the exception object as the value (result '{System.InvalidCastException}', type 'System.InvalidCastException'); sharpdbg answers success:true with 'error: Evaluation threw System.InvalidCastException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a cast that raised is reported as a successful evaluation, so an agent reads the exception as the value. Neither carries presentationHint, which is the one field that would say so. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
@@ -158,14 +150,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.Locals/chain:Name = \"renamed\".message",
       "right": "\"Request 'setVariable' is not supported.\"",
-      "verdict": "gap"
-    },
-    "2a1ed8766e20271c": {
-      "left": "True",
-      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.success",
-      "right": "False",
       "verdict": "gap"
     },
     "2a5cca07a1982273": {
@@ -304,14 +288,6 @@
       "right": "'int'",
       "verdict": "gap"
     },
-    "57c8ec8fb454fe22": {
-      "left": "'bool'",
-      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "5ac7e302b7918590": {
       "left": "'\"deep\"'",
       "note": "Assigning a string needs a new string object in the debuggee (ICorDebugEval::NewString, a func-eval), which hexdbg does not do until Phase 3; it refuses with that reason (for missing = 1 the reason should be the type mismatch, and is not yet). netcoredbg performs the set. Gap on hexdbg; re-opens when func-eval lands.",
@@ -382,14 +358,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].set.chain.Next.Name = \"deep\".readback.value",
       "right": "'\"tail\"'",
-      "verdict": "gap"
-    },
-    "6a7c37414fe0bb2a": {
-      "left": "<absent>",
-      "note": "hexdbg REFUSES A TYPE TEST AGAINST AN INTERFACE, deliberately, and this row is the over-reach item 8a said to watch for. `Probes.BoxedIsLabelled` is `Id<object>(0) is ILabelled` -- a boxed int against an interface it does not implement -- so `false` is the right answer and both oracles give it. hexdbg refuses, naming the interface table: `is_assignable` (engine/src/eval/memory.rs) cannot see interfaces, because they are not on the `extends` chain `values::hierarchy` walks. Before item 8a it answered a silent `false`, which is right HERE by luck and wrong in general -- the same line answers `false` for a type that does implement the interface, sending a getter down the branch the program would not have taken, and a wrong value is worse than a missing one. So the refusal is the honest answer and this entry is the price of it, not a regression. It closes when M4 reads InterfaceImpl and MethodImpl (NEXT.md item 9); the entry is value-keyed and re-opens by itself when it does. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.Probes.BoxedIsLabelled.message",
-      "right": "\"'Basics.Probes.BoxedIsLabelled' is not evaluated: a type test against the interface Basics.ILabelled needs the interface table, which this evaluator does not read yet\"",
       "verdict": "gap"
     },
     "6de72a9c25baa860": {

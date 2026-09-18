@@ -32,28 +32,12 @@
       "right": "'Breakpoint has not been processed by the debugger.'",
       "verdict": "expected"
     },
-    "0689f030ae02ed27": {
-      "left": "8 members; only here: Is2Node, Is4Node, IsBlack, IsRed",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children[0:root].children",
-      "right": "4 members; Item, Left, Right, Color",
-      "verdict": "gap"
-    },
     "08517ce456daebc7": {
       "left": "10",
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[13:linked].namedVariables",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "09fcedd1b780a0f0": {
-      "left": "14",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].namedVariables",
-      "right": "5",
       "verdict": "gap"
     },
     "0a6c823e4aa6c7a5": {
@@ -70,14 +54,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[17:sortedList].namedVariables",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "0eae9d4c3aba5fb5": {
-      "left": "<absent>",
-      "note": "A string-keyed indexer: 'dict[\"c\"]' is not a form the Phase 1 evaluator parses at all (it takes identifiers, member access and integer indexing). Distinct from the integer-index gap above -- that one is parsed and refused for needing a func-eval, this one is not parsed. The dictionary view names its children by rendered key, so the lookup has a route once the parser grows one.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dict[\"c\"].message",
-      "right": "'\\'dict[\"c\"]\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
       "verdict": "gap"
     },
     "12c0f5501d7e4489": {
@@ -144,14 +120,6 @@
       "right": "\"<unavailable: its value is of type 'ref int', which is not rendered yet>\"",
       "verdict": "gap"
     },
-    "1df89bb7e5fd432f": {
-      "left": "8",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[0:root].namedVariables",
-      "right": "4",
-      "verdict": "gap"
-    },
     "20839efd21f9bec2": {
       "left": "13",
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
@@ -174,14 +142,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[10:nested].children",
       "right": "3 members; only here: Raw View, [0], [1]",
-      "verdict": "gap"
-    },
-    "2248e2630aae0dc9": {
-      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
-      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[13:MaxInternal].value",
-      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
       "verdict": "gap"
     },
     "22c62e19f8a083a3": {
@@ -246,14 +206,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.stack.result",
       "right": "'Count = 3'",
-      "verdict": "gap"
-    },
-    "29574781df25e9e5": {
-      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
-      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[10:Min].value",
-      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
       "verdict": "gap"
     },
     "295f806fdc3154ea": {
@@ -432,14 +384,6 @@
       "right": "1 members; only here: Raw View",
       "verdict": "gap"
     },
-    "4b956189a614a301": {
-      "left": "<absent>",
-      "note": "A string-keyed indexer: 'dict[\"c\"]' is not a form the Phase 1 evaluator parses at all (it takes identifiers, member access and integer indexing). Distinct from the integer-index gap above -- that one is parsed and refused for needing a func-eval, this one is not parsed. The dictionary view names its children by rendered key, so the lookup has a route once the parser grows one.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.byName[\"unit\"].message",
-      "right": "'\\'byName[\"unit\"]\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
-      "verdict": "gap"
-    },
     "4c38c0b97d67d2a1": {
       "left": "13",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -470,22 +414,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dict.result",
       "right": "'Count = 2'",
-      "verdict": "gap"
-    },
-    "5187f0a021b209e2": {
-      "left": "9 members; only here: List, Next, Previous, Value, ValueRef",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[0:head].children",
-      "right": "4 members; list, next, prev, item",
-      "verdict": "gap"
-    },
-    "51cacc0b8cd293fa": {
-      "left": "8",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children[0:root].namedVariables",
-      "right": "4",
       "verdict": "gap"
     },
     "5210908378d154d5": {
@@ -608,14 +536,6 @@
       "right": "\"<unavailable: its value is of type 'System.Collections.Generic.KeyValuePair<string, int>', which is not rendered yet>\"",
       "verdict": "gap"
     },
-    "6154db976f33f76c": {
-      "left": "14 members; only here: Comparer, Count, Max, MaxInternal, Min, MinInternal, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children",
-      "right": "5 members; root, comparer, count, version, siInfo",
-      "verdict": "gap"
-    },
     "65a9ded0cf6a7bd2": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -672,14 +592,6 @@
       "right": "'Count = 1000'",
       "verdict": "gap"
     },
-    "726f7a6f256f94af": {
-      "left": "20",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].namedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
     "763e9b81a8adb54f": {
       "left": "'{System.Collections.Generic.List<string>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -702,14 +614,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:wrapped].children",
       "right": "4 members; only here: Raw View, [0], [1], [2]",
-      "verdict": "gap"
-    },
-    "7d7d688c4b12bb50": {
-      "left": "10",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].namedVariables",
-      "right": "4",
       "verdict": "gap"
     },
     "7d89f1eea3c7e14a": {
@@ -808,14 +712,6 @@
       "right": "\"<unavailable: its value is of type 'System.Collections.Generic.KeyValuePair<string, int>', which is not rendered yet>\"",
       "verdict": "gap"
     },
-    "91b2e5091c9540b5": {
-      "left": "10 members; only here: Count, First, Last, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children",
-      "right": "4 members; head, count, version, _siInfo",
-      "verdict": "gap"
-    },
     "93c0e25a5a7c045e": {
       "left": "9",
       "note": "sharpdbg never populates namedVariables/indexedVariables. One cause, every variable; it is a paging hint a client acts on, not a rendering preference. The recorded class, seen again here.",
@@ -838,14 +734,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:points].children",
       "right": "3 members; only here: Raw View, [0], [1]",
-      "verdict": "gap"
-    },
-    "98d132bcca9c6bf2": {
-      "left": "8",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children[0:root].children[1:Left].namedVariables",
-      "right": "4",
       "verdict": "gap"
     },
     "9b596b1e83106921": {
@@ -872,14 +760,6 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
-    "9c7c632be97e71b2": {
-      "left": "9",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[0:head].children[1:next].namedVariables",
-      "right": "4",
-      "verdict": "gap"
-    },
     "9d8f8de4f94ff2b1": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
@@ -895,14 +775,6 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
-    },
-    "9ff0a0a8238c48f0": {
-      "left": "9",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[0:head].children[2:prev].namedVariables",
-      "right": "4",
-      "verdict": "gap"
     },
     "a052341f1d05ad32": {
       "left": "<absent>",
@@ -1000,14 +872,6 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
-    "b1e05dafeb7ae4c9": {
-      "left": "10",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[0:head].children[0:list].namedVariables",
-      "right": "4",
-      "verdict": "gap"
-    },
     "b3bc4808735b721e": {
       "left": "14 members; only here: CollectionChanged, Count, Item, Items, PropertyChanged, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly (+4 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -1030,14 +894,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[4:big].children",
       "right": "51 members; only here: <truncated>, [0], [10], [11], [12], [13], [14], [15], [16], [17] (+41 more)",
-      "verdict": "gap"
-    },
-    "b57b51ed656c5f5a": {
-      "left": "14",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].namedVariables",
-      "right": "5",
       "verdict": "gap"
     },
     "b5d709e1b1bd3e3c": {
@@ -1120,14 +976,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "bf89281ee6473ea0": {
-      "left": "14 members; only here: Comparer, Count, Max, MaxInternal, Min, MinInternal, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children",
-      "right": "5 members; root, comparer, count, version, siInfo",
-      "verdict": "gap"
-    },
     "bfcb1a84d17874cd": {
       "left": "20 members; only here: Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values, System.Collections.ICollection.IsSynchronized (+10 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -1184,28 +1032,12 @@
       "right": "2",
       "verdict": "gap"
     },
-    "caf1ec480b091207": {
-      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
-      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[11:MinInternal].value",
-      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
-      "verdict": "gap"
-    },
     "cda8365c5e5ead71": {
       "left": "'{Views.Point}'",
       "note": "A string-keyed indexer: 'dict[\"c\"]' is not a form the Phase 1 evaluator parses at all (it takes identifiers, member access and integer indexing). Distinct from the integer-index gap above -- that one is parsed and refused for needing a func-eval, this one is not parsed. The dictionary view names its children by rendered key, so the lookup has a route once the parser grows one.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.byName[\"unit\"].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "cfa51c5ff4310826": {
-      "left": "20 members; only here: Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values, System.Collections.ICollection.IsSynchronized (+7 more)",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children",
-      "right": "3 members; _keys, _values, _set",
       "verdict": "gap"
     },
     "d250d3ede8ffd479": {
@@ -1448,28 +1280,12 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
-    "f9b8be26408c62fa": {
-      "left": "'{System.Collections.Generic.KeyValuePair<System.__Canon, int>}'",
-      "note": "SortedSet<KeyValuePair<string,int>>.Min and its three siblings return a KeyValuePair, a struct, and the interpreter's stack holds no struct yet: EVALUATOR.md section 8 question 1's copy is Value::Struct, deferred out of M3b with its cost and payoff written down. The row is listed -- generic types' properties are M3b's -- and refused with the reason. netcoredbg func-evals it. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[14:sorted].children[2:_set].children[12:Max].value",
-      "right": "\"<unavailable: 'System.Collections.Generic.KeyValuePair<string, int>' is a struct, and a struct receiver is not interpreted yet>\"",
-      "verdict": "gap"
-    },
     "fa25523a93a5c464": {
       "left": "True",
       "note": "A string-keyed indexer: 'dict[\"c\"]' is not a form the Phase 1 evaluator parses at all (it takes identifiers, member access and integer indexing). Distinct from the integer-index gap above -- that one is parsed and refused for needing a func-eval, this one is not parsed. The dictionary view names its children by rendered key, so the lookup has a route once the parser grows one.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dict[\"c\"].success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "fa62ce2833469f51": {
-      "left": "8",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[15:sortedSet].children[0:root].children[2:Right].namedVariables",
-      "right": "4",
       "verdict": "gap"
     },
     "fc83eea5bf9a00a9": {
@@ -1494,14 +1310,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.observable.result",
       "right": "'Count = 2'",
-      "verdict": "gap"
-    },
-    "fe045177c9bf8c28": {
-      "left": "9",
-      "note": "LinkedList<T>, SortedDictionary<K,V> and SortedSet<T> are node- and tree-backed, so hexdbg has no view for them and falls back to the raw expansion deliberately (collections.rs: presenting them means walking a structure, not reading a field, and the general mechanism for that is [DebuggerTypeProxy], which needs the Phase 3 func-eval). netcoredbg's extra members here are its property func-evals -- Count, First, Value, Min, Max and the explicit interface implementations -- which is the standing Phase 3 gap on hexdbg, not a difference about these three types. They are in the corpus so the fallback is measured rather than assumed.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[13:linked].children[0:head].namedVariables",
-      "right": "4",
       "verdict": "gap"
     }
   },
