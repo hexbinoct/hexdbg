@@ -141,7 +141,7 @@ the largest slice" and are the *smallest* of the three.
 | M2 properties | 436 | 32 in the evaluator class, 404 at *expansion* paths under ten other notes |
 | M3 method calls | 767 | 157 expressions over five scenarios, `nc-generic` 78 and `nc-evaluate` 59 |
 | M4 indexers | 697 -> **8** | 181 expressions, **all but nine in `nc-evalarraysindexers`**. Closed 2026-09-18; the 8 left are two expressions of one type and are the throw-presentation class, not indexer work. |
-| M5 lambdas | 0 | nothing recorded; the gate is a new scenario, not a backlog item |
+| M5 lambdas | 0 | nothing recorded; the gate is a new scenario, not a backlog item. **Measured 2026-09-19**: sharpdbg answers the `List<T>` predicate methods, netcoredbg cannot parse a lambda, and LINQ is unreachable in a program that does not already use it. `NEXT.md` item 15 is the brief. |
 | M6 the rest | 98 | string assignment (77) and the tree-backed views (21) |
 
 Three things the counts say, none of which were obvious:
@@ -808,6 +808,24 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   row's value by func-evalling `get_Item` with no argument and showing the
   `TargetParameterCountException` that comes back.
 - **M5 — lambdas and LINQ.** The gate. Delegates as AST closures; `invoke_delegate`.
+  **Designed 2026-09-19 from a measured baseline; the brief is `NEXT.md` item 15 and this
+  bullet is its summary.** The lambda half is four pieces — `Resolved::DelegateInvoke` (the
+  precedent is `ArrayAccessor`: a token that is an operation, not a body), a `Value` for a
+  lambda of ours (the licence `Value::Str` and `Value::Boxed` already hold), `invoke_delegate`
+  binding parameters and evaluating the body, and parameter types taken from the target
+  delegate's `Invoke` signature, which is §8 question 2's one deferred clause. It lands on
+  `List<T>.Find`, `FindIndex`, `Exists` and `TrueForAll`, whose bodies are plain loops with no
+  allocation and no try/finally, and **sharpdbg answers all four today**, so the half is
+  differentially checkable the day it is written. The LINQ half is gated on three things the
+  probe found, in this order: a corpus project that *uses* LINQ (otherwise `System.Linq.dll` is
+  never loaded and there is nothing to resolve), `leave`/`endfinally` (C# lowers every `foreach`
+  to try/finally, and `list.BinarySearch(500)` already dies on `leave`), and fixing
+  `Value::Boxed`'s value semantics, because a boxed `List<T>.Enumerator` is mutable and `dup`
+  deep-clones it. Eager operators (`Any`, `All`, `Count`, `First`, `Sum`, …) allocate nothing and
+  come first; the lazy ones (`Where`, `Select`, `ToList`) allocate an iterator and refuse, naming
+  the type they would have had to build. **The evaluator-owned heap that would close those is
+  deliberately not part of M5** — it is the largest change to the value model since M0 and wants
+  its own §8 question.
 - **M6 — what was waiting on this.** `[DebuggerTypeProxy]` (construct the proxy by
   interpreting its constructor, `call_out` if it allocates); string assignment via
   `NewString` in the fallback; `$exception` in `evaluate`; the property half of a
@@ -877,7 +895,7 @@ netcoredbg#239.
    60 expressions. (c) Inference, for the spelling the corpus also asks —
    `ichofmy.rett(15)` against `public T rett(T arg)` — by C#'s method type inference,
    restricted to what the corpus needs: exact and lower-bound inference from argument types,
-   no lambdas until M5. `Instantiation` is *required*, never defaulted to `object`: an
+   no lambdas until M5 — **and M5's design says where a lambda's parameter types come from instead: the target delegate's `Invoke` signature, with a refusal that names the candidates where more than one overload takes a different delegate type** (`NEXT.md` item 15). `Instantiation` is *required*, never defaulted to `object`: an
    interpreter running a generic body under the wrong instantiation reads the wrong field
    offsets and answers confidently. Where inference does not settle, the evaluator refuses
    and names the method and the argument it could not infer from.

@@ -1695,6 +1695,158 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     also be a second place the engine knows a CoreLib fact, which §8 should be asked about
     before it becomes a habit.
 
+15. **M5 — lambdas and LINQ. The design pass, written 2026-09-19 (Windows) from a measured
+    baseline rather than from the one-line milestone entry.** `EVALUATOR.md` §5 says M5 is
+    "delegates as AST closures; `invoke_delegate`", and the survey says **0 recorded entries**
+    — "the gate is a new scenario, not a backlog item". That is still true, and it is why this
+    brief starts with what was measured instead of what is in the file.
+
+    **The baseline, measured.** Two throwaway scenarios against `corpus/Collections` at the
+    `collections` marker (a `List<int>` of 1000 and a `Dictionary<string,int>`), three arms,
+    live. Not committed — they were probes, and what they found is here:
+
+    | expression | netcoredbg | sharpdbg | hexdbg |
+    |---|---|---|---|
+    | `x => x` | `SyntaxKindNotImplementedException: Parameter not implemented!` | `The delegate type could not be inferred.` | the Phase 1 refusal sentence |
+    | `list.Find(v => v > 990)` | same refusal | **991** | argument not evaluated |
+    | `list.Exists(...)` / `TrueForAll(...)` / `FindIndex(...)` | same refusal | **true / true / 991** | argument not evaluated |
+    | `list.FindAll(...)` / `ConvertAll(...)` | same refusal | **Count = 1 / Count = 1000** | argument not evaluated |
+    | `list.Any(...)` / `Count(...)` / `First(...)` / `Sum()` / `Where(...)` / `Select(...)` | refusal, and `list.Sum()` is `error: 0xADDR` | *"does not contain a definition for …"* | *"does not contain a definition for …"* |
+    | `list.AsReadOnly()` | `{ReadOnlyCollection<int>}` | `Count = 1000` | allocation, refused |
+    | `list.IndexOf(500)` | `500` | `500` | **allocation, refused** |
+    | `list.BinarySearch(500)` | `500` | `500` | **`leave` is an opcode this interpreter does not implement** |
+
+    **Four findings come out of that table and each one changes the plan.**
+
+    * **There is an oracle for the lambda half, and it is sharpdbg.** netcoredbg cannot parse a
+      lambda at all — its `StackMachine.cs` maps a fixed list of Roslyn `SyntaxKind`s to its own
+      opcodes and no lambda kind is in it, so the walk hits `default:` and throws
+      (`refs/netcoredbg/src/managed/StackMachine.cs`, the `SyntaxKindNotImplementedException` at
+      the end of the switch). sharpdbg answers real values for `List<T>`'s predicate methods.
+      **So M5's first half is differentially checkable on the day it is written**, which the
+      "0 entries" row made it look like it would not be.
+    * **sharpdbg gets there by loading an assembly into the debuggee**, and that is the sharpest
+      contrast this suite has produced. `DelegateMaterializerCompiler.cs` Roslyn-compiles a
+      helper assembly with a collectible `AssemblyLoadContext`, `DebuggeeDelegateAssemblyLoader`
+      loads it **into the target process**, and the lambda runs there. It is the same strategy
+      Roslyn's own ExpressionEvaluator uses for VS. hexdbg's answer to the same expression, if
+      M5 is built as designed, is computed without the debuggee executing one instruction. That
+      is the ROADMAP §5 argument stated as a measurement rather than a claim, and it belongs in
+      the README when the rows land.
+    * **LINQ's blocker is not the lambda, not allocation, and not lookup scoping — it is that
+      `System.Linq.dll` is not loaded in the debuggee.** Both sharpdbg and hexdbg refuse
+      `list.Where(...)` with a C#-accurate CS1061, and `System.Linq.Enumerable` resolves for
+      nobody; sharpdbg's Roslyn says it outright — *"The type or namespace name 'Linq' does not
+      exist in the namespace 'System' (are you missing an assembly reference?)"*. `Collections`
+      never uses LINQ, so the runtime never loads the assembly, and **a debugger cannot make it
+      load without running code.** `extension_candidates` (`eval/binder.rs`) already scans every
+      loaded module for `[Extension]`, deliberately unscoped by `using`; it is correct and it has
+      nothing to find. **Therefore the LINQ half cannot be measured at all until a corpus project
+      uses LINQ**, and that project is the first thing M5 builds, not the last.
+    * **Two live gaps sit under M5 that have nothing to do with lambdas**, both measured above,
+      both answered `500` by both oracles. `list.IndexOf(500)` refuses as an allocation — it
+      reaches `EqualityComparer<int>.Default`, the same door as item 12's `dictis[...]`. And
+      `list.BinarySearch(500)` dies on **`leave`**, so the interpreter's exception regions are
+      still the stubs `EVALUATOR.md` §5's M0 line says they are. `leave` is not an exotic
+      opcode: **C# lowers every `foreach` to try/finally**, and every LINQ operator body is a
+      `foreach`. It is a hard prerequisite for the LINQ half and it is cheap to reach.
+
+    **The mechanism for the lambda half, and it is smaller than it looks.** `List<T>.Find`,
+    `FindIndex(int,int,Predicate<T>)`, `Exists` (`=> FindIndex(match) != -1`) and `TrueForAll`
+    are plain `for` loops over `_items` calling `match(_items[i])`, with no allocation and no
+    try/finally — read, do not re-derive: `refs/runtime/.../Collections/Generic/List.cs` lines
+    505-560 and 1168. Everything those bodies need, the interpreter already has. The one thing
+    missing is the call: `match(...)` is `callvirt instance bool Predicate<int>::Invoke(int32)`,
+    and `Invoke` is runtime-provided with no IL, so it lands in `call_out` and is refused. The
+    seam to route it through **already exists and was designed in M0**: `cil::Delegate` with its
+    two variants, and `Memory::invoke_delegate`, whose engine implementation is one line
+    (`"invoking a delegate from interpreted code is M5"`). Four pieces close it:
+
+    1. **`Resolved::DelegateInvoke`**, the way `Resolved::ArrayAccessor` already answers "this
+       token is an operation, not a body". Deciding that a token is `Invoke` on a
+       `MulticastDelegate` subclass is the engine's job; `cil` stays ignorant, which is the rule
+       `ArrayAccessor` was built under.
+    2. **A `Value` for a lambda of ours.** A real delegate is already a `Value::Obj(Ref)` and
+       becomes `Delegate::Object`; a lambda the user just typed has no object in the debuggee and
+       needs a variant, on exactly the licence `Value::Str` and `Value::Boxed` are already
+       held under — *"the debuggee has no such object, so this has no identity to compare and is
+       never handed back live"*.
+    3. **`invoke_delegate` in `eval/memory.rs`**: look the lambda up by index, bind its
+       parameters to the argument values, evaluate its body with the existing binder. The
+       binder's scope gains a stack of lambda-parameter frames; nothing else in name resolution
+       moves.
+    4. **Parameter types from the target type**, which is §8 question 2's one deferred clause
+       ("no lambdas until M5"). `Predicate<int>::Invoke`'s signature says `v` is `int`; the body
+       binds under that. **Where more than one candidate takes a different delegate type, refuse
+       and name them** rather than run C#'s full anonymous-function inference (§12.6.3) — the
+       corpus does not ask for it, and guessing here is the failure mode this project keeps
+       refusing.
+
+    **A real delegate costs no func-eval either, and the binding for it is already committed.**
+    `ICorDebugDelegateObjectValue` — `GetTarget` and `GetFunction`, 2 slots — is already in
+    `crates/icordebug/src/bindings.rs`, so `list.Find(existingPredicate)` needs **no
+    `fetch_idl.py` regeneration and no pin bump**, the same finding M4 made about the interface
+    table. Both oracles reach a delegate's target by func-evalling `Delegate.Method`; this reads
+    it.
+
+    **The LINQ half, staged, with the reason each stage waits.**
+
+    * **A corpus project that uses LINQ**, because nothing above can be measured otherwise, and
+      **it carries its own oracle**: have the program compute the answers into locals
+      (`whereCount`, `firstOver`, `sumAll`) so all four arms read the expected value as ordinary
+      data. Then `evaluate("nums.Where(n => n > 3).Count()")` is checkable against a number the
+      *program* produced, not against a debugger. That is a stronger oracle than either arm and
+      it costs one file.
+    * **`leave` / `endfinally`**, measured as blocking already. Without them no `foreach` runs
+      and no LINQ operator body can be entered.
+    * **The mutable boxed enumerator.** `IEnumerable<T>.GetEnumerator()` on a `List<T>` is
+      `new Enumerator(this)` returned as an interface — a value-type `newobj` (allowed) and a
+      `box` (allowed), so it arrives as `Value::Boxed`. But `MoveNext` **mutates** it, and
+      `Value::Boxed` has value semantics where the CLR has reference identity: `dup` deep-clones
+      it (recorded in item 8 and unfixed). For an enumerator that is not a wrong value, it is a
+      loop that never advances — a budget refusal at best and a wrong answer at worst. **Fix it
+      before enumerating anything**, and write the arena test that separates the two.
+    * **The eager operators first**: `Any`, `All`, `Count`, `First`, `Last`, `Sum`, `Min`, `Max`,
+      `Contains`, `ElementAt`, `SequenceEqual`, `Aggregate` enumerate the source and allocate
+      nothing. `Count()` on a `List<T>` does not even enumerate — it fast-paths to
+      `ICollection<T>.Count`.
+    * **The lazy operators refuse, and say why.** `Where`, `Select`, `OrderBy`, `ToList`,
+      `ToArray`, `GroupBy` allocate an iterator or a result collection. The refusal should name
+      the allocation the way item 12 taught: *which* type it would have had to build.
+
+    **The one architectural question this brief does not answer, deliberately: an
+    evaluator-owned heap.** A `Value::Local { ty, fields }` — the reference-type twin of
+    `Value::Struct`, allocated in *our* process, never written to the debuggee, never handed back
+    live — would unblock the lazy operators, `ToList`, `FindAll`, `ConvertAll`, `AsReadOnly`,
+    `[DebuggerTypeProxy]` (M6), and the recorded M4 leftover `dict["literal"]`, whose whole
+    problem is that "a string this evaluation built has no address". It is the natural
+    continuation of the licence `Value::Str` and `Value::Boxed` already hold. It is also the
+    largest change to the value model since M0, it introduces object identity questions the
+    current model does not have, and it deserves its own §8-style question answered in
+    `EVALUATOR.md` with the corpus rows that force it. **Do not let it ride along inside M5.**
+
+    **What to read before writing code, and what not to bother reading.** The C# specification
+    on anonymous function conversions (§10.7) and type inference (§12.6.3), ECMA-335 II.14.6 for
+    delegates and why `Invoke` has no body, and — for how the vendor does it —
+    **Roslyn's own ExpressionEvaluator** (`dotnet/roslyn`,
+    `src/ExpressionEvaluator/CSharp/Source/ExpressionCompiler`), which is MIT and is what VS
+    compiles watch expressions with. It is the reference implementation of this exact problem and
+    it takes the opposite branch: compile the lambda into an injected assembly and run it.
+    **`vsdbg` itself stays off limits** — `CLAUDE.md` says read its EULA before treating it as an
+    oracle and do not decompile it under any reading; Roslyn's EE source is a different artefact
+    and is public. `System.Linq`'s own source is **not** in `refs/runtime` — the sparse checkout
+    is CoreLib plus `coreclr/debug` — so add `src/libraries/System.Linq` to `SPARSE` in
+    `tools/get_runtime_src.py` when the LINQ half starts; the tool already re-fetches when the
+    list widens (`current_sparse`).
+
+    **Two notes that are not the design but will cost time if they are forgotten.** A bare
+    lambda today is refused with the Phase 1 sentence, so M5 adds a **fifth** wrong clause to
+    a sentence "Deliberately deferred" above already records as wrong in all four — the
+    rewording item gets worse, not better, by waiting. And netcoredbg hands a user
+    `NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!` for a
+    lambda and a bare `error: 0xADDR` for `list.Sum()`: both are the ROADMAP §5 complaint
+    exactly, both are new, and neither is filed upstream yet.
+
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
 have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression, nor, as
@@ -3359,8 +3511,16 @@ who is waiting for whom when a stop never arrives.
    `captures-win-x64` was re-dumped whole on the item 12 engine (2026-09-19, one date across
    all 37). The account is at the top of this file. **One thing came out of it and is item
    14**: `Delegate.Target` is blocked on a single `ldsfld` of `System.IntPtr.Zero`.
-6. **Then M5 — lambdas and LINQ** (EVALUATOR.md §5). Delegates as AST closures,
-   `invoke_delegate`. M4's argument binding is what it stands on.
+6. **Then M5 — lambdas and LINQ.** **The design pass is done (2026-09-19, Windows) and it
+   is item 15 under "Do these next" — read that before EVALUATOR.md §5, which is one
+   sentence and is not the plan.** The baseline was measured rather than assumed, and three
+   things in it were not what the milestone entry implied: sharpdbg answers
+   `list.Find(v => v > 990)` so there **is** an oracle for the lambda half; LINQ is blocked
+   because `System.Linq.dll` is not loaded in a debuggee that never uses it, not by the
+   lambda or by allocation; and `leave` and a mutable boxed enumerator gate the LINQ half
+   before any operator is reached. Build order is in the item: the lambda half first (four
+   `List<T>` predicate methods, `Resolved::DelegateInvoke`, `invoke_delegate`), then a corpus
+   project that uses LINQ and carries its own answers as locals.
 
 **Item 12 has landed, so the zip now has to travel, and nothing else does.**
 `captures-win-x64` is re-dumped on the item 12 engine and is the only archive on it; the Mac's

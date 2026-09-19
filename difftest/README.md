@@ -2990,6 +2990,67 @@ are Mac and Linux entries that have never matched a Windows archive (141 `nc-asy
 99 `nc-nojmcasyncstepping`, the rest scattered). A prune needs all three archives on one
 engine, which is now false again — this box moved and the other two did not.
 
+### The M5 baseline: what three debuggers do with a lambda, measured before designing (2026-09-19, Windows)
+
+`EVALUATOR.md` §5 records M5 as **0 entries** — "nothing recorded; the gate is a new scenario,
+not a backlog item" — which is exactly the situation where a design gets written from
+assumptions. So it was measured first: two throwaway scenarios against `corpus/Collections` at
+the `collections` marker (a `List<int>` of 1000, a `Dictionary<string,int>`), three arms, live,
+dumped to a scratch directory and **not committed**. The scenarios were probes; the table is the
+finding.
+
+| expression | netcoredbg | sharpdbg | hexdbg |
+| --- | --- | --- | --- |
+| `x => x` | `SyntaxKindNotImplementedException: Parameter not implemented!` | `The delegate type could not be inferred.` | the Phase 1 refusal sentence |
+| `list.Find(v => v > 990)` | same refusal | **991** | argument not evaluated |
+| `list.Exists` / `TrueForAll` / `FindIndex` | same refusal | **true / true / 991** | argument not evaluated |
+| `list.FindAll` / `ConvertAll` | same refusal | **Count = 1 / Count = 1000** | argument not evaluated |
+| `list.Any` / `Count(pred)` / `First` / `Sum` / `Where` / `Select` | same refusal; `list.Sum()` is `error: 0xADDR` | CS1061 | CS1061 |
+| `list.AsReadOnly()` | `{ReadOnlyCollection<int>}` | `Count = 1000` | allocation, refused |
+| `list.IndexOf(500)` | `500` | `500` | allocation, refused |
+| `list.BinarySearch(500)` | `500` | `500` | `leave` is an opcode this interpreter does not implement |
+
+**netcoredbg cannot evaluate a lambda, and the reason is in its source.**
+`src/managed/StackMachine.cs` maps a fixed table of Roslyn `SyntaxKind`s onto its own opcodes;
+no lambda kind is in it, so the syntax walk falls through to `default:` and throws. The user
+sees a .NET exception type name, which is the ROADMAP §5 complaint in its purest form.
+
+**sharpdbg can, and it does it by loading an assembly into the debuggee.**
+`DelegateMaterializerCompiler.cs` Roslyn-compiles a helper assembly with a collectible
+`AssemblyLoadContext`; `DebuggeeDelegateAssemblyLoader` loads it **into the target process** and
+the lambda runs there. That is the same branch Roslyn's own ExpressionEvaluator takes for Visual
+Studio. It is worth stating plainly because it is the best contrast this suite has produced: when
+M5 lands, the two arms will answer `list.Find(v => v > 990)` identically, one by injecting and
+running code in the program under inspection and one without the program executing a single
+instruction. **And it means M5's lambda half has an oracle on day one**, which the "0 entries"
+row made it look like it would not.
+
+**LINQ is blocked by something none of us guessed: the assembly is not loaded.** Both sharpdbg
+and hexdbg refuse `list.Where(...)` with an accurate CS1061, and sharpdbg's Roslyn says why in
+so many words — *"The type or namespace name 'Linq' does not exist in the namespace 'System'
+(are you missing an assembly reference?)"*. `Collections` never uses LINQ, so the runtime never
+loads `System.Linq.dll`, and **a debugger cannot make it load without running code.** hexdbg's
+`extension_candidates` already scans every loaded module for `[Extension]`, deliberately
+unscoped by `using`; it is correct and there is nothing there to find. The consequence for the
+corpus is concrete: **the LINQ half cannot be measured until a corpus project uses LINQ**, and
+that project should carry its own answers in locals (`whereCount`, `sumAll`) so the expected
+value is one the *program* computed and all four arms read as ordinary data — a better oracle
+than any debugger in the suite.
+
+**Two gaps under M5 that have nothing to do with lambdas**, both answered `500` by both oracles:
+`list.IndexOf(500)` refuses as an allocation, reaching `EqualityComparer<int>.Default` through
+the same door as item 12's `dictis[...]`; and `list.BinarySearch(500)` dies on **`leave`**, so
+the interpreter's exception regions are still the stubs M0 left. `leave` is not exotic — C#
+lowers every `foreach` to try/finally and every LINQ operator body is a `foreach` — so it gates
+the LINQ half before any operator is entered.
+
+**Two netcoredbg defects, new and not filed.** The leaked
+`NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!` for any
+lambda, and a bare `error: 0xADDR` for `list.Sum()` — an expression it parses fine and then
+fails on with no sentence at all. Both are the same class as netcoredbg#240.
+
+The design this produced is `NEXT.md` item 15; `EVALUATOR.md` §5's M5 bullet is its summary.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
