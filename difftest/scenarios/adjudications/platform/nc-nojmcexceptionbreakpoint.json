@@ -32,12 +32,28 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "259504c4f0e5abad": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. SAME CAUSE, NEW ARM: this entry is the note already recorded here for netcoredbg, extended to hexdbg, which became an arm on these two scenarios after that note was written. It is deliberately the same sentence rather than a second one -- one cause, one note -- and hexdbg reading the field exactly as the other arms do, null where the runtime never filled it, is the outcome the note predicts rather than a new finding. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
     "3be246ea22fa5d2b": {
       "left": "'{byte[5616]}'",
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
       "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
       "right": "'null'",
+      "verdict": "expected"
+    },
+    "3c412082ea59b8ed": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. SAME CAUSE, NEW ARM: this entry is the note already recorded here for netcoredbg, extended to hexdbg, which became an arm on these two scenarios after that note was written. It is deliberately the same sentence rather than a second one -- one cause, one note -- and hexdbg reading the field exactly as the other arms do, null where the runtime never filled it, is the outcome the note predicts rather than a new finding. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].indexedVariables",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "6f5a634b7b9390d8": {
@@ -54,6 +70,14 @@
       "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
       "right": "'object'",
+      "verdict": "expected"
+    },
+    "8f6d113b61fdf56c": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. SAME CAUSE, NEW ARM: this entry is the note already recorded here for netcoredbg, extended to hexdbg, which became an arm on these two scenarios after that note was written. It is deliberately the same sentence rather than a second one -- one cause, one note -- and hexdbg reading the field exactly as the other arms do, null where the runtime never filled it, is the outcome the note predicts rather than a new finding. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].indexedVariables",
+      "right": "<absent>",
       "verdict": "expected"
     },
     "925844b304da5d19": {
@@ -88,12 +112,28 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "b0f7f15fb1d663a6": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. SAME CAUSE, NEW ARM: this entry is the note already recorded here for netcoredbg, extended to hexdbg, which became an arm on these two scenarios after that note was written. It is deliberately the same sentence rather than a second one -- one cause, one note -- and hexdbg reading the field exactly as the other arms do, null where the runtime never filled it, is the outcome the note predicts rather than a new finding. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
     "b1e7686ea724bd07": {
       "left": "'byte[]'",
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
       "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
       "right": "'object'",
+      "verdict": "expected"
+    },
+    "bccad282c05b047e": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. SAME CAUSE, NEW ARM: this entry is the note already recorded here for netcoredbg, extended to hexdbg, which became an arm on these two scenarios after that note was written. It is deliberately the same sentence rather than a second one -- one cause, one note -- and hexdbg reading the field exactly as the other arms do, null where the runtime never filled it, is the outcome the note predicts rather than a new finding. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
       "verdict": "expected"
     },
     "c207377bb302d3d4": {
