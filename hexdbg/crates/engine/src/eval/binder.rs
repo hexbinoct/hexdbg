@@ -52,6 +52,13 @@ use crate::{Error, Result};
 const MD_STATIC: u32 = 0x0010;
 const EXTENSION_ATTRIBUTE: &str = "System.Runtime.CompilerServices.ExtensionAttribute";
 
+/// What a lambda is refused as, everywhere it turns up somewhere only a value belongs.
+/// A lambda has no value of its own in C# either -- it has a *conversion* to a delegate
+/// type and nothing else -- so this is the language's own answer rather than a limit of
+/// ours, and `evaluate("x => x")` is supposed to fail.
+pub(super) const LAMBDA_IS_NOT_A_VALUE: &str =
+    "a lambda has no value of its own; it can only be passed to something that takes a delegate";
+
 // =========================================================================================
 // The shape: a chain that contains a call, or a generic name
 // =========================================================================================
@@ -179,6 +186,20 @@ enum Carried {
     Computed(CsValue),
     /// A method that returned nothing. C#'s own `void`, and the end of a chain.
     Void,
+    /// M5: a lambda the user wrote, on its way to a parameter that takes a delegate. It is
+    /// never a *result* -- `evaluate("x => x")` has nothing to show and says so -- only ever
+    /// an argument, which is why it carries no type and takes no part in conversions beyond
+    /// being applicable.
+    Lambda(LambdaArg),
+}
+
+/// A lambda argument, owned: the AST outlives the argument list it was parsed from, and
+/// borrowing it here would put a lifetime on `Arg` and on every overload-resolution type
+/// that holds one, for this one case.
+#[derive(Clone)]
+struct LambdaArg {
+    parameters: Vec<String>,
+    body: Expr,
 }
 
 // =========================================================================================
@@ -215,6 +236,7 @@ pub fn evaluate_as_value(
         Ok(Carried::Void) => Err(Error::Message(
             "an expression that returns no value cannot be an operand".to_string(),
         )),
+        Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
         Err(e) => Err(e),
     })
 }
@@ -229,6 +251,7 @@ fn run_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) -
             value: "Expression has been evaluated and has no value".to_string(),
             type_name: "void".to_string(),
         }),
+        Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
     }
 }
 
@@ -463,7 +486,7 @@ fn continue_chain(
                 };
                 current = match by_position {
                     Some(element) => Carried::Live(element),
-                    None => super::explained(indexer_call(&value, evaluated, quoted, frame, modules), &note)?,
+                    None => super::explained(indexer_call(&value, evaluated, quoted, source, frame, modules), &note)?,
                 };
             }
             Link::Call { name, type_args, args, null_conditional, span } => {
@@ -490,6 +513,7 @@ fn continue_chain(
                     }
                 }
                 current = match &current {
+                    Carried::Lambda(_) => return Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
                     Carried::Live(value) => {
                         if values::is_null_reference(value) {
                             if null_conditional {
@@ -723,7 +747,7 @@ fn call_on_type(
     }
 
     let receiver = if chosen.candidate.extension { None } else { receiver.into_value() };
-    run_call(&chosen, receiver, args, &lead, frame, modules)
+    run_call(&chosen, receiver, args, &lead, source, frame, modules)
 }
 
 /// `receiver[a, b]` where the receiver does not index by position: C#'s *indexer*, which
@@ -733,6 +757,7 @@ fn indexer_call(
     value: &ComPtr<ICorDebugValue>,
     args: Vec<Arg>,
     quoted: &str,
+    source: &str,
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<Carried> {
@@ -754,7 +779,7 @@ fn indexer_call(
         )));
     }
     let chosen = resolve_overload(&candidates, &[], &args, &name, &lead, modules)?;
-    run_call(&chosen, Some(value.clone()), args, &lead, frame, modules)
+    run_call(&chosen, Some(value.clone()), args, &lead, source, frame, modules)
 }
 
 /// `receiver[1, 2]` with every index an integer literal -- Phase 1's shape -- on a receiver
@@ -771,9 +796,10 @@ pub(super) fn index_by_positions(
         .iter()
         .map(|i| computed_argument(CsValue::Int(*i as i32), true, modules))
         .collect();
-    match indexer_call(value, args, quoted, frame, modules)? {
+    match indexer_call(value, args, quoted, quoted, frame, modules)? {
         Carried::Live(v) => Ok(v),
         Carried::Computed(v) => Err(super::synthetic(&v)),
+        Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
         Carried::Void => Err(Error::Synthetic {
             value: "Expression has been evaluated and has no value".to_string(),
             type_name: "void".to_string(),
@@ -829,7 +855,7 @@ fn positions(args: &[Arg], frame: &FrameInfo, modules: &Modules) -> Option<Vec<i
         let value = match &arg.value {
             Carried::Computed(v) => v.clone(),
             Carried::Live(v) => super::primitive_of(v, modules, frame)?,
-            Carried::Void => return None,
+            Carried::Void | Carried::Lambda(_) => return None,
         };
         out.push(match value {
             CsValue::SByte(v) => i64::from(v),
@@ -1134,6 +1160,17 @@ enum Conversion {
 }
 
 fn conversion(arg: &Arg, param: &str) -> Option<Conversion> {
+    // **A lambda is applicable to anything, and the checks that matter happen later.** Its
+    // arity is checked against the delegate's own `Invoke` when the interpreted body calls
+    // it, which is the first place both numbers are known; and a lambda that reached a
+    // parameter which is not a delegate at all never gets invoked, so it refuses by
+    // `ValueKind::Lambda` rather than answering. Deciding here instead would mean resolving
+    // every candidate's parameter type to metadata during overload resolution, to reject
+    // cases the corpus does not ask for. Where two overloads both survive this, the
+    // ambiguity rule below reports them, which is what the design says to do.
+    if matches!(arg.value, Carried::Lambda(_)) {
+        return Some(Conversion::Implicit);
+    }
     if arg.type_name == param {
         return Some(Conversion::Identity);
     }
@@ -1266,6 +1303,25 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     let text = expr.span.slice(source).unwrap_or_default();
     let constant = is_constant(expr);
 
+    // A lambda is not evaluated to become an argument -- there is nothing to evaluate until
+    // something calls it -- so it is recognised before the three attempts below, all of
+    // which would fail on it and report the failure as the argument's.
+    if let ExprKind::Lambda { parameters, body } = &expr.kind {
+        return Ok(Arg {
+            // C# has no type for a lambda until it has a target, and CS1503's own wording
+            // for one is "lambda expression". Naming it that keeps the refusal readable
+            // where a lambda reaches a parameter that does not take a delegate.
+            type_name: "lambda expression".to_string(),
+            assignable_to: Vec::new(),
+            ty: None,
+            value: Carried::Lambda(LambdaArg {
+                parameters: parameters.iter().map(|p| p.name.clone()).collect(),
+                body: (**body).clone(),
+            }),
+            constant: false,
+        });
+    }
+
     // A chain, exactly as Phase 1 walks one: a live value, which keeps a reference
     // argument a reference rather than a rendering of one.
     if let Ok(value) = super::evaluate_chain_public(expr, text, frame, modules) {
@@ -1338,6 +1394,7 @@ fn run_call(
     receiver: Option<ComPtr<ICorDebugValue>>,
     args: Vec<Arg>,
     lead: &str,
+    source: &str,
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<Carried> {
@@ -1346,7 +1403,9 @@ fn run_call(
         .get(candidate.module_idx)
         .ok_or_else(|| Error::State("module went away".into()))?;
 
-    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame));
+    // `with_frame_info` is what lets a lambda body resolve the names that are *not* its
+    // parameters against the frame the user is stopped at.
+    let mut memory = DebuggeeMemory::new(modules, Some(&frame.frame)).with_frame_info(frame);
     // §8 question 2's instantiation, from the receiver's type and the settled method
     // arguments, handed to the interpreter so `!0` and `!!0` inside the body mean what
     // the call meant. Empty for a non-generic call, which is most of them.
@@ -1362,7 +1421,7 @@ fn run_call(
         values_in.push(cil::Value::Obj(memory.intern(&receiver)));
     }
     for (arg, param) in args.into_iter().zip(&chosen.params) {
-        values_in.push(to_stack(arg, param, &mut memory, lead)?);
+        values_in.push(to_stack(arg, param, &mut memory, lead, source)?);
     }
 
     let method = super::memory::method_id(candidate.module_idx, candidate.token);
@@ -1418,7 +1477,7 @@ fn run_call(
 /// **The conversion happens here rather than inside the callee**, because C# applies it at
 /// the call site: `Calc2(float,float,float)` called with `1` receives a `float`, and
 /// pushing an int32 would have the body's `mul` read two different stack types and refuse.
-fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str) -> Result<cil::Value> {
+fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, source: &str) -> Result<cil::Value> {
     match arg.value {
         Carried::Live(value) => {
             // A live value already has the declared type where the conversion is identity;
@@ -1451,6 +1510,13 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str) 
                 }),
             }
         }
+        Carried::Lambda(lambda) => Ok(cil::Value::Lambda(memory.register_lambda(
+            super::memory::LambdaBinding {
+                parameters: lambda.parameters,
+                body: lambda.body,
+                source: source.to_string(),
+            },
+        ))),
         Carried::Void => Err(Error::Message(format!(
             "{lead}an expression that returns no value cannot be an argument"
         ))),
@@ -1458,6 +1524,12 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str) 
 }
 
 /// A C# value as the CLR's evaluation stack holds it (III.1.1.1).
+/// The same, for `eval::memory`'s `invoke_delegate`: a lambda's answer on its way back to
+/// the interpreted body that called it.
+pub(super) fn cs_value_to_stack_public(value: &CsValue) -> Option<cil::Value> {
+    cs_value_to_stack(value)
+}
+
 fn cs_value_to_stack(value: &CsValue) -> Option<cil::Value> {
     Some(match value {
         CsValue::Bool(b) => cil::Value::I32(i32::from(*b)),

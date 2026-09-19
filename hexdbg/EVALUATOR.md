@@ -808,6 +808,10 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   row's value by func-evalling `get_Item` with no argument and showing the
   `TargetParameterCountException` that comes back.
 - **M5 — lambdas and LINQ.** The gate. Delegates as AST closures; `invoke_delegate`.
+  **The lambda half is built, 2026-09-19**: `list.Find(v => v > 990)` answers 991 with the
+  debuggee executing nothing, and sharpdbg -- which gets the same answer by loading a
+  compiled assembly into the target process -- corroborates all four `List<T>` predicate
+  methods value for value. `cargo test` 197. The LINQ half has not started.
   **Designed 2026-09-19 from a measured baseline; the brief is `NEXT.md` item 15 and this
   bullet is its summary.** The lambda half is four pieces — `Resolved::DelegateInvoke` (the
   precedent is `ArrayAccessor`: a token that is an operation, not a body), a `Value` for a

@@ -1,7 +1,7 @@
 # Resume here
 
-Last session: **2026-09-19, Windows** — **item 12, and the two HRESULTs it turned out to be
-about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
+Last session: **2026-09-19, Windows** — **M5's lambda half, built and green**, and before it
+the same day **item 12, and the two HRESULTs it turned out to be about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
 time, all three crossdiffs green.** Before it, on 2026-09-18 (Mac): **the three-platform
 prune, finished at last — 1304 stale entries pruned with all three archives on one engine,
 and one new divergence class triaged.** Before it, the same day on Windows: **item 11, `may_be_uninitialised`, built and
@@ -13,7 +13,30 @@ M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
 
-**Done 2026-09-19 (Windows): item 12 — a static read now names what it was reading, and two
+**Done 2026-09-19 (Windows), third sitting: M5's first half — a lambda the user types is
+evaluated without the debuggee running anything.** `list.Find(v => v > 990)` answers **991**,
+`Exists` and `TrueForAll` answer **true**, `FindIndex` answers **991**, and **sharpdbg answers
+all four identically** — the two arms that can evaluate a lambda agree exactly and reach the
+agreement by opposite routes. sharpdbg Roslyn-compiles a helper assembly and loads it **into the
+target process**; hexdbg resolves `Predicate<T>::Invoke` to `Resolved::DelegateInvoke`, hands the
+delegate back through `Memory::invoke_delegate`, and evaluates the lambda's AST with the element
+bound to its parameter. netcoredbg cannot parse a lambda at all. `cargo test` **197** (six new
+arena tests), 41 rows triaged in five classes, 37 of 37 green. The account is in
+`difftest/README.md`; the design it was built from is item 15.
+
+**Three of the four pieces were cut in M0** — `cil::Delegate` and `Memory::invoke_delegate` have
+existed since the skeleton. M5 added `Resolved::DelegateInvoke`, the second token that resolves to
+an *operation* rather than a body (after `ArrayAccessor`, and for the same reason), `Value::Lambda`
+on the licence `Value::Str` already holds, and `LambdaLeaves`, which puts the parameters in scope
+by wrapping the leaf resolver so the chain walk, the binder and the fold are untouched.
+
+**One refusal was fixed before the archive could record it, and it is the item 12 lesson landing
+again the next day.** `list.Find(v => v.ToString() == "5")` answered *"The name 'v' does not exist
+in the current context"* — true of the frame and false about the user's expression. The first
+full re-dump was **stopped and thrown away** to fix it rather than triage a sentence that lies;
+it now says `'v'` is the lambda's parameter and that a member of one is not evaluated yet.
+
+**Done 2026-09-19 (Windows), second sitting: item 12 — a static read now names what it was reading, and two
 of the three HRESULTs it mapped never licensed the sentence they were given.** The item was
 raised on the Mac against a bare `E_FAIL`. Its second half, done first, answered its first
 half and widened it: **on this box the defect is not `E_FAIL` at all.** `read_static`
@@ -1695,7 +1718,19 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     also be a second place the engine knows a CoreLib fact, which §8 should be asked about
     before it becomes a habit.
 
-15. **M5 — lambdas and LINQ. The design pass, written 2026-09-19 (Windows) from a measured
+15. **M5 — lambdas and LINQ.** ~~The design pass~~ **done 2026-09-19; the lambda half is
+    built and green (`difftest/README.md`, "M5's first half"), and everything below about the
+    LINQ half still stands and is the next work.** What the lambda half cost, against what this
+    brief predicted: the four pieces were the four pieces, sharpdbg was the oracle on day one, and
+    the corpus needed six expressions rather than a project. **What it did not build, deliberately
+    and recorded rather than hidden**: a lambda parameter is read as a whole value only
+    (`p => p.Name` is a chain rooted at `p`, and the chain walk resolves against the frame), and
+    the parameter's C# type comes from the CLR stack type, so a `List<bool>` predicate reads `int`
+    and refuses in the fold rather than answering wrongly. Carrying the delegate's own `Invoke`
+    parameter types through fixes both and waits for a corpus row that asks. **The LINQ half has
+    not started.** The brief it was written from follows, unchanged.
+
+    **M5, as it was designed 2026-09-19 (Windows) from a measured
     baseline rather than from the one-line milestone entry.** `EVALUATOR.md` §5 says M5 is
     "delegates as AST closures; `invoke_delegate`", and the survey says **0 recorded entries**
     — "the gate is a new scenario, not a backlog item". That is still true, and it is why this
@@ -3469,17 +3504,18 @@ who is waiting for whom when a stop never arrives.
 
 "Let's resume" on Windows means this, in order.
 
-1. `git pull`. Then `cd hexdbg && cargo build --release && cargo test`: **191** (189 was the
-   item 10 number; item 11's two tests landed the same day, and the Mac measured 191 on
-   2026-09-18 and again on 2026-09-19). `--release`, not plain — the difftest arm prefers
+1. `git pull`. Then `cd hexdbg && cargo build --release && cargo test`: **197** (191 was the
+   item 11 and item 12 number, which the Mac measured twice; M5's lambda half added six arena
+   tests on 2026-09-19). `--release`, not plain — the difftest arm prefers
    `target/release/hexdbg.exe`, and a plain `cargo build` leaves an older release binary in
    place while the suite comes back green.
 2. `cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
    --from-dump captures-win-x64` must be **37 green, nothing untriaged**. The archive is the
-   **item 12** generation (2026-09-19, 04:58-05:21Z - all 37 on one DATE, which is the check;
+   **M5 lambda-half** generation (2026-09-19, the third sitting - all 37 on one DATE, which is the check;
    a full run can straddle an hour boundary), so it is as good as a live run until the engine
    changes. It was re-dumped whole in the item 12 sitting, after the item 11 dump this step
-   used to name. **It is the only archive on this engine** - see the zip paragraph below.
+   used to name; the item 12 dump it replaces lasted one sitting. **It is the only archive on
+   this engine** - see the zip paragraph below.
 3. ~~**Item 10 — `SortedList`'s `E_INVALIDARG`.**~~ **Done 2026-09-18 (third sitting).** It
    was `System.String._stringLength`, which ICorDebug will not read through `GetFieldValue`;
    the account is at the top of this file. The kept advice below is still the right first
@@ -3511,19 +3547,25 @@ who is waiting for whom when a stop never arrives.
    `captures-win-x64` was re-dumped whole on the item 12 engine (2026-09-19, one date across
    all 37). The account is at the top of this file. **One thing came out of it and is item
    14**: `Delegate.Target` is blocked on a single `ldsfld` of `System.IntPtr.Zero`.
-6. **Then M5 — lambdas and LINQ.** **The design pass is done (2026-09-19, Windows) and it
-   is item 15 under "Do these next" — read that before EVALUATOR.md §5, which is one
-   sentence and is not the plan.** The baseline was measured rather than assumed, and three
-   things in it were not what the milestone entry implied: sharpdbg answers
-   `list.Find(v => v > 990)` so there **is** an oracle for the lambda half; LINQ is blocked
-   because `System.Linq.dll` is not loaded in a debuggee that never uses it, not by the
-   lambda or by allocation; and `leave` and a mutable boxed enumerator gate the LINQ half
-   before any operator is reached. Build order is in the item: the lambda half first (four
-   `List<T>` predicate methods, `Resolved::DelegateInvoke`, `invoke_delegate`), then a corpus
-   project that uses LINQ and carries its own answers as locals.
+6. ~~**Then M5 — lambdas and LINQ.**~~ **The lambda half is done 2026-09-19 (Windows).**
+   `list.Find(v => v > 990)` and its three neighbours answer, corroborated value-for-value by
+   sharpdbg, with the debuggee executing nothing. `cargo test` 197, 37 of 37 green.
+   **What is left of M5 is the LINQ half, and it is item 15's second half**: a corpus project
+   that *uses* LINQ (without one, `System.Linq.dll` is never loaded in the debuggee and there is
+   nothing to resolve), then `leave`/`endfinally` (C# lowers every `foreach` to try/finally, and
+   `list.BinarySearch(500)` dies on `leave` today), then `Value::Boxed`'s reference semantics,
+   because a boxed `List<T>.Enumerator` is mutable and `dup` deep-clones it. Eager operators
+   first; the lazy ones allocate an iterator and refuse, naming the type they would have built.
+7. **Then the evaluator-owned heap, or not** — item 15's "one architectural question", which
+   `FindAll`, `ConvertAll`, `AsReadOnly`, `ToList`, `[DebuggerTypeProxy]` and the M4 leftover
+   `dict["literal"]` are all waiting on. It wants its own §8-style question answered in
+   `EVALUATOR.md` with the corpus rows that force it, not a ride inside another milestone.
 
-**Item 12 has landed, so the zip now has to travel, and nothing else does.**
-`captures-win-x64` is re-dumped on the item 12 engine and is the only archive on it; the Mac's
+**Item 12 and M5's lambda half have both landed, so the zip has to travel, and nothing else
+does. Send the newest one: the archive was re-dumped and re-packed twice on 2026-09-19 and only
+the second pack has the lambda rows** (`collections` has 17 evaluate entries, not 11 -- that is
+the check).
+`captures-win-x64` is re-dumped on the M5 engine and is the only archive on it; the Mac's
 `captures-osx-arm64` and `captures-linux-arm64` are an engine behind, and the copies of them
 sitting on this box are older still (2026-09-10 — do not diff against them). **Pack
 `captures-win-x64`, carry it to the Mac, and let the Mac re-dump osx and linux before any

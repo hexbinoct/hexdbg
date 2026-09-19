@@ -16,7 +16,7 @@
 //! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
 //! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{ArrayOp, Body, FieldId, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{ArrayOp, Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -818,7 +818,10 @@ impl Interpreter {
                                 "ldtoken of a field handle is not implemented".to_string(),
                             ))
                         }
-                        Resolved::Method(_) | Resolved::Instantiated(..) | Resolved::ArrayAccessor { .. } => {
+                        Resolved::Method(_)
+                        | Resolved::Instantiated(..)
+                        | Resolved::ArrayAccessor { .. }
+                        | Resolved::DelegateInvoke { .. } => {
                             return Err(ExecError::Unsupported(
                                 "ldtoken of a method handle is not implemented".to_string(),
                             ))
@@ -1166,6 +1169,57 @@ impl Interpreter {
     /// `Get`, `Set` or `Address` on a multi-dimensional array (II.14.2). The receiver is
     /// under the indices on the stack, exactly as a call's arguments are, and `Get` is a
     /// read of an element the debuggee already holds -- no allocation, no func-eval.
+    /// `callvirt Predicate<T>::Invoke(T)` and its family: pop the receiver and the
+    /// arguments, and hand them to [`Memory::invoke_delegate`].
+    ///
+    /// **Which delegate it is, is read off the receiver and nowhere else.** A lambda from
+    /// the expression is a [`Value::Lambda`] and has no object anywhere; a delegate the
+    /// program made is an ordinary [`Value::Obj`]. Turning one into the other here is the
+    /// only place in `cil` that knows both exist, and it keeps [`Delegate`] -- which the
+    /// implementation receives -- the single vocabulary for "something callable that is not
+    /// a body we can enter".
+    ///
+    /// A null receiver is a **throw**, not a refusal: `((Predicate<int>)null)(1)` raises in
+    /// the program too, and §8 question 4 is that we answer what the runtime would.
+    fn delegate_invoke<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        arguments: usize,
+        returns_value: bool,
+    ) -> Exec<Option<Value>, M::Error> {
+        let stack_len = self.top_ref().stack.len();
+        if stack_len < arguments {
+            return Err(ExecError::Invalid(format!(
+                "invoking a delegate that takes {arguments} value(s) including its receiver, \
+                 with {stack_len} on the stack"
+            )));
+        }
+        let mut popped: Vec<Value> = self.top().stack.split_off(stack_len - arguments);
+        // `arguments` counts the receiver, so there is always at least one: an `Invoke`
+        // with no `this` is not an `Invoke`.
+        if popped.is_empty() {
+            return Err(ExecError::Invalid(
+                "a delegate invocation arrived with no receiver".to_string(),
+            ));
+        }
+        let receiver = popped.remove(0);
+        let delegate = match receiver {
+            Value::Lambda(index) => Delegate::Expression(index),
+            Value::Obj(r) if r.is_null() => return Err(self.null_reference("invoking")),
+            Value::Obj(r) => Delegate::Object(r),
+            other => {
+                return Err(ExecError::Invalid(format!(
+                    "invoking a delegate on {}, which is not one",
+                    other.kind().describe()
+                )))
+            }
+        };
+        let value = memory.invoke_delegate(&delegate, &popped).map_err(ExecError::Memory)?;
+        // An `Action` returns nothing, and pushing its placeholder would leave the stack a
+        // value deeper than the IL that follows expects.
+        Ok(returns_value.then_some(value))
+    }
+
     fn array_accessor<M: Memory>(&mut self, memory: &mut M, op: ArrayOp, rank: usize) -> Exec<Option<Value>, M::Error> {
         if op == ArrayOp::Address {
             // A managed pointer into a multi-dimensional array element. `ManagedPtr`
@@ -1395,6 +1449,12 @@ impl Interpreter {
         // nothing to dispatch on, only the read the runtime would have done.
         let (method, instantiation) = match self.resolve(memory, token)? {
             Resolved::ArrayAccessor { op, rank } => return self.array_accessor(memory, op, rank),
+            // Neither is `Invoke` on a delegate: the runtime provides the body, so there is
+            // no IL to enter and nothing to dispatch on -- only the call the runtime would
+            // have made.
+            Resolved::DelegateInvoke { arguments, returns_value } => {
+                return self.delegate_invoke(memory, arguments, returns_value)
+            }
             Resolved::Method(m) => (m, Instantiation::default()),
             Resolved::Instantiated(m, inst) => (m, inst),
             other => {

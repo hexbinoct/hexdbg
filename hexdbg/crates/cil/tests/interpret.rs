@@ -970,3 +970,95 @@ fn a_multi_dimensional_element_address_refuses_rather_than_guessing() {
 
     assert!(err.contains("address of a multi-dimensional array element"), "{err}");
 }
+
+// ------------------------------------------------------------------ M5: delegates
+//
+// `Resolved::DelegateInvoke` is the second token that resolves to an *operation* rather
+// than to a body, after `ArrayAccessor`, and the reason is the same: the runtime provides
+// a delegate's `Invoke` and there is no IL to enter. These pin the three things the
+// interpreter decides on its own -- which delegate the receiver names, how many values
+// come off the stack, and whether anything goes back on -- because everything else about
+// a lambda is the engine's and cannot be reached from here.
+
+/// `ldarg.0; ldarg.1; callvirt Invoke; ret` -- a predicate called with one argument, which
+/// is exactly the shape `List<T>.Find`'s `match(_items[i])` compiles to.
+fn invoke_body() -> Body {
+    Body { arguments: vec![TypeId(0); 2], ..body(vec![0x02, 0x03, 0x6F, 0x01, 0x00, 0x00, 0x0A, 0x2A], 0) }
+}
+
+#[test]
+fn a_lambda_receiver_reaches_invoke_delegate_and_its_answer_is_the_call_s() {
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
+    arena.delegate_results.push(Value::I32(1));
+
+    let out = run(&mut arena, invoke_body(), vec![Value::Lambda(7), Value::I32(991)]).unwrap();
+
+    assert_eq!(out, Some(Value::I32(1)));
+    // The receiver is not passed on as an argument: `Invoke`'s `this` *is* the delegate.
+    assert_eq!(arena.delegate_invocations, vec![(cil::Delegate::Expression(7), vec![Value::I32(991)])]);
+}
+
+#[test]
+fn a_delegate_the_program_made_arrives_as_an_object_rather_than_a_lambda() {
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
+    arena.delegate_results.push(Value::I32(0));
+
+    run(&mut arena, invoke_body(), vec![Value::Obj(cil::Ref(42)), Value::I32(1)]).unwrap();
+
+    assert_eq!(arena.delegate_invocations[0].0, cil::Delegate::Object(cil::Ref(42)));
+}
+
+#[test]
+fn an_action_pushes_nothing_where_a_func_pushes_its_answer() {
+    // The same body twice: `ret` with a value on the stack is a returning method, and
+    // without one is a void method, so the flag decides what the caller sees.
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: false });
+    arena.delegate_results.push(Value::I32(5));
+
+    let out = run(&mut arena, invoke_body(), vec![Value::Lambda(0), Value::I32(1)]).unwrap();
+
+    assert_eq!(out, None);
+}
+
+#[test]
+fn invoking_a_null_delegate_throws_rather_than_refusing() {
+    // §8 question 4: the program would have raised, so we say it raised. A refusal here
+    // would be a statement about this evaluator for something the evaluator did correctly.
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
+
+    let err = run(&mut arena, invoke_body(), vec![Value::Obj(cil::Ref::NULL), Value::I32(1)]).unwrap_err();
+
+    assert!(err.contains("NullReferenceException") || err.contains("Object reference"), "{err}");
+    assert!(arena.delegate_invocations.is_empty(), "a null delegate must not be handed over");
+}
+
+#[test]
+fn invoking_something_that_is_not_a_delegate_refuses_and_names_what_it_was() {
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
+
+    let err = run(&mut arena, invoke_body(), vec![Value::I32(3), Value::I32(1)]).unwrap_err();
+
+    assert!(err.contains("not one"), "{err}");
+    assert!(err.contains("32-bit integer"), "{err}");
+}
+
+#[test]
+fn a_lambda_is_truthy_so_core_lib_s_own_null_guard_lets_it_through() {
+    // Every one of `Find`, `FindIndex` and `TrueForAll` opens with `if (match == null)
+    // ThrowHelper...`, which is `ldarg.1; brtrue`. A lambda that read as false here would
+    // be rejected by CoreLib before the loop it was passed to ever ran.
+    // ldarg.0; brtrue.s +2; ldc.i4.0; ret; ldc.i4.1; ret
+    let mut arena = Arena::new();
+    let out = run(
+        &mut arena,
+        Body { arguments: vec![TypeId(0)], ..body(vec![0x02, 0x2D, 0x02, 0x16, 0x2A, 0x17, 0x2A], 0) },
+        vec![Value::Lambda(0)],
+    )
+    .unwrap();
+    assert_eq!(out, Some(Value::I32(1)));
+}

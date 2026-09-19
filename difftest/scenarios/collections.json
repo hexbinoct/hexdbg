@@ -19,7 +19,13 @@
     "empty.Length",
     "span[3]",
     "chars.Length",
-    "many[299]"
+    "many[299]",
+    "list.Find(v => v > 990)",
+    "list.Exists(v => v > 990)",
+    "list.TrueForAll(v => v >= 0)",
+    "list.FindIndex(v => v > 990)",
+    "list.FindAll(v => v > 998)",
+    "x => x"
   ],
   "arms": [
     {

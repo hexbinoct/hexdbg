@@ -92,6 +92,17 @@ pub enum Resolved {
     /// and the interpreter performs it. `int[,]::Get(int32, int32)` is what C# emits for
     /// `ints2dim[i, j]`, so every rank-2 indexer body in the corpus reaches this.
     ArrayAccessor { op: ArrayOp, rank: usize },
+    /// `Invoke` on a delegate type, which is the same shape of answer as
+    /// [`Resolved::ArrayAccessor`]: the runtime provides the method, there is no IL to
+    /// enter, and the token resolves to the operation rather than to a body. Deciding
+    /// that a token *is* one is the implementation's job, because it is the side that can
+    /// see whether the declaring type descends from `System.MulticastDelegate`; `cil`
+    /// only performs it.
+    ///
+    /// `arguments` counts the receiver, the way [`Body::arguments`] does, so
+    /// `Predicate<T>::Invoke(T)` is 2. `returns_value` is false for an `Action`, whose
+    /// call pushes nothing.
+    DelegateInvoke { arguments: usize, returns_value: bool },
 }
 
 /// Which array pseudo-method (II.14.2).

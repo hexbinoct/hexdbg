@@ -139,6 +139,14 @@ pub fn evaluate_reported(expr: &str, frame: &FrameInfo, modules: &Modules) -> Re
     let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else {
         return Err(unsupported(expr));
     };
+    // A lambda on its own is refused for what it is, not for what the evaluator does not
+    // support: C# gives a lambda no type and no value until it has a target to convert to,
+    // so `x => x` is not an expression any debugger can show. netcoredbg answers it by
+    // leaking a .NET exception type name and sharpdbg says the delegate type could not be
+    // inferred; this says what the language says.
+    if matches!(tree.kind, ExprKind::Lambda { .. }) {
+        return Err(Error::Message(format!("'{expr}' is not evaluated: {}", binder::LAMBDA_IS_NOT_A_VALUE)));
+    }
     // Only a chain can have an origin: a call's result was computed, whatever it was
     // computed from.
     if phase1_chain(tree, expr).is_ok() {
@@ -393,6 +401,88 @@ pub(super) fn grown(e: Error, note: &Option<UninitialisedStatic>) -> Error {
     match (&e, note) {
         (Error::Message(m), Some(u)) if m == values::NULL_REFERENCE => Error::Message(u.sentence()),
         _ => e,
+    }
+}
+
+/// M5: the body of a lambda the user wrote, with its parameters bound to the values the
+/// debuggee's own code passed them.
+///
+/// **The scope is a wrapper round [`DebuggeeLeaves`], not a change to name resolution.**
+/// A lambda parameter is in scope for the body and nowhere else, and it shadows nothing a
+/// frame could have: `List<T>.Find`'s `match(_items[i])` is evaluated with `v` bound and
+/// then the binding is gone. Wrapping the leaf resolver is the whole mechanism, which is
+/// why `evaluate_chain`, the binder and the fold are untouched by it.
+///
+/// **What this does not reach, and it is a refusal rather than a wrong answer.** A
+/// parameter used as the *root of a chain* — `p => p.Name.Length > 3` — is a leaf the fold
+/// hands to `evaluate_chain`, which resolves identifiers against the frame and has never
+/// heard of `p`. It comes back as "The name 'p' does not exist in the current context",
+/// which is true of the frame and misleading about the lambda; carrying a binding into the
+/// chain walk is the next increment and wants the parameter's declared type with it.
+struct LambdaLeaves<'a> {
+    inner: DebuggeeLeaves<'a>,
+    bindings: &'a [(String, CsValue)],
+}
+
+impl Leaves for LambdaLeaves<'_> {
+    fn leaf(&mut self, expr: &Expr) -> FoldResult {
+        // A bare identifier, and only a bare one: `v<int>` is a generic name and not this
+        // parameter however it is spelt.
+        if let ExprKind::Ident { name, type_args } = &expr.kind {
+            if type_args.is_empty() {
+                if let Some((_, value)) = self.bindings.iter().find(|(n, _)| n == name) {
+                    // Never a constant, for `DebuggeeLeaves`' own reason: it came out of a
+                    // running program, so no implicit constant conversion applies to it.
+                    return Ok(Operand::live(value.clone()));
+                }
+            }
+        }
+        // `p => p.Name.Length > 3`: the leaf is a *chain* rooted at the parameter, and the
+        // chain walk resolves names against the frame, which has never heard of `p`. Left
+        // to itself it answers "The name 'p' does not exist in the current context" — a
+        // true statement about the frame and a false one about the user's expression, which
+        // is exactly the shape of wrongness item 12 was raised for. Say what is actually
+        // the matter instead.
+        if let Some(root) = chain_root(expr) {
+            if self.bindings.iter().any(|(n, _)| n == root) {
+                return Err(FoldError::Leaf(format!(
+                    "'{root}' is this lambda's parameter, and a member of one is not evaluated yet: \
+                     a lambda parameter is read as a whole value only"
+                )));
+            }
+        }
+        self.inner.leaf(expr)
+    }
+}
+
+/// The identifier a chain of members, indices and calls is rooted at, if it is rooted at
+/// one at all. `p.Name.Length` and `p[0].X` and `p.Get()` all answer `p`.
+fn chain_root(expr: &Expr) -> Option<&str> {
+    match &expr.kind {
+        ExprKind::Ident { name, .. } => Some(name),
+        ExprKind::Member { receiver, .. } | ExprKind::Index { receiver, .. } => chain_root(receiver),
+        ExprKind::Invoke { callee, .. } => chain_root(callee),
+        ExprKind::Paren(inner) => chain_root(inner),
+        _ => None,
+    }
+}
+
+/// Evaluate a lambda's body under its parameter bindings, for [`cil::Memory::invoke_delegate`].
+pub(super) fn evaluate_lambda_body(
+    body: &Expr,
+    text: &str,
+    bindings: &[(String, CsValue)],
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<CsValue> {
+    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings };
+    match fold::fold(body, &mut leaves) {
+        Ok(operand) => Ok(operand.value),
+        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
+        Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(
+            "the body of this lambda is not an expression this evaluator folds".into(),
+        )),
     }
 }
 

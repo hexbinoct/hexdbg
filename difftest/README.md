@@ -3051,6 +3051,89 @@ fails on with no sentence at all. Both are the same class as netcoredbg#240.
 
 The design this produced is `NEXT.md` item 15; `EVALUATOR.md` §5's M5 bullet is its summary.
 
+### M5's first half: a lambda evaluated without the debuggee running anything (2026-09-19, Windows)
+
+The design ([`NEXT.md` item 15](../NEXT.md)) said the lambda half was four pieces and that
+sharpdbg would be its oracle on day one. Both held.
+
+**What answers now**, and the second column is why this is a measurement rather than a claim:
+
+| expression | netcoredbg | sharpdbg | hexdbg |
+| --- | --- | --- | --- |
+| `list.Find(v => v > 990)` | refuses | 991 | **991** |
+| `list.Exists(v => v > 990)` | refuses | true | **true** |
+| `list.TrueForAll(v => v >= 0)` | refuses | true | **true** |
+| `list.FindIndex(v => v > 990)` | refuses | 991 | **991** |
+| `list.FindAll(v => v > 998)` | refuses | Count = 1 | allocation, refused |
+| `x => x` | leaks a type name | `success:true`, `error: …` | *a lambda has no value of its own* |
+
+**The two arms that can do this agree exactly, and they get there by opposite routes.**
+sharpdbg Roslyn-compiles a helper assembly, loads it into the target process through a
+collectible `AssemblyLoadContext`, and runs the lambda **there**. hexdbg resolves
+`Predicate<T>::Invoke` to `Resolved::DelegateInvoke`, hands the delegate back through
+`Memory::invoke_delegate`, and evaluates the lambda's own AST with the element bound to its
+parameter — the debuggee executes no instruction. Same values, same types, and one of them
+did not touch the program. That is ROADMAP §5's argument as a table.
+
+**Four pieces, and three of them were cut in M0.** `cil::Delegate` and
+`Memory::invoke_delegate` have existed since the skeleton; what M5 added is
+`Resolved::DelegateInvoke { arguments, returns_value }` — the second token that resolves to
+an *operation* rather than a body, after `ArrayAccessor`, and for the same reason: the
+runtime provides a delegate's `Invoke` and there is no IL to enter. Deciding a token is one
+belongs to the engine, because that is the side that can see the base chain reach
+`System.MulticastDelegate`; `cil` only performs it. `Value::Lambda(u32)` holds a lambda of
+ours on the same licence as `Value::Str` and `Value::Boxed` — no object in the debuggee, no
+identity, never handed back live. And `LambdaLeaves` puts the parameters in scope by
+wrapping the existing leaf resolver, so `evaluate_chain`, the binder and the fold are
+untouched by it.
+
+**Why these four methods and not others.** `List<T>.Find`,
+`FindIndex(int,int,Predicate<T>)` and `TrueForAll` are plain loops over `_items` calling
+`match(_items[i])`, with no allocation and no try/finally, and `Exists` is
+`=> FindIndex(match) != -1` (`refs/runtime/.../Collections/Generic/List.cs`, 505-560 and
+1168). Everything they need, the interpreter already had. `FindAll` takes the same lambda
+and refuses on its second line, `List<T> list = new List<T>()`, which is not about lambdas
+at all — it is the evaluator-owned heap the design brief deliberately left out of M5, and
+its row is recorded apart so it re-opens by itself when that decision is taken.
+
+**Four refusals were written rather than inherited, because the inherited ones lied.**
+
+* `x => x` said the Phase 1 sentence, which lists what the evaluator supports and is already
+  recorded as out of date in all four of its clauses. It now says what **C#** says: a lambda
+  has no type and no value until it has a target to convert to. All three arms refuse this
+  and all three are right; the entry is `expected` on the hexdbg pairing for that reason,
+  which is unusual for a row where the arms differ and is the correct verdict — the values
+  differ only in wording and DAP does not specify wording.
+* `list.Find(v => v.ToString() == "5")` said **"The name 'v' does not exist in the current
+  context"** — true of the frame and false about the user's expression, which is the exact
+  shape of wrongness item 12 was raised for, one day earlier. It now says `'v'` is the
+  lambda's parameter and that a member of one is not evaluated yet. The first re-dump was
+  stopped and thrown away to fix this before the archive recorded it.
+* `list.TrueForAll((a, b) => a > 0)` names both arities.
+* A null delegate **throws** rather than refusing (§8 question 4), and is not handed over.
+
+**What is deliberately not built, with the reason.** A lambda parameter is read as a whole
+value only: `p => p.Name.Length > 3` is a chain rooted at `p`, and the chain walk resolves
+names against the frame. And the parameter's C# type comes from the CLR stack type, which
+III.1.1 widens `bool`, `char`, `byte` and `short` all to int32 — so a `List<bool>` predicate
+would read its parameter as `int` and `b => b` then **refuses** in the fold, because an
+`int` is not a condition, rather than answering something wrong. Carrying the delegate's own
+`Invoke` parameter types through is what fixes both, and it waits for a corpus row that asks.
+
+**netcoredbg's defect here is new and not filed.** Any lambda produces
+`NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!` — the
+name of an internal type, handed to a user. Its cause is in the source: `StackMachine.cs`
+maps a fixed table of Roslyn `SyntaxKind`s onto its own opcodes, no lambda kind is in it, and
+the walk falls through to `default:` and throws.
+
+41 rows in `collections`, five classes, checked with `tools/triage_coverage.py` before
+recording (41 claimed exactly once, none contested, none unclaimed). 37 of 37 green
+afterwards, negative controls pass, `cargo test` **197** — six new arena tests pin what the
+interpreter decides on its own: which delegate the receiver names, how many values leave the
+stack, whether anything returns, that a null throws, and that a lambda is truthy, because
+`Find`, `FindIndex` and `TrueForAll` all open with `if (match == null) ThrowHelper…` and a
+lambda that read as false would be rejected by CoreLib before the loop ever ran.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

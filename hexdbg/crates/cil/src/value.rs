@@ -89,6 +89,20 @@ pub enum Value {
     /// at its first null check. The same licence as [`Value::Str`]: the debuggee has no
     /// such object, so this has no identity to compare and is never handed back live.
     Boxed { ty: crate::memory::TypeId, value: Box<Value> },
+    /// A lambda written in the expression being evaluated, **which has no delegate object
+    /// in the debuggee**: the index into the evaluator's own table, as
+    /// [`crate::Delegate::Expression`] carries it.
+    ///
+    /// The same licence as [`Value::Str`] and [`Value::Boxed`], and for the same reason:
+    /// materialising a real `Predicate<T>` would mean allocating in the debuggee, and both
+    /// oracles that manage this expression do it by compiling an assembly and loading it
+    /// into the program under inspection. So this has no identity, cannot be stored into a
+    /// field, and is never handed back as a live value — it exists to be *called*, which
+    /// [`crate::Memory::invoke_delegate`] does by evaluating the AST.
+    ///
+    /// A delegate that *does* exist in the debuggee is an ordinary [`Value::Obj`] and needs
+    /// no variant; the call site turns whichever it has into a [`crate::Delegate`].
+    Lambda(u32),
     /// The `RuntimeTypeHandle` an `ldtoken` pushed, or the `System.Type` that
     /// `Type.GetTypeFromHandle` made of it. `typeof(TKey).IsValueType` is how CoreLib's
     /// collections pick a code path, and a `System.Type` is an object we can name but
@@ -140,6 +154,7 @@ pub enum ValueKind {
     Str,
     Struct,
     Boxed,
+    Lambda,
     TypeHandle,
     ByRef,
 }
@@ -164,6 +179,7 @@ impl ValueKind {
             ValueKind::Str => "a string this evaluation built rather than one the debuggee holds",
             ValueKind::Struct => "a value type held by value",
             ValueKind::Boxed => "a value this evaluation boxed rather than one the debuggee holds",
+            ValueKind::Lambda => "a lambda from this expression rather than a delegate the debuggee holds",
             ValueKind::TypeHandle => "a type handle",
             ValueKind::ByRef => "a managed pointer",
         }
@@ -181,6 +197,7 @@ impl Value {
             Value::Str(_) => ValueKind::Str,
             Value::Struct { .. } => ValueKind::Struct,
             Value::Boxed { .. } => ValueKind::Boxed,
+            Value::Lambda(_) => ValueKind::Lambda,
             Value::TypeHandle(_) => ValueKind::TypeHandle,
             Value::ByRef(_) => ValueKind::ByRef,
         }
@@ -262,6 +279,11 @@ impl Value {
             Value::Str(_) => true,
             Value::Struct { .. } => true,
             Value::Boxed { .. } => true,
+            // The same again, and it is load-bearing rather than cosmetic: every one of
+            // `List<T>.Find`, `FindIndex` and `TrueForAll` opens with
+            // `if (match == null) ThrowHelper...`, so a lambda that read as false here would
+            // be refused by CoreLib's own guard before the loop it was passed to ever ran.
+            Value::Lambda(_) => true,
             Value::TypeHandle(_) => true,
             Value::ByRef(_) => true,
         }

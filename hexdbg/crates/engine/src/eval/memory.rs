@@ -32,6 +32,10 @@ use cil::memory::{ArrayOp, Body, Delegate, FieldId, Memory, MethodId, Resolved, 
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
+use csharp_expr::ast::Expr;
+
+use super::primitive::CsValue;
+use crate::frames::FrameInfo;
 use crate::module::{Module, Modules};
 use crate::types;
 use crate::values;
@@ -114,6 +118,29 @@ pub struct DebuggeeMemory<'a> {
     /// name the *first* one — the method that would have had to run — rather than saying
     /// only that something did.
     pub refused: Vec<String>,
+    /// M5: the lambdas this evaluation wrote, indexed by what `cil::Value::Lambda` carries.
+    /// Owned rather than borrowed because the table outlives the argument list it was built
+    /// from and a lambda's AST is a handful of nodes; the alternative is a lifetime on
+    /// `Arg`, which every overload-resolution type would have to carry for this one case.
+    lambdas: Vec<LambdaBinding>,
+    /// The frame a lambda body resolves its *other* names against — the one the user is
+    /// stopped at. Separate from `frame` above, which is the raw pointer the value layer
+    /// wants: evaluating an AST needs the whole [`FrameInfo`]. Absent for a caller that has
+    /// none (a `DebuggerDisplay` getter), and a lambda cannot reach one of those anyway,
+    /// because a getter takes no arguments.
+    frame_info: Option<&'a FrameInfo>,
+}
+
+/// A lambda from the expression being evaluated, kept until the interpreted body calls it.
+pub(super) struct LambdaBinding {
+    /// The parameter names, in order. Their declared types are deliberately absent: the
+    /// value the debuggee passes carries its own, and a lambda whose parameter is only used
+    /// as a whole value needs no more than that.
+    pub parameters: Vec<String>,
+    pub body: Expr,
+    /// The text the body's spans index into -- the whole expression the user typed, because
+    /// that is what the spans were cut from.
+    pub source: String,
 }
 
 impl<'a> DebuggeeMemory<'a> {
@@ -129,7 +156,23 @@ impl<'a> DebuggeeMemory<'a> {
             process: None,
             depth: std::cell::Cell::new(0),
             refused: Vec::new(),
+            lambdas: Vec::new(),
+            frame_info: None,
         }
+    }
+
+    /// The frame a lambda body resolves its free names against. Set only by the call
+    /// binder, which is the one caller that can have a lambda among its arguments.
+    pub(super) fn with_frame_info(mut self, frame: &'a FrameInfo) -> Self {
+        self.frame_info = Some(frame);
+        self
+    }
+
+    /// Keep a lambda until the body it was passed to calls it, and hand back the index
+    /// `cil::Value::Lambda` carries.
+    pub(super) fn register_lambda(&mut self, binding: LambdaBinding) -> u32 {
+        self.lambdas.push(binding);
+        (self.lambdas.len() - 1) as u32
     }
 
     /// Hand a live value to the interpreter as an opaque `Ref`, rooting it for the
@@ -429,6 +472,13 @@ impl<'a> DebuggeeMemory<'a> {
             return err(format!("'{owner}' does not declare a field '{name}'"));
         }
 
+        // `Invoke` on a delegate is the runtime's, not a body: answer the operation before
+        // scanning for an overload there is no IL behind. Every `match(_items[i])` in
+        // `List<T>.Find` arrives here, as a MemberRef parented by `Predicate<!T>`.
+        if let Some(resolved) = self.delegate_invoke(owner_module, td, &name, &props.signature) {
+            return Ok(resolved);
+        }
+
         // The callee's class instantiation is the owner type's own arguments, which is
         // empty for a non-generic owner and exactly the substituted list for a TypeSpec.
         let owner_args = match &owner_ty {
@@ -569,6 +619,87 @@ impl<'a> DebuggeeMemory<'a> {
         };
         let on = types::type_name(ty, self.modules).unwrap_or_else(|_| "a type this engine cannot name".into());
         format!("reading the static {declared} on '{on}' failed")
+    }
+
+    /// `Invoke` on a delegate type, if that is what this method is.
+    ///
+    /// C# compiles `match(x)` inside `List<T>.Find` to a `callvirt` on
+    /// `Predicate<T>::Invoke`, which the **runtime** provides: there is no IL body, so
+    /// without this the call lands in [`Memory::call_out`] and is refused as a func-eval.
+    /// Recognising it belongs on this side because this is the side that can see the base
+    /// chain; `cil` is told only that the token is an operation, the way
+    /// [`Resolved::ArrayAccessor`] already is.
+    ///
+    /// **The test is the base chain, not the name.** A method called `Invoke` on an
+    /// ordinary class is an ordinary method with a body to enter, and answering
+    /// `DelegateInvoke` for it would hand the interpreter's own stack to the wrong
+    /// mechanism.
+    ///
+    /// The signature is the *call site's*, which is what is on the stack: `arguments`
+    /// counts `this` because [`types::method_arg_count`] reads `HASTHIS`, and that is the
+    /// same count [`Body::arguments`] carries for a real body.
+    fn delegate_invoke(&self, module: &Module, td: u32, name: &str, signature: &[u8]) -> Option<Resolved> {
+        if name != "Invoke" || !derives_from_delegate(module, td) {
+            return None;
+        }
+        Some(Resolved::DelegateInvoke {
+            arguments: types::method_arg_count(signature)?,
+            returns_value: !types::returns_void(signature),
+        })
+    }
+
+    /// A value the debuggee passed to a lambda, read as the C# value the body will see.
+    ///
+    /// **The stack type is all that arrives, and III.1.1 is why that is a limit worth
+    /// stating.** The CLR widens `bool`, `char`, `byte` and `short` all to int32 before a
+    /// call, so an element of a `List<bool>` reaches here as `I32(1)` and is read as the
+    /// `int` 1. Only the delegate's own `Invoke` signature could say otherwise, and
+    /// carrying it through is the increment this wants when a corpus row asks: `b => b`
+    /// then **refuses** in the fold, because an `int` is not a condition, rather than
+    /// answering something wrong. A live object is read through the value layer instead and
+    /// has its real type, which is why `List<string>` needs none of this.
+    fn as_cs_value(&mut self, value: &Value) -> R<CsValue> {
+        Ok(match value {
+            Value::I32(v) => CsValue::Int(*v),
+            Value::I64(v) => CsValue::Long(*v),
+            Value::F(v) => CsValue::Double(*v),
+            Value::Str(s) => CsValue::String(s.clone()),
+            Value::Boxed { value, .. } => return self.as_cs_value(value),
+            Value::Obj(r) if r.is_null() => CsValue::Null,
+            Value::Obj(_) => {
+                let live = self.handle_of(value)?;
+                let Some(frame) = self.frame_info else {
+                    return err("a lambda cannot be called from an evaluation that has no frame");
+                };
+                match super::primitive_of(&live, self.modules, frame) {
+                    Some(read) => read,
+                    None => {
+                        let what = values::describe(&live, self.modules, Some(&frame.frame))
+                            .map(|d| d.type_name)
+                            .unwrap_or_else(|_| "an unnamed type".into());
+                        return err(format!(
+                            "this lambda was passed a '{what}', and a lambda parameter is only read as a \
+                             C# primitive yet"
+                        ));
+                    }
+                }
+            }
+            other => {
+                return err(format!(
+                    "this lambda was passed {}, which it cannot read",
+                    other.kind().describe()
+                ))
+            }
+        })
+    }
+
+    /// The live value behind an `Obj`, for a caller holding the stack value rather than the
+    /// `Ref`.
+    fn handle_of(&mut self, value: &Value) -> R<ComPtr<ICorDebugValue>> {
+        match value {
+            Value::Obj(r) => self.handle(*r),
+            other => err(format!("{} is not an object reference", other.kind().describe())),
+        }
     }
 
     fn field_at(&self, id: FieldId) -> R<&FieldSlot> {
@@ -750,8 +881,16 @@ impl Memory for DebuggeeMemory<'_> {
                 };
                 Ok(Resolved::Field(self.intern_field(module_idx, class, ty, token.0)))
             }
-            // MethodDef: a method of this module.
-            0x06 => Ok(Resolved::Method(method_id(module_idx, token.0))),
+            // MethodDef: a method of this module -- unless it is a delegate's `Invoke`,
+            // which is how a delegate the debuggee itself declares is called from the
+            // module that declares it (`nc-asynclambdaevaluate`'s `Lambda1` is one).
+            0x06 => {
+                let props = module.metadata.method_props(token.0)?;
+                match self.delegate_invoke(module, props.class, &props.name, &props.signature) {
+                    Some(resolved) => Ok(resolved),
+                    None => Ok(Resolved::Method(method_id(module_idx, token.0))),
+                }
+            }
             // TypeDef / TypeRef.
             0x02 | 0x01 => {
                 let (_, class) = super::instantiate::class_of_token(module, token.0, self.modules)?;
@@ -972,8 +1111,62 @@ impl Memory for DebuggeeMemory<'_> {
         err(format!("'{name}' has no IL body to interpret, and running it would be a func-eval"))
     }
 
-    fn invoke_delegate(&mut self, _d: &Delegate, _args: &[Value]) -> R<Value> {
-        err("invoking a delegate from interpreted code is M5")
+    /// M5: the debuggee's own code calling back into the expression the user typed.
+    ///
+    /// `List<T>.Find`'s body reaches `match(_items[i])`, the interpreter resolves that to
+    /// [`Resolved::DelegateInvoke`], and this is where the AST is evaluated with the
+    /// element bound to the lambda's parameter. Nothing runs in the debuggee: the two
+    /// oracles answer the same expression by compiling an assembly and loading it into the
+    /// program under inspection, and this is the whole of what it costs not to.
+    fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> R<Value> {
+        let index = match d {
+            Delegate::Expression(index) => *index,
+            // A delegate the *program* made. `ICorDebugDelegateObjectValue::GetFunction`
+            // reads its target without a func-eval -- the binding is already committed --
+            // so this is unfinished work rather than a thing that cannot be done, and the
+            // refusal says which.
+            Delegate::Object(_) => {
+                return err(
+                    "this delegate was made by the program rather than written in the expression, \
+                     and calling one of those is not built yet",
+                )
+            }
+        };
+        // Taken out of the table up front: reading each argument needs `&mut self`, and a
+        // lambda's AST is a handful of nodes, so cloning is cheaper than the alternative of
+        // splitting the table out of `DebuggeeMemory`.
+        let (names, body, source) = {
+            let binding = self.lambdas.get(index as usize).ok_or_else(|| {
+                MemoryError("the evaluation used a lambda handle it was never given".into())
+            })?;
+            (binding.parameters.clone(), binding.body.clone(), binding.source.clone())
+        };
+        // Arity is checked here rather than during overload resolution, because here is
+        // where both numbers are known: the delegate's own signature said how many values
+        // to pop, and the lambda says how many names it has.
+        if names.len() != args.len() {
+            return Err(MemoryError(format!(
+                "this lambda writes {} parameter(s) and the delegate it was passed as takes {}",
+                names.len(),
+                args.len()
+            )));
+        }
+        let mut bindings = Vec::with_capacity(args.len());
+        for (name, value) in names.iter().zip(args) {
+            let read = self.as_cs_value(value)?;
+            bindings.push((name.clone(), read));
+        }
+        let Some(frame) = self.frame_info else {
+            return err("a lambda cannot be called from an evaluation that has no frame");
+        };
+        let value = super::evaluate_lambda_body(&body, &source, &bindings, frame, self.modules)
+            .map_err(|e| MemoryError(e.to_string()))?;
+        super::binder::cs_value_to_stack_public(&value).ok_or_else(|| {
+            MemoryError(format!(
+                "this lambda answered a '{}', which the interpreter's stack does not hold",
+                value.ty().name()
+            ))
+        })
     }
 
     /// Which body a `callvirt` reaches: the most derived override of the named method.
@@ -1695,6 +1888,35 @@ fn token_full_name(module: &Module, token: u32) -> Option<String> {
         0x01 => module.metadata.type_ref_full_name(token).ok(),
         _ => None,
     }
+}
+
+/// Whether a type is a delegate: its base chain reaches `System.MulticastDelegate`.
+///
+/// C# gives every delegate that exact base, and the CLR reserves it — II.14.6 says a
+/// delegate is a class deriving from `System.Delegate` with a runtime-provided `Invoke`,
+/// and no other type may. So the walk is short by construction, and the bound is there to
+/// make it terminate on malformed metadata rather than because a real chain is long.
+///
+/// The base is checked **by name before by table**: `Predicate<T>` and
+/// `System.MulticastDelegate` are both in CoreLib and the base is a `TypeDef` there, while
+/// a delegate the debuggee declares reaches the same name through a `TypeRef`. Following a
+/// `TypeRef` into another module is not needed and is not done: if the name is not one of
+/// the two, nothing above it can be either.
+fn derives_from_delegate(module: &Module, td: u32) -> bool {
+    let mut td = td;
+    for _ in 0..4 {
+        let Ok(props) = module.metadata.type_def_props(td) else { return false };
+        let extends = props.extends;
+        if extends & 0x00ff_ffff == 0 {
+            return false;
+        }
+        match token_full_name(module, extends).as_deref() {
+            Some("System.MulticastDelegate") | Some("System.Delegate") => return true,
+            Some(_) if extends >> 24 == 0x02 => td = extends,
+            _ => return false,
+        }
+    }
+    false
 }
 
 /// Whether a `MethodImpl` row is the explicit implementation of `name` on `iface_full`.

@@ -24,6 +24,22 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "054b5837d9c5ce04": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "06ee76811adbf5ef": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "07b2dc8d1074ac12": {
       "left": "6",
       "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",
@@ -40,6 +56,14 @@
       "right": "11 members; only here: Raw View, [0..99], [100..199], [200..299], [300..399], [400..499], [500..599], [600..699], [700..799], [800..899] (+1 more)",
       "verdict": "gap"
     },
+    "0e5f78ce4e8b4614": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "0e69f6409d106e83": {
       "left": "9",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -48,12 +72,28 @@
       "right": "1",
       "verdict": "gap"
     },
+    "11cf7e0de57f0477": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "13e82c61acd702bf": {
       "left": "'{int[2, 3]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[4:grid].value",
       "right": "'int[2, 3]'",
+      "verdict": "gap"
+    },
+    "174a1d3d9a7a8606": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).result",
+      "right": "'991'",
       "verdict": "gap"
     },
     "1879c93942272a40": {
@@ -80,6 +120,22 @@
       "right": "'Count = 1000'",
       "verdict": "gap"
     },
+    "1feb6cdaa0e3702c": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "20fe3dcc9be1cb44": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "218aac20834d786a": {
       "left": "'{int[1]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -104,6 +160,22 @@
       "right": "True",
       "verdict": "gap"
     },
+    "247377328a11ccfc": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2bb4aa404254c193": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "2d66424cd6a58769": {
       "left": "'{int[0]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -112,12 +184,28 @@
       "right": "'int[0]'",
       "verdict": "gap"
     },
+    "2d7f9e7dd6c2b0e8": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindAll(v => v > 998).type",
+      "right": "'System.Collections.Generic.List<int>'",
+      "verdict": "gap"
+    },
     "2f1ff11d8bc1c41c": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.span[3].success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "33d5a766b16bb7b0": {
+      "left": "<absent>",
+      "note": "A lambda on its own, where both arms are right to refuse and both say so badly. sharpdbg answers success:TRUE with the text 'error: The delegate type could not be inferred.' in `result` -- the DAP conformance bug already recorded for this arm in asynciter and nc-evaluate, arriving here through a new door: a client, and an agent especially, cannot tell that failed evaluation from a value whose contents happen to be that string. netcoredbg answers success:false, which is correct, and puts a .NET exception type name in the message: netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. So this row is one divergence carrying one defect on each side, and neither is about lambdas. gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.x => x.result",
+      "right": "'error: The delegate type could not be inferred.'",
       "verdict": "gap"
     },
     "35cf1ed50cc172b3": {
@@ -144,6 +232,14 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
+    "449a4c4a99810623": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "4534c38510652519": {
       "left": "'{System.Collections.Generic.HashSet<string>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -166,6 +262,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.grid[1,2].result",
       "right": "'error: CIL execution failed at IL_0004 (call): TypeLoadException: The type specification does not identify a runtime type'",
+      "verdict": "gap"
+    },
+    "4fdf2026a83cf18b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "A lambda on its own, where both arms are right to refuse and both say so badly. sharpdbg answers success:TRUE with the text 'error: The delegate type could not be inferred.' in `result` -- the DAP conformance bug already recorded for this arm in asynciter and nc-evaluate, arriving here through a new door: a client, and an agent especially, cannot tell that failed evaluation from a value whose contents happen to be that string. netcoredbg answers success:false, which is correct, and puts a .NET exception type name in the message: netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. So this row is one divergence carrying one defect on each side, and neither is about lambdas. gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.x => x.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "51ae7c4a65d08699": {
@@ -224,6 +328,14 @@
       "right": "'11'",
       "verdict": "gap"
     },
+    "60a534d1ed9d6ca6": {
+      "left": "False",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "62da652ccafba6cc": {
       "left": "6 members; only here: Item",
       "note": "netcoredbg lists a type's INDEXER as a member row named Item (System.Runtime.CompilerServices.ITuple.Item on a tuple, System.Collections.IDictionary.Item on a SortedList), and hexdbg does not. An indexer is a property that takes arguments (get_Item), so the property walk skips it by design: it has no receiver-only reading, and showing one row for a member whose value depends on an argument nobody supplied would mean picking an argument. Gap on hexdbg, because the member exists and a reader may want to know the type is indexable, but the fix is M4, not here. Same judgement as M2b recorded for non-generic types; these rows are on generic types (Span<T>, ValueTuple, SortedList<K,V>), whose properties M3b lists for the first time, so every other property on them now agrees and only the indexer is left.",
@@ -231,6 +343,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[7:span].children",
       "right": "5 members; _reference, _length, Length, IsEmpty, Static members",
       "verdict": "gap"
+    },
+    "6594997fde83e72e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "A lambda on its own. ALL THREE ARMS REFUSE IT AND ALL THREE ARE RIGHT: C# gives a lambda no type and no value until it has a target to convert to, so there is nothing any debugger could show. The divergence is entirely in what each says. hexdbg says the language's own answer -- 'a lambda has no value of its own; it can only be passed to something that takes a delegate'. netcoredbg leaks the name of an internal type (netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed.). Recorded `expected` rather than `gap` on the hexdbg pairing, which is unusual for a row where the arms differ and is the right verdict here: the values differ only in wording, DAP does not specify the wording, and neither arm is worse at the question asked -- both correctly decline. The netcoredbg side's defect is the leaked type name, and it is recorded against the classes above where it costs a reader an answer.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.x => x.message",
+      "right": "\"'x => x' is not evaluated: a lambda has no value of its own; it can only be passed to something that takes a delegate\"",
+      "verdict": "expected"
     },
     "65bb75ac0ad1ebba": {
       "left": "28",
@@ -272,12 +392,68 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "6efd9fb28c765218": {
+      "left": "False",
+      "note": "A lambda on its own, where both arms are right to refuse and both say so badly. sharpdbg answers success:TRUE with the text 'error: The delegate type could not be inferred.' in `result` -- the DAP conformance bug already recorded for this arm in asynciter and nc-evaluate, arriving here through a new door: a client, and an agent especially, cannot tell that failed evaluation from a value whose contents happen to be that string. netcoredbg answers success:false, which is correct, and puts a .NET exception type name in the message: netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. So this row is one divergence carrying one defect on each side, and neither is about lambdas. gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.x => x.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "777416d7491f484d": {
       "left": "'error: 0xADDR'",
       "note": "span[3]. M4 runs Span<T>'s real get_Item, which reaches RuntimeHelpers.GetMethodTable -- a body whose IL calls itself with its own arguments, the placeholder shape the JIT replaces when it compiles the method. The engine detects that shape and refuses by name rather than interpreting a body that is not a program. netcoredbg answers 'error: 0xADDR' here, so hexdbg's refusal is the more useful of the two. Gap on hexdbg on the value, and worth reading as evidence that the placeholder detector earns its place.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.span[3].message",
       "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "7776d5d4a93cc221": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "77ff0258fdab26b7": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "794e063f91297929": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
+    "7d78ac89aa3cd4fa": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "7dd56347b0507721": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).result",
+      "right": "'991'",
+      "verdict": "gap"
+    },
+    "80d71ea9c14864c6": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).result",
+      "right": "'991'",
       "verdict": "gap"
     },
     "81cdd3f480fadc62": {
@@ -288,11 +464,35 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "87919c97087e508b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindAll(v => v > 998).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "87bc7abc552100ce": {
       "left": "False",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.empty.Length.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "8b923a359dd9c333": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "93700fc8d61db499": {
+      "left": "False",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindAll(v => v > 998).success",
       "right": "True",
       "verdict": "gap"
     },
@@ -312,6 +512,22 @@
       "right": "'Count = 2'",
       "verdict": "gap"
     },
+    "98005c7be2811337": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9d624a1a11066d71": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -319,6 +535,14 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "a28668d567084621": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).result",
+      "right": "'991'",
+      "verdict": "gap"
     },
     "a6d957aeb4fb7e61": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
@@ -343,6 +567,22 @@
       "path": ".stops[0].scopes[0:Locals].variables[9:many].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "b2ced48fc8d14bf2": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "b2ea7dc468c5e1c7": {
+      "left": "False",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
     },
     "b8604de813fb5d89": {
       "left": "2",
@@ -376,12 +616,28 @@
       "right": "46",
       "verdict": "expected"
     },
+    "c4a301669e4a3ebd": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "c5d0343cd68ac530": {
       "left": "<absent>",
       "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictionary[\"a\"].message",
       "right": "'\\'dictionary[\"a\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
+      "verdict": "gap"
+    },
+    "c9851d15f53800ae": {
+      "left": "False",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).success",
+      "right": "True",
       "verdict": "gap"
     },
     "c9c95c3d09a6358a": {
@@ -392,12 +648,28 @@
       "right": "'0'",
       "verdict": "gap"
     },
+    "ca80ea9fe155633a": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "cad3d350e0b0eeb2": {
       "left": "'{System.Collections.Generic.Queue<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:queue].value",
       "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "cc5cba77fa404403": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).result",
+      "right": "'true'",
       "verdict": "gap"
     },
     "ce56ef82e148316c": {
@@ -432,12 +704,28 @@
       "right": "1",
       "verdict": "gap"
     },
+    "d3600d0b858721e7": {
+      "left": "False",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "d67c3dd723d82b8b": {
       "left": "'{int[2]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[5:jagged].children[0:[0]].value",
       "right": "'int[2]'",
+      "verdict": "gap"
+    },
+    "dcfd7e7dfabe508b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Exists(v => v > 990).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "dd2db4205c4bcfe5": {
@@ -456,6 +744,14 @@
       "right": "3 members; only here: Raw View, [0], [1]",
       "verdict": "gap"
     },
+    "e744a8f7ae9403c0": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "e79f884a00f88f7f": {
       "left": "6",
       "note": "The counts for the indexer rows above: one fewer on hexdbg for Span<T>, ReadOnlySpan<T> and each ValueTuple (the ITuple indexer), two fewer for SortedList<K,V> (its own indexer and the explicit IDictionary one). Same cause, same verdict, counted.",
@@ -464,12 +760,28 @@
       "right": "5",
       "verdict": "gap"
     },
+    "e7fd697fb8094f08": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "FindAll takes the same lambda as Find and refuses for a reason that has nothing to do with lambdas: `List<T> list = new List<T>()` on its second line (refs/runtime/.../Collections/Generic/List.cs:532). The interpreter does not allocate in the debuggee, so the refusal names the allocation and stops there, and the lambda half of M5 is not what is missing -- the M5 design brief's evaluator-owned heap is (NEXT.md item 15, 'the one architectural question this brief does not answer'). Recorded apart from the four that work so that this row re-opens on its own when that decision is taken, rather than hiding inside a class about lambdas. netcoredbg refuses earlier and for its own reason: netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on both arms, for different reasons, and the note says which is which.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindAll(v => v > 998).message",
+      "right": "\"'list.FindAll(v => v > 998)' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
     "e80d93e71bcac52b": {
       "left": "28 members; only here: Capacity, Comparer, Count, Item, Keys, System.Collections.Generic.ICollection<System.Collections.Generic.KeyValuePair<TKey,TValue>>.IsReadOnly, System.Collections.Generic.IDictionary<TKey,TValue>.Keys, System.Collections.Generic.IDictionary<TKey,TValue>.Values, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Keys, System.Collections.Generic.IReadOnlyDictionary<TKey,TValue>.Values (+18 more)",
       "note": "Collection views vs raw expansion (ROADMAP 4C / Phase 2). netcoredbg expands a collection into its implementation - List<T> shows _items, _size, _version, Capacity, Item and every explicit interface member (13 children); Dictionary<K,V> shows 28. sharpdbg shows a view: the elements as [0], [1], ... plus a single 'Raw View' node holding the internals. At size it pages - a 1000-element List becomes [0..99], [100..199], ...; a 300-element array becomes three buckets - where netcoredbg emits 300 children and our 50-child cap truncates. Also covers [DebuggerTypeProxy]: 'bag' shows Count and Hidden under netcoredbg and Total plus Raw View under sharpdbg, so the proxy is honoured on one side only.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:dictionary].children",
       "right": "3 members; only here: Raw View, [0], [1]",
+      "verdict": "gap"
+    },
+    "e94137f15cd60d61": {
+      "left": "<absent>",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.TrueForAll(v => v >= 0).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "ec13378cede04e44": {
@@ -502,6 +814,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.span[3].message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f48fef982ef58c81": {
+      "left": "False",
+      "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.Find(v => v > 990).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "fdb6fe1251e5c53d": {
+      "left": "<absent>",
+      "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindAll(v => v > 998).result",
+      "right": "'Count = 1'",
       "verdict": "gap"
     }
   },
