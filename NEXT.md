@@ -1,8 +1,9 @@
 # Resume here
 
-Last session: **2026-09-18, Mac** — **the three-platform prune, finished at last: 1304
-stale entries pruned with all three archives on one engine, and one new divergence class
-triaged.** Before it, the same day on Windows: **item 11, `may_be_uninitialised`, built and
+Last session: **2026-09-19, Mac** — **the platform axis is fully triaged for the first
+time: all three crossdiffs green.** Before it, on 2026-09-18 (Mac): **the three-platform
+prune, finished at last — 1304 stale entries pruned with all three archives on one engine,
+and one new divergence class triaged.** Before it, the same day on Windows: **item 11, `may_be_uninitialised`, built and
 re-triaged** (fourth sitting), **item 10, `SortedList`'s `E_INVALIDARG`** (third), **item 9,
 M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-17 Windows (item 8a written), 2026-09-15 Windows (evening, a review), 2026-09-15 Windows (day),
@@ -10,6 +11,79 @@ M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+
+**Done 2026-09-19 (Mac): the platform axis, all three crossdiffs, green for the first
+time.** 344 untriaged rows — osx-vs-linux 25, win-vs-osx 61, win-vs-linux 258 — in eleven
+classes. This is the work `NEXT.md` has called "the next platform work" since 2026-09-09,
+and it was unblocked by the previous day's prune: a crossdiff between archives of different
+engine generations reports engine-version differences as platform differences, and until
+2026-09-18 no two of the three archives were the same generation. **Only this box can do
+it** — all three archives live here — so a Windows sitting cannot pick it up until zips
+travel. Commits `8e0f06b`, `bfc638b`, `d9d5140`.
+
+**Also done first, because nothing would build: the Mac's toolchain.** The 2026-09-18
+`SDKROOT` pin is withdrawn — the user updated Xcode on 2026-09-19 and that fixed it
+properly (`4c690ed`, and the environment section below). `~/.dotnet` is still required.
+
+**Two of the eleven classes were not platform differences at all, and that is the finding.**
+The axis exists to ask whether one arm answers the same on two platforms, and twice the
+honest answer was "the question is confounded":
+
+- **The .NET 9 patch axis wearing a platform costume (24 rows, then 24 again).** In
+  `stepping` on netcoredbg/net9.0 an await continuation either runs inline on the completing
+  thread (13 frames, `ExecutionContext.RunInternal`) or is queued and run from the pool (5
+  frames, `RunFromThreadPoolDispatchLoop`). The archives split by **patch**: Windows 9.0.19
+  gives 13, macOS 9.0.19 gives 13, Linux 9.0.20 gives 5. Two operating systems on two
+  architectures agree at one patch and the only box on another patch is the only one that
+  differs. The fourth witness is Linux against itself — `captures-linux-arm64-2026-09-02`,
+  before that container moved to 9.0.20, gives the same 13-frame shape. This is the mirror of
+  the `Thread.StartCallback` note, which was attributed to the platform *because* Windows and
+  macOS are ten CoreLib patches apart and never diverge. **The mechanism is not established
+  and the notes say so**: four archives are the evidence, not the runtime's source.
+- **The scenario's own per-platform input (6 rows, then 6 again).**
+  `nc-srcbreakpointresolve` spells one breakpoint `{"win32": ".../PROGRAM.CS", "default":
+  ".../Program.cs"}` and `capture.py::_spelling` picks by `sys.platform`, deliberately,
+  because a case-insensitive lookup is a Windows question. The tell is that **the request row
+  diverges too** — that row is what the harness sent — and that all three arms show it
+  identically.
+
+**Two classes are oracle defects, recorded `gap` and not blessed.** sharpdbg ends a
+thread-pool worker's stack with `AsyncIter.Program.Main()` below `[Native to Managed
+Transition]`, and `Main` does not run on a pool worker; the third archive reframed the axis
+here too, because sharpdbg emits it on **Windows and macOS** and not Linux, so "macOS has one
+extra" was really "sharpdbg walks past the native transition on two platforms of three".
+netcoredbg and hexdbg show no `Main` anywhere and hexdbg's six frames are identical on all
+three boxes. And sharpdbg's thread list carries an extra Windows runtime thread that holds
+managed id 1, which is how it names `Main Thread`, so the thread running `Main` reads as
+`<No Name>` on Windows — six archives, three platforms, two dates each, say that one is
+stable and **not** the flaky thread-count race already recorded for the same scenario.
+
+**One class was new work and needed the overlap taken apart.** In `nc-nojmcasyncstepping` on
+sharpdbg, 67 rows carried two causes at the same paths — the M2b mistake waiting to happen.
+Comparing frame name lists step by step showed **only `stops[0].steps[1]` is misaligned** and
+every other step is frame-for-frame identical. So: 49 rows are sharpdbg's decompiled CoreLib
+lines differing between the Windows and Linux builds (the class already measured for macOS
+against Linux), and 18 are one step landing in `System.Object..ctor()` on Windows against
+`AsyncTaskMethodBuilder.Create` on both Unix boxes with JMC off, which shifts every frame
+index below it. **A first glob swept four CoreLib line/column rows from inside that step into
+the decompiler note; they were removed and re-recorded under the step-landing note**, because
+a line divergence under a shifted frame index is not a decompiler difference.
+
+**What the axis is worth, stated plainly.** Nine of the eleven classes were sentences already
+written for another pairing. Entries are fingerprinted per pairing, so **nothing carries over
+on its own even when the cause is identical** — that is the cost of the design, and it is the
+right cost, because it is also why a real difference cannot hide behind a note written for a
+different pair of machines. Three rules (`_stackTrace`, `m_handle`, `_ipForWatsonBuckets`)
+existed already and simply carried a `darwin-vs-linux` pair scope. Before choosing rules over
+entries for those, the values were checked for stability: `_stackTrace`'s first bytes differ
+between this Mac's own 09-14 and 09-18 archives, so a fingerprint would re-open on every dump
+and mean nothing.
+
+**hexdbg came out of it well, and that is worth recording.** On every frame-composition class
+the engine's own answers are identical on all three platforms — six frames at `asynciter`'s
+pool-worker stop on win, osx and linux, where netcoredbg gives 5/5/6 and sharpdbg 8/8/7. The
+only hexdbg rows on the whole axis are the 19 `dictis[...]` refusals, which are item 12.
+
 
 **Done 2026-09-18 (Mac): the prune the last four sessions could not finish, and a new
 divergence class that says something it does not know.** All three archives are now the same
@@ -1563,13 +1637,16 @@ reads.
 Fan-out per §6 is allowed from here: M0 exists, so parser work, interpreter work and binder
 work no longer collide.
 
-**Still open, unchanged, and not Phase 3's**: the linux platform axis has never been triaged
+**~~Still open, unchanged, and not Phase 3's~~ DONE 2026-09-19 (Mac): the linux platform axis
+was never triaged until then; all three crossdiffs are green now, and the account is at the
+top of this file.** As written on the day:
 (win vs linux 22 pairings, osx vs linux 10, and win vs osx's `members` 26 and
 `nc-srcbreakpointresolve` 2). ~~`captures-win.zip` is still owed to the Mac~~ **delivered
 and unpacked as `captures-win-x64` on 2026-09-13**, and ~~the 56 stale `List<T>` index
 entries in `nc-evalarraysindexers`~~ **went in that evening's prune (84 from that file),
 which had the archive-no-older-than-the-engine precondition on all three platforms.**
 The crossdiff itself is still untriaged — the prune is done, the platform axis is not.
+**(Both are done as of 2026-09-19.)**
 
 **Done 2026-09-12 (Windows, office, latest, second half): Phase 3's M0 — the skeleton — and
 §8's seven design questions answered in writing. `cargo test` 96, from 47; difftest
@@ -1726,7 +1803,8 @@ variants; the `bag` divergence is still live at new values and already recorded)
 deliberately: the 3 `threads` entries**, value-unstable sharpdbg race variants, where
 pruning buys a clean report and pays for it in re-triage churn. The report now says 3.
 
-**The linux platform axis has never been triaged, and that is the next platform work.**
+**~~The linux platform axis has never been triaged, and that is the next platform work.~~
+DONE 2026-09-19 (Mac); what follows is the brief as it stood.**
 Every recorded platform *entry* is `win32-AMD64 vs darwin-arm64`; not one names a
 linux-aarch64 pairing (the address-noise *rules* do apply). The Mac's 09-09 linux work was
 the arm-vs-arm suite in the container, a different question. The three crossdiffs, 144
