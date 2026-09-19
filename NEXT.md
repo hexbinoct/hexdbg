@@ -3590,13 +3590,20 @@ who is waiting for whom when a stop never arrives.
    `RuntimeHelpers.GetMethodTable`, and refusing is the correct answer under `CLAUDE.md`'s own
    rule. `leave`/`endfinally` and `Value::Boxed`'s reference semantics were **never reached** and
    remain unbuilt — they are still right to do, but they are not what LINQ was waiting on.
-7. **Then the evaluator-owned heap, or not** — item 15's "one architectural question", which
-   `FindAll`, `ConvertAll`, `AsReadOnly`, `ToList`, `[DebuggerTypeProxy]` and the M4 leftover
-   `dict["literal"]` are all waiting on. It wants its own §8-style question answered in
-   `EVALUATOR.md` with the corpus rows that force it, not a ride inside another milestone.
-   **`linq` now carries the rows that force it**: `nums.Where(n => n > 3).Count()` and
-   `nums.Take(2).Sum()` resolve correctly and refuse only at the iterator allocation, so the
-   question is no longer hypothetical.
+7. ~~**Then the evaluator-owned heap, or not**~~ **Decided 2026-09-19 (Windows): yes, in two
+   stages, split at "intermediate or result" — `EVALUATOR.md` §8 question 8, which is the
+   brief.** The rows that force it were counted rather than asserted: **375** entries refuse on
+   "the interpreter does not allocate in the debuggee" (152 `nc-exceptionbreakpoint`, 116
+   `nc-nojmcexceptionbreakpoint`, 57 `nc-evalarraysindexers`, 20 `nc-evaluate`, the rest across
+   four more), plus 93 keyed to `NewString` and 32 to "a string this evaluation built", which is
+   the M4 leftover `dict["literal"]`. **Stage 1 is the code to write**: a `Value` variant of its
+   own (not a reserved `Ref` range — a variant makes every site that assumed `Obj` means the
+   debuggee fail to compile), `write_field` allowed for a local object and still refused for the
+   debuggee, local arrays as well as objects or `s.WordCount()` stays refused, an allocation
+   budget, and `Value::Boxed`'s reference-identity bug fixed by the same work. **Stage 2 —
+   handing a built object back as the *result* — is a separate decision** and is the only part
+   that changes what a person is shown; §8 q8 says what it needs. The 375 entries are keyed to
+   the refusal sentence stage 1 removes, so **the re-triage is the task**, as item 12's was.
 8. **Then output type inference** (C# §12.6.3's second phase): `Select<TSource,TResult>` and
    `OrderBy<TSource,TKey>` can only settle their second type parameter from the lambda's
    **return** type, which means binding the body under the parameter types already fixed and

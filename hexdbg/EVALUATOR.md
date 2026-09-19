@@ -874,7 +874,7 @@ Actions; the private-repo rule is unaffected.
 
 ## 8. Open questions for the design session
 
-**All seven are answered, 2026-09-12, during M0.** They are kept in place with their answers
+**The first seven were answered 2026-09-12, during M0; the eighth was added and answered 2026-09-19, when M5's LINQ half made the question concrete.** They are kept in place with their answers
 rather than deleted: each records what was decided and, where it mattered, what was measured
 to decide it. Question 4 is the one that changed under measurement, after the reply to
 netcoredbg#239.
@@ -1045,6 +1045,87 @@ netcoredbg#239.
    feature arrives with the scenario that measures it. So: the binder resolves `$returnValue`
    when the session has one recorded, the session machinery is a separate roadmap item, and
    the scenario comes first.
+
+8. **An evaluator-owned heap: may the interpreter allocate objects in *our* process?
+   Answered 2026-09-19 (Windows), and the answer is yes in two stages, split at "intermediate
+   or result".** This is the largest change to the value model since M0, so it is answered
+   here, before code, with the rows that force it counted rather than asserted.
+
+   **What refuses today, measured against the current adjudications.** `375` entries refuse
+   with "the interpreter does not allocate in the debuggee; an allocation is a func-eval" —
+   152 in `nc-exceptionbreakpoint`, 116 in `nc-nojmcexceptionbreakpoint`, 57 in
+   `nc-evalarraysindexers`, 20 in `nc-evaluate`, and the rest across `graphs`,
+   `nc-extensionmethods`, `linq` and `collections`. A further `93` are keyed to the
+   `NewString` refusal (string assignment, M6's slice) and `32` to "a string this evaluation
+   built", which is the M4 leftover `dict["literal"]` — the comparer hashes a string that has
+   no address because we would not allocate one. The distinct expressions behind the 375 are
+   only 33, and they are the shape of the whole question: `dictis[…]` (a default comparer),
+   `list.FindAll(…)` and `nums.Take(2)` (a new collection), `nums.Where(…)` (an iterator),
+   `s.WordCount()` (a `string[]` from `Split`), `method_with_exc()` and `$exception`'s
+   property rows (a message, a `ListDictionaryInternal`).
+
+   **The precedent is already in the value model, and it is not a small one.**
+   `Value::Str` holds a `System.String` that does not exist in the debuggee; `Value::Boxed`
+   holds a box this evaluation made; `Value::Struct` holds a value type by value, ours. All
+   three were admitted under one sentence — *the debuggee has no such object, so this has no
+   identity to compare and is never handed back live*. The question here is whether that
+   licence extends from leaves to **reference types and object graphs**, and the answer is
+   that it does, with one line drawn that the leaves never needed.
+
+   **The line: an object we build may be an *intermediate*, and may not be a *result*.**
+   Stage 1 is every allocation that exists to be consumed by further interpretation — the
+   comparer `Dictionary.FindValue` news up, the iterator `Where` returns to `Count`, the
+   `ListDictionaryInternal` that `Exception.Data`'s getter allocates before returning
+   something else. The reader never sees them; they exist for one evaluation and die with
+   it. **Handing one back as the answer is stage 2 and a separate decision**, because it is
+   the only part that changes what a person is shown: expanding `list.FindAll(…)` would
+   display a `List<int>` that exists nowhere, with `_items` and `_version` fields the program
+   never wrote. Stage 1 refuses that and names the type it would have had to build.
+
+   **Why stage 1 is not merely safe but *more* honest than either oracle.** netcoredbg and
+   sharpdbg answer these by func-eval, which allocates the object **in the program under
+   inspection** — netcoredbg#238 is that expanding `$exception` mutates the exception, and
+   this suite measures it directly. An object built in our process changes nothing in the
+   debuggee. The comparison is not "our object versus the real one", it is "our object versus
+   a real one the debugger created as a side effect of being asked".
+
+   **What has to be decided with it, and none of these are free:**
+
+   * **Identity.** `Value::Obj(Ref)` means *the debuggee*, and `Ref` is the object's address —
+     `intern` dedupes on it because `ceq` compares handles and a `LinkedListNode` answered
+     wrongly when it did not. A local object must not share that space. It gets its **own
+     `Value` variant**, not a reserved `Ref` range: a variant makes every site that assumed
+     `Obj` means "in the debuggee" fail to compile, where a tagged range would let them
+     silently do the wrong thing. That is the same argument `Value::Lambda` was built under
+     and it held.
+   * **Mutation, and §8 question 1 is not weakened by it.** "An evaluation never writes back,
+     ever" is a statement about the *debuggee*. `write_field` refuses unconditionally today;
+     it would refuse for `Obj` and allow for a local object, which is what lets a constructor
+     run at all. The guarantee gets *stronger*, because it stops being "we never write" and
+     becomes "we never write anything the program can see", which is the property that was
+     actually wanted.
+   * **`Value::Boxed`'s identity bug is fixed by the same work.** A box has value semantics
+     where the CLR has reference identity, so `dup` deep-clones one — recorded in `NEXT.md`
+     item 8 and still unfixed. A boxed mutable struct is an enumerator, and an enumerator
+     that silently resets is a wrong answer or a budget refusal. A local object has reference
+     semantics by construction, so boxing becomes one of these.
+   * **Arrays too, or `s.WordCount()` stays refused.** `String.Split` returns a `string[]`;
+     an object heap without array allocation closes fewer rows than it looks.
+   * **A budget.** `cil::Budget` bounds instructions, wall clock, frames and stack slots. It
+     gains an allocation count and a total size, for the same reason the others exist: a
+     constructor in a loop must refuse rather than exhaust the controller thread.
+   * **What stage 2 needs, so it is not started by accident.** A result that is a local object
+     has no `ICorDebugValue`, so it cannot take the `Error::Synthetic` path (that is for a
+     *rendered* scalar) and it cannot get a `variablesReference` without `values.rs`'s value
+     table holding something other than a COM pointer. And the reader has to be told, in the
+     presentation and not only in a note, that the object is one the debugger computed. Both
+     are real work and neither is stage 1's.
+
+   **What must not change, and is written here so it is not traded away later.** No write
+   reaches the debuggee, ever. `Ref` continues to mean an object the program has. `call_out`
+   stays a refusal — a local heap is not a licence to func-eval, it is the alternative to one.
+   And the first stage lands with its re-triage: 375 entries are keyed to the refusal sentence
+   it removes, so **the re-triage is the task**, the same way item 12's was.
 
 ## 9. Kick-off checklist, 2026-09-11
 
