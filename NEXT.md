@@ -1,7 +1,8 @@
 # Resume here
 
-Last session: **2026-09-19, Mac** — **the platform axis is fully triaged for the first
-time: all three crossdiffs green.** Before it, on 2026-09-18 (Mac): **the three-platform
+Last session: **2026-09-19, Windows** — **item 12, and the two HRESULTs it turned out to be
+about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
+time, all three crossdiffs green.** Before it, on 2026-09-18 (Mac): **the three-platform
 prune, finished at last — 1304 stale entries pruned with all three archives on one engine,
 and one new divergence class triaged.** Before it, the same day on Windows: **item 11, `may_be_uninitialised`, built and
 re-triaged** (fourth sitting), **item 10, `SortedList`'s `E_INVALIDARG`** (third), **item 9,
@@ -11,6 +12,48 @@ M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+
+**Done 2026-09-19 (Windows): item 12 — a static read now names what it was reading, and two
+of the three HRESULTs it mapped never licensed the sentence they were given.** The item was
+raised on the Mac against a bare `E_FAIL`. Its second half, done first, answered its first
+half and widened it: **on this box the defect is not `E_FAIL` at all.** `read_static`
+(`eval/memory.rs`) now names the field, its declaring type and its **instantiation**, the way
+`read_field` has since item 10, and one re-dump diagnosed all 28 re-opened rows. Measured on
+win-x64, CoreLib 10.0.1: `CORDBG_E_CLASS_NOT_LOADED` on 8 rows (`System.SR.s_usingResourceKeys`,
+and `nc-evaluate`'s `test_nested_3`), `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` on 16
+(`System.IntPtr.Zero` on `nint` ×10, `EqualityComparer<MyInt>.<Default>k__BackingField` ×6),
+and **a bare `E_FAIL` on none**. Commit `2a4b804`; the account is in `difftest/README.md`.
+
+**`System.IntPtr` is the proof, and coreclr is the citation.** The sentence *"the type has not
+been loaded by the runtime"* was being said of the type of the value being expanded. What
+`CORDBG_E_STATIC_VAR_NOT_AVAILABLE` actually means:
+`CordbClass::GetStaticFieldValue2` (`src/coreclr/debug/di/rsclass.cpp`) returns it at **one**
+site, when the static's address comes back null, and the comment at that return reads **"type
+probably wasn't loaded yet"** — the runtime hedges where this engine did not. `System.IntPtr`
+declares exactly one static, `public static readonly nint Zero;`, never written and with no
+`.cctor`, so no storage is ever allocated for it. Each arm now names its own HRESULT and says
+only what that HRESULT licenses: `CORDBG_E_CLASS_NOT_LOADED` keeps the confident sentence
+because it earns it, the other two take item 11's hedge. **Naming the HRESULT in the message
+is the part that should not have needed saying** — this diagnosis took a throwaway patch for
+exactly the reason the Mac's did, and that is twice.
+
+**The re-triage was the task: 31 rows, five classes**, checked with `tools/triage_coverage.py`
+before recording (31 claimed exactly once, none contested, none unclaimed). 37 of 37 green
+afterwards, negative controls pass, `cargo test` **191**. **One class was not the cause it was
+filed under**: the 10 `Delegate.Target` rows sat under the M2b property-row note, whose three
+causes are allocation, a method with no IL body, and an unimplemented opcode — and this is
+none of them. `Delegate.GetTarget()` is `return (_methodPtrAux == IntPtr.Zero) ? _target :
+null;`, so a single `ldsfld` is the only thing between hexdbg and an answer both oracles pay a
+func-eval for. That is item 14 below.
+
+**Do not prune from this box, and the zip travels to the Mac now.**
+`python -m difftest.stale captures-win-x64` reports **314** stale entries and the number is a
+trap: 49 are the entries this change replaced, and **265 are Mac and Linux entries that have
+never matched a Windows archive** (141 `nc-asyncstepping`, 99 `nc-nojmcasyncstepping`, the rest
+scattered). All three archives were one engine on 2026-09-18 and that is false again, because
+this box moved and the other two did not. `captures-win-x64` is re-dumped whole on the item 12
+engine (2026-09-19, one DATE across all 37, which is the check) — **carry its zip to the Mac,
+let the Mac re-dump osx and linux on it, and only then prune or crossdiff.**
 
 **Done 2026-09-19 (Mac): the platform axis, all three crossdiffs, green for the first
 time.** 344 untriaged rows — osx-vs-linux 25, win-vs-osx 61, win-vs-linux 258 — in eleven
@@ -1586,7 +1629,16 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     calling it done would have left 16 rows on the old message and a green-looking half-fix;
     the live run is what said so.
 
-12. **A bare E_FAIL must not be reported as "the type has not been loaded".** Found on the
+12. ~~**A bare E_FAIL must not be reported as "the type has not been loaded".**~~ **Done
+    2026-09-19 (Windows).** Both halves, and the second half widened the first: on Windows the
+    offender is **`CORDBG_E_STATIC_VAR_NOT_AVAILABLE`**, not `E_FAIL`, which this box never
+    produced. All three HRESULTs now name themselves and say only what they license; `read_static`
+    names the field, its declaring type and its instantiation. 31 rows re-triaged in five classes,
+    one of which was filed under the wrong cause and became item 14. The account is at the top of
+    this file and in `difftest/README.md`. **Next is M5.** The brief it was written from follows,
+    kept because its diagnosis of E_FAIL was right and its scope was one HRESULT too narrow.
+
+    **Item 12, as it was written.** Found on the
     Mac 2026-09-18 and recorded as a `gap` over 19 rows in `nc-evalarraysindexers` (the
     `dictis[...]` account at the top of this file). `values.rs::static_read_error` maps three
     HRESULTs — `CORDBG_E_CLASS_NOT_LOADED`, `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` and plain
@@ -1621,6 +1673,27 @@ the lexer's tokens rather than a character scan that had to know about quotes.
       Nothing to fix in the code — the current archives are self-consistent at the new
       numbering — but **the comment should say that it happened once**, or the next reader
       will trust a guarantee the file does not keep.
+
+14. **A static the runtime never allocated storage for: can the engine answer it?** Found
+    2026-09-19 (Windows) by item 12's naming half, and deliberately not built inside a
+    re-triage. `Delegate.GetTarget()` is one comparison —
+    `return (_methodPtrAux == IntPtr.Zero) ? _target : null;` — and the only thing hexdbg
+    cannot do is the `ldsfld` of `System.IntPtr.Zero`, because `GetStaticFieldValue` answers
+    `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` for it. Ten rows in `nc-evaluate` are `gap` on that
+    alone, and both oracles pay a func-eval for the same answer.
+    **The tempting rule and why it is not obviously sound.** coreclr returns that HRESULT when
+    the static's address is null, and a field with no storage cannot have been written to, so
+    it would read as its type's default — 0 for `IntPtr.Zero`, which is also what the source
+    says it is. But a null address from the DAC is not *only* "never allocated": the same
+    return covers a lookup that failed for its own reasons, and answering a confident 0 there
+    would be the exact mistake item 12 just finished undoing, one layer down. **So the
+    question to settle first is what separates the two cases, not what value to print.** A
+    narrow start that does not need it: `System.IntPtr.Zero` specifically is a constant by
+    definition, and `eval::intrinsic` is already where "a pure function of a value in hand"
+    lives (`String.Length`, item 10). One intrinsic would turn `Delegate.Target`,
+    `Delegate.Method` and `HasSingleTarget` from func-eval refusals into answers; it would
+    also be a second place the engine knows a CoreLib fact, which §8 should be asked about
+    before it becomes a habit.
 
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
@@ -3251,10 +3324,10 @@ who is waiting for whom when a stop never arrives.
    place while the suite comes back green.
 2. `cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
    --from-dump captures-win-x64` must be **37 green, nothing untriaged**. The archive is the
-   **item 11** generation (2026-09-18, 10:29–11:49Z — all 37 on one DATE, which is the check;
-   a full run straddles an hour boundary), so it is as good as a live run until the engine
-   changes. It was re-dumped in the fourth sitting, after the item 10 dump this step used to
-   name.
+   **item 12** generation (2026-09-19, 04:58-05:21Z - all 37 on one DATE, which is the check;
+   a full run can straddle an hour boundary), so it is as good as a live run until the engine
+   changes. It was re-dumped whole in the item 12 sitting, after the item 11 dump this step
+   used to name. **It is the only archive on this engine** - see the zip paragraph below.
 3. ~~**Item 10 — `SortedList`'s `E_INVALIDARG`.**~~ **Done 2026-09-18 (third sitting).** It
    was `System.String._stringLength`, which ICorDebug will not read through `GetFieldValue`;
    the account is at the top of this file. The kept advice below is still the right first
@@ -3280,28 +3353,28 @@ who is waiting for whom when a stop never arrives.
    still `gap`. `captures-win-x64` was re-dumped whole on the item 11 binary
    (2026-09-18, one date across all 37, which is the check). The account is at the top of
    this file and in EVALUATOR.md §8 question 3. **Next is M5.**
-5. **Then item 12 — a bare E_FAIL must not be reported as "the type has not been loaded".**
-   Found on the Mac 2026-09-18 and the reason 19 rows in `nc-evalarraysindexers` are `gap` on
-   three axes now (arm-vs-arm, win-vs-osx and win-vs-linux). `values.rs::static_read_error`
-   maps `CORDBG_E_CLASS_NOT_LOADED`, `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` **and plain
-   `E_FAIL`** onto one confident sentence; the first two say what it says and E_FAIL says
-   nothing. **This is Windows work because it is a re-triage job, not a code job**: the
-   sentence is fingerprinted into entries on every platform, so changing it re-opens them and
-   the re-triage IS the task. Read item 12 under "Do these next" for the second half — the
-   static read path still does not name what it was reading, which is the thing that turned
-   this from a mystery into a diagnosis in one run.
+5. ~~**Then item 12 — a bare E_FAIL must not be reported as "the type has not been
+   loaded".**~~ **Done 2026-09-19 (Windows), and it was `CORDBG_E_STATIC_VAR_NOT_AVAILABLE`
+   rather than `E_FAIL` on this box.** 31 rows re-triaged, 37 of 37 green, `cargo test` 191.
+   `captures-win-x64` was re-dumped whole on the item 12 engine (2026-09-19, one date across
+   all 37). The account is at the top of this file. **One thing came out of it and is item
+   14**: `Delegate.Target` is blocked on a single `ldsfld` of `System.IntPtr.Zero`.
 6. **Then M5 — lambdas and LINQ** (EVALUATOR.md §5). Delegates as AST closures,
    `invoke_delegate`. M4's argument binding is what it stands on.
 
+**Item 12 has landed, so the zip now has to travel, and nothing else does.**
+`captures-win-x64` is re-dumped on the item 12 engine and is the only archive on it; the Mac's
+`captures-osx-arm64` and `captures-linux-arm64` are an engine behind, and the copies of them
+sitting on this box are older still (2026-09-10 — do not diff against them). **Pack
+`captures-win-x64`, carry it to the Mac, and let the Mac re-dump osx and linux before any
+prune or crossdiff.** Until that happens: no prune from either box, and the crossdiffs would
+compare a changed engine against two unchanged ones, which is the confound this file keeps
+warning about. Adjudications themselves need no zip — they travel in git, and the 38 platform
+entries item 12 re-opens will re-open on the Mac by themselves.
+
 **What the Mac did on 2026-09-18 and 2026-09-19, so this box does not redo it**: the
 three-platform prune (1304 entries) and the whole platform axis (344 rows, all three
-crossdiffs green). Both are committed. **Neither needs anything carried from the Mac to
-here** — adjudications travel in git; only `captures-*` needs a zip, and this box already has
-its own. **The zip travels the other way next**: when item 12 lands, it re-opens entries on
-all three platforms, so re-dump `captures-win-x64` here, carry that zip to the Mac, and let
-the Mac re-dump osx and linux on the new engine before any prune or crossdiff. Running those
-against the Mac's current archives after item 12 would compare a changed engine with two
-unchanged ones, which is the confound this file keeps warning about.
+crossdiffs green). Both are committed.
 
 **Two standing method notes, both of which cost time this milestone:**
 

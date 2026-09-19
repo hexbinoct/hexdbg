@@ -552,6 +552,25 @@ impl<'a> DebuggeeMemory<'a> {
         format!("reading {declared} on a '{on}' failed")
     }
 
+    /// The same, for a static: "reading the static 'Ns.Type.field' declared by 'Ns.Type' on
+    /// 'Ns.Type<int>'". The instantiation is the half the declaring type cannot give and the
+    /// half that decides the answer -- `EqualityComparer<int>` and `EqualityComparer<MyInt>`
+    /// are separate storage and fail separately -- which is exactly what turned the
+    /// `dictis[...]` divergence from a mystery into a diagnosis, under a throwaway patch that
+    /// should not have been thrown away.
+    fn describe_static_read(&self, class: &ComPtr<ICorDebugClass>, token: u32, ty: &ComPtr<ICorDebugType>) -> String {
+        let declared = match self.modules.for_class(class) {
+            Ok((module, td)) => {
+                let owner = module.metadata.type_def_full_name(td).unwrap_or_else(|_| "an unnamed type".into());
+                let name = module.metadata.field_props(token).map(|f| f.name).unwrap_or_else(|_| format!("field 0x{token:08x}"));
+                format!("'{}.{name}' declared by '{owner}'", types::strip_arity(&owner))
+            }
+            Err(_) => format!("field 0x{token:08x} of a class this engine cannot name"),
+        };
+        let on = types::type_name(ty, self.modules).unwrap_or_else(|_| "a type this engine cannot name".into());
+        format!("reading the static {declared} on '{on}' failed")
+    }
+
     fn field_at(&self, id: FieldId) -> R<&FieldSlot> {
         self.fields
             .get(id.0 as usize)
@@ -622,13 +641,22 @@ impl Memory for DebuggeeMemory<'_> {
     /// which is a true statement about the program as it is, where forcing the `.cctor` to
     /// get the "expected" answer would be a true statement about a program the debugger
     /// modified.
+    ///
+    /// A failure here is named the way `read_field`'s is, and for a stronger reason: the
+    /// static being read is one the *interpreter* reached inside a CoreLib body, so unlike
+    /// the chain walk's statics there is nothing in the user's expression that says which
+    /// field this was.
     fn read_static(&mut self, _ty: TypeId, field: FieldId) -> R<Value> {
         let slot = self.field_at(field)?;
         let token = slot.token;
+        let class = slot.class.clone();
         let Some(ty) = slot.ty.clone() else {
             return err("the type declaring this static could not be instantiated, so its storage cannot be found");
         };
-        let read = values::static_field_value(&ty, token, self.frame)?;
+        let read = match values::static_field_value(&ty, token, self.frame) {
+            Ok(read) => read,
+            Err(e) => return Err(MemoryError(format!("{}: {e}", self.describe_static_read(&class, token, &ty)))),
+        };
         self.to_stack(&read)
     }
 

@@ -128,6 +128,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "04763680a71b21a6": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. Interpreting get_Item reaches a read of 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>.<Default>k__BackingField', and the refusal now names that field, its declaring type and its instantiation instead of only asserting a conclusion -- item 12's second half, which is what turned this class from a sentence into a diagnosis in one run. MEASURED ON WINDOWS 2026-09-19: GetStaticFieldValue answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. What that HRESULT licenses is narrower than what this engine used to print for it: coreclr returns it from CordbClass::GetStaticFieldValue2 (src/coreclr/debug/di/rsclass.cpp, runtime v10.0.1, the patch this box runs) at one site, when the static's address comes back null, and the comment at that return reads \"type probably wasn't loaded yet\" -- the runtime hedges where hexdbg did not. So the reading this note has carried since it was written -- that the comparer for MyInt has never been loaded -- is still the likely one, and nothing in this program argues against it, but it is NOT ESTABLISHED and the message no longer claims it. The HRESULT is also per platform on these rows: the Mac recorded 0x80131522 for them and a bare E_FAIL for the int instantiation, where Windows answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. EVALUATOR.md section 8 question 3 is the rule being applied either way: read the storage as it is, never force the initializer. gap on hexdbg, because a reader wants the element netcoredbg prints.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s.message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "054e17fffd3cf824": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -240,6 +248,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "09b62f814c4f2f00": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. Interpreting get_Item reaches a read of 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>.<Default>k__BackingField', and the refusal now names that field, its declaring type and its instantiation instead of only asserting a conclusion -- item 12's second half, which is what turned this class from a sentence into a diagnosis in one run. MEASURED ON WINDOWS 2026-09-19: GetStaticFieldValue answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. What that HRESULT licenses is narrower than what this engine used to print for it: coreclr returns it from CordbClass::GetStaticFieldValue2 (src/coreclr/debug/di/rsclass.cpp, runtime v10.0.1, the patch this box runs) at one site, when the static's address comes back null, and the comment at that return reads \"type probably wasn't loaded yet\" -- the runtime hedges where hexdbg did not. So the reading this note has carried since it was written -- that the comparer for MyInt has never been loaded -- is still the likely one, and nothing in this program argues against it, but it is NOT ESTABLISHED and the message no longer claims it. The HRESULT is also per platform on these rows: the Mac recorded 0x80131522 for them and a bare E_FAIL for the int instantiation, where Windows answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. EVALUATOR.md section 8 question 3 is the rule being applied either way: read the storage as it is, never force the initializer. gap on hexdbg, because a reader wants the element netcoredbg prints.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[1]].s.message",
+      "right": "\"'dictmims[myInts[1]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "09fce17aba59ec51": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -254,6 +270,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.lists[\"four\"].success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "0c084bb388371101": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. Interpreting get_Item reaches a read of 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>.<Default>k__BackingField', and the refusal now names that field, its declaring type and its instantiation instead of only asserting a conclusion -- item 12's second half, which is what turned this class from a sentence into a diagnosis in one run. MEASURED ON WINDOWS 2026-09-19: GetStaticFieldValue answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. What that HRESULT licenses is narrower than what this engine used to print for it: coreclr returns it from CordbClass::GetStaticFieldValue2 (src/coreclr/debug/di/rsclass.cpp, runtime v10.0.1, the patch this box runs) at one site, when the static's address comes back null, and the comment at that return reads \"type probably wasn't loaded yet\" -- the runtime hedges where hexdbg did not. So the reading this note has carried since it was written -- that the comparer for MyInt has never been loaded -- is still the likely one, and nothing in this program argues against it, but it is NOT ESTABLISHED and the message no longer claims it. The HRESULT is also per platform on these rows: the Mac recorded 0x80131522 for them and a bare E_FAIL for the int instantiation, where Windows answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. EVALUATOR.md section 8 question 3 is the rule being applied either way: read the storage as it is, never force the initializer. gap on hexdbg, because a reader wants the element netcoredbg prints.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[5]].message",
+      "right": "\"'dictmims[myInts[5]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "0c3804f4a8b54e74": {
@@ -286,6 +310,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i1 + i2 ].message",
       "right": "\"'dictis[i1 + i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "0d86838bde0a82f7": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. Interpreting get_Item reaches a read of 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>.<Default>k__BackingField', and the refusal now names that field, its declaring type and its instantiation instead of only asserting a conclusion -- item 12's second half, which is what turned this class from a sentence into a diagnosis in one run. MEASURED ON WINDOWS 2026-09-19: GetStaticFieldValue answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. What that HRESULT licenses is narrower than what this engine used to print for it: coreclr returns it from CordbClass::GetStaticFieldValue2 (src/coreclr/debug/di/rsclass.cpp, runtime v10.0.1, the patch this box runs) at one site, when the static's address comes back null, and the comment at that return reads \"type probably wasn't loaded yet\" -- the runtime hedges where hexdbg did not. So the reading this note has carried since it was written -- that the comparer for MyInt has never been loaded -- is still the likely one, and nothing in this program argues against it, but it is NOT ESTABLISHED and the message no longer claims it. The HRESULT is also per platform on these rows: the Mac recorded 0x80131522 for them and a bare E_FAIL for the int instantiation, where Windows answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. EVALUATOR.md section 8 question 3 is the rule being applied either way: read the storage as it is, never force the initializer. gap on hexdbg, because a reader wants the element netcoredbg prints.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s .message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "0d923cfad2d914cc": {
@@ -1648,6 +1680,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "51780fb96881927e": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. Interpreting get_Item reaches a read of 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>.<Default>k__BackingField', and the refusal now names that field, its declaring type and its instantiation instead of only asserting a conclusion -- item 12's second half, which is what turned this class from a sentence into a diagnosis in one run. MEASURED ON WINDOWS 2026-09-19: GetStaticFieldValue answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. What that HRESULT licenses is narrower than what this engine used to print for it: coreclr returns it from CordbClass::GetStaticFieldValue2 (src/coreclr/debug/di/rsclass.cpp, runtime v10.0.1, the patch this box runs) at one site, when the static's address comes back null, and the comment at that return reads \"type probably wasn't loaded yet\" -- the runtime hedges where hexdbg did not. So the reading this note has carried since it was written -- that the comparer for MyInt has never been loaded -- is still the likely one, and nothing in this program argues against it, but it is NOT ESTABLISHED and the message no longer claims it. The HRESULT is also per platform on these rows: the Mac recorded 0x80131522 for them and a bare E_FAIL for the int instantiation, where Windows answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. EVALUATOR.md section 8 question 3 is the rule being applied either way: read the storage as it is, never force the initializer. gap on hexdbg, because a reader wants the element netcoredbg prints.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s .message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "51a232882e0e9aee": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2630,6 +2670,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "86ac9b8687bb2478": {
+      "left": "<absent>",
+      "note": "Dictionary<MyInt,MyString> lookups. Interpreting get_Item reaches a read of 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>.<Default>k__BackingField', and the refusal now names that field, its declaring type and its instantiation instead of only asserting a conclusion -- item 12's second half, which is what turned this class from a sentence into a diagnosis in one run. MEASURED ON WINDOWS 2026-09-19: GetStaticFieldValue answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. What that HRESULT licenses is narrower than what this engine used to print for it: coreclr returns it from CordbClass::GetStaticFieldValue2 (src/coreclr/debug/di/rsclass.cpp, runtime v10.0.1, the patch this box runs) at one site, when the static's address comes back null, and the comment at that return reads \"type probably wasn't loaded yet\" -- the runtime hedges where hexdbg did not. So the reading this note has carried since it was written -- that the comparer for MyInt has never been loaded -- is still the likely one, and nothing in this program argues against it, but it is NOT ESTABLISHED and the message no longer claims it. The HRESULT is also per platform on these rows: the Mac recorded 0x80131522 for them and a bare E_FAIL for the int instantiation, where Windows answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. EVALUATOR.md section 8 question 3 is the rule being applied either way: read the storage as it is, never force the initializer. gap on hexdbg, because a reader wants the element netcoredbg prints.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s.message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "86fb3ddc70b3fe90": {

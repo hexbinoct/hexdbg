@@ -1664,6 +1664,14 @@
       "right": "'Void throw_NullReferenceException()'",
       "verdict": "gap"
     },
+    "3136955ec0a20c86": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg. ITEM 12 NAMED THE STATIC: it is 'System.SR.s_usingResourceKeys' on 'System.SR', and the refusal now says so. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12). The claim this note has made since it was written is therefore the runtime's own answer rather than this engine's inference.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
+      "verdict": "gap"
+    },
     "31405f3b4da1a6e5": {
       "left": "'UIntPtr'",
       "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible.",
@@ -1902,6 +1910,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[45].scopes[0:Locals].variables[2:e1].value",
       "right": "'System.Exception: Message1\\n   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 210'",
+      "verdict": "gap"
+    },
+    "36ffec8423e33cd7": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg. ITEM 12 NAMED THE STATIC: it is 'System.SR.s_usingResourceKeys' on 'System.SR', and the refusal now says so. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12). The claim this note has made since it was written is therefore the runtime's own answer rather than this engine's inference.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
       "verdict": "gap"
     },
     "3760115e43f0737a": {
@@ -2840,6 +2856,14 @@
       "right": "'nuint'",
       "verdict": "expected"
     },
+    "4c4d5b279a0b1c20": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg. ITEM 12 NAMED THE STATIC: it is 'System.SR.s_usingResourceKeys' on 'System.SR', and the refusal now says so. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12). The claim this note has made since it was written is therefore the runtime's own answer rather than this engine's inference.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
+      "verdict": "gap"
+    },
     "4c604203027fae69": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -3518,6 +3542,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[37].scopes[0:Locals].variables[0:$exception].children[18:Data].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "61149139ef558a03": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg. ITEM 12 NAMED THE STATIC: it is 'System.SR.s_usingResourceKeys' on 'System.SR', and the refusal now says so. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12). The claim this note has made since it was written is therefore the runtime's own answer rather than this engine's inference.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
       "verdict": "gap"
     },
     "6127a2caf8041dd8": {
@@ -4766,6 +4798,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[47].scopes[0:Locals].variables[0:$exception].children[14:TargetSite].value",
       "right": "'<unavailable: the interpreter does not allocate in the debuggee; an allocation is a func-eval>'",
+      "verdict": "gap"
+    },
+    "87c2296e6f5ef1b0": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg. ITEM 12 NAMED THE STATIC: it is 'System.SR.s_usingResourceKeys' on 'System.SR', and the refusal now says so. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12). The claim this note has made since it was written is therefore the runtime's own answer rather than this engine's inference.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
       "verdict": "gap"
     },
     "887f8ae4e42291d5": {
@@ -8982,6 +9022,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[19].scopes[0:Locals].variables[0:$exception].value",
       "right": "'System.NullReferenceException: Object reference not set to an instance of an object.\\n   at VSCodeTestNoJMCExceptionBreakpoint.inside_user_code.throw_Exception_NullReferenceException_with_catch() in Program.cs:line 49'",
+      "verdict": "gap"
+    },
+    "fc209fc6af6cbbd7": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "The same Exception.Message fallback, stopped one branch earlier: the default text comes from a resource string, so the getter reads a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and here there is no storage at all yet, so the refusal names that rather than inventing a zero or a null. netcoredbg answers by func-eval, which loads the type as a side effect of the read. Kept apart from the synthetic-string class because the two stop for different reasons on different exceptions, and one note covering both would hide which. gap on hexdbg. ITEM 12 NAMED THE STATIC: it is 'System.SR.s_usingResourceKeys' on 'System.SR', and the refusal now says so. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12). The claim this note has made since it was written is therefore the runtime's own answer rather than this engine's inference.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
       "verdict": "gap"
     },
     "fca45315958c9a62": {

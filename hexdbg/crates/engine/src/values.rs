@@ -1003,16 +1003,55 @@ pub(crate) fn static_field_value(ty: &ComPtr<ICorDebugType>, fd: u32, frame: Opt
 /// says what it will not do until Phase 3. A type that *is* loaded but whose initializer
 /// has not run yet reads as zeroes, and nothing in ICorDebug says which case that is.
 ///
-/// Which HRESULT says "not loaded" is per platform: Windows answers
-/// `CORDBG_E_CLASS_NOT_LOADED`, macOS/arm64 a bare `E_FAIL` for the same type at the same
-/// stop (`nc-evaluate`'s `test_nested_3`, the one type the program never touches; every
-/// loaded-but-uninitialised static there reads as 0 on both). `GetStaticFieldValue` is the
-/// only call this maps, so a generic failure elsewhere still names itself.
+/// **One of the three HRESULTs says that. The other two were made to say it.** Until item
+/// 12 all three were mapped onto the confident sentence, and it was false for two of them:
+///
+/// * `CORDBG_E_CLASS_NOT_LOADED` does mean the class is not loaded, and keeps the sentence.
+///   Measured on Windows: `System.SR.s_usingResourceKeys` and `nc-evaluate`'s
+///   `test_nested_3`, both types the program never touches.
+/// * `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` means only that the static's address came back
+///   null. coreclr returns it at one site (`debug/di/rsclass.cpp`,
+///   `CordbClass::GetStaticFieldValue2`) whose own comment reads "type **probably** wasn't
+///   loaded yet" — the runtime hedges where this engine did not. Measured on Windows it is
+///   what `System.IntPtr.Zero` answers, on `nint`, a type the debuggee cannot avoid having
+///   loaded: `public static readonly nint Zero;` is never written and `System.IntPtr`
+///   declares no `.cctor`, so no storage is ever allocated for it. "The type has not been
+///   loaded" was plainly false on ten rows of `nc-evaluate`.
+/// * A bare `E_FAIL` says nothing at all. It was mapped here because macOS/arm64 answers it
+///   for a type the program never touches where Windows answers `CORDBG_E_CLASS_NOT_LOADED`
+///   (`nc-evaluate`'s `test_nested_3`), and that reading is still the likely one — but the
+///   same E_FAIL comes back for `EqualityComparer<int>.<Default>k__BackingField` while the
+///   program is using `Dictionary<int, string>`.
+///
+/// The hedge is item 11's, for item 11's reason: say the readings that exist, say which one
+/// this engine will not resolve by running code, and do not choose between them on evidence
+/// that cannot choose. Each arm names its HRESULT, so a refusal is attributable without the
+/// throwaway patch that diagnosed this one.
+///
+/// `GetStaticFieldValue` is the only call this maps, so a generic failure elsewhere still
+/// names itself.
 fn static_read_error(e: icordebug::ComError) -> crate::Error {
     match e.hr {
-        icordebug::com::CORDBG_E_CLASS_NOT_LOADED | icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE | icordebug::com::E_FAIL => crate::Error::Unsupported(
-            "the type has not been loaded by the runtime, so its static fields have no storage yet; \
-             reading them means running its type initializer, a func-eval, which is Phase 3"
+        icordebug::com::CORDBG_E_CLASS_NOT_LOADED => crate::Error::Unsupported(
+            "the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static \
+             fields have no storage yet; reading them means running its type initializer, a func-eval, \
+             which is Phase 3"
+                .into(),
+        ),
+        icordebug::com::CORDBG_E_STATIC_VAR_NOT_AVAILABLE => crate::Error::Unsupported(
+            "the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, \
+             which is not the same as the type not being loaded. The type initializer may not have run \
+             yet, or this may be a field the runtime never allocates storage for, and the HRESULT does \
+             not say which. hexdbg reads static storage as it is and will not run a type initializer to \
+             find out."
+                .into(),
+        ),
+        icordebug::com::E_FAIL => crate::Error::Unsupported(
+            "the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been \
+             loaded, in which case reading it means running its type initializer, a func-eval, which is \
+             Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and \
+             nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not \
+             run a type initializer to find out."
                 .into(),
         ),
         _ => e.into(),

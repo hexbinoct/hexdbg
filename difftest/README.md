@@ -2920,6 +2920,76 @@ rustc compiles a short `&str` comparison into inline constants rather than stori
 literal. The check is sound for a string the code **emits** and unsound for one it only
 compares. Behaviour is the ground truth, and one scenario answers it in two minutes.
 
+### A static read that named what it was reading, and two HRESULTs that never licensed the sentence (2026-09-19, Windows)
+
+Item 12 was raised on the Mac against a bare `E_FAIL`. It had two halves: stop claiming to
+know which case a failed static read is when the HRESULT does not say, and make the static
+read path name what it was reading. **Doing the second half first answered the first, and
+widened it**: on this box the defect is not `E_FAIL` at all.
+
+`values.rs::static_read_error` mapped three HRESULTs onto one confident sentence — *"the type
+has not been loaded by the runtime, so its static fields have no storage yet"*.
+`eval/memory.rs::read_static` said nothing about which static it had failed to read, which is
+the whole reason the original divergence took a throwaway patch to diagnose. Naming it is
+`read_field`'s treatment (`describe_field_read`, added with item 10) and the case for a static
+is stronger: a static reached by the *interpreter* inside a CoreLib body has nothing in the
+user's expression to identify it.
+
+**With the name in place, one re-dump diagnosed all 28 re-opened rows.** The refusals now read
+`reading the static 'System.IntPtr.Zero' declared by 'System.IntPtr' on 'nint' failed: …`.
+Measured on win-x64, CoreLib 10.0.1:
+
+| HRESULT | rows | the static |
+| --- | --- | --- |
+| `CORDBG_E_CLASS_NOT_LOADED` | 8 | `System.SR.s_usingResourceKeys`; `nc-evaluate`'s `test_nested_3` |
+| `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` | 16 | `System.IntPtr.Zero` on `nint` (10); `EqualityComparer<MyInt>.<Default>k__BackingField` (6) |
+| bare `E_FAIL` | 0 | (macOS's case; this box never produced one) |
+
+**`CORDBG_E_STATIC_VAR_NOT_AVAILABLE` was the false one here, and `System.IntPtr` is the proof.**
+The sentence said a type had not been loaded, about the type of the value being expanded. What
+the HRESULT actually means is in coreclr: `CordbClass::GetStaticFieldValue2`
+(`src/coreclr/debug/di/rsclass.cpp`) returns it at one site, when the static's address comes
+back null, and the comment at that return reads **"type probably wasn't loaded yet"** — the
+runtime hedges where this engine did not. `System.IntPtr` declares exactly one static,
+`public static readonly nint Zero;`, never written and with no `.cctor`, so storage for it is
+never allocated and there is nothing at an address to read. Nothing to do with loading.
+
+Each arm now names its own HRESULT and says only what that HRESULT licenses.
+`CORDBG_E_CLASS_NOT_LOADED` keeps the confident sentence, because it earns it. The other two
+get item 11's hedge, for item 11's reason: name the readings that exist, say which one this
+engine will not resolve by running code, and do not choose on evidence that cannot choose.
+**Naming the HRESULT in the message is the part that should not have needed saying** — the
+diagnosis above required a throwaway patch precisely because it was missing, twice now, on the
+Mac and here.
+
+**The re-triage was the task and it came to 31 rows in five classes**, checked with
+`tools/triage_coverage.py` before recording (31 claimed exactly once, none contested, none
+unclaimed):
+
+* 10 `nc-evaluate` `Delegate.Target` rows — **a cause the class they sat in did not cover.**
+  They were under the M2b property-row note, whose three causes are allocation, a method with
+  no IL body, and an unimplemented opcode. This is none of them. `Delegate.GetTarget()` is
+  `return (_methodPtrAux == IntPtr.Zero) ? _target : null;` — a single `ldsfld` is the only
+  thing between hexdbg and an answer both oracles pay a func-eval for. Recorded apart, `gap`.
+* 6 `nc-evalarraysindexers` `dictmims[…]` rows — `EqualityComparer<MyInt>`. The note used to
+  assert the comparer had never been loaded; it now says that is the likely reading and not an
+  established one, and records that the HRESULT differs by platform (the Mac measured
+  `0x80131522` for these rows and a bare `E_FAIL` for the `int` instantiation).
+* 12 `$exception.Message` rows across `nc-exceptionbreakpoint` and `nc-nojmcexceptionbreakpoint`
+  — `System.SR.s_usingResourceKeys`, `CORDBG_E_CLASS_NOT_LOADED`. The note's standing claim is
+  now the runtime's own answer rather than this engine's inference.
+* 2 `nc-evaluate` `test_nested_3` rows — `CORDBG_E_CLASS_NOT_LOADED`, sentence kept.
+* 1 `threads` row — `worker-named` against sharpdbg's `<No Name>`, a value pair the already
+  recorded thread-count race had not produced before. `flaky`.
+
+37 of 37 green afterwards, negative controls pass, `cargo test` **191**.
+
+**Do not prune from this box.** `python -m difftest.stale captures-win-x64` reports 314 stale
+entries and that number is a trap: 49 are the entries this change replaced, and the other 265
+are Mac and Linux entries that have never matched a Windows archive (141 `nc-asyncstepping`,
+99 `nc-nojmcasyncstepping`, the rest scattered). A prune needs all three archives on one
+engine, which is now false again — this box moved and the other two did not.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

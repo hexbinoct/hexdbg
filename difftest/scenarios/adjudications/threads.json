@@ -280,6 +280,14 @@
       "right": "'<No Name>'",
       "verdict": "gap"
     },
+    "f9ccd37affd8989b": {
+      "left": "'worker-named'",
+      "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive, which shifts every name after it by one. This run pairs netcoredbg's 'worker-named' against sharpdbg's '<No Name>' -- a value combination the same race had not produced before, on top of the extra frameless runtime thread sharpdbg always lists (recorded separately as a gap on .stops[0].threads.names). Entries are value-keyed, so each combination the race produces arrives as its own row; that is the cost of fingerprinting and it is the right cost, because a real change in either arm's naming still shows up instead of hiding behind a rule. Same race as the entries already recorded against this path under other value pairs. Debugger-side behaviour is not what differs here, so flaky rather than gap.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'<No Name>'",
+      "verdict": "flaky"
+    },
     "fec6021fdb612540": {
       "left": "3",
       "note": "The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so which arm sees the extra thread varies run to run and carries no information about the arms. Here it is the net9.0 run that has it and net10.0 that does not, which is the same coin landing the other way from the entries already recorded on this pairing -- nothing about .NET 9 versus .NET 10. Recorded flaky, value-fingerprinted, and this scenario is expected to keep re-opening at whichever index the count puts the divergence.",
