@@ -3244,13 +3244,17 @@ who is waiting for whom when a stop never arrives.
 
 "Let's resume" on Windows means this, in order.
 
-1. `git pull`. Then `cd hexdbg && cargo build --release && cargo test`: **189**. `--release`,
-   not plain — the difftest arm prefers `target/release/hexdbg.exe`, and a plain
-   `cargo build` leaves an older release binary in place while the suite comes back green.
+1. `git pull`. Then `cd hexdbg && cargo build --release && cargo test`: **191** (189 was the
+   item 10 number; item 11's two tests landed the same day, and the Mac measured 191 on
+   2026-09-18 and again on 2026-09-19). `--release`, not plain — the difftest arm prefers
+   `target/release/hexdbg.exe`, and a plain `cargo build` leaves an older release binary in
+   place while the suite comes back green.
 2. `cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
    --from-dump captures-win-x64` must be **37 green, nothing untriaged**. The archive is the
-   item 10 generation (2026-09-18, 07-08Z — all 37 on one DATE, which is the check; a full
-   run straddles an hour boundary), so it is as good as a live run until the engine changes.
+   **item 11** generation (2026-09-18, 10:29–11:49Z — all 37 on one DATE, which is the check;
+   a full run straddles an hour boundary), so it is as good as a live run until the engine
+   changes. It was re-dumped in the fourth sitting, after the item 10 dump this step used to
+   name.
 3. ~~**Item 10 — `SortedList`'s `E_INVALIDARG`.**~~ **Done 2026-09-18 (third sitting).** It
    was `System.String._stringLength`, which ICorDebug will not read through `GetFieldValue`;
    the account is at the top of this file. The kept advice below is still the right first
@@ -3276,8 +3280,28 @@ who is waiting for whom when a stop never arrives.
    still `gap`. `captures-win-x64` was re-dumped whole on the item 11 binary
    (2026-09-18, one date across all 37, which is the check). The account is at the top of
    this file and in EVALUATOR.md §8 question 3. **Next is M5.**
-5. **Then M5 — lambdas and LINQ** (EVALUATOR.md §5). Delegates as AST closures,
+5. **Then item 12 — a bare E_FAIL must not be reported as "the type has not been loaded".**
+   Found on the Mac 2026-09-18 and the reason 19 rows in `nc-evalarraysindexers` are `gap` on
+   three axes now (arm-vs-arm, win-vs-osx and win-vs-linux). `values.rs::static_read_error`
+   maps `CORDBG_E_CLASS_NOT_LOADED`, `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` **and plain
+   `E_FAIL`** onto one confident sentence; the first two say what it says and E_FAIL says
+   nothing. **This is Windows work because it is a re-triage job, not a code job**: the
+   sentence is fingerprinted into entries on every platform, so changing it re-opens them and
+   the re-triage IS the task. Read item 12 under "Do these next" for the second half — the
+   static read path still does not name what it was reading, which is the thing that turned
+   this from a mystery into a diagnosis in one run.
+6. **Then M5 — lambdas and LINQ** (EVALUATOR.md §5). Delegates as AST closures,
    `invoke_delegate`. M4's argument binding is what it stands on.
+
+**What the Mac did on 2026-09-18 and 2026-09-19, so this box does not redo it**: the
+three-platform prune (1304 entries) and the whole platform axis (344 rows, all three
+crossdiffs green). Both are committed. **Neither needs anything carried from the Mac to
+here** — adjudications travel in git; only `captures-*` needs a zip, and this box already has
+its own. **The zip travels the other way next**: when item 12 lands, it re-opens entries on
+all three platforms, so re-dump `captures-win-x64` here, carry that zip to the Mac, and let
+the Mac re-dump osx and linux on the new engine before any prune or crossdiff. Running those
+against the Mac's current archives after item 12 would compare a changed engine with two
+unchanged ones, which is the confound this file keeps warning about.
 
 **Two standing method notes, both of which cost time this milestone:**
 
