@@ -811,7 +811,14 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   **The lambda half is built, 2026-09-19**: `list.Find(v => v > 990)` answers 991 with the
   debuggee executing nothing, and sharpdbg -- which gets the same answer by loading a
   compiled assembly into the target process -- corroborates all four `List<T>` predicate
-  methods value for value. `cargo test` 197. The LINQ half has not started.
+  methods value for value. `cargo test` 197.
+  **The LINQ half is built as far as it goes, and it ends at a JIT placeholder.** `corpus/Linq`
+  loads `System.Linq.dll` (without a program that uses LINQ nothing resolves at all), the binder
+  gained interfaces in the assignable set, inference through a constructed type and two overload
+  rules, and `Last`, `ElementAt` and `Count()` answer. The eager operators open with
+  `TryGetSpan` and bottom out in `RuntimeHelpers.GetMethodTable`, which the JIT rewrites and
+  which there is nothing to interpret — so refusing is correct, and **which CoreLib fast path an
+  operator takes, not lambdas or allocation, is what decides whether it is interpretable**.
   **Designed 2026-09-19 from a measured baseline; the brief is `NEXT.md` item 15 and this
   bullet is its summary.** The lambda half is four pieces — `Resolved::DelegateInvoke` (the
   precedent is `ArrayAccessor`: a token that is an operation, not a body), a `Value` for a

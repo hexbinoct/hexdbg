@@ -1,0 +1,765 @@
+{
+  "entries": {
+    "02db62f26e71b4b6": {
+      "left": "True",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 54 -- the line it will stop on. netcoredbg answers verified:false 'pending' and echoes the requested line 59, which is where the `// BREAK: linq` comment sits at the end of a multi-line statement, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all three arms stop at line 54, so the scenario is comparing the same program state. Same class as the entry already recorded against asynciter; this is a second witness in a scenario whose marker makes the requested and resolved lines differ by five.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "04154239a0bc91b1": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify. Same class as the entries already recorded against asynciter.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "05aabb29be6f0163": {
+      "left": "True",
+      "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "07718f91ee0292e1": {
+      "left": "4",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "07e1bf863f139106": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.All(n => n > 0).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "12fa0a15014d0f17": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.First(n => n > 4).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "133b2e769b47ca32": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Two long-recorded sharpdbg classes reaching a new corpus, kept together because every row here carries both and neither can be read without the other. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 5', 'string[4]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:nums].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "135c2fb7b68de1be": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
+    "167abe4e004daf1a": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Select<TSource,TResult> and OrderBy<TSource,TKey> can only settle their second type parameter from the LAMBDA'S RETURN TYPE, which is C#'s second inference phase (section 12.6.3): bind the lambda's body under the parameter types already fixed, read the type of what it produces, and use that as a bound. hexdbg's inference now descends into constructed parameter types -- which is what made Any, Last and the rest resolve at all -- but stops at output type inference, and refuses by name rather than guessing. `words.Count(w => w.Length < 3)` is here for a different reason: `words` is a string[], and an array gets its IEnumerable<T> from the runtime rather than from InterfaceImpl rows, so the receiver is never assignable to the parameter. Two causes, one verdict, and the note says which row is which because they will be fixed by different work. gap on hexdbg; netcoredbg cannot parse any of them either (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
+      "right": "\"'nums.OrderBy(n => n)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.OrderBy' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
+      "verdict": "gap"
+    },
+    "17cf55f89c235668": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:nums].indexedVariables",
+      "right": "5",
+      "verdict": "gap"
+    },
+    "1924495dbdaf9cae": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Any(n => n > 8).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1b827b237fa46f05": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1e8d2f474a1ff6a7": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2035ede40bdbca83": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "204f912e6768c0f0": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2472505cb79c9692": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2a4f820fb510bdaf": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().result",
+      "right": "'8'",
+      "verdict": "gap"
+    },
+    "2c9a400245268a2d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "324c65cd646ccb53": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "36128937a50fa3da": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "3bd14a754bd329ae": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.All(n => n > 0).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "41b1d442f0f7c569": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Count(n => n > 3).result",
+      "right": "'3'",
+      "verdict": "gap"
+    },
+    "41e359d369d2f7fb": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4325f03db677ccd6": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.First(n => n > 4).message",
+      "right": "\"'nums.First(n => n > 4)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "4374fc8f61626ad6": {
+      "left": "<absent>",
+      "note": "hexdbg answers 7 and netcoredbg answers nothing. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. Last<TSource> is reachable where Any and First are not because it takes the IList<TSource> fast path and indexes backwards rather than going through TryGetSpan -- the same reason ElementAt and Count() answer. sharpdbg also answers 7, by loading a compiled assembly into the debuggee; hexdbg computes it with the program executing nothing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "495df1c8250423af": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "4d9f3f8cda30ec91": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:nums].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "5056fe2f1c96ed68": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5410222751f1edf1": {
+      "left": "4",
+      "note": "Two long-recorded sharpdbg classes reaching a new corpus, kept together because every row here carries both and neither can be read without the other. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 5', 'string[4]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "55f8d051efb170c9": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Any(n => n > 8).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "5a3b6754036ba868": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
+    "600c93f8c0653e6b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Any(n => n > 8).message",
+      "right": "\"'nums.Any(n => n > 8)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "60d203886c5b278f": {
+      "left": "59",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 54 -- the line it will stop on. netcoredbg answers verified:false 'pending' and echoes the requested line 59, which is where the `// BREAK: linq` comment sits at the end of a multi-line statement, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all three arms stop at line 54, so the scenario is comparing the same program state. Same class as the entry already recorded against asynciter; this is a second witness in a scenario whose marker makes the requested and resolved lines differ by five.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "54",
+      "verdict": "expected"
+    },
+    "63ff5a04aae768a4": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "696c38310d970291": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().result",
+      "right": "'3'",
+      "verdict": "gap"
+    },
+    "6aa9eaa46322935b": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Any(n => n > 8).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
+    "6b9689ea3bc46441": {
+      "left": "<absent>",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().message",
+      "right": "\"'nums.Min()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "6d15a62001a4fd52": {
+      "left": "True",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "6f00157f6c0c6d79": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Count(n => n > 3).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "71ef923070e1cc01": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.First(n => n > 4).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "7725545b88da69ce": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7a7058b7ca3cb043": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Any(n => n > 8).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7daf108f89964f4c": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "8b018de902bb1742": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8b307be35c7252e8": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "9c2e1decdcfffd14": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "`words.Max(w => w.Length)` on a string[]. hexdbg answers \"No overload for method 'Max' takes 1 arguments\", which is wrong in a specific and diagnosable way: an SZ array implements IEnumerable<T>, IList<T> and the rest, but the RUNTIME provides those -- there are no InterfaceImpl rows on an array type to read -- so the receiver's assignable set does not contain IEnumerable<string> and every Enumerable.Max overload that takes one is filtered out before arity is considered. The message is then about the overloads that survived, which is a true statement about a candidate set that should not have been that small. Synthesising an array's interfaces is the fix and it is not written. gap on hexdbg; sharpdbg answers 7.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
+      "right": "\"No overload for method 'Max' takes 1 arguments\"",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 54 -- the line it will stop on. netcoredbg answers verified:false 'pending' and echoes the requested line 59, which is where the `// BREAK: linq` comment sits at the end of a multi-line statement, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all three arms stop at line 54, so the scenario is comparing the same program state. Same class as the entry already recorded against asynciter; this is a second witness in a scenario whose marker makes the requested and resolved lines differ by five.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9e8518a2254c8307": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
+      "right": "\"'nums.Where(n => n > 3)' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "a00782abb98a0de3": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a04696c08485a477": {
+      "left": "True",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "a0a490cc83bac26b": {
+      "left": "'{string[4]}'",
+      "note": "Two long-recorded sharpdbg classes reaching a new corpus, kept together because every row here carries both and neither can be read without the other. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 5', 'string[4]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].value",
+      "right": "'string[4]'",
+      "verdict": "gap"
+    },
+    "a0f3fd7e2cebbc06": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].indexedVariables",
+      "right": "4",
+      "verdict": "gap"
+    },
+    "a12ef65a88352bac": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.All(n => n > 0).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
+    "a1fef8aa774b404d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "hexdbg answers 7 and netcoredbg answers nothing. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. Last<TSource> is reachable where Any and First are not because it takes the IList<TSource> fast path and indexes backwards rather than going through TryGetSpan -- the same reason ElementAt and Count() answer. sharpdbg also answers 7, by loading a compiled assembly into the debuggee; hexdbg computes it with the program executing nothing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a266b4ef73d1d231": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Select<TSource,TResult> and OrderBy<TSource,TKey> can only settle their second type parameter from the LAMBDA'S RETURN TYPE, which is C#'s second inference phase (section 12.6.3): bind the lambda's body under the parameter types already fixed, read the type of what it produces, and use that as a bound. hexdbg's inference now descends into constructed parameter types -- which is what made Any, Last and the rest resolve at all -- but stops at output type inference, and refuses by name rather than guessing. `words.Count(w => w.Length < 3)` is here for a different reason: `words` is a string[], and an array gets its IEnumerable<T> from the runtime rather than from InterfaceImpl rows, so the receiver is never assignable to the parameter. Two causes, one verdict, and the note says which row is which because they will be fixed by different work. gap on hexdbg; netcoredbg cannot parse any of them either (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
+      "right": "\"'words.Count(w => w.Length < 3)' is not evaluated: The type arguments for method 'System.MemoryExtensions.Count' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
+      "verdict": "gap"
+    },
+    "a4c0db27285ef726": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().result",
+      "right": "'9'",
+      "verdict": "gap"
+    },
+    "a57115ae30a5cd5a": {
+      "left": "13",
+      "note": "Two long-recorded sharpdbg classes reaching a new corpus, kept together because every row here carries both and neither can be read without the other. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 5', 'string[4]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:nums].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a716f8d01fab9dbb": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "a9912b9bc9d84d1c": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "abea276458e71663": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "afe0c69fd43684ba": {
+      "left": "<absent>",
+      "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().message",
+      "right": "\"'nums.Take(2)' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "b015a813cea52bb1": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.First(n => n > 4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b17307a7164d2272": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
+    "b3b848bd8ac33632": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b60dcb7998b3f775": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "b78f13125f266435": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().result",
+      "right": "'50'",
+      "verdict": "gap"
+    },
+    "b8a424268f415e53": {
+      "left": "<absent>",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().message",
+      "right": "\"'nums.Sum()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "b8c4cbf0f536fdee": {
+      "left": "False",
+      "note": "hexdbg answers 7 and netcoredbg answers nothing. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. Last<TSource> is reachable where Any and First are not because it takes the IList<TSource> fast path and indexes backwards rather than going through TryGetSpan -- the same reason ElementAt and Count() answer. sharpdbg also answers 7, by loading a compiled assembly into the debuggee; hexdbg computes it with the program executing nothing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b99965fabd5d0d50": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "ba64edd727128c98": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Select<TSource,TResult> and OrderBy<TSource,TKey> can only settle their second type parameter from the LAMBDA'S RETURN TYPE, which is C#'s second inference phase (section 12.6.3): bind the lambda's body under the parameter types already fixed, read the type of what it produces, and use that as a bound. hexdbg's inference now descends into constructed parameter types -- which is what made Any, Last and the rest resolve at all -- but stops at output type inference, and refuses by name rather than guessing. `words.Count(w => w.Length < 3)` is here for a different reason: `words` is a string[], and an array gets its IEnumerable<T> from the runtime rather than from InterfaceImpl rows, so the receiver is never assignable to the parameter. Two causes, one verdict, and the note says which row is which because they will be fixed by different work. gap on hexdbg; netcoredbg cannot parse any of them either (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
+      "right": "\"'nums.Select(n => n * 2)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.Select' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
+      "verdict": "gap"
+    },
+    "bafc1992180096ce": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "be3251bb8d45a509": {
+      "left": "'bool'",
+      "note": "`nums.Contains(9)` binds to List<int>.Contains rather than to Enumerable.Contains, which is correct -- C# prefers an applicable instance method to an extension method (section 12.8.10.3) -- and List<T>.Contains reaches EqualityComparer<int>.Default, whose creation is an allocation. Same door as item 12's dictis[...] and as list.IndexOf(500) in the collections scenario, arriving through a third caller. Not a LINQ question and not a lambda question; recorded here because this is where the suite asks it. gap on hexdbg: both oracles answer true.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Contains(9).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bece45f33dba47b7": {
+      "left": "<absent>",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().message",
+      "right": "\"'nums.Max()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "bf84a01af66280a3": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Count(n => n > 3).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "c16e40221c1d8e7b": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "c1c4775cacab46a4": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Min().type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c5b5b6ad87b4d150": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Count(n => n > 3).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "cdb7fded163db7a7": {
+      "left": "'Linq.Program.Main()'",
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].frames[0:Linq.Program.Main()].name",
+      "right": "'Linq.dll!Linq.Program.Main()'",
+      "verdict": "expected"
+    },
+    "d3bb07e144f9327c": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d84554a4e93bbda0": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Max().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "db11cba52b9648bf": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Count(n => n > 3).message",
+      "right": "\"'nums.Count(n => n > 3)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "de3d37525101e3c9": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.First(n => n > 4).result",
+      "right": "'5'",
+      "verdict": "gap"
+    },
+    "e01328f88c41e773": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:nums].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "e194d606584d90be": {
+      "left": "'System.Reflection.TargetParameterCountException'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "e31edaa0fd9e5062": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "e4a390eb20176fd8": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e800619e3491a3ee": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
+      "right": "\"'nums.All(n => n > 0)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "ebee748b5c41b4a3": {
+      "left": "True",
+      "note": "`nums.Contains(9)` binds to List<int>.Contains rather than to Enumerable.Contains, which is correct -- C# prefers an applicable instance method to an extension method (section 12.8.10.3) -- and List<T>.Contains reaches EqualityComparer<int>.Default, whose creation is an allocation. Same door as item 12's dictis[...] and as list.IndexOf(500) in the collections scenario, arriving through a third caller. Not a LINQ question and not a lambda question; recorded here because this is where the suite asks it. gap on hexdbg: both oracles answer true.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Contains(9).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "f699b1b5e3079ab9": {
+      "left": "<absent>",
+      "note": "`nums.Contains(9)` binds to List<int>.Contains rather than to Enumerable.Contains, which is correct -- C# prefers an applicable instance method to an extension method (section 12.8.10.3) -- and List<T>.Contains reaches EqualityComparer<int>.Default, whose creation is an allocation. Same door as item 12's dictis[...] and as list.IndexOf(500) in the collections scenario, arriving through a third caller. Not a LINQ question and not a lambda question; recorded here because this is where the suite asks it. gap on hexdbg: both oracles answer true.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Contains(9).message",
+      "right": "\"'nums.Contains(9)' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "f923b6c56f3c3240": {
+      "left": "False",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "f931e582f5629a75": {
+      "left": "<absent>",
+      "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "fb735a3fd9daac30": {
+      "left": "'{System.Reflection.TargetParameterCountException}'",
+      "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Sum().result",
+      "right": "'25'",
+      "verdict": "gap"
+    },
+    "fc927d1b0843d534": {
+      "left": "'true'",
+      "note": "`nums.Contains(9)` binds to List<int>.Contains rather than to Enumerable.Contains, which is correct -- C# prefers an applicable instance method to an extension method (section 12.8.10.3) -- and List<T>.Contains reaches EqualityComparer<int>.Default, whose creation is an allocation. Same door as item 12's dictis[...] and as list.IndexOf(500) in the collections scenario, arriving through a third caller. Not a LINQ question and not a lambda question; recorded here because this is where the suite asks it. gap on hexdbg: both oracles answer true.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Contains(9).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "fd04c8f8d6df2ebe": {
+      "left": "<absent>",
+      "note": "hexdbg answers 7 and netcoredbg answers nothing. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. Last<TSource> is reachable where Any and First are not because it takes the IList<TSource> fast path and indexes backwards rather than going through TryGetSpan -- the same reason ElementAt and Count() answer. sharpdbg also answers 7, by loading a compiled assembly into the debuggee; hexdbg computes it with the program executing nothing. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Last(n => n > 4).type",
+      "right": "'int'",
+      "verdict": "gap"
+    }
+  },
+  "rules": []
+}

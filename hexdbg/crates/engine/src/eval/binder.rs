@@ -631,6 +631,11 @@ struct Bound<'a> {
     params: Vec<String>,
     method_args: Vec<ComPtr<ICorDebugType>>,
     method_names: Vec<String>,
+    /// Per parameter: how many parameters *its* delegate type takes, or `None` where the
+    /// parameter is not a delegate. This is what makes a lambda argument applicable to one
+    /// overload and not another -- `Enumerable.Where` declares both `Func<T, bool>` and
+    /// `Func<T, int, bool>`, and `n => n > 3` fits exactly one of them.
+    param_delegate_arity: Vec<Option<usize>>,
 }
 
 /// One evaluated argument, with everything overload resolution needs to ask about it.
@@ -1002,7 +1007,9 @@ fn bind<'a>(
                 candidate.declaring
             ));
         }
-        return Ok(Bound { candidate, params: candidate.shape.clone(), method_args: Vec::new(), method_names: Vec::new() });
+        let params = candidate.shape.clone();
+        let param_delegate_arity = params.iter().map(|p| delegate_arity(p, modules)).collect();
+        return Ok(Bound { candidate, params, method_args: Vec::new(), method_names: Vec::new(), param_delegate_arity });
     }
     let (method_names, method_args): (Vec<String>, Vec<ComPtr<ICorDebugType>>) = if !explicit.is_empty() {
         if explicit.len() != candidate.method_arity {
@@ -1024,17 +1031,36 @@ fn bind<'a>(
         }
         let mut inferred: Vec<Option<(String, ComPtr<ICorDebugType>)>> = vec![None; candidate.method_arity];
         for (param, arg) in candidate.shape.iter().zip(args) {
-            let Some(index) = param.strip_prefix("!!").and_then(|n| n.parse::<usize>().ok()) else {
-                if param.contains("!!") {
-                    return Err(cannot());
+            // The parameter *is* the type parameter: `test2(!!0)`. The argument's own type
+            // is the answer, and its live type comes with it.
+            if let Some(index) = param.strip_prefix("!!").and_then(|n| n.parse::<usize>().ok()) {
+                let Some(ty) = &arg.ty else { return Err(cannot()) };
+                match &inferred[index] {
+                    Some((seen, _)) if *seen != arg.type_name => return Err(cannot()),
+                    Some(_) => {}
+                    None => inferred[index] = Some((arg.type_name.clone(), ty.clone())),
                 }
                 continue;
-            };
-            let Some(ty) = &arg.ty else { return Err(cannot()) };
-            match &inferred[index] {
-                Some((seen, _)) if *seen != arg.type_name => return Err(cannot()),
-                Some(_) => {}
-                None => inferred[index] = Some((arg.type_name.clone(), ty.clone())),
+            }
+            if !param.contains("!!") {
+                continue;
+            }
+            // The type parameter is *inside* a constructed type: `IEnumerable<!!0>`, which
+            // is how every LINQ operator declares its source. C# §12.6.3 gathers bounds by
+            // descending both types together; this does the same on the rendered names,
+            // which is the vocabulary overload resolution already works in.
+            //
+            // **A failure here is not a failure.** Inference collects what it can from each
+            // argument and only the unbound parameter at the end is an error -- which is
+            // also what makes a lambda work: `Any(source, predicate)` learns `!!0` from the
+            // source, and `Func<!!0, bool>` against a lambda contributes nothing because a
+            // lambda has no type until its parameter types are fixed.
+            for (index, spelt) in unify_type_argument(param, arg) {
+                if inferred[index].is_some() {
+                    continue;
+                }
+                let Some(ty) = named_type_of(&spelt, modules) else { continue };
+                inferred[index] = Some((spelt, ty));
             }
         }
         if inferred.iter().any(Option::is_none) {
@@ -1043,7 +1069,115 @@ fn bind<'a>(
         inferred.into_iter().flatten().unzip()
     };
     let params = types::method_param_types(&module.metadata, &candidate.signature, &candidate.class_names, &method_names);
-    Ok(Bound { candidate, params, method_args, method_names })
+    let param_delegate_arity = params.iter().map(|p| delegate_arity(p, modules)).collect();
+    Ok(Bound { candidate, params, method_args, method_names, param_delegate_arity })
+}
+
+/// Every method type parameter a constructed parameter type binds, given one argument.
+///
+/// `IEnumerable<!!0>` against an argument that is (or implements) `IEnumerable<int>` yields
+/// `[(0, "int")]`. The argument's own type is tried first and then everything it is
+/// assignable to, because the operator is declared on the interface and the value is a
+/// `List<int>`.
+fn unify_type_argument(param: &str, arg: &Arg) -> Vec<(usize, String)> {
+    std::iter::once(&arg.type_name)
+        .chain(arg.assignable_to.iter())
+        .find_map(|concrete| {
+            let mut out = Vec::new();
+            unify(param, concrete, &mut out).then_some(out)
+        })
+        .unwrap_or_default()
+}
+
+/// Structural match of a rendered parameter type against a rendered concrete type,
+/// collecting what each `!!n` stood for. Names, not types: see the file header on why this
+/// binder works in the one vocabulary both sides share.
+fn unify(pattern: &str, concrete: &str, out: &mut Vec<(usize, String)>) -> bool {
+    if let Some(index) = pattern.strip_prefix("!!").and_then(|n| n.parse::<usize>().ok()) {
+        out.push((index, concrete.to_string()));
+        return true;
+    }
+    match (split_generic(pattern), split_generic(concrete)) {
+        (Some((ph, pargs)), Some((ch, cargs))) => {
+            ph == ch && pargs.len() == cargs.len() && pargs.iter().zip(&cargs).all(|(p, c)| unify(p, c, out))
+        }
+        // Neither is constructed: a plain name matches itself and binds nothing. A pattern
+        // that is constructed where the concrete type is not (or the reverse) is not this
+        // type at all.
+        (None, None) => pattern == concrete,
+        _ => false,
+    }
+}
+
+/// `"IEnumerable<int>"` -> `("IEnumerable", ["int"])`, and `None` for a name with no
+/// arguments. Splitting is bracket-aware, so `Dictionary<int, List<string>>` gives two.
+fn split_generic(name: &str) -> Option<(&str, Vec<&str>)> {
+    let open = name.find('<')?;
+    if !name.ends_with('>') {
+        return None;
+    }
+    let head = &name[..open];
+    let inner = &name[open + 1..name.len() - 1];
+    let mut args = Vec::new();
+    let (mut depth, mut start) = (0usize, 0usize);
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' => depth += 1,
+            '>' => depth = depth.checked_sub(1)?,
+            ',' if depth == 0 => {
+                args.push(inner[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    args.push(inner[start..].trim());
+    Some((head, args))
+}
+
+/// How many parameters the delegate a parameter is declared as takes, or `None` when the
+/// parameter is not a delegate type at all.
+///
+/// **Read off the delegate's own `Invoke`, not off a table of BCL names.** `Func<T, TResult>`
+/// puts its return type last and `Action<T>` has none, and a table that encoded that would be
+/// a guess about every delegate outside it -- including the ones the debuggee declares. The
+/// metadata says it exactly: `Invoke`'s signature, less the `this` that `method_arg_count`
+/// counts.
+fn delegate_arity(param: &str, modules: &Modules) -> Option<usize> {
+    // The rendered name carries the arguments; metadata spells the same type with a `` ` ``
+    // and their count, which is the name `find_type` knows it by.
+    let metadata_name = match split_generic(param) {
+        Some((head, args)) => format!("{head}`{}", args.len()),
+        None => param.to_string(),
+    };
+    let (_, module, td) = modules.find_type(&metadata_name)?;
+    // The declaring type has to be a delegate before `Invoke` means anything: a class of
+    // one's own with a method called `Invoke` is an ordinary class.
+    let base = module.metadata.type_def_props(td).ok()?.extends;
+    let base_name = match base >> 24 {
+        0x02 => module.metadata.type_def_full_name(base).ok(),
+        0x01 => module.metadata.type_ref_full_name(base).ok(),
+        _ => None,
+    }?;
+    if base_name != "System.MulticastDelegate" && base_name != "System.Delegate" {
+        return None;
+    }
+    for md in module.metadata.enum_methods(td).ok()? {
+        let Ok(props) = module.metadata.method_props(md) else { continue };
+        if props.name == "Invoke" {
+            // `method_arg_count` counts the receiver, and `Invoke` is an instance method.
+            return types::method_arg_count(&props.signature).map(|n| n.saturating_sub(1));
+        }
+    }
+    None
+}
+
+/// The live type a rendered C# name denotes: a keyword through its framework name, anything
+/// else by full name. A constructed name has no answer here and the caller treats that as
+/// "not inferred", which refuses rather than guessing.
+fn named_type_of(spelt: &str, modules: &Modules) -> Option<ComPtr<ICorDebugType>> {
+    let full = instantiate::framework_name(spelt).unwrap_or(spelt);
+    instantiate::named_type(full, modules).ok()
 }
 
 /// C# 12.6.4: the applicable candidates, then the best of them.
@@ -1068,7 +1202,14 @@ fn resolve_overload<'a>(
     // Indices into `bound`, so the chosen one can be moved out at the end.
     let applicable: Vec<usize> = (0..bound.len())
         .filter(|&i| bound[i].params.len() == args.len())
-        .filter(|&i| bound[i].params.iter().zip(args).all(|(p, a)| conversion(a, p).is_some()))
+        .filter(|&i| {
+            bound[i]
+                .params
+                .iter()
+                .zip(&bound[i].param_delegate_arity)
+                .zip(args)
+                .all(|((p, d), a)| conversion(a, p, *d).is_some())
+        })
         .collect();
 
     match applicable.len() {
@@ -1090,7 +1231,7 @@ fn resolve_overload<'a>(
                     .params
                     .iter()
                     .enumerate()
-                    .find(|(i, p)| conversion(&args[*i], p).is_none())
+                    .find(|(i, p)| conversion(&args[*i], p, b.param_delegate_arity[*i]).is_none())
                     .map(|(i, p)| (i + 1, p.clone()))
                     .unwrap_or((1, String::new()));
                 // An extension method's first argument is the receiver, which the user
@@ -1159,17 +1300,16 @@ enum Conversion {
     Implicit,
 }
 
-fn conversion(arg: &Arg, param: &str) -> Option<Conversion> {
-    // **A lambda is applicable to anything, and the checks that matter happen later.** Its
-    // arity is checked against the delegate's own `Invoke` when the interpreted body calls
-    // it, which is the first place both numbers are known; and a lambda that reached a
-    // parameter which is not a delegate at all never gets invoked, so it refuses by
-    // `ValueKind::Lambda` rather than answering. Deciding here instead would mean resolving
-    // every candidate's parameter type to metadata during overload resolution, to reject
-    // cases the corpus does not ask for. Where two overloads both survive this, the
-    // ambiguity rule below reports them, which is what the design says to do.
-    if matches!(arg.value, Carried::Lambda(_)) {
-        return Some(Conversion::Implicit);
+fn conversion(arg: &Arg, param: &str, delegate_arity: Option<usize>) -> Option<Conversion> {
+    // **A lambda converts to a delegate whose `Invoke` takes as many parameters as it
+    // writes, and to nothing else** (C# §10.7). That is not a detail: `Enumerable.Where`
+    // declares `Func<T, bool>` and `Func<T, int, bool>` on the same name, so without the
+    // count `nums.Where(n => n > 3)` is ambiguous between two overloads of which exactly one
+    // is right. The parameter types the lambda's own parameters take are still not checked
+    // here -- the value the debuggee passes carries its type -- so this is C#'s first phase
+    // and not its whole inference.
+    if let Carried::Lambda(lambda) = &arg.value {
+        return (delegate_arity? == lambda.parameters.len()).then_some(Conversion::Implicit);
     }
     if arg.type_name == param {
         return Some(Conversion::Identity);
@@ -1207,8 +1347,14 @@ fn conversion(arg: &Arg, param: &str) -> Option<Conversion> {
 /// Is `a` a better candidate than `b` for these arguments?
 fn better(a: &Bound, b: &Bound, args: &[Arg]) -> Ordering {
     let mut any_better = false;
-    for ((pa, pb), arg) in a.params.iter().zip(&b.params).zip(args) {
-        let (ca, cb) = (conversion(arg, pa), conversion(arg, pb));
+    for (((pa, pb), (da, db)), arg) in a
+        .params
+        .iter()
+        .zip(&b.params)
+        .zip(a.param_delegate_arity.iter().zip(&b.param_delegate_arity))
+        .zip(args)
+    {
+        let (ca, cb) = (conversion(arg, pa, *da), conversion(arg, pb, *db));
         match (ca, cb) {
             (Some(x), Some(y)) if x < y => any_better = true,
             (Some(x), Some(y)) if x > y => return Ordering::Greater,
@@ -1230,9 +1376,18 @@ fn better(a: &Bound, b: &Bound, args: &[Arg]) -> Ordering {
         }
     }
     if any_better {
-        Ordering::Less
-    } else {
-        Ordering::Equal
+        return Ordering::Less;
+    }
+    // §12.6.4.3's last tie-break: **a non-generic method is better than a generic one** when
+    // the parameter types are otherwise indistinguishable. `Enumerable` declares both
+    // `Max(IEnumerable<int>)` and `Max<TSource>(IEnumerable<TSource>)`, and once `TSource`
+    // is inferred as `int` the two render identically and every conversion ranks the same --
+    // so without this `nums.Max()` is ambiguous between a method and itself, which is what
+    // a reader sees and cannot act on.
+    match (a.candidate.method_arity, b.candidate.method_arity) {
+        (0, n) if n > 0 => Ordering::Less,
+        (n, 0) if n > 0 => Ordering::Greater,
+        _ => Ordering::Equal,
     }
 }
 
@@ -1379,10 +1534,65 @@ fn is_constant(expr: &Expr) -> bool {
 fn base_type_names(value: &ComPtr<ICorDebugValue>, modules: &Modules) -> Vec<String> {
     let Ok(peeled) = values::peel(value) else { return Vec::new() };
     let Ok(chain) = values::hierarchy(&peeled.ty, modules) else { return Vec::new() };
-    chain
+    let mut out: Vec<String> = Vec::new();
+    for (t, _, module_idx, td) in &chain {
+        if let Ok(name) = types::type_name(t, modules) {
+            out.push(name);
+        }
+        // **And the interfaces, with their arguments.** Without these a `List<int>` is not
+        // assignable to `IEnumerable<int>`, and every LINQ operator is declared on
+        // `IEnumerable<TSource>` -- `nums.Sum()` refuses with "the best extension method
+        // overload requires a receiver of type 'IEnumerable<int>'" while holding one.
+        // Rendering happens under the *class's own* type arguments, which is what turns
+        // `List<T>`'s `IEnumerable<!0>` row into `IEnumerable<int>`.
+        out.extend(interface_names(t, *module_idx, *td, modules));
+    }
+    out.dedup();
+    out
+}
+
+/// The interfaces a type declares, rendered with the type's own arguments substituted in.
+///
+/// **One level, deliberately.** C# emits an `InterfaceImpl` row for every interface in the
+/// closure on a BCL collection -- `List<T>` carries `IList<T>`, `ICollection<T>`,
+/// `IEnumerable<T>`, `IReadOnlyList<T>` and the non-generic four -- so the answer is
+/// complete where it matters. A user type that implements only a *derived* interface and
+/// reaches `IEnumerable<T>` through it is not covered, and the effect is a refusal (no
+/// applicable overload), never a wrong pick.
+fn interface_names(
+    ty: &ComPtr<ICorDebugType>,
+    module_idx: usize,
+    td: u32,
+    modules: &Modules,
+) -> Vec<String> {
+    let Some(module) = modules.get(module_idx) else { return Vec::new() };
+    let Ok(arguments) = types::type_parameters(ty) else { return Vec::new() };
+    let argument_names: Vec<String> = arguments
         .iter()
-        .filter_map(|(t, _, _, _)| types::type_name(t, modules).ok())
-        .collect()
+        .map(|a| types::type_name(a, modules).unwrap_or_default())
+        .collect();
+    let Ok(rows) = module.metadata.enum_interface_impls(td) else { return Vec::new() };
+    let mut out = Vec::new();
+    for ii in rows {
+        let Ok((_, token)) = module.metadata.interface_impl_props(ii) else { continue };
+        let name = match token >> 24 {
+            0x02 => module.metadata.type_def_full_name(token).ok(),
+            0x01 => module.metadata.type_ref_full_name(token).ok(),
+            // A generic interface is always a TypeSpec, because its arguments have to live
+            // somewhere; rendering the blob under the class's arguments is what substitutes
+            // them.
+            0x1b => module
+                .metadata
+                .type_spec_sig(token)
+                .ok()
+                .map(|blob| types::type_name_from_sig(&module.metadata, &blob, &argument_names, &[])),
+            _ => None,
+        };
+        if let Some(name) = name {
+            out.push(name);
+        }
+    }
+    out
 }
 
 // =========================================================================================

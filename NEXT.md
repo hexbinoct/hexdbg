@@ -1,7 +1,8 @@
 # Resume here
 
-Last session: **2026-09-19, Windows** — **M5's lambda half, built and green**, and before it
-the same day **item 12, and the two HRESULTs it turned out to be about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
+Last session: **2026-09-19, Windows** — **M5, both halves: the lambda half built, and the LINQ
+half taken as far as it goes**, and before them the same day **item 12, and the two HRESULTs it
+turned out to be about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
 time, all three crossdiffs green.** Before it, on 2026-09-18 (Mac): **the three-platform
 prune, finished at last — 1304 stale entries pruned with all three archives on one engine,
 and one new divergence class triaged.** Before it, the same day on Windows: **item 11, `may_be_uninitialised`, built and
@@ -12,6 +13,39 @@ M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+
+**Done 2026-09-19 (Windows), fourth sitting: M5's LINQ half, and the blocker was two layers
+earlier than the design predicted.** `corpus/Linq` exists because in a program that never calls
+a LINQ operator `System.Linq.dll` is never loaded and no arm can resolve `Where` at all; it also
+computes every expected answer into a local, so the suite checks against a number **the program
+produced**. With that in place the wall was not `leave`, not allocation and not the boxed
+enumerator — it was **the binder**, refusing before any IL ran: *"The type arguments for method
+'System.Linq.Enumerable.Any' cannot be inferred"*, and *"the best extension method overload
+requires a receiver of type 'IEnumerable<int>'"* while holding a `List<int>`. Three C# rules
+were missing: interfaces in the assignable set (rendered under the type's own arguments),
+inference **through a constructed type** (§12.6.3, with a failed inference from one argument no
+longer fatal — which is also what lets a lambda contribute nothing until its parameter types are
+fixed), and two overload rules (§12.6.4.3's non-generic-beats-generic, which `nums.Max()` needed
+to stop being "ambiguous between a method and itself", and §10.7's lambda-to-delegate arity,
+read from the delegate's own `Invoke` in metadata rather than from a table of BCL names).
+
+**Three operators answer — `Last` 7, `ElementAt` 9, `Count()` 5, all matching sharpdbg — and
+behind the binder is a JIT placeholder.** `Any`, `All`, `Count(pred)`, `First`, `Sum`, `Max` and
+`Min` now resolve, enter CoreLib, and stop at
+`RuntimeHelpers.GetMethodTable`: in .NET 10 they open with `source.TryGetSpan(...)` and that
+fast path bottoms out in a JIT intrinsic. `CLAUDE.md`'s rule already covers it — refuse and say
+so, do not reimplement what the JIT would have done — so **the engine is already answering
+correctly**. **State the boundary plainly, because nobody predicted it: whether a LINQ operator
+is interpretable depends on which CoreLib fast path it happens to take.** `Last`, `ElementAt`
+and `Count()` reach `ICollection<T>.Count` or the `IList<T>` indexer; `Any` and `Sum` reach the
+span path. Lambdas, allocation, `foreach` and iterators separate none of them.
+
+96 rows, fourteen classes, `triage_coverage.py` clean beforehand. **38 of 38 green** — the suite
+gains a scenario — negative controls pass, `cargo test` 197. A new netcoredbg defect came out of
+it and is not filed: `nums.Sum()` answers `success:true` with
+`{System.Reflection.TargetParameterCountException}` as the *value*, on four expressions with no
+lambda in them. And `nc-extensionmethods`' `lists.ElementAt("first")` improved: it now refuses
+with C#'s own CS1503 where the inference used to fail.
 
 **Done 2026-09-19 (Windows), third sitting: M5's first half — a lambda the user types is
 evaluated without the debuggee running anything.** `list.Find(v => v > 990)` answers **991**,
@@ -3510,8 +3544,8 @@ who is waiting for whom when a stop never arrives.
    `target/release/hexdbg.exe`, and a plain `cargo build` leaves an older release binary in
    place while the suite comes back green.
 2. `cd ../difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json
-   --from-dump captures-win-x64` must be **37 green, nothing untriaged**. The archive is the
-   **M5 lambda-half** generation (2026-09-19, the third sitting - all 37 on one DATE, which is the check;
+   --from-dump captures-win-x64` must be **38 green, nothing untriaged** (`linq` is the newest). The archive is the
+   **M5** generation (2026-09-19, the fourth sitting - all 38 on one DATE, which is the check;
    a full run can straddle an hour boundary), so it is as good as a live run until the engine
    changes. It was re-dumped whole in the item 12 sitting, after the item 11 dump this step
    used to name; the item 12 dump it replaces lasted one sitting. **It is the only archive on
@@ -3547,24 +3581,35 @@ who is waiting for whom when a stop never arrives.
    `captures-win-x64` was re-dumped whole on the item 12 engine (2026-09-19, one date across
    all 37). The account is at the top of this file. **One thing came out of it and is item
    14**: `Delegate.Target` is blocked on a single `ldsfld` of `System.IntPtr.Zero`.
-6. ~~**Then M5 — lambdas and LINQ.**~~ **The lambda half is done 2026-09-19 (Windows).**
-   `list.Find(v => v > 990)` and its three neighbours answer, corroborated value-for-value by
-   sharpdbg, with the debuggee executing nothing. `cargo test` 197, 37 of 37 green.
-   **What is left of M5 is the LINQ half, and it is item 15's second half**: a corpus project
-   that *uses* LINQ (without one, `System.Linq.dll` is never loaded in the debuggee and there is
-   nothing to resolve), then `leave`/`endfinally` (C# lowers every `foreach` to try/finally, and
-   `list.BinarySearch(500)` dies on `leave` today), then `Value::Boxed`'s reference semantics,
-   because a boxed `List<T>.Enumerator` is mutable and `dup` deep-clones it. Eager operators
-   first; the lazy ones allocate an iterator and refuse, naming the type they would have built.
+6. ~~**Then M5 — lambdas and LINQ.**~~ **Both halves done 2026-09-19 (Windows).** The lambda
+   half answers `list.Find(v => v > 990)` and its three neighbours, corroborated by sharpdbg.
+   The LINQ half added `corpus/Linq` (without a program that uses LINQ, `System.Linq.dll` is
+   never loaded and nothing resolves) and three missing C# rules in the binder; `Last`,
+   `ElementAt` and `Count()` answer. **The rest of LINQ is blocked by a JIT placeholder, not by
+   unfinished work**: the eager operators open with `TryGetSpan` and bottom out in
+   `RuntimeHelpers.GetMethodTable`, and refusing is the correct answer under `CLAUDE.md`'s own
+   rule. `leave`/`endfinally` and `Value::Boxed`'s reference semantics were **never reached** and
+   remain unbuilt — they are still right to do, but they are not what LINQ was waiting on.
 7. **Then the evaluator-owned heap, or not** — item 15's "one architectural question", which
    `FindAll`, `ConvertAll`, `AsReadOnly`, `ToList`, `[DebuggerTypeProxy]` and the M4 leftover
    `dict["literal"]` are all waiting on. It wants its own §8-style question answered in
    `EVALUATOR.md` with the corpus rows that force it, not a ride inside another milestone.
+   **`linq` now carries the rows that force it**: `nums.Where(n => n > 3).Count()` and
+   `nums.Take(2).Sum()` resolve correctly and refuse only at the iterator allocation, so the
+   question is no longer hypothetical.
+8. **Then output type inference** (C# §12.6.3's second phase): `Select<TSource,TResult>` and
+   `OrderBy<TSource,TKey>` can only settle their second type parameter from the lambda's
+   **return** type, which means binding the body under the parameter types already fixed and
+   reading what it produces. Three rows in `linq` are recorded on it.
+9. **Then an array's interfaces.** An SZ array implements `IEnumerable<T>` and `IList<T>`, but
+   the *runtime* provides them and there are no `InterfaceImpl` rows to read, so
+   `words.Max(w => w.Length)` on a `string[]` never finds an applicable overload and answers
+   "No overload for method 'Max' takes 1 arguments" — true of the candidate set, and the
+   candidate set is wrong. One row in `linq` is recorded on it.
 
-**Item 12 and M5's lambda half have both landed, so the zip has to travel, and nothing else
-does. Send the newest one: the archive was re-dumped and re-packed twice on 2026-09-19 and only
-the second pack has the lambda rows** (`collections` has 17 evaluate entries, not 11 -- that is
-the check).
+**Item 12 and both halves of M5 have landed, so the zip has to travel, and nothing else does.
+Send the newest one: the archive was re-dumped and re-packed three times on 2026-09-19, and only
+the third pack has the `linq` scenario** (38 scenario directories, not 37 -- that is the check).
 `captures-win-x64` is re-dumped on the M5 engine and is the only archive on it; the Mac's
 `captures-osx-arm64` and `captures-linux-arm64` are an engine behind, and the copies of them
 sitting on this box are older still (2026-09-10 — do not diff against them). **Pack

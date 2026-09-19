@@ -3134,6 +3134,103 @@ stack, whether anything returns, that a null throws, and that a lambda is truthy
 `Find`, `FindIndex` and `TrueForAll` all open with `if (match == null) ThrowHelper…` and a
 lambda that read as false would be rejected by CoreLib before the loop ever ran.
 
+### M5's LINQ half: the binder was the wall, and behind it is a JIT placeholder (2026-09-19, Windows)
+
+The design said the LINQ half needed three things in order: a corpus project that *uses*
+LINQ, then `leave`/`endfinally`, then `Value::Boxed`'s reference semantics. The first was
+right and necessary. **The other two were never reached, because the real blocker was two
+layers earlier — in the binder, before any IL ran.**
+
+**`corpus/Linq` exists so the question can be asked at all.** In a program that never calls a
+LINQ operator, `System.Linq.dll` is never loaded, so no arm can resolve `Where`; a debugger
+cannot make an assembly load without running code. The project also computes every expected
+answer into a local (`countOver3`, `sumAll`, `whereCount`), so the suite checks
+`nums.Count(n => n > 3)` against a `3` **the program produced** rather than against a
+debugger — neither oracle can be trusted here, since netcoredbg cannot parse a lambda and
+sharpdbg evaluates one by loading a compiled assembly into the debuggee.
+
+**What the first run said, and it was none of the three predicted blockers:**
+
+```
+'nums.Any(n => n > 8)'  The type arguments for method 'System.Linq.Enumerable.Any'
+                        cannot be inferred from the usage.
+'nums.Sum()'            ... the best extension method overload requires a receiver
+                        of type 'IEnumerable<int>'      -- while holding a List<int>
+```
+
+Three C# rules were missing, not approximated:
+
+* **Interfaces in the assignable set.** `base_type_names` listed base *classes* only, walking
+  `values::hierarchy`. Every LINQ operator is declared on `IEnumerable<TSource>`, so a
+  `List<int>` was assignable to nothing that mattered. Interface rows are now rendered under
+  the type's own arguments, which is what turns `List<T>`'s `IEnumerable<!0>` into
+  `IEnumerable<int>`.
+* **Inference through a constructed type** (§12.6.3). Inference handled a parameter that *is*
+  the type parameter (`!!0`) and refused anything else. It now descends both rendered types
+  together, so `IEnumerable<!!0>` against `IEnumerable<int>` binds `TSource`. **Failure to
+  infer from one argument is no longer fatal** — only an unbound parameter at the end is, and
+  that is also what makes a lambda work: `Any(source, predicate)` learns `TSource` from the
+  source, and `Func<!!0, bool>` against a lambda contributes nothing, because a lambda has no
+  type until its parameter types are fixed.
+* **Two overload rules.** A non-generic method is better than a generic one (§12.6.4.3):
+  `Enumerable` declares both `Max(IEnumerable<int>)` and `Max<TSource>(IEnumerable<TSource>)`,
+  which render identically once `TSource` is `int`, so `nums.Max()` was *"ambiguous between a
+  method and itself"*. And a lambda converts only to a delegate whose `Invoke` takes as many
+  parameters as it writes (§10.7) — `Where` declares `Func<T, bool>` and `Func<T, int, bool>`
+  on one name. **The arity is read from the delegate's own `Invoke` in metadata, not from a
+  table of BCL delegate names**, so `Func`'s trailing return type and `Action`'s absence of
+  one need no special case and a delegate the debuggee declares works the same way.
+
+**Three operators now answer**, matching sharpdbg: `nums.Last(n => n > 4)` → 7,
+`nums.ElementAt(2)` → 9, `nums.Count()` → 5.
+
+**And the wall behind the binder is a JIT placeholder.** `Any`, `All`, `Count(predicate)`,
+`First`, `Sum`, `Max` and `Min` all now resolve, enter CoreLib, and stop at the same line:
+
+> the IL body of `System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable` calls itself
+> with the arguments it was given, so it is a placeholder the runtime replaces when it
+> compiles the method and there is nothing here to interpret
+
+In .NET 10 those operators open with `source.TryGetSpan(...)`, and that fast path bottoms out
+in a JIT intrinsic. `CLAUDE.md` already states the rule: *when a CoreLib body turns out to be
+a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement
+what the JIT would have done.* The engine is already giving the correct answer. It is the same
+door that blocks `Span<T>` indexing.
+
+**So the boundary is not what any of us assumed, and it is worth stating plainly: whether a
+LINQ operator is interpretable depends on which CoreLib fast path it happens to take.** `Last`,
+`ElementAt` and `Count()` reach `ICollection<T>.Count` or the `IList<T>` indexer and answer.
+`Any` and `Sum` reach the span path and cannot. Nothing about lambdas, allocation, `foreach`
+or iterators separates the two groups.
+
+**The other refusals, each recorded apart because each is fixed by different work.** `Where`
+and `Take` allocate an iterator — the evaluator-owned heap question the design deliberately
+left open, and the overload is now resolved correctly, so the lambda *would* be called.
+`Contains` binds to `List<int>.Contains` (C# prefers an applicable instance method to an
+extension method, §12.8.10.3) and reaches `EqualityComparer<int>.Default`, which is item 12's
+door through a third caller. `Select` and `OrderBy` need their second type parameter inferred
+from the **lambda's return type**, which is C#'s output type inference and is not built. And
+`words.Max(…)` fails on a `string[]` receiver: an SZ array's `IEnumerable<T>` comes from the
+runtime, not from `InterfaceImpl` rows, so there is nothing to read and the candidate set is
+filtered down before arity is considered.
+
+**One netcoredbg defect this corpus is the first to reach, and it has nothing to do with
+lambdas** — these four expressions have none. `nums.Sum()`, `nums.Max()`, `nums.Min()` and
+`nums.Take(2).Sum()` come back `success: true` with the result
+`{System.Reflection.TargetParameterCountException}`: netcoredbg func-evals the extension
+method with the wrong argument count and hands the exception object back as though it were the
+value. A client reads that as a value. Same family as netcoredbg#239 through a different door,
+and worth filing.
+
+**And one row elsewhere got better.** `nc-extensionmethods`' `lists.ElementAt("first")`
+re-opened: it now resolves to `Enumerable.ElementAt<TSource>(IEnumerable<TSource>, int)` and
+refuses with C#'s own CS1503 — *argument 1: cannot convert from 'string' to 'int'* — where
+before the inference never settled. netcoredbg answers `error: 0xADDR`.
+
+96 rows, fourteen classes, `tools/triage_coverage.py` clean before recording (96 claimed
+exactly once, none contested, none unclaimed). **38 of 38 green** — the suite gains a
+scenario — negative controls pass, `cargo test` 197.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

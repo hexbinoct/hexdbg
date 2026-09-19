@@ -568,6 +568,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "d6452d3692fe3ed2": {
+      "left": "'error: 0xADDR'",
+      "note": "Re-opened by M5's inference work, and the new message is better than the one it replaces. `lists.ElementAt(\"first\")` now resolves to Enumerable.ElementAt<TSource>(IEnumerable<TSource>, int) -- it could not before, because inferring TSource from inside IEnumerable<TSource> was not implemented and the receiver was not assignable to the interface -- so the refusal is C#'s own CS1503: argument 1: cannot convert from 'string' to 'int'. That is the true complaint about this expression. netcoredbg answers , a bare HRESULT with no sentence at all, which is the ROADMAP section 5 complaint and the same family as netcoredbg#240. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.lists.ElementAt(\"first\").message",
+      "right": "'\\'lists.ElementAt(\"first\")\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'int\\''",
+      "verdict": "gap"
+    },
     "d930e7036eee6175": {
       "left": "'11'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",

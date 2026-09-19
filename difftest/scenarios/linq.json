@@ -1,0 +1,48 @@
+{
+  "name": "linq",
+  "project": "../corpus/Linq",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "linq"
+    }
+  ],
+  "variables_depth": 1,
+  "evaluate": [
+    "nums.Any(n => n > 8)",
+    "nums.All(n => n > 0)",
+    "nums.Count(n => n > 3)",
+    "nums.First(n => n > 4)",
+    "nums.Last(n => n > 4)",
+    "nums.Sum()",
+    "nums.Max()",
+    "nums.Min()",
+    "nums.Contains(9)",
+    "nums.ElementAt(2)",
+    "nums.Count()",
+    "words.Max(w => w.Length)",
+    "words.Count(w => w.Length < 3)",
+    "nums.Where(n => n > 3).Count()",
+    "nums.Select(n => n * 2).Sum()",
+    "nums.OrderBy(n => n).First()",
+    "nums.Take(2).Sum()"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}
