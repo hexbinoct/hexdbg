@@ -30,6 +30,24 @@
       "pair": "members sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "pattern": "*.children[*:_ipForWatsonBuckets].value",
       "verdict": "expected"
+    },
+    {
+      "note": "The raw bytes of System.Exception._stackTrace, a byte[] of native code addresses; different in every process and laid out differently per platform and architecture. Not a debugger's answer, value-unstable, a rule. Same cause and same sentence as the rules already in this file for the darwin-vs-linux and win-vs-osx pairings, and as the one in platform/graphs.json; this pairing was never covered because those rules carry an explicit pair scope. Measured rather than assumed before choosing a rule over entries: the first bytes of this array differ between this Mac's own 2026-09-14 and 2026-09-18 archives, so the values are not stable on one box between runs and a fingerprinted entry would re-open on every dump while meaning nothing. Kept pair-scoped for the same reason the others are.",
+      "pair": "members sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "pattern": "*.children[*:_stackTrace]*",
+      "verdict": "expected"
+    },
+    {
+      "note": "A RuntimeMethodHandle/RuntimeTypeHandle value under a MethodBase or RuntimeType reached through TargetSite, _exceptionMethod or a record's EqualityContract: a process address rendered as an integer, never the same on two machines. Same cause and same sentence as the rules already in this file for the darwin-vs-linux and win-vs-osx pairings; this pairing was never covered because those carry an explicit pair scope. A rule rather than an entry for the reason the sentence gives: the value is an address, so it is not the same on two runs of the same box either.",
+      "pair": "members sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "pattern": "*.children[*:m_handle].value",
+      "verdict": "expected"
+    },
+    {
+      "note": "_ipForWatsonBuckets is the instruction pointer System.Exception keeps for Watson reporting, and Watson is Windows-only -- the same runtime feature recorded here for _watsonBuckets and SerializationWatsonBuckets. Windows captures an IP and Linux leaves the field 0, because there is nothing on that platform to report to. Neither debugger is choosing anything: each reads the field as the runtime left it. A rule rather than a fingerprinted entry because the Windows side is a process address and so differs on every run, which would re-open an entry on every dump while the fact it records -- Windows fills it, the Unix boxes do not -- never changes. The Linux side being a flat 0 is what makes the rule safe here: there is no value on that side for a real difference to hide behind.",
+      "pair": "members sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "pattern": "*.children[*:_ipForWatsonBuckets].value",
+      "verdict": "expected"
     }
   ]
 }

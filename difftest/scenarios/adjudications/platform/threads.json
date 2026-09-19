@@ -24,6 +24,14 @@
       "right": "'Main Thread'",
       "verdict": "gap"
     },
+    "33f882c2bf71e51c": {
+      "left": "'<No Name>'",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on Linux: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on Linux in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both, so only the count and the list length diverge). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list'). Same class and same sentence as the note already recorded here against the win-vs-osx pairing -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. NOT THE FLAKY CLASS, and the distinction matters because platform/threads.json carries a flaky entry about this very scenario: that one is macOS occasionally catching a 4-thread run where the same box gives 3 on another run, an instability on ONE machine. This is not that. Six archives, three platforms, two dates each: Windows is 4 threads on 2026-09-03 and 2026-09-18, macOS is 3 on 09-14 and 09-18, Linux is 3 on 09-15 and 09-18, and the extra Windows thread is in the same position with the same name every time. Stable on each box and different between them is the platform, not a race.",
+      "pair": "threads sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[1].threads.stopped",
+      "right": "'Main Thread'",
+      "verdict": "gap"
+    },
     "352796e63b38adbb": {
       "left": "4 items",
       "note": "Not a platform difference: the thread list at this stop is not stable on one machine. Three consecutive runs of scenarios/threads.json on this macOS box gave 3, 4 and 3 threads, the 4-thread runs carrying a second '<No name>' runtime thread that shifts 'Main Thread' and 'worker-named' down one index each. The macOS archive happened to catch a 4-thread run, which is why it differs from both the Windows and the Linux archive - that is one observation seen twice, not two independent ones. Same cause as the extra unnamed runtime thread already recorded flaky on the arm-vs-arm axis. Recorded flaky so it is never pruned and a recurrence stays visible.",
@@ -39,6 +47,30 @@
       "path": ".stops[0].threads.names[1]",
       "right": "'<No name>'",
       "verdict": "flaky"
+    },
+    "4169c517cb292556": {
+      "left": "4 items",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on Linux: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on Linux in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both, so only the count and the list length diverge). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list'). Same class and same sentence as the note already recorded here against the win-vs-osx pairing -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. NOT THE FLAKY CLASS, and the distinction matters because platform/threads.json carries a flaky entry about this very scenario: that one is macOS occasionally catching a 4-thread run where the same box gives 3 on another run, an instability on ONE machine. This is not that. Six archives, three platforms, two dates each: Windows is 4 threads on 2026-09-03 and 2026-09-18, macOS is 3 on 09-14 and 09-18, Linux is 3 on 09-15 and 09-18, and the extra Windows thread is in the same position with the same name every time. Stable on each box and different between them is the platform, not a race.",
+      "pair": "threads sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].threads.names",
+      "right": "3 items",
+      "verdict": "gap"
+    },
+    "6350cf7ea4eb01c4": {
+      "left": "'<No Name>'",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on Linux: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on Linux in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both, so only the count and the list length diverge). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list'). Same class and same sentence as the note already recorded here against the win-vs-osx pairing -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. NOT THE FLAKY CLASS, and the distinction matters because platform/threads.json carries a flaky entry about this very scenario: that one is macOS occasionally catching a 4-thread run where the same box gives 3 on another run, an instability on ONE machine. This is not that. Six archives, three platforms, two dates each: Windows is 4 threads on 2026-09-03 and 2026-09-18, macOS is 3 on 09-14 and 09-18, Linux is 3 on 09-15 and 09-18, and the extra Windows thread is in the same position with the same name every time. Stable on each box and different between them is the platform, not a race.",
+      "pair": "threads sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].threads.names[1]",
+      "right": "'Main Thread'",
+      "verdict": "gap"
+    },
+    "7264b37341239e6c": {
+      "left": "'Main Thread'",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on Linux: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on Linux in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both, so only the count and the list length diverge). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list'). Same class and same sentence as the note already recorded here against the win-vs-osx pairing -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. NOT THE FLAKY CLASS, and the distinction matters because platform/threads.json carries a flaky entry about this very scenario: that one is macOS occasionally catching a 4-thread run where the same box gives 3 on another run, an instability on ONE machine. This is not that. Six archives, three platforms, two dates each: Windows is 4 threads on 2026-09-03 and 2026-09-18, macOS is 3 on 09-14 and 09-18, Linux is 3 on 09-15 and 09-18, and the extra Windows thread is in the same position with the same name every time. Stable on each box and different between them is the platform, not a race.",
+      "pair": "threads sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'worker-named'",
+      "verdict": "gap"
     },
     "805978338fc089f9": {
       "left": "4",
@@ -80,6 +112,14 @@
       "right": "3 items",
       "verdict": "gap"
     },
+    "c67e937365e178c1": {
+      "left": "'<No Name>'",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on Linux: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on Linux in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both, so only the count and the list length diverge). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list'). Same class and same sentence as the note already recorded here against the win-vs-osx pairing -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. NOT THE FLAKY CLASS, and the distinction matters because platform/threads.json carries a flaky entry about this very scenario: that one is macOS occasionally catching a 4-thread run where the same box gives 3 on another run, an instability on ONE machine. This is not that. Six archives, three platforms, two dates each: Windows is 4 threads on 2026-09-03 and 2026-09-18, macOS is 3 on 09-14 and 09-18, Linux is 3 on 09-15 and 09-18, and the extra Windows thread is in the same position with the same name every time. Stable on each box and different between them is the platform, not a race.",
+      "pair": "threads sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].threads.stopped",
+      "right": "'Main Thread'",
+      "verdict": "gap"
+    },
     "cf8f5b269ff2fbab": {
       "left": "4",
       "note": "Not a platform difference: the thread list at this stop is not stable on one machine. Three consecutive runs of scenarios/threads.json on this macOS box gave 3, 4 and 3 threads, the 4-thread runs carrying a second '<No name>' runtime thread that shifts 'Main Thread' and 'worker-named' down one index each. The macOS archive happened to catch a 4-thread run, which is why it differs from both the Windows and the Linux archive - that is one observation seen twice, not two independent ones. Same cause as the extra unnamed runtime thread already recorded flaky on the arm-vs-arm axis. Recorded flaky so it is never pruned and a recurrence stays visible.",
@@ -111,6 +151,14 @@
       "path": ".stops[0].threads.names[1]",
       "right": "'Main Thread'",
       "verdict": "flaky"
+    },
+    "f1ce44037e323b8a": {
+      "left": "4",
+      "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on Linux: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on Linux in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both, so only the count and the list length diverge). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list'). Same class and same sentence as the note already recorded here against the win-vs-osx pairing -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. NOT THE FLAKY CLASS, and the distinction matters because platform/threads.json carries a flaky entry about this very scenario: that one is macOS occasionally catching a 4-thread run where the same box gives 3 on another run, an instability on ONE machine. This is not that. Six archives, three platforms, two dates each: Windows is 4 threads on 2026-09-03 and 2026-09-18, macOS is 3 on 09-14 and 09-18, Linux is 3 on 09-15 and 09-18, and the extra Windows thread is in the same position with the same name every time. Stable on each box and different between them is the platform, not a race.",
+      "pair": "threads sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].threads.count",
+      "right": "3",
+      "verdict": "gap"
     }
   },
   "rules": []

@@ -1,5 +1,13 @@
 {
   "entries": {
+    "02d9ed96d232cafe": {
+      "left": "8 items",
+      "note": "sharpdbg appends a frame that cannot be on the stack it is walking. At this stop the thread is a thread-pool worker running AddAsync's continuation, and sharpdbg's list ends '... WorkerThreadStart(), Thread.StartCallback(), [Native to Managed Transition], AsyncIter.Program.Main()'. Main does not run on a pool worker -- it runs on the main thread -- so the frame below the native transition is not a frame of this thread. Windows shows it (8 frames) and Linux does not (7). The third archive is what makes the direction clear: sharpdbg emits the phantom Main() on BOTH Windows and macOS and not on Linux, so this is not 'Windows has one extra' but 'sharpdbg's walk continues past the native transition on two platforms of three'. Both other arms agree there is no Main: netcoredbg lists 5 (win, darwin) and 6 (linux) with no Main anywhere, and hexdbg lists 6 with no Main on all three, identical across platforms. Gap on sharpdbg, not expected: one side of this pair is reporting a frame that is not there, and blessing it would record an invented frame as a correct platform difference. Worth reporting upstream; per CLAUDE.md the oracle is not patched locally.",
+      "pair": "asynciter sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[3].frames",
+      "right": "7 items",
+      "verdict": "gap"
+    },
     "4022f3923d8cdb72": {
       "left": "8 items",
       "note": "sharpdbg appends a frame that cannot be on the stack it is walking. At this stop the thread is a thread-pool worker running AddAsync's continuation, and sharpdbg's list ends '... PortableThreadPool.WorkerThread.WorkerThreadStart(), Thread.StartCallback(), [Native to Managed Transition], AsyncIter.Program.Main()'. Main does not run on a pool worker -- it runs on the main thread -- so the frame below the native transition is not a frame of this thread. THE PLATFORM PAIR IS NOT THE WHOLE STORY, and the third archive is what says so: sharpdbg emits the phantom Main() on BOTH macOS and Windows (8 frames) and not on Linux (7), so on this axis it reads as 'macOS has one extra' when what it is is 'sharpdbg's walk continues past the native transition on two platforms of three'. Both other arms agree there is no Main: netcoredbg lists 5 (darwin, win) and 6 (linux) with no Main anywhere, and hexdbg lists 6 with no Main on all three, identical across platforms. Gap on sharpdbg, not expected: one side of this pair is reporting a frame that is not there, and blessing it would record an invented frame as a correct platform difference. Not value-keyed to the count alone -- the entry re-opens if the composition changes. Worth reporting upstream; per CLAUDE.md the oracle is not patched locally.",
@@ -12,6 +20,14 @@
       "left": "5 items",
       "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
       "pair": "asynciter netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[3].frames",
+      "right": "6 items",
+      "verdict": "expected"
+    },
+    "9610dda54c780143": {
+      "left": "5 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the Windows stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Same class as the note already recorded here against the darwin-vs-linux pairing, and a separate entry only because entries are fingerprinted per pairing. Checked in the archives rather than inferred from the count: netcoredbg's list at this stop ends WorkerThreadStart() on Windows (5 frames) and Thread.StartCallback() on Linux (6), with the four frames above identical in the same order, and hexdbg lists the same six on all three boxes. Attributed to the platform rather than to the CoreLib patch on the evidence already recorded for this class: Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",
+      "pair": "asynciter netcoredbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[3].frames",
       "right": "6 items",
       "verdict": "expected"

@@ -24,11 +24,27 @@
       "right": "'null'",
       "verdict": "expected"
     },
+    "117311a9aba3c338": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
     "141a69daa8463e16": {
       "left": "5616",
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
       "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "249badc39f574ebf": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].indexedVariables",
       "right": "<absent>",
       "verdict": "expected"
     },
@@ -38,6 +54,30 @@
       "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
       "right": "'object'",
+      "verdict": "expected"
+    },
+    "2c8bb7d2cda40e57": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
+    "36e307f6e52dc195": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "389ffa45abaa2ce0": {
+      "left": "'byte[5616]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
       "verdict": "expected"
     },
     "3be246ea22fa5d2b": {
@@ -53,6 +93,22 @@
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. SAME CAUSE, NEW ARM: this entry is the note already recorded here for netcoredbg, extended to hexdbg, which became an arm on these two scenarios after that note was written. It is deliberately the same sentence rather than a second one -- one cause, one note -- and hexdbg reading the field exactly as the other arms do, null where the runtime never filled it, is the outcome the note predicts rather than a new finding. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
       "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].indexedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "416210673db25e05": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
+    "5c13e871a26c575f": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
       "right": "<absent>",
       "verdict": "expected"
     },
@@ -72,6 +128,22 @@
       "right": "'object'",
       "verdict": "expected"
     },
+    "81dab65d0d862aaf": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "8c5cb97db8113278": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
     "8f6d113b61fdf56c": {
       "left": "5616",
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. SAME CAUSE, NEW ARM: this entry is the note already recorded here for netcoredbg, extended to hexdbg, which became an arm on these two scenarios after that note was written. It is deliberately the same sentence rather than a second one -- one cause, one note -- and hexdbg reading the field exactly as the other arms do, null where the runtime never filled it, is the outcome the note predicts rather than a new finding. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
@@ -86,6 +158,38 @@
       "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "92a12929bf8f1fe8": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "99e34731cdb04744": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
+    "9b1c0bf85dabf84a": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].namedVariables",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "9bd5cd7b2fcf4bd8": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
       "verdict": "expected"
     },
     "9cf7e8208bc2a7fc": {
@@ -136,12 +240,52 @@
       "right": "'null'",
       "verdict": "expected"
     },
+    "c0cbda36b59b5bee": {
+      "left": "'byte[5616]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "c1e7f73e32a6ac28": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
     "c207377bb302d3d4": {
       "left": "'{byte[5616]}'",
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on macOS (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size.",
       "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
       "right": "'null'",
+      "verdict": "expected"
+    },
+    "c2f8e5854bf4ea62": {
+      "left": "'{byte[5616]}'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].value",
+      "right": "'null'",
+      "verdict": "expected"
+    },
+    "d21577bb5c494916": {
+      "left": "'byte[]'",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].type",
+      "right": "'object'",
+      "verdict": "expected"
+    },
+    "eddf26be048e0944": {
+      "left": "5616",
+      "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].indexedVariables",
+      "right": "<absent>",
       "verdict": "expected"
     }
   },

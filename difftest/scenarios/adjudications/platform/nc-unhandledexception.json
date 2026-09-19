@@ -7,6 +7,14 @@
       "path": ".stops[0].frames",
       "right": "7 items",
       "verdict": "expected"
+    },
+    "53db4b2f621e68ad": {
+      "left": "6 items",
+      "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the Windows stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack -- which is why only the frame-count row diverges and no name, line or source row does: the extra frame is at the BOTTOM, so nothing above it shifts index. Checked mechanically rather than sampled, across nc-nojmcasyncstepping (12), stepping (6), nc-asynclambdaevaluate (4) and nc-unhandledexception (1): for every divergent frame list, Linux has exactly one more frame than Windows, the frames above are equal element by element and in order, and the extra one is Thread.StartCallback(). Same class as the note already recorded here for the darwin-vs-linux pairing and for asynciter and nc-asyncstepping on this one; grouped into one entry set per scenario because it is one cause. Attributed to the platform rather than to the CoreLib patch on the evidence recorded for this class: Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them. Recorded expected.",
+      "pair": "nc-unhandledexception netcoredbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].frames",
+      "right": "7 items",
+      "verdict": "expected"
     }
   },
   "rules": []
