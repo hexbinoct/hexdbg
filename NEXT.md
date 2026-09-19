@@ -22,7 +22,7 @@ half and widened it: **on this box the defect is not `E_FAIL` at all.** `read_st
 win-x64, CoreLib 10.0.1: `CORDBG_E_CLASS_NOT_LOADED` on 8 rows (`System.SR.s_usingResourceKeys`,
 and `nc-evaluate`'s `test_nested_3`), `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` on 16
 (`System.IntPtr.Zero` on `nint` ×10, `EqualityComparer<MyInt>.<Default>k__BackingField` ×6),
-and **a bare `E_FAIL` on none**. Commit `2a4b804`; the account is in `difftest/README.md`.
+and **a bare `E_FAIL` on none**. Commit `89ee5c0`; the account is in `difftest/README.md`.
 
 **`System.IntPtr` is the proof, and coreclr is the citation.** The sentence *"the type has not
 been loaded by the runtime"* was being said of the type of the value being expanded. What
