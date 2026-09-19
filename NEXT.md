@@ -24,14 +24,22 @@ person. 37 of 37 green from all three archives afterwards, negative controls pas
 anything could run.** They are in the Mac's Claude memory now; they are written here because
 the next Mac session will hit them again if the box is not fixed.
 
-- **Nothing links.** `cargo build --release` dies in tapi with `unknown architecture
-  arm64e.x1-macos` reading `MacOSX27.0.sdk/usr/lib/libSystem.tbd`. The Command Line Tools SDK
-  was updated to 27.0, whose `.tbd` files declare an `arm64e.x1` target; the `ld` actually
-  invoked is Xcode's `ld-1267` (Jun 2026), which does not know that arch string, and
-  Xcode.app ships only SDK 26.5. `xcrun --show-sdk-path` returns the CLT path even with
-  `DEVELOPER_DIR` pointed at Xcode. Workaround, used for everything below:
-  `export SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`. The real fix is
-  updating Xcode or reinstalling the CLT, and it is not a thing a session can do.
+- ~~**Nothing links.**~~ **FIXED 2026-09-19 — do not set `SDKROOT` any more.** On 2026-09-18
+  `cargo build --release` died in tapi with `unknown architecture arm64e.x1-macos` reading
+  `MacOSX27.0.sdk/usr/lib/libSystem.tbd`: the Command Line Tools SDK had been updated to 27.0,
+  whose `.tbd` files declare an `arm64e.x1` target, while the `ld` actually invoked was
+  Xcode's `ld-1267` (Jun 2026), which did not know that arch string, and that Xcode shipped
+  only SDK 26.5. The whole of 2026-09-18's work was done under
+  `export SDKROOT=.../MacOSX26.5.sdk`. **The user updated Xcode on 2026-09-19 and that is the
+  real fix**: Xcode now ships its own `MacOSX27.0.sdk`, `ld` is **ld-27037.1** (Aug 2026),
+  and `xcrun --show-sdk-path` resolves to Xcode's SDK at 27.0. Verified by `cargo clean
+  --release` and a full rebuild with no `SDKROOT`: links clean, `cargo test` **191**,
+  `basics` and `nc-evalarraysindexers` green live against the relinked binary. **One trap on
+  the way**, worth knowing if a toolchain update ever lands mid-session: straight after the
+  update every toolchain binary refused with "You have not agreed to the Xcode license
+  agreements", and cargo surfaced that only as `linking with 'cc' failed: exit status: 69`.
+  No `SDKROOT` helps — the gate is on the compiler driver before any SDK is read — and
+  `sudo xcodebuild -license accept` is not something a session can run for the user.
 - **The `dotnet` on PATH is the wrong one.** Bare `dotnet` is `/usr/local/share/dotnet`, SDK
   8.0.412 only. Under it `crates/engine/tests/basics.rs` does not fail cleanly — it hangs 60
   seconds and dies with `launch: Timeout("the runtime to start in the debuggee")`, which
@@ -2772,8 +2780,9 @@ morning:
 ### The job, written 2026-09-15 on Windows (evening), after M3c — **DONE 2026-09-18 (Mac). Kept as history; the account of the run is at the top of this file.**
 
 **Done in the order below, with two departures worth knowing.** Step 1's gate needed the two
-environment fixes at the top of this file (SDKROOT, and `~/.dotnet` rather than the 8.0
-install on PATH) and a corpus rebuild before it read 191. Step 2 took the **item 11** zip,
+environment fixes at the top of this file (an `SDKROOT` pin, **since fixed properly by the
+2026-09-19 Xcode update and no longer wanted**, and `~/.dotnet` rather than the 8.0 install
+on PATH, which still is) and a corpus rebuild before it read 191. Step 2 took the **item 11** zip,
 not the M3c one this job was written around — four milestones newer, verified by content (37
 scenarios, all `taken` 2026-09-18 10:29–11:49Z, runtime 10.0.1). Step 3 came back 36 of 37
 with one new class, triaged as `gap` (the `dictis[...]` account above). Steps 4–6 ran clean:
