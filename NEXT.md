@@ -1,8 +1,9 @@
 # Resume here
 
-Last session: **2026-09-19, Windows** — **M5, both halves: the lambda half built, and the LINQ
-half taken as far as it goes**, and before them the same day **item 12, and the two HRESULTs it
-turned out to be about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
+Last session: **2026-09-19, Windows** — **the evaluator-owned heap decided (`EVALUATOR.md` §8
+question 8), M5 in both halves: the lambda half built, and the LINQ half taken as far as it
+goes**, and before them the same day **item 12, and the two HRESULTs it turned out to be
+about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
 time, all three crossdiffs green.** Before it, on 2026-09-18 (Mac): **the three-platform
 prune, finished at last — 1304 stale entries pruned with all three archives on one engine,
 and one new divergence class triaged.** Before it, the same day on Windows: **item 11, `may_be_uninitialised`, built and
@@ -13,6 +14,18 @@ M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+
+**Done 2026-09-19 (Windows), fifth sitting: the evaluator-owned heap, decided before any code
+(`EVALUATOR.md` §8 question 8, and the resume list's step 7 is the brief).** **Yes, in two
+stages, split at "intermediate or result".** The rows were counted rather than asserted: **375**
+entries refuse on "the interpreter does not allocate in the debuggee", plus 93 keyed to
+`NewString` and 32 to "a string this evaluation built" — the M4 leftover `dict["literal"]`.
+Behind the 375 are only 33 distinct expressions. **Stage 1** is every allocation consumed by
+further interpretation and is the code to write; **stage 2**, handing a built object back as the
+*result*, is a separate decision because it is the only part that changes what a person is
+shown. The argument that settled it: stage 1 is **more honest than either oracle**, which answer
+these by func-eval and allocate the object *in the program under inspection* — netcoredbg#238 is
+that expanding `$exception` mutates the exception. No code was written; `561b5b0` is docs only.
 
 **Done 2026-09-19 (Windows), fourth sitting: M5's LINQ half, and the blocker was two layers
 earlier than the design predicted.** `corpus/Linq` exists because in a program that never calls
