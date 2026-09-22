@@ -3231,6 +3231,49 @@ before the inference never settled. netcoredbg answers `error: 0xADDR`.
 exactly once, none contested, none unclaimed). **38 of 38 green** — the suite gains a
 scenario — negative controls pass, `cargo test` 197.
 
+### The platform axis on the M5 engine: E_FAIL is what macOS says, and the "patch axis" was a race (2026-09-22, Mac)
+
+The M5 zip (`captures-win-x64`, 2026-09-19) carried to the Mac, `captures-osx-arm64` re-dumped on
+the same engine, 39 arm-vs-arm rows and 58 win-vs-osx platform rows triaged in four and five
+classes (`tools/triage_classes_osx_m5.json`, `tools/triage_classes_platform_m5.json`), all
+checked with `triage_coverage.py` before recording, everything green afterwards. Two findings.
+
+**Item 12 made the static-read refusal name its HRESULT, and the two platforms name different
+ones for the same read.** On win-x64 (CoreLib 10.0.1) the 2026-09-19 sitting measured
+`CORDBG_E_CLASS_NOT_LOADED` and `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` and a bare `E_FAIL` on
+nothing. On osx-arm64 (10.0.11) every one of the 33 static-read rows is a bare `E_FAIL`:
+`EqualityComparer<int>.<Default>k__BackingField` (the 19 `dictis[...]` spellings, where Windows
+reads the static and refuses later at `newobj`), `System.SR.s_usingResourceKeys` (the 12
+`$exception.Message` rows), and `test_nested_3`'s static (a type that is certainly unloaded,
+`CORDBG_E_CLASS_NOT_LOADED` on Windows). So the 2026-09-18 Mac measurement that raised item 12
+was right about the Mac, the Windows sitting was right about Windows, and the engine now says on
+its own what that measurement needed a throwaway patch to see. The verdicts do not move —
+`gap` on hexdbg arm-vs-arm, because the oracles func-eval an answer — and on the platform axis
+the same-refusal-point classes are `expected` (the runtime answers one ICorDebug call differently;
+the engine says what each answer licenses) while `dictis[...]` stays `gap`, because on the Mac
+hexdbg cannot read a static the Windows runtime hands over and nothing measured says why. **Not
+separated: platform from CoreLib patch.** Every non-Windows box is 10.0.1x and Windows is 10.0.1.
+The measurement that separates them is a Windows run on 10.0.11 (NEXT.md item 16).
+
+**The ".NET 9 patch axis" was four archives agreeing by coincidence.** `stepping`'s stack after
+`await DelayedAsync` on netcoredbg/net9.0 is 13 frames when the continuation runs inline and 5
+when it is dispatched to the pool. The 2026-09-19 platform triage had Windows and macOS at
+9.0.19 giving 13 and Linux at 9.0.20 giving 5, with an older Linux archive at the earlier patch
+giving 13, and attributed the split to the patch while saying the mechanism was not established.
+This Mac at 9.0.19, unchanged, gave 13 in its 09-14 and 09-18 archives and 5 on 09-22, in a run
+where netcoredbg/net10.0 on the same box took the inline shape. It is the debuggee's scheduling,
+the race the arm-vs-arm file already records as `flaky`, and it is recorded that way now on every
+pairing: 6 new arm-vs-arm entries, 24 new win-vs-osx entries, and the 48 patch-axis entries on
+the other two pairings re-noted in place from `expected` to `flaky` with their fingerprints kept.
+The method note: an axis that reads "two platforms agree, one differs" cannot tell a patch from a
+race until one box contradicts itself, and only a re-dump on the same box at the same patch can
+supply that witness. The archives now hold one.
+
+**One harness change.** `tools/triage_coverage.py` reads `difftest.crossdiff` output as well as
+`difftest.run` output (the crossdiff section header carries the scenario), so a platform triage
+gets the same claimed-once / unclaimed / contested check before recording that the arm-vs-arm
+triage has had since M2b.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

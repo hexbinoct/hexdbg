@@ -1,6 +1,10 @@
 # Resume here
 
-Last session: **2026-09-19, Windows** — **the evaluator-owned heap decided (`EVALUATOR.md` §8
+Last session: **2026-09-22, Mac** — **the M5 zip landed, macOS re-dumped on the M5 engine and
+triaged, the win-vs-osx axis green, and two settled findings overturned: macOS really does answer
+a bare E_FAIL where Windows answers a CLR code, and the .NET 9 "patch axis" was a race.** The
+Linux half and the prune are the open steps — see the 2026-09-22 block. Before it, 2026-09-19,
+Windows: **the evaluator-owned heap decided (`EVALUATOR.md` §8
 question 8), M5 in both halves: the lambda half built, and the LINQ half taken as far as it
 goes**, and before them the same day **item 12, and the two HRESULTs it turned out to be
 about.** Before it, the same day on the Mac: **the platform axis fully triaged for the first
@@ -14,6 +18,93 @@ M4, the indexer expression** (second) and item 8a verified (first),
 2026-09-13 Windows (evening), 2026-09-13 Mac (evening), 2026-09-13 office (Windows),
 2026-09-12 (Windows, two sittings), 2026-09-10 (Windows) and 2026-09-09, Mac (evening).
 Read this first, then `WHY-RUST.md`, then `ROADMAP.md`.
+
+**Done 2026-09-22 (Mac): the M5 zip carried in, `captures-osx-arm64` re-dumped on the M5
+engine, both halves triaged and green, the win-vs-osx crossdiff triaged and green — and two things
+this file recorded as settled are not what it said.** Commits `03e5441` (the arm-vs-arm triage) and
+`211ae69` (the platform axis). **Still open at the time of writing: the Linux archive, and
+therefore the prune and the two `*-vs-linux` crossdiffs** — the container run is going
+(`mcr.microsoft.com/dotnet/sdk:10.0` moved to a new patch, so the image is a full re-pull on a
+slow link, not the cached build), and the end of this block says what to do when it lands.
+
+**The zip, verified by content rather than by name:** 38 scenario directories (`linq` present),
+every `_meta.json` `taken` on 2026-09-19 between 10:58Z and 11:19Z, runtimes ending `10.0.1` —
+the third pack, exactly as "Resuming on Windows" said to check. The item 11 generation it
+replaced was moved aside, not deleted. `cargo build --release`, then `cargo test` **197** — and
+the first `cargo test` was **red**, `basics.rs` dying after 60 s in `launch: Timeout("the runtime
+to start in the debuggee")`, because the shell had the 8.0-only `dotnet` on PATH. That is the
+trap the 2026-09-18 section records; it bit again because the export was made for the difftest
+step and not for the cargo gate. **Export `~/.dotnet` before `cargo test`, every time.**
+
+**The re-dump: 38 on one date, 33 green as they were, 39 untriaged rows in five scenarios, four
+classes.** `tools/triage_classes_osx_m5.json` is the table, `triage_coverage.py` said 39 claimed
+once, 0 unclaimed, 0 contested before anything was recorded, 38 of 38 green from the archive
+afterwards, negative controls pass.
+
+**Finding 1 — macOS answers a bare E_FAIL, and item 12's "not E_FAIL at all" was true of
+Windows only.** Item 12 was raised on the Mac against a bare `E_FAIL` (the `dictis[...]`
+measurement of 2026-09-18), and the Windows sitting that built it found `E_FAIL` on none of the
+28 rows it re-opened — `CORDBG_E_CLASS_NOT_LOADED` and `CORDBG_E_STATIC_VAR_NOT_AVAILABLE`
+instead — and wrote "on this box the defect is not `E_FAIL` at all". Both were right about their
+own box. With the engine now naming the HRESULT in the refusal, the Mac archive shows **a bare
+`E_FAIL` on all 33 static-read rows**: the 19 `dictis[...]` spellings (`EqualityComparer<int>.
+<Default>k__BackingField`, where Windows reads the static and refuses later at `newobj`), the 12
+`$exception.Message` rows in the two exception-breakpoint scenarios (`System.SR.
+s_usingResourceKeys`, `CORDBG_E_CLASS_NOT_LOADED` on Windows), and `test_nested_3.
+nested_static_i` ×2 (a type that is certainly unloaded; `CORDBG_E_CLASS_NOT_LOADED` on Windows).
+Every arm-vs-arm verdict is unchanged — `gap` on hexdbg, the oracles func-eval an answer — and
+the notes now carry the platform fact. On the platform axis the two same-refusal-point classes
+are `expected` (the runtime answers one ICorDebug call differently and the engine says what each
+answer licenses; the Watson-buckets reasoning) and `dictis[...]` stays **`gap`**, because on the
+Mac hexdbg cannot read a static the Windows runtime hands over and nothing here says why.
+
+**What finding 1 does not establish, and the measurement that would:** whether the `E_FAIL` is
+the Unix ICorDebug's or the CoreLib patch's. Every non-Windows box is 10.0.1x (osx 10.0.11,
+linux 10.0.12) and the only 10.0.1 box is Windows, so platform and patch are confounded in every
+archive we have. **The measurement is a Windows run on a 10.0.11 runtime** (install the runtime
+beside 10.0.1, run `nc-evalarraysindexers`, `nc-evaluate` and `nc-exceptionbreakpoint` with the
+hexdbg arm, read the HRESULT the refusal names) — or a Mac run on 10.0.1. That is item 16.
+
+**Finding 2 — the ".NET 9 patch axis" recorded on 2026-09-19 was four archives agreeing by
+coincidence.** In `stepping`, netcoredbg/net9.0's stack after `await DelayedAsync` is 13 frames
+when the continuation runs inline and 5 when it is dispatched to the pool. The 2026-09-19 triage
+saw Windows 9.0.19 → 13, macOS 9.0.19 → 13, Linux 9.0.20 → 5, plus an old Linux archive at the
+earlier patch → 13, called it the runtime patch, and said the mechanism was not established.
+**This Mac, at 9.0.19 unchanged, gave 13 in its 09-14 and 09-18 archives and 5 today**, in a run
+where netcoredbg/net10.0 on the same box took the inline shape. Same build, same runtime, same
+patch, both shapes: it is the debuggee's scheduling, the race the arm-vs-arm file already records
+as `flaky` on two pairings. Recorded `flaky`: 6 new arm-vs-arm entries (netcoredbg/net10.0 vs
+net9.0, 12 vs 5), 24 new win-vs-osx platform entries, and **the 48 existing platform entries on
+the other two pairings re-noted in place and moved from `expected` to `flaky`**, fingerprints
+kept, so they go stale or stay by what the Linux archive shows. What the 2026-09-19 entry did
+establish — that this is not a platform difference — still stands, for a different reason.
+
+**The win-vs-osx crossdiff: 58 rows, five classes, green.** `tools/triage_classes_platform_m5.json`
+is the table; the fifth class is sharpdbg's thread-naming gap in `threads` showing at
+`names[2]` because today's Mac archive caught the 4-thread shape the file records as flaky on
+this box, which moves Main's index and leaves the `names[1]` entries for the stale report. To
+check the 58 before recording, `tools/triage_coverage.py` now reads `crossdiff` output too (the
+section header carries the scenario); that is the one tool change this session.
+
+**A stale report over two archives is not the prune number.** `python -m difftest.stale
+captures-win-x64 captures-osx-arm64` says 280; 185 of them are `nc-asyncstepping` and
+`nc-nojmcasyncstepping` entries that only a Linux archive matches. Read it after Linux, as
+"Resuming on the Mac" says, and not before.
+
+**When the container run lands, in this order:** verify `captures-linux-arm64` by content (38
+directories, all `taken` 2026-09-22, and read the runtime it reports — the base image moved, so
+expect a CoreLib newer than 10.0.12, which is a third patch witness on finding 1); `python3
+tools/ci_local.py --crossdiff captures-win-x64 captures-linux-arm64` and `... captures-osx-arm64
+captures-linux-arm64`, triage per class (expect finding 1's three classes on win-vs-linux with
+Linux on the Mac's side by fingerprint or not, the 48 re-noted stepping entries matching or going
+stale by which shape Linux took, and nothing on osx-vs-linux for the E_FAIL rows if Linux shares
+the Mac's sentence byte for byte as it did on 2026-09-18); then `python3 -m difftest.stale
+captures-win-x64 captures-osx-arm64 captures-linux-arm64` — the first line must say three
+platforms — read the classes, `--prune`, `python3 tests/test_diffing.py`, commit, push, re-pack
+both Unix zips. The container clones the repo only after its image is built, and both commits
+above landed while the image was still pulling, so its untriaged report should be real this time —
+check the clone's HEAD in the log (`git log -1` is not printed; the report's own untriaged count
+is the tell: 0 means it saw the triage).
 
 **Done 2026-09-19 (Windows), fifth sitting: the evaluator-owned heap, decided before any code
 (`EVALUATOR.md` §8 question 8, and the resume list's step 7 is the brief).** **Yes, in two
@@ -1929,6 +2020,20 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     lambda and a bare `error: 0xADDR` for `list.Sum()`: both are the ROADMAP §5 complaint
     exactly, both are new, and neither is filed upstream yet.
 
+
+16. **Separate the platform from the CoreLib patch on the bare `E_FAIL`.** Found 2026-09-22 on the
+    Mac (finding 1 at the top of this file). With item 12 naming the HRESULT, every static-read
+    refusal in the macOS archive is a bare `E_FAIL` — 33 rows — where the Windows archive has
+    `CORDBG_E_CLASS_NOT_LOADED` or gets past the read. Every non-Windows box runs CoreLib 10.0.1x
+    and Windows runs 10.0.1, so nothing in the archives says whether the Unix ICorDebug or the
+    patch is answering. **The measurement**: on the Windows box, install the 10.0.11 runtime
+    beside 10.0.1, run `nc-evalarraysindexers`, `nc-evaluate` and `nc-exceptionbreakpoint` with
+    the hexdbg arm, and read the HRESULT the refusal names. If it is still a CLR code the
+    difference is the platform's and the `dictis[...]` platform entry can be re-noted from `gap`
+    with the cause stated; if it is `E_FAIL` the difference is the patch's and the Mac's runtime
+    is not at fault. Either way `runtime_pin.py` should say which CoreLib the engine's
+    expectations were read against. Not code; a morning with a second runtime.
+
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals
 have not been Phase 3 since M1b — nor, as of M2a, have properties in an expression, nor, as
@@ -3138,6 +3243,15 @@ decision to price first, not a default to drift back into.
 
 ## Resuming on the Mac
 
+### Read this first, added 2026-09-22 on the Mac — the M5 job is done through the osx half
+
+The M5 zip is unpacked and verified, `captures-osx-arm64` is re-dumped on the M5 engine and
+triaged (commit `03e5441`), the win-vs-osx crossdiff is triaged (`211ae69`), and **the Linux
+container run, the two `*-vs-linux` crossdiffs and the three-platform prune are the open steps**
+— the 2026-09-22 block at the top of this file lists them in order and says what to expect.
+`cargo test` needs `~/.dotnet` on PATH too, not only the difftest step. Everything below this
+heading is history.
+
 ### Read this first, added 2026-09-18 on Windows after M4 — it changes two facts below
 
 The job below still stands, but two of its facts have moved and one of them would waste a
@@ -3626,6 +3740,9 @@ who is waiting for whom when a stop never arrives.
    `words.Max(w => w.Length)` on a `string[]` never finds an applicable overload and answers
    "No overload for method 'Max' takes 1 arguments" — true of the candidate set, and the
    candidate set is wrong. One row in `linq` is recorded on it.
+10. **Item 16 — the 10.0.11 runtime on this box**, a measurement rather than code, before the
+    `dictis[...]` platform entry can say whose fault the bare `E_FAIL` is. Written 2026-09-22 on
+    the Mac; the brief is item 16 under "Do these next".
 
 **Item 12 and both halves of M5 have landed, so the zip has to travel, and nothing else does.
 Send the newest one: the archive was re-dumped and re-packed three times on 2026-09-19, and only
