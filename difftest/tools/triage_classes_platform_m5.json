@@ -1,0 +1,50 @@
+[
+  {
+    "id": "xd-dictis-static-read-win-newobj-vs-osx-efail",
+    "scenarios": ["nc-evalarraysindexers"],
+    "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+    "globs": [".stops[0].evaluate.dictis[*].message"],
+    "left": "*does not allocate*",
+    "right": "*bare E_FAIL*",
+    "verdict": "gap",
+    "note": "The platform half of the dictis[...] class, re-opened by item 12 exactly as the 2026-09-18 entry it replaces said it would be, and the axis now shows the difference in the engine's own words. hexdbg refuses on both platforms and at different points: on win32-AMD64 (CoreLib 10.0.1) interpreting Dictionary<int,string>.get_Item reads EqualityComparer<int>.<Default>k__BackingField without complaint and stops later at a newobj ('the interpreter does not allocate in the debuggee'); on darwin-arm64 (10.0.11) GetStaticFieldValue on that same static answers a bare E_FAIL (0x80004005), and the refusal names the field, its declaring type, its instantiation and the HRESULT, and says only what E_FAIL licenses -- the type may not be loaded, the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. The objection that kept the previous entry at gap -- a sentence asserting the type was unloaded on no evidence -- is gone. STILL GAP, NOT EXPECTED, for a narrower reason: this axis asks whether hexdbg answers the same on two boxes, and on the Mac it cannot read a static the Windows runtime hands over, so the Mac side is the worse one and the cause is not understood. Blessing it would close a question nothing here has answered: whether the E_FAIL is the Unix ICorDebug's or the CoreLib patch's. Every non-Windows box is 10.0.1x and only Windows is 10.0.1, so platform and patch are confounded in every archive we have; the measurement that separates them is a Windows run on a 10.0.11 runtime or a Mac run on 10.0.1, and neither has been taken. linux-aarch64 (10.0.12) is the third witness and shares this sentence by fingerprint or does not. Value-keyed, so it re-opens when either side's sentence changes."
+  },
+  {
+    "id": "xd-nested-static-class-not-loaded-vs-efail",
+    "scenarios": ["nc-evaluate"],
+    "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+    "globs": ["*.test_nested_3.nested_static_i.message"],
+    "left": "*CORDBG_E_CLASS_NOT_LOADED*",
+    "right": "*bare E_FAIL*",
+    "verdict": "expected",
+    "note": "The same refusal on both platforms, spelled by what each runtime's HRESULT licenses. test_nested_3 is a nested type the program never touches, so it is unloaded at this stop on both boxes, and hexdbg refuses to read its static on both (EVALUATOR.md section 8 question 3: read the storage, never force the initializer). win32-AMD64 gets CORDBG_E_CLASS_NOT_LOADED from GetStaticFieldValue and the sentence says the type has not been loaded, because that HRESULT earns it; darwin-arm64 gets a bare E_FAIL for the same call on the same type and the sentence hedges -- may not have been loaded, and nothing in ICorDebug tells the two apart -- because item 12 (2026-09-19) made the engine say only what the HRESULT licenses. The refusal point, the design and the arm-vs-arm verdict (gap on hexdbg; both oracles answer 353 by forcing the initializer) are identical on both platforms; only the runtime's answer to one ICorDebug call differs, and the engine reports it as it is, which is the reasoning this axis already applies to the Windows-only Watson buckets. expected, value-keyed on both sentences so that a third HRESULT re-opens it. What it puts in writing for the platform axis: the same ICorDebug call on the same genuinely-unloaded type answers CORDBG_E_CLASS_NOT_LOADED on Windows and E_FAIL on macOS, so a bare E_FAIL on the Mac cannot be read as the Unix runtime misbehaving -- it is also what a correctly-unloaded type looks like there, which is why the engine's hedge is the only honest sentence."
+  },
+  {
+    "id": "xd-exception-message-sr-static-class-not-loaded-vs-efail",
+    "scenarios": ["nc-exceptionbreakpoint", "nc-nojmcexceptionbreakpoint"],
+    "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+    "globs": ["*.variables[0:$exception].children[17:Message].value"],
+    "left": "*s_usingResourceKeys*CORDBG_E_CLASS_NOT_LOADED*",
+    "right": "*s_usingResourceKeys*bare E_FAIL*",
+    "verdict": "expected",
+    "note": "Exception.Message's fallback reads System.SR.s_usingResourceKeys, and hexdbg refuses that static read at the same point on both platforms, spelled by what each runtime's HRESULT licenses: win32-AMD64 gets CORDBG_E_CLASS_NOT_LOADED and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges, because item 12 (2026-09-19) made the engine say only what the HRESULT licenses. Same refusal, same design (section 8 question 3, never force the initializer), same arm-vs-arm verdict on both platforms (gap on hexdbg; netcoredbg answers by a func-eval that loads System.SR as a side effect of the read); only the runtime's answer to one ICorDebug call differs and the engine reports it as it is. expected, value-keyed on both sentences. The nc-evaluate entry on test_nested_3 is the same finding on a type that is certainly unloaded; here nothing measured says whether System.SR is loaded on the Mac at this stop, and the hedge is the sentence that admits that."
+  },
+  {
+    "id": "xd-stepping-continuation-race-not-the-patch-axis",
+    "scenarios": ["stepping"],
+    "pair": "*netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64*",
+    "globs": [".stops[4].frames*", ".stops[4].steps[*].frames*", ".stops[5].frames*", ".stops[5].steps[*].frames*"],
+    "verdict": "flaky",
+    "note": "A race -- not a platform difference, and not the .NET 9 patch axis either -- and this entry is the witness that corrects the two entries beside it. At the two stops after 'await DelayedAsync' the continuation of Main either runs inline on the completing thread (13 frames, through ExecutionContext.RunInternal() and AwaitTaskContinuation.RunOrScheduleAction()) or is queued and run from the pool (5 frames, through ExecutionContext.RunFromThreadPoolDispatchLoop() and ThreadPoolWorkQueue.Dispatch()). The 2026-09-19 triage recorded the 13-vs-5 split on the win-vs-linux and darwin-vs-linux pairings as following the RUNTIME PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this Mac against itself: darwin-arm64 at 9.0.19, unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape on 2026-09-22 -- this entry, Windows 13 against macOS 5 at the same patch, in the same run where netcoredbg/net10.0 on the Mac took the inline shape. Same build, same runtime, same patch, both shapes: it is the debuggee's scheduling, the race the arm-vs-arm stepping.json already records as flaky on netcoredbg/net10.0 vs net9.0 and on netcoredbg vs sharpdbg. The landing, marker and reason agree on every row; only the stack below the user's frame differs, and the frame-name rows are that count difference cascading positionally. flaky, as entries rather than a rule so that a third shape re-opens it. The 'four archives, four ways' reasoning was four archives agreeing by coincidence; what it did establish -- that this is not a platform difference -- still stands, for a different reason, and the two patch-axis entries are re-noted to say so."
+  },
+  {
+    "id": "xd-threads-sharpdbg-main-unnamed-at-index-2",
+    "scenarios": ["threads"],
+    "pair": "*sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+    "globs": [".stops[0].threads.names[2]"],
+    "left": "'<No Name>'",
+    "right": "'Main Thread'",
+    "verdict": "gap",
+    "note": "sharpdbg's thread-naming class, at a new index because of the recorded thread-count race. On Windows sharpdbg lists a runtime thread with no managed frames and no CreateThread callback, that thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on macOS -- the difference this file already records at .stops[0].threads.names[1] and .stops[0].threads.stopped. This row is the same difference at names[2]. The index moved because the 2026-09-22 macOS archive caught the 4-thread shape at both_waiting that this file records as flaky for hexdbg and netcoredbg on this very box (three consecutive runs gave 3, 4, 3): with four threads on both sides the count and the list length no longer diverge, and the naming difference shows at whichever index Main sits at. Same cause, same sentence, same verdict: gap on sharpdbg, the Windows side being the worse one (README 'The thread list'; upstream report drafted). Value-keyed and index-keyed, so the next 3-thread Mac archive re-opens the names[1] entry and leaves this one for the stale report, which is the fingerprint design working as intended rather than a rule that would match too much."
+  }
+]

@@ -8,7 +8,7 @@ back green*. That is not hypothetical: M2b nearly swept 89 entries of two unrela
 into one refusal note, and what caught it was checking that the path shapes named the *same
 rows* before accepting rather than after. This makes that check mechanical.
 
-Give it the runner's output and a JSON list of classes. It prints, per class, exactly which
+Give it the runner's output (`difftest.run` or `difftest.crossdiff`) and a JSON list of classes. It prints, per class, exactly which
 untriaged paths that class would claim and how many distinct answers they carry -- a class
 whose rows carry several unrelated right-hand values is the shape of the M2b mistake. Then
 it prints the two numbers that matter:
@@ -49,6 +49,10 @@ def untriaged_from(run_output: Path):
         m = re.match(r"^===== (.+) =====", lines[i])
         if m:
             pairing = m.group(1)
+            # `difftest.crossdiff` prints no "scenario  :" line; its section header is
+            # "<scenario> <arm> on <platform> vs <platform>", so the scenario is its first word.
+            if " on " in pairing and " vs " in pairing:
+                scenario = pairing.split()[0]
         if lines[i].startswith("  UNTRIAGED ") and i + 2 < len(lines):
             items.append({
                 "scenario": scenario,
