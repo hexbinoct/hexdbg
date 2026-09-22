@@ -1,0 +1,57 @@
+[
+  {
+    "id": "stepping-continuation-race-net9-dispatched",
+    "scenarios": [
+      "stepping"
+    ],
+    "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+    "globs": [
+      ".stops[4].frames",
+      ".stops[4].steps[*].frames",
+      ".stops[5].frames",
+      ".stops[5].steps[*].frames"
+    ],
+    "verdict": "flaky",
+    "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs."
+  },
+  {
+    "id": "dictis-static-read-bare-efail-named",
+    "scenarios": [
+      "nc-evalarraysindexers"
+    ],
+    "pair": "*hexdbg*",
+    "globs": [
+      ".stops[0].evaluate.dictis[*].message"
+    ],
+    "right": "*bare E_FAIL*",
+    "verdict": "gap",
+    "note": "hexdbg refuses dictis[...] -- 19 spellings of one expression -- where netcoredbg answers the element. The cause is unchanged from the 2026-09-18 Mac entry this replaces: interpreting Dictionary<int,string>.get_Item reaches a read of EqualityComparer<int>.<Default>k__BackingField, and GetStaticFieldValue on this platform answers a bare E_FAIL (0x80004005). What changed is item 12 (2026-09-19, Windows): the refusal now names the field, its declaring type and its instantiation, names the HRESULT, and says only what a bare E_FAIL licenses -- the type MAY not be loaded, the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart -- instead of the old sentence 'the type has not been loaded by the runtime', which E_FAIL never licensed and which the 2026-09-18 entry called out as a misfire. The engine now says on its own what that sitting had to measure with a throwaway patch. TWO PLATFORMS, TWO HRESULTS, established by the two archives on one engine: on win-x64 (CoreLib 10.0.1) item 12 measured this static read and found a bare E_FAIL on none of the 28 rows it re-opened -- Windows gets further into get_Item and refuses at newobj ('the interpreter does not allocate in the debuggee') -- while osx-arm64 (10.0.11) answers E_FAIL at the static read. Whether that is the platform's ICorDebug or the CoreLib patch is still not separated by anything measured here; the linux-arm64 archive (10.0.12), taken the same day, is the third witness and shares or does not share this entry by fingerprint. Still gap on hexdbg: a reader wants the element both oracles print. The instantiation handed over is correct (EqualityComparer<int>, not the open generic), so this is not the generic-name class; the six dictmims rows at the same stop read EqualityComparer<MyInt>, get a specific CLR HRESULT, and did not re-open."
+  },
+  {
+    "id": "nested-static-unloaded-type-bare-efail",
+    "scenarios": [
+      "nc-evaluate"
+    ],
+    "pair": "*hexdbg*",
+    "globs": [
+      "*.test_nested_3.nested_static_i.message"
+    ],
+    "right": "*bare E_FAIL*",
+    "verdict": "gap",
+    "note": "A static of a nested type the runtime has not loaded at this stop (test_nested_3; the program never touches it). The verdict and the design are the 17-entry class already recorded on the sibling rows: hexdbg reads storage and never forces a type initializer, both oracles force it by allocating an instance without a constructor (a func-eval that runs the .cctor) and answer 353; gap on hexdbg because a reader expects the number. Re-recorded for the message row only, because item 12 (2026-09-19) made the refusal name its HRESULT and on this platform the HRESULT is different from Windows for the same genuinely-unloaded type: win-x64 gets CORDBG_E_CLASS_NOT_LOADED and keeps the confident sentence 'the type has not been loaded', osx-arm64 gets a bare E_FAIL and takes the hedge -- 'may not have been loaded ... the same E_FAIL comes back for types the program is demonstrably using'. This is the one row where the pre-item-12 mapping of E_FAIL to 'not loaded' was right in substance on the Mac, and the hedge is still the correct sentence, because the engine cannot know that from the HRESULT; the previous sitting's own measurement of dictis[...] is the proof that E_FAIL also comes back for a loaded type. Recorded with the HRESULT difference stated so that the platform axis has it in writing: the same ICorDebug call on the same unloaded type answers CORDBG_E_CLASS_NOT_LOADED on Windows and E_FAIL on macOS."
+  },
+  {
+    "id": "exception-message-sr-static-bare-efail",
+    "scenarios": [
+      "nc-exceptionbreakpoint",
+      "nc-nojmcexceptionbreakpoint"
+    ],
+    "pair": "*hexdbg*",
+    "globs": [
+      "*.variables[0:$exception].children[17:Message].value"
+    ],
+    "right": "*s_usingResourceKeys*bare E_FAIL*",
+    "verdict": "gap",
+    "note": "The Exception.Message fallback stopped one branch earlier, unchanged in cause from the entries this replaces: _message is null, the default text comes from a resource string, and the getter reads System.SR.s_usingResourceKeys, a static of a type the runtime has not loaded at this stop. EVALUATOR.md section 8 question 3 is the rule being applied -- read the storage, never force the initializer -- and netcoredbg answers by func-eval, which loads System.SR as a side effect of the read. Re-recorded because item 12 (2026-09-19, Windows) made the refusal name the static, its declaring type and its HRESULT, and the HRESULT differs by platform for the same read: win-x64 measured CORDBG_E_CLASS_NOT_LOADED on these rows and keeps the confident 'not loaded' sentence; osx-arm64 gets a bare E_FAIL and the refusal says only what E_FAIL licenses -- the type may not be loaded, the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. Kept apart from the synthetic-string class (the exceptions where _message is null and the build reaches a field of a string the interpreter built), because the two stop for different reasons on different exceptions. gap on hexdbg: a reader wants the message netcoredbg prints."
+  }
+]

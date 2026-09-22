@@ -1744,6 +1744,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "27789483f64833d2": {
+      "left": "<absent>",
+      "note": "A static of a nested type the runtime has not loaded at this stop (test_nested_3; the program never touches it). The verdict and the design are the 17-entry class already recorded on the sibling rows: hexdbg reads storage and never forces a type initializer, both oracles force it by allocating an instance without a constructor (a func-eval that runs the .cctor) and answer 353; gap on hexdbg because a reader expects the number. Re-recorded for the message row only, because item 12 (2026-09-19) made the refusal name its HRESULT and on this platform the HRESULT is different from Windows for the same genuinely-unloaded type: win-x64 gets CORDBG_E_CLASS_NOT_LOADED and keeps the confident sentence 'the type has not been loaded', osx-arm64 gets a bare E_FAIL and takes the hedge -- 'may not have been loaded ... the same E_FAIL comes back for types the program is demonstrably using'. This is the one row where the pre-item-12 mapping of E_FAIL to 'not loaded' was right in substance on the Mac, and the hedge is still the correct sentence, because the engine cannot know that from the HRESULT; the previous sitting's own measurement of dictis[...] is the proof that E_FAIL also comes back for a loaded type. Recorded with the HRESULT difference stated so that the platform axis has it in writing: the same ICorDebug call on the same unloaded type answers CORDBG_E_CLASS_NOT_LOADED on Windows and E_FAIL on macOS.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.message",
+      "right": "'the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.'",
+      "verdict": "gap"
+    },
     "2780e2e2d5b39ba7": {
       "left": "'101'",
       "note": "REVERSE DIRECTION: sharpdbg cannot index a multi-dimensional array from an expression. netcoredbg evaluates `multiArray[0,0]`, `multiArray[i1,i0]` and the computed-index forms correctly; sharpdbg fails every one with 'CIL execution failed at IL_000x (call): TypeLoadException: The type specification does not identify a runtime type' -- its IL interpreter cannot resolve the multi-dim array's Get() call. The hand-written suite found this once, in `grid[1,2]`; the ported corpus shows it is the whole feature, constant-index and variable-index alike. sharpdbg is not uniformly ahead on expression evaluation.",
@@ -9630,6 +9638,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
       "right": "'<unavailable: the type has not been loaded by the runtime, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>'",
+      "verdict": "gap"
+    },
+    "eadbab508790440e": {
+      "left": "<absent>",
+      "note": "A static of a nested type the runtime has not loaded at this stop (test_nested_3; the program never touches it). The verdict and the design are the 17-entry class already recorded on the sibling rows: hexdbg reads storage and never forces a type initializer, both oracles force it by allocating an instance without a constructor (a func-eval that runs the .cctor) and answer 353; gap on hexdbg because a reader expects the number. Re-recorded for the message row only, because item 12 (2026-09-19) made the refusal name its HRESULT and on this platform the HRESULT is different from Windows for the same genuinely-unloaded type: win-x64 gets CORDBG_E_CLASS_NOT_LOADED and keeps the confident sentence 'the type has not been loaded', osx-arm64 gets a bare E_FAIL and takes the hedge -- 'may not have been loaded ... the same E_FAIL comes back for types the program is demonstrably using'. This is the one row where the pre-item-12 mapping of E_FAIL to 'not loaded' was right in substance on the Mac, and the hedge is still the correct sentence, because the engine cannot know that from the HRESULT; the previous sitting's own measurement of dictis[...] is the proof that E_FAIL also comes back for a loaded type. Recorded with the HRESULT difference stated so that the platform axis has it in writing: the same ICorDebug call on the same unloaded type answers CORDBG_E_CLASS_NOT_LOADED on Windows and E_FAIL on macOS.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.message",
+      "right": "'the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.'",
       "verdict": "gap"
     },
     "eadc04c9b82d9ac9": {

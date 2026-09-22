@@ -104,6 +104,14 @@
       "right": "5 items",
       "verdict": "flaky"
     },
+    "1d819febd1bb1536": {
+      "left": "12 items",
+      "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "1dc6eec8d441cca9": {
       "left": "5",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -400,6 +408,14 @@
       "right": "5 members; only here: n",
       "verdict": "gap"
     },
+    "91a8f8098508864e": {
+      "left": "12 items",
+      "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "9723974ab5cf4ecb": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -456,6 +472,14 @@
       "right": "5 members; only here: n",
       "verdict": "gap"
     },
+    "a71aff1a31c40bb8": {
+      "left": "12 items",
+      "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "5 items",
+      "verdict": "flaky"
+    },
     "a82378dbc93b476a": {
       "left": "'Program.cs'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -504,6 +528,14 @@
       "right": "'Stepping.dll!Stepping.Program.Main()'",
       "verdict": "gap"
     },
+    "bb0ded0252af5e93": {
+      "left": "13 items",
+      "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "bc44ec75d44913cf": {
       "left": "59",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -518,6 +550,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].steps[0].frames",
       "right": "8 items",
+      "verdict": "flaky"
+    },
+    "c13ebfc5714e2b87": {
+      "left": "12 items",
+      "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "5 items",
       "verdict": "flaky"
     },
     "c26b661ddf67238d": {
@@ -655,6 +695,14 @@
       "path": ".stops[3].scopes[0:Locals].variables",
       "right": "5 members; only here: n",
       "verdict": "gap"
+    },
+    "ee2f9b87c3eecbc1": {
+      "left": "12 items",
+      "note": "The await-continuation race, and this run is the witness that closes a question the 2026-09-19 platform triage left open. After 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: 12 frames on netcoredbg/net10.0, 13 on net9.0, TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). This entry is netcoredbg/net10.0 inline against net9.0 dispatched, 12 against 5, on osx-arm64 2026-09-22. The platform-axis triage of 2026-09-19 recorded the 13-vs-5 split as following the .NET 9 PATCH (9.0.19 inline on Windows and macOS, 9.0.20 dispatched on Linux) and said the mechanism was not established. It is now contradicted by this box against itself: this Mac, runtime 9.0.19 unchanged, gave the 13-frame inline shape in its 2026-09-14 and 2026-09-18 archives and the 5-frame dispatched shape today. Same build, same runtime, same patch, both shapes -- which is the debuggee's scheduling, not the debugger's and not the patch. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule so that a count neither shape produces re-opens. The platform/ entries that attribute this to the patch should be re-read against this when the crossdiff runs.",
+      "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
+      "path": ".stops[5].frames",
+      "right": "5 items",
+      "verdict": "flaky"
     },
     "effddc139318f56e": {
       "left": "12 items",
