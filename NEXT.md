@@ -91,7 +91,16 @@ captures-win-x64 captures-osx-arm64` says 280; 185 of them are `nc-asyncstepping
 `nc-nojmcasyncstepping` entries that only a Linux archive matches. Read it after Linux, as
 "Resuming on the Mac" says, and not before.
 
-**When the container run lands, in this order:** verify `captures-linux-arm64` by content (38
+**The container run was stopped on 2026-09-22 at ~22:00 local before the suite started — the
+laptop was going to sleep on battery.** It had spent 35 minutes pulling the new
+`mcr.microsoft.com/dotnet/sdk:10.0` base image (that layer is now in Docker's cache and will not
+be pulled again unless the cache is pruned) and was in the rustup layer when it was killed;
+`captures-linux-arm64` on disk is still the 2026-09-18 archive, untouched, and must not be diffed
+against the two M5 archives. The three commits of this session are pushed. **To resume on the
+Mac**: `open -a Docker`, wait for `docker info`, export `~/.dotnet`, then run
+`nohup sh -c 'python3 tools/ci_local.py --docker; echo EXIT=$?' > /tmp/docker.log 2>&1 &` from
+the repo root (a background shell capped at ten minutes will not survive it) and expect an hour
+plus. Then, in this order: verify `captures-linux-arm64` by content (38
 directories, all `taken` 2026-09-22, and read the runtime it reports — the base image moved, so
 expect a CoreLib newer than 10.0.12, which is a third patch witness on finding 1); `python3
 tools/ci_local.py --crossdiff captures-win-x64 captures-linux-arm64` and `... captures-osx-arm64
