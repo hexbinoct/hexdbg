@@ -818,6 +818,27 @@ impl Memory for DebuggeeMemory<'_> {
         com_call!(code, GetCode, 0, size, size, il.as_mut_ptr(), &mut read)?;
         il.truncate(read as usize);
 
+        // **A JIT placeholder, refused before it can run.** Most of `Unsafe`'s methods are
+        // `[Intrinsic]` with the IL body `throw new PlatformNotSupportedException();` and a
+        // comment giving the real IL (and `RuntimeHelpers.IsBitwiseEquatable<T>`, which every
+        // `List<int>.Contains` reaches, throws `InvalidOperationException` the same way):
+        // the runtime replaces the body when it compiles the
+        // method, so the IL ICorDebug hands back is not what runs. Before §8 question 8 the
+        // `newobj` in it was refused as an allocation, which happened to stop the right place
+        // for the wrong reason; with a local heap the exception is *built*, and the
+        // evaluation would go on to answer "threw PlatformNotSupportedException" for
+        // `dict[key]` -- `Dictionary`'s indexer ends in `Unsafe.IsNullRef`, which calls
+        // `AsPointer`. Measured 2026-09-23: only an unrelated `System.SR` read stood between
+        // that wrong answer and a reader. `CLAUDE.md`'s rule: refuse and say so, do not
+        // reimplement what the JIT would have done.
+        if let Some(thrown) = jit_placeholder(module, token, &il) {
+            let name = self.method_name(method);
+            return err(format!(
+                "the IL body of '{name}' is a placeholder the runtime replaces when it compiles the \
+                 method (it only throws {thrown}), so there is nothing here to interpret"
+            ));
+        }
+
         // The locals: `GetLocalVarSigToken` names the blob, the blob says how many there
         // are, and the count is all the interpreter wants -- a slot is `None` until a store
         // gives it a stack type, so nothing here has to decode a local's declared type.
@@ -1249,6 +1270,92 @@ impl Memory for DebuggeeMemory<'_> {
         let (class_inst, _) = self.instantiation_types(inst)?;
         let built = super::instantiate::instantiate(&class, &class_inst, self.modules)?;
         Ok(Some(self.intern_type(built)))
+    }
+
+    /// `EVALUATOR.md` §8 question 8, stage 1: the object a class constructor would allocate,
+    /// laid out from metadata so the interpreter can build it in its own heap.
+    ///
+    /// Every instance field of the type **and of every base below `System.Object`**, at its
+    /// zero, under the id a `ldfld` in any of those types' bodies resolves to -- the same
+    /// deduped id [`Self::intern_field`] hands a `FieldDef` or a `MemberRef`, which is what
+    /// lets the constructor chain write the fields a later getter reads.
+    ///
+    /// Declined, so the `newobj` keeps its old refusal, where metadata is not the whole
+    /// shape: a `string` (its characters are not a field), a delegate (its target and method
+    /// are bound by the runtime from an `ldftn` this interpreter does not make), and anything
+    /// abstract or an interface, which valid IL never constructs.
+    fn object_layout(&mut self, ctor: MethodId, inst: &Instantiation) -> R<Option<(TypeId, Vec<(FieldId, Value)>)>> {
+        let (module, token) = self.method_module(ctor)?;
+        let props = module.metadata.method_props(token)?;
+        if props.name != ".ctor" {
+            return Ok(None);
+        }
+        let td = props.class;
+        let type_props = module.metadata.type_def_props(td)?;
+        const TD_ABSTRACT: u32 = 0x0000_0080;
+        if type_props.flags & (tdInterface | TD_ABSTRACT) != 0 {
+            return Ok(None);
+        }
+        let full = module.metadata.type_def_full_name(td)?;
+        if full == "System.String" || derives_from_delegate(module, td) {
+            return Ok(None);
+        }
+        let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
+        let (class_inst, _) = self.instantiation_types(inst)?;
+        let ty = super::instantiate::instantiate(&class, &class_inst, self.modules)?;
+        let mut fields = Vec::new();
+        for (level, level_class, module_idx, level_td) in values::hierarchy(&ty, self.modules)? {
+            let Some(level_module) = self.modules.get(module_idx) else { continue };
+            let level_inst = types::type_parameters(&level)?;
+            for fd in level_module.metadata.enum_fields(level_td).unwrap_or_default() {
+                let Ok(field) = level_module.metadata.field_props(fd) else { continue };
+                if field.attrs & fdStatic != 0 || field.attrs & fdLiteral != 0 {
+                    continue;
+                }
+                let zero = match self.field_type(level_module, &field.signature, &level_inst)? {
+                    Some(t) => self.zero_of(&t)?,
+                    None => Value::Obj(Ref::NULL),
+                };
+                let id = self.intern_field(module_idx, level_class.clone(), None, fd);
+                fields.push((id, zero));
+            }
+        }
+        Ok(Some((self.intern_type(ty), fields)))
+    }
+
+    /// `T[]` for `newarr T`, built by the app domain the way a `T[]` in an expression is.
+    fn array_type(&mut self, element: TypeId) -> R<Option<TypeId>> {
+        let element = self.type_at(element)?;
+        let Some((_, module)) = self.modules.iter().next() else { return Ok(None) };
+        let array = super::instantiate::composite(module, ELEMENT_TYPE_SZARRAY, 1, &element)?;
+        Ok(Some(self.intern_type(array)))
+    }
+
+    /// `System.String._stringLength` of a string this evaluation built, in UTF-16 code units
+    /// -- `read_field`'s answer for a debuggee string, from the characters we hold instead.
+    fn string_field(&mut self, text: &str, field: FieldId) -> R<Option<Value>> {
+        let slot = self.field_at(field)?;
+        let (class, token) = (slot.class.clone(), slot.token);
+        let Ok((module, td)) = self.modules.for_class(&class) else { return Ok(None) };
+        if module.metadata.type_def_full_name(td).ok().as_deref() != Some("System.String")
+            || module.metadata.field_props(token).map(|f| f.name).as_deref() != Ok("_stringLength")
+        {
+            return Ok(None);
+        }
+        Ok(Some(Value::I32(text.encode_utf16().count() as i32)))
+    }
+
+    fn describe_field(&mut self, field: FieldId) -> String {
+        let Ok(slot) = self.field_at(field) else { return format!("field {}", field.0) };
+        let (class, token) = (slot.class.clone(), slot.token);
+        match self.modules.for_class(&class) {
+            Ok((module, td)) => {
+                let owner = module.metadata.type_def_full_name(td).unwrap_or_else(|_| "an unnamed type".into());
+                let name = module.metadata.field_props(token).map(|f| f.name).unwrap_or_else(|_| format!("field 0x{token:08x}"));
+                format!("{}.{name}", types::strip_arity(&owner))
+            }
+            Err(_) => format!("field 0x{token:08x}"),
+        }
     }
 
     fn describe_type(&mut self, ty: TypeId) -> String {
@@ -1902,6 +2009,29 @@ fn token_full_name(module: &Module, token: u32) -> Option<String> {
 /// a delegate the debuggee declares reaches the same name through a `TypeRef`. Following a
 /// `TypeRef` into another module is not needed and is not done: if the name is not one of
 /// the two, nothing above it can be either.
+/// The exception type, when a body is `[Intrinsic]` and consists of exactly `newobj
+/// <parameterless ctor>; throw` -- the shape CoreLib gives a method whose real body the
+/// runtime supplies. `Unsafe.AsPointer` throws `PlatformNotSupportedException`,
+/// `RuntimeHelpers.IsBitwiseEquatable<T>` `InvalidOperationException`, and others
+/// `NotSupportedException` or `UnreachableException`; the exception varies and the shape does
+/// not. An intrinsic whose whole body unconditionally throws can only be a placeholder.
+///
+/// Both halves are required: without the attribute the same IL is a method that really
+/// throws, and running it is the right answer.
+fn jit_placeholder(module: &Module, method: u32, il: &[u8]) -> Option<String> {
+    if il.len() != 6 || il[0] != 0x73 || il[5] != 0x7A {
+        return None;
+    }
+    module.metadata.custom_attribute(method, "System.Runtime.CompilerServices.IntrinsicAttribute")?;
+    let ctor = u32::from_le_bytes([il[1], il[2], il[3], il[4]]);
+    let owner = match ctor >> 24 {
+        0x06 => module.metadata.method_props(ctor).ok().and_then(|p| module.metadata.type_def_full_name(p.class).ok()),
+        0x0a => module.metadata.member_ref_props(ctor).ok().and_then(|p| token_full_name(module, p.parent)),
+        _ => None,
+    };
+    Some(owner.unwrap_or_else(|| "an exception".to_string()))
+}
+
 fn derives_from_delegate(module: &Module, td: u32) -> bool {
     let mut td = td;
     for _ in 0..4 {

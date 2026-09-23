@@ -236,6 +236,11 @@ fn run(
             return Err(Error::Unsupported(format!("{lead}{other}")));
         }
     };
+    // A getter that returns an object it allocated -- `Dictionary.Keys` builds its
+    // `KeyCollection` on first read -- hands back something the program does not have.
+    if let Some(ty) = interpreter.built_type(&value) {
+        return Err(Error::Unsupported(format!("{lead}{}", super::built_result(&mut memory, ty))));
+    }
 
     // The *declared* return type, not the stack type. `byte`, `bool` and `char` all arrive
     // as `I32` because that is what III.1.1 puts on the stack, and only the signature says

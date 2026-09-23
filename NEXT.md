@@ -1,6 +1,86 @@
 # Resume here
 
-Last session: **2026-09-22, Mac** — **the M5 zip landed, macOS re-dumped on the M5 engine and
+**Latest: 2026-09-23 (Windows, after the Mac's morning): the evaluator-owned heap, stage 1,
+built and re-triaged — and it caught a wrong answer that allocation had been hiding.** The
+account is the block directly below; the Mac and Linux blocks after it are the same day's
+earlier sittings.
+
+**Done 2026-09-23 (Windows): `EVALUATOR.md` §8 question 8, stage 1.** `newobj` on a class and
+`newarr` now allocate in **the interpreter's own heap** (`Value::Built`, `cil::interp`'s
+`Built` table), never the debuggee's: an object is a field map laid out from metadata with every
+inherited field at its zero (`Memory::object_layout`), an array is an element list
+(`Memory::array_type`), both have reference identity, both are bounded by two new budget lines
+(`allocations`, `heap_values`), and a built object that reaches the result boundary is refused
+**by the type it would have been** (`eval::built_result`) — stage 2, showing one, is still a
+separate decision. `cargo test` **205** (197 + 7 heap tests + 1 string-field test). All 38 green
+from the re-dumped `captures-win-x64` (2026-09-23, one date), negative controls pass. **336
+rows re-triaged in eight classes** (`difftest/tools/triage_classes_heap_stage1.json`,
+`triage_coverage.py` clean beforehand: 336 claimed once, 0 unclaimed, 0 contested). **All 377
+"does not allocate" refusals are gone from the archive**; every one moved to a named wall.
+
+**The finding: a JIT placeholder was one unrelated wall away from being answered as a throw.**
+Several CoreLib methods are `[Intrinsic]` with an IL body that is only `throw new
+PlatformNotSupportedException()` (`Unsafe.AsPointer`, `Unsafe.As`, 35 in `Unsafe`) or `throw new
+InvalidOperationException()` (`RuntimeHelpers.IsBitwiseEquatable<T>`); the runtime supplies the
+real body. Before stage 1 the `newobj` in them was refused as an allocation — **the right stop
+for the wrong reason**, and the "Windows reads the static and refuses later at `newobj`" of the
+`dictis[...]` notes was exactly this. With a heap the exception was **built**, and the first
+stage-1 dump had `dictis[4]`, `nums.Contains(9)` and every `$exception.StackTrace`-family row
+stopping only at an unrelated `System.SR.s_usingResourceKeys` read while formatting that
+exception's message: with that one read possible, hexdbg would have said `dictis[4]` **threw
+PlatformNotSupportedException** where the program says `"four"`. The engine now recognises the
+shape in `method_body` — `[Intrinsic]` and a whole body of `newobj <ctor>; throw`, any exception
+— and refuses by name, per `CLAUDE.md`. The lookup itself was right: the trace shows `Equals(4,
+4)` finding the entry before the indexer's `Unsafe.IsNullRef` reached the placeholder.
+
+**How it was found: `HEXDBG_EVAL_TRACE`.** A new opt-in diagnostic in `cil::interp` appends
+every body the interpreter enters, indented by depth, with its arguments, to the file the
+variable names. A refusal names the wall and not the road; this names the road. Use it the
+next time a refusal's wall is in code the expression had no business reaching.
+
+**What each class is now** (all `gap` on hexdbg unless said):
+
+| class | rows | wall |
+|---|---|---|
+| `Unsafe.AsPointer` placeholder | 303 | `dictis[...]` ×19, `$exception` getters, `Delegate.HasSingleTarget` |
+| `Unsafe.As` placeholder | 10 | `Delegate.Method` |
+| `IsBitwiseEquatable<T>` placeholder | 1 | `nums.Contains(9)` |
+| `Monitor.TryEnter_FastPath` | 9 | `StackTrace` taking a lock — a mutation, refusing is right |
+| `ldtoken` of a field handle | 9 | `s.WordCount()`: the `new char[]{...}` initialiser's `InitializeArray` |
+| `Environment.CurrentManagedThreadId` | 2 | `nums.Take(2)`, `nums.Where(...)`: the iterator's base constructor |
+| built result refused by type | 1 | `list.FindAll(...)` — runs to completion, refused as a `List<int>` |
+| netcoredbg reads a throw as a result | 1 | `method_with_exc()`: **gap against netcoredbg**; hexdbg now says "the call threw System.Exception" |
+
+**Two smaller changes rode along, both measured before being made.** A refusal reading a field
+of a value on the stack now **names the field** (`Memory::describe_field`) — the item 12 lesson,
+and it is what showed the 220-row class was `System.String._stringLength`. And that field is now
+answered for a string the evaluation built (`Memory::string_field`, UTF-16 code units — item 10's
+fact for our own strings), which is what moved the `$exception` rows on to their real walls.
+
+**`Keys`/`Values` are not in any diff, and that is worth knowing.** Their refusal changed to
+"an evaluation does not write to the debuggee; the interpreter reached a field store" — true:
+the getter is `_keys ??= new KeyCollection(this)`, the collection now builds in our heap, and the
+next instruction caches it into the dictionary, which is netcoredbg#238's shape exactly. But the
+rows exist only on hexdbg's side of a member-set comparison, so no arm is diffed against them
+and `basics`/`views` stayed green. Nothing is wrong; nothing checks them either.
+
+**Do not prune from this box.** `python -m difftest.stale captures-win-x64` says **653**; the old
+allocation entries are among them and so are the Mac/Linux-only entries that never match here.
+All three archives were one engine this morning and are not now. `captures-win-x64.zip` is
+re-packed on this engine (the M5 pack kept as `captures-win-x64-2026-09-19.zip`). **The Mac re-dumps
+osx and linux on it, triages (expect the same eight classes; the `dictis[...]` platform rows move
+off `E_FAIL` onto the placeholder on every box, which may dissolve finding 1's `dictis` class),
+then prunes over three platforms.**
+
+**Next on Windows**, in order, replacing the resume list's step 7: (a) decide in `EVALUATOR.md`
+§8 whether `Unsafe.IsNullRef`/`AsPointer`/`As` may be answered — they are pure questions about a
+pointer the interpreter holds, 313 rows wait on them, and `CLAUDE.md`'s rule says refuse, so this
+is a rule question and not code; (b) `ldtoken` of a field plus `RuntimeHelpers.InitializeArray`
+(constant RVA data; `WordCount`'s next wall is `String.Split`'s spans); (c) `Value::Boxed`'s
+reference identity, which §8 q8 assigned to stage 1 and which was **not** done this sitting;
+(d) steps 8 and 9 of the resume list, unchanged.
+
+Before that, **2026-09-22, Mac** — **the M5 zip landed, macOS re-dumped on the M5 engine and
 triaged, the win-vs-osx axis green, and two settled findings overturned: macOS really does answer
 a bare E_FAIL where Windows answers a CLR code, and the .NET 9 "patch axis" was a race.**
 **Finished 2026-09-23 (Mac, morning): the Linux archive, both Linux crossdiffs, the three-platform
@@ -3755,7 +3835,9 @@ who is waiting for whom when a stop never arrives.
    `RuntimeHelpers.GetMethodTable`, and refusing is the correct answer under `CLAUDE.md`'s own
    rule. `leave`/`endfinally` and `Value::Boxed`'s reference semantics were **never reached** and
    remain unbuilt — they are still right to do, but they are not what LINQ was waiting on.
-7. ~~**Then the evaluator-owned heap, or not**~~ **Decided 2026-09-19 (Windows): yes, in two
+7. **Stage 1 BUILT 2026-09-23 (Windows)** — see the top of this file; its "Next on Windows"
+   list replaces this step. `Value::Boxed`'s identity was not part of what landed.
+   ~~**Then the evaluator-owned heap, or not**~~ **Decided 2026-09-19 (Windows): yes, in two
    stages, split at "intermediate or result" — `EVALUATOR.md` §8 question 8, which is the
    brief.** The rows that force it were counted rather than asserted: **375** entries refuse on
    "the interpreter does not allocate in the debuggee" (152 `nc-exceptionbreakpoint`, 116

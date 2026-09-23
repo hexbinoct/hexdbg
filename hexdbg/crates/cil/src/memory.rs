@@ -239,9 +239,48 @@ pub trait Memory {
         Ok(None)
     }
 
+    /// The object a `newobj` on a *class* constructor would allocate: its type, and every
+    /// instance field it has -- declared and inherited -- at its zero, keyed by the same
+    /// [`FieldId`] a `ldfld` in the constructor's body resolves to.
+    ///
+    /// `EVALUATOR.md` §8 question 8, stage 1: the interpreter builds the object in **its
+    /// own** heap, never the debuggee's. `None` is the implementation declining a type it
+    /// cannot lay out as a field map -- a string, an array, a delegate, a type the runtime
+    /// gives a shape metadata does not describe -- and the `newobj` stays refused.
+    fn object_layout(&mut self, _ctor: MethodId, _inst: &Instantiation) -> Result<Option<(TypeId, Vec<(FieldId, Value)>)>, Self::Error> {
+        Ok(None)
+    }
+
+    /// The type of a single-dimensional, zero-based array of `element`, for `newarr` --
+    /// what `isinst`, `castclass` and a dispatch on the new array ask about. `None` is the
+    /// implementation declining, and the `newarr` stays refused.
+    fn array_type(&mut self, _element: TypeId) -> Result<Option<TypeId>, Self::Error> {
+        Ok(None)
+    }
+
     /// A type's name, for a message a person reads and for `typeof(A) == typeof(B)`.
     fn describe_type(&mut self, ty: TypeId) -> String {
         format!("type {}", ty.0)
+    }
+
+    /// A field of a string this evaluation holds as characters ([`Value::Str`]), where the
+    /// implementation can say what the field is from the text alone. `None` refuses.
+    ///
+    /// `System.String._stringLength` is the one that matters: `String.Length` is
+    /// `ldarg.0; ldfld _stringLength; ret`, so without this every getter that measures a
+    /// string it built -- `Exception.StackTrace` building its text, for one -- stops at
+    /// its first `Length`. The engine answers the same field for a debuggee string (item 10
+    /// of `NEXT.md`), in UTF-16 code units; this is that fact for a string we hold.
+    fn string_field(&mut self, _text: &str, _field: FieldId) -> Result<Option<Value>, Self::Error> {
+        Ok(None)
+    }
+
+    /// A field's name, for a message a person reads: `'System.String._stringLength'`.
+    ///
+    /// A refusal about a field that does not say which field is the shape item 12 of
+    /// `NEXT.md` had to undo twice -- the diagnosis took a throwaway patch each time.
+    fn describe_field(&mut self, field: FieldId) -> String {
+        format!("field {}", field.0)
     }
 
     /// The size in bytes of a value of this type, for `sizeof`. `None` where the

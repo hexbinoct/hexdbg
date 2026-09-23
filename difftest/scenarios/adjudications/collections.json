@@ -568,6 +568,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "abecb27a32f83637": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "EVALUATOR.md section 8 question 8, stage 1 (2026-09-23, Windows). list.FindAll(v => v > 998) now RUNS: List<T>.FindAll allocates its result List<int> and the element array in the interpreter's own heap, calls the lambda through invoke_delegate for every element, and adds the matches -- nothing is written to the debuggee. It is refused at the result boundary instead, naming the type: an object that exists nowhere in the program has no ICorDebugValue to expand, and showing its _items and _version would show state the program never wrote. Handing a built object back as the answer is stage 2 and a separate decision (EVALUATOR.md 8 q8). The row used to refuse on 'the interpreter does not allocate in the debuggee'. sharpdbg answers by func-eval, allocating the list in the debuggee; netcoredbg cannot parse the lambda. gap on hexdbg, deliberately not blessed: the reader does not get a value an oracle gives.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.list.FindAll(v => v > 998).message",
+      "right": "\"'list.FindAll(v => v > 998)' is not evaluated: its result is a new 'System.Collections.Generic.List<int>' that this evaluation built and the program does not have, and an object like that is not shown\"",
+      "verdict": "gap"
+    },
     "b2ced48fc8d14bf2": {
       "left": "<absent>",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",

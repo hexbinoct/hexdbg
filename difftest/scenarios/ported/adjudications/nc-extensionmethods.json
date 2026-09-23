@@ -80,6 +80,14 @@
       "right": "'\\'s.WordCount(1, \"first\")\\' is not evaluated: argument 2: cannot convert from \\'string\\' to \\'int\\''",
       "verdict": "gap"
     },
+    "2af58252c3e55c0b": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).message",
+      "right": "\"'s.WordCount( 1+1)' is not evaluated: ldtoken of a field handle is not implemented\"",
+      "verdict": "gap"
+    },
     "2ed015d12d1a3938": {
       "left": "'error: 0xADDR'",
       "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
@@ -296,6 +304,14 @@
       "right": "\"'s.WordCount( 1 + 1 )' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
       "verdict": "gap"
     },
+    "8edd1424973db627": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).message",
+      "right": "\"'s.WordCount(1+1)' is not evaluated: ldtoken of a field handle is not implemented\"",
+      "verdict": "gap"
+    },
     "8f3b1fded5d6fc2a": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -392,6 +408,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ba70bd63de2202da": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).message",
+      "right": "\"'s.WordCount(1)' is not evaluated: ldtoken of a field handle is not implemented\"",
+      "verdict": "gap"
+    },
     "be7450f0610cae56": {
       "left": "13 members; only here: Capacity, Count, Item, Static members, System.Collections.Generic.ICollection<T>.IsReadOnly, System.Collections.ICollection.IsSynchronized, System.Collections.ICollection.SyncRoot, System.Collections.IList.IsFixedSize, System.Collections.IList.IsReadOnly, System.Collections.IList.Item (+3 more)",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -406,6 +430,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1).type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c39ee11d667c43d0": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().message",
+      "right": "\"'s.WordCount()' is not evaluated: ldtoken of a field handle is not implemented\"",
       "verdict": "gap"
     },
     "c8305db854cf58a9": {
@@ -448,6 +480,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "d63e5852453f8db9": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).message",
+      "right": "\"'s.WordCount( 1 + 1 )' is not evaluated: ldtoken of a field handle is not implemented\"",
+      "verdict": "gap"
+    },
     "d6452d3692fe3ed2": {
       "left": "'error: 0xADDR'",
       "note": "Re-opened by M5's inference work, and the new message is better than the one it replaces. `lists.ElementAt(\"first\")` now resolves to Enumerable.ElementAt<TSource>(IEnumerable<TSource>, int) -- it could not before, because inferring TSource from inside IEnumerable<TSource> was not implemented and the receiver was not assignable to the interface -- so the refusal is C#'s own CS1503: argument 1: cannot convert from 'string' to 'int'. That is the true complaint about this expression. netcoredbg answers , a bare HRESULT with no sentence at all, which is the ROADMAP section 5 complaint and the same family as netcoredbg#240. gap on netcoredbg.",
@@ -488,12 +528,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "df8264072cdda4ba": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).message",
+      "right": "\"'s.WordCount(1,1)' is not evaluated: ldtoken of a field handle is not implemented\"",
+      "verdict": "gap"
+    },
     "e1c8cf9e174ace04": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1, \"first\").result",
       "right": "\"error: Argument 3: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "e63ecbbc1682b719": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).message",
+      "right": "\"'s.WordCount( 1+1 )' is not evaluated: ldtoken of a field handle is not implemented\"",
       "verdict": "gap"
     },
     "e89f2975346e2895": {
@@ -510,6 +566,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ea542f34bff883df": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).message",
+      "right": "\"'s.WordCount(1+1 )' is not evaluated: ldtoken of a field handle is not implemented\"",
       "verdict": "gap"
     },
     "ec5b7a8ebdf44225": {
@@ -566,6 +630,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount().result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f87c469da12ebae2": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).message",
+      "right": "\"'s.WordCount(1+1,1+1)' is not evaluated: ldtoken of a field handle is not implemented\"",
       "verdict": "gap"
     },
     "fa9b2f9a136e350c": {

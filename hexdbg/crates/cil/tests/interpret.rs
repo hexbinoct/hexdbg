@@ -265,11 +265,15 @@ fn an_unimplemented_opcode_names_itself_rather_than_answering_wrongly() {
 fn an_array_allocation_is_refused_as_an_allocation_not_as_unfinished_work() {
     // `newarr`: `new char[] { ' ', '.' }` in an extension method's body. The rule is the
     // one `newobj` states, and the sentence has to say so, or a reader takes it for an
-    // opcode nobody got round to.
-    let mut il = vec![0x8D];
+    // opcode nobody got round to. Since §8 question 8 the refusal is what an implementation
+    // that cannot name the array's type gives, and the arena here names none; the length
+    // is on the stack because `newarr` now pops it before it asks.
+    // ldc.i4.2; newarr T; ret
+    let mut il = vec![0x18, 0x8D];
     il.extend_from_slice(&0x0100_0001u32.to_le_bytes());
     il.push(0x2A);
     let mut arena = Arena::new();
+    arena.map_token(Token(0x0100_0001), Resolved::Type(TypeId(3)));
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
     assert!(err.contains("does not allocate"), "{err}");
     assert!(!err.contains("does not implement"), "{err}");
@@ -1061,4 +1065,207 @@ fn a_lambda_is_truthy_so_core_lib_s_own_null_guard_lets_it_through() {
     )
     .unwrap();
     assert_eq!(out, Some(Value::I32(1)));
+}
+
+// ---------------------------------------------------------------- the evaluator-owned heap
+//
+// `EVALUATOR.md` §8 question 8, stage 1: an object or array the interpreted code allocates
+// is built in the interpreter's own heap, never the debuggee's, and is an intermediate --
+// consumed by further interpretation, never handed back as a live value.
+
+const CLASS: TypeId = TypeId(7);
+const ELEMENT: TypeId = TypeId(8);
+const ARRAY: TypeId = TypeId(9);
+
+/// A class with two int fields, whose constructor `(int)` stores its argument into f1.
+fn class_arena() -> Arena {
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0400_0001), Resolved::Field(FieldId(1)));
+    arena.map_token(Token(0x0400_0002), Resolved::Field(FieldId(2)));
+    // ctor: ldarg.0; ldarg.1; stfld f1; ret
+    let mut ctor = vec![0x02, 0x03];
+    tok(&mut ctor, &[0x7D], 0x0400_0001);
+    ctor.push(0x2A);
+    let mut ctor = body(ctor, 0);
+    ctor.arguments = vec![TypeId(0); 2];
+    arena.define(MethodId(3), ctor);
+    arena.define_class_ctor(MethodId(3), CLASS, vec![(FieldId(1), Value::I32(0)), (FieldId(2), Value::I32(0))]);
+    arena.map_token(Token(0x0A00_0003), Resolved::Method(MethodId(3)));
+    arena.map_token(Token(0x0100_0008), Resolved::Type(ELEMENT));
+    arena.map_token(Token(0x0100_0007), Resolved::Type(CLASS));
+    arena.define_array_type(ELEMENT, ARRAY);
+    arena
+}
+
+#[test]
+fn a_class_constructor_runs_against_an_object_in_our_heap_and_nothing_reaches_the_debuggee() {
+    let mut arena = class_arena();
+    // ldc.i4.s 9; newobj ctor; ldfld f1; ret
+    let mut il = vec![0x1F, 0x09];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.push(0x2A);
+    arena.define(MethodId(1), body(il, 0));
+    let mut interp = Interpreter::new(Budget::default());
+    let out = interp.run(&mut arena, MethodId(1), Default::default(), vec![]).map_err(|e| e.to_string());
+    assert_eq!(out, Ok(Some(Value::I32(9))));
+    assert_eq!(interp.allocations(), 1);
+    assert!(arena.call_outs.is_empty(), "a built object must not need a func-eval");
+}
+
+/// Unlike a struct copy, a built object has reference identity: a store through one copy
+/// of the reference is seen through another, `dup; ceq` is true, and two allocations are
+/// never the same object.
+#[test]
+fn a_built_object_has_identity_the_way_a_reference_does() {
+    let mut arena = class_arena();
+    // ldc.i4.1; newobj; stloc.0; ldloc.0; ldc.i4.5; stfld f2; ldloc.0; ldfld f2; ret
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.extend_from_slice(&[0x0A, 0x06, 0x1B]);
+    tok(&mut il, &[0x7D], 0x0400_0002);
+    il.push(0x06);
+    tok(&mut il, &[0x7B], 0x0400_0002);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(5))));
+
+    // ldc.i4.1; newobj; dup; ceq; ret
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.extend_from_slice(&[0x25, 0xFE, 0x01, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(1))));
+
+    // ldc.i4.1; newobj; ldc.i4.1; newobj; ceq; ret
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.push(0x17);
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.extend_from_slice(&[0xFE, 0x01, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(0))));
+
+    // Never null: ldc.i4.1; newobj; ldnull; ceq; ret
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.extend_from_slice(&[0x14, 0xFE, 0x01, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(0))));
+}
+
+#[test]
+fn an_array_we_built_is_zeroed_indexed_and_measured_without_memory() {
+    let mut arena = class_arena();
+    arena.define_value_type(ELEMENT, Value::I32(0));
+    // ldc.i4.3; newarr E; stloc.0;
+    // ldloc.0; ldc.i4.1; ldc.i4.7; stelem.i4;
+    // ldloc.0; ldc.i4.1; ldelem.i4; ldloc.0; ldc.i4.2; ldelem.i4; add;
+    // ldloc.0; ldlen; conv.i4; add; ret          -> 7 + 0 + 3
+    let mut il = vec![0x19];
+    tok(&mut il, &[0x8D], 0x0100_0008);
+    il.extend_from_slice(&[0x0A, 0x06, 0x17, 0x1D, 0x9E]);
+    il.extend_from_slice(&[0x06, 0x17, 0x94, 0x06, 0x18, 0x94, 0x58]);
+    il.extend_from_slice(&[0x06, 0x8E, 0x69, 0x58, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(10))));
+    assert!(arena.elements_read.is_empty(), "a built array is not read through Memory");
+}
+
+#[test]
+fn a_built_array_checks_its_bounds_and_a_negative_length_overflows() {
+    let mut arena = class_arena();
+    arena.define_value_type(ELEMENT, Value::I32(0));
+    // ldc.i4.2; newarr E; ldc.i4.2; ldelem.i4; ret
+    let mut il = vec![0x18];
+    tok(&mut il, &[0x8D], 0x0100_0008);
+    il.extend_from_slice(&[0x18, 0x94, 0x2A]);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("IndexOutOfRangeException"), "{err}");
+
+    // ldc.i4.m1; newarr E; ret
+    let mut il = vec![0x15];
+    tok(&mut il, &[0x8D], 0x0100_0008);
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("OverflowException"), "{err}");
+}
+
+#[test]
+fn allocation_is_bounded_by_the_budget_by_count_and_by_size() {
+    let mut arena = class_arena();
+    arena.define_value_type(ELEMENT, Value::I32(0));
+    // ldc.i4.1; newobj; pop; ldc.i4.1; newobj; ret
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.extend_from_slice(&[0x26, 0x17]);
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.push(0x2A);
+    arena.define(MethodId(1), body(il, 0));
+    let mut interp = Interpreter::new(Budget { allocations: 1, ..Budget::default() });
+    let err = interp.run(&mut arena, MethodId(1), Default::default(), vec![]).unwrap_err().to_string();
+    assert!(err.contains("ran out of allocations"), "{err}");
+
+    // ldc.i4 2_000_000; newarr E; ret -- refused before a single element is made.
+    let mut il = vec![0x20];
+    il.extend_from_slice(&2_000_000i32.to_le_bytes());
+    tok(&mut il, &[0x8D], 0x0100_0008);
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("ran out of heap"), "{err}");
+}
+
+/// A built object that reaches the end of the interpretation is reported for what it is,
+/// so the caller can refuse it by type rather than render something that exists nowhere.
+#[test]
+fn a_built_result_is_recognisable_by_its_type() {
+    let mut arena = class_arena();
+    // ldc.i4.1; newobj; ret
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.push(0x2A);
+    arena.define(MethodId(1), body(il, 0));
+    let mut interp = Interpreter::new(Budget::default());
+    let out = interp.run(&mut arena, MethodId(1), Default::default(), vec![]).ok().flatten().unwrap();
+    assert_eq!(interp.built_type(&out), Some(CLASS));
+    assert_eq!(interp.built_field(&out, FieldId(1)), Some(&Value::I32(1)));
+    assert_eq!(interp.built_type(&Value::I32(1)), None);
+}
+
+/// `String.Length` on a string this evaluation built is `ldfld _stringLength` on a
+/// `Value::Str`, answered from the characters in UTF-16 code units; any other field of one
+/// refuses and names the field.
+#[test]
+fn a_built_strings_length_is_its_utf16_count_and_other_fields_are_named_when_refused() {
+    let mut arena = Arena::new();
+    arena.string_length = Some(FieldId(1));
+    arena.map_token(Token(0x0400_0001), Resolved::Field(FieldId(1)));
+    arena.map_token(Token(0x0400_0002), Resolved::Field(FieldId(2)));
+    arena.map_token(Token(0x7000_0001), Resolved::String("h\u{e9}\u{1F600}".to_string()));
+    // ldstr; ldfld _stringLength; ret -> 1 + 1 + 2 code units
+    let mut il = Vec::new();
+    tok(&mut il, &[0x72], 0x7000_0001);
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(4))));
+
+    let mut il = Vec::new();
+    tok(&mut il, &[0x72], 0x7000_0001);
+    tok(&mut il, &[0x7B], 0x0400_0002);
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("'field 2'"), "{err}");
+}
+
+#[test]
+fn throwing_an_object_we_built_names_its_type_and_isinst_sees_it() {
+    let mut arena = class_arena();
+    // ldc.i4.1; newobj; throw
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    il.push(0x7A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("threw type 7"), "{err}");
+
+    // ldc.i4.1; newobj; isinst CLASS; ldnull; cgt.un; ret -> 1
+    let mut il = vec![0x17];
+    tok(&mut il, &[0x73], 0x0A00_0003);
+    tok(&mut il, &[0x75], 0x0100_0007);
+    il.extend_from_slice(&[0x14, 0xFE, 0x03, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(1))));
 }

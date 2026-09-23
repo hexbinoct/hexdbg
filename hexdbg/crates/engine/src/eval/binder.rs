@@ -1653,6 +1653,12 @@ fn run_call(
         }
         Err(other) => return Err(Error::Unsupported(format!("{lead}{other}"))),
     };
+    // `EVALUATOR.md` §8 question 8: an object the interpreter built is an intermediate and
+    // never the answer -- it exists nowhere in the program, and expanding it would show
+    // fields the program never wrote. Refused by the type it would have had to build.
+    if let Some(ty) = interpreter.built_type(&value) {
+        return Err(Error::Unsupported(format!("{lead}{}", super::built_result(&mut memory, ty))));
+    }
 
     // Read back at the type the *signature* declares, not at the stack type: III.1.1
     // widens `bool`, `byte` and `char` all to int32, and only the signature says which.

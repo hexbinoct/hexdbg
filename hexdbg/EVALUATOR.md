@@ -1127,6 +1127,30 @@ netcoredbg#239.
    And the first stage lands with its re-triage: 375 entries are keyed to the refusal sentence
    it removes, so **the re-triage is the task**, the same way item 12's was.
 
+   **Stage 1 built, 2026-09-23 (Windows).** `Value::Built(u32)` indexes the interpreter's
+   own heap; `Memory::object_layout` lays a class out from metadata (every instance field,
+   inherited ones included, keyed by the ids a `ldfld` resolves to) and declines strings,
+   delegates, interfaces and abstract types; `Memory::array_type` names `T[]` for `newarr`;
+   `Budget` gained `allocations` and `heap_values`; `Interpreter::built_type` is how the binder
+   and the getter refuse a built result by type. `Value::Boxed`'s identity was **not** moved
+   onto the heap and is still open. The re-triage is in `NEXT.md`: 336 rows, eight classes,
+   and every one of the 377 allocation refusals moved to a named wall.
+
+   **What it taught, which the design above did not predict: allocation had been standing in
+   for a placeholder check.** CoreLib's `[Intrinsic]` bodies that only `throw new …Exception()`
+   (`Unsafe.AsPointer`, `Unsafe.As`, `RuntimeHelpers.IsBitwiseEquatable<T>`) were refused at
+   their `newobj`, which is the right place for the wrong reason. A heap removes that refusal,
+   so a heap **needs** the placeholder rule to exist on its own, or an evaluation builds the
+   exception and reports the program threw it. `method_body` now refuses that shape by name.
+   Any future change that makes more IL runnable should ask the same question: which refusals
+   were quietly guarding something else?
+
+   **A question this raises for a later sitting, not answered here:** `Unsafe.IsNullRef`,
+   `AsPointer` and `As` are pure questions about a managed pointer the interpreter already
+   holds, and 313 of the 336 rows stop at one of them. `CLAUDE.md` says do not reimplement
+   what the JIT would have done. Whether a pointer's null-ness is "reimplementing the JIT" or
+   "a pure function of a value in hand" (`eval::intrinsic`'s rule) is the decision.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

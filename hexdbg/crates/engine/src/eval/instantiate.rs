@@ -132,7 +132,7 @@ fn app_domain(module: &Module) -> Result<ComPtr<ICorDebugAppDomain2>> {
 }
 
 /// `T[]`, `T[,]`, `T*`, `ref T`: the composite types the app domain builds.
-fn composite(module: &Module, element_type: u32, rank: u32, inner: &ComPtr<ICorDebugType>) -> Result<ComPtr<ICorDebugType>> {
+pub(crate) fn composite(module: &Module, element_type: u32, rank: u32, inner: &ComPtr<ICorDebugType>) -> Result<ComPtr<ICorDebugType>> {
     let domain = app_domain(module)?;
     Ok(com_get!(domain, GetArrayOrPointerType => ICorDebugType, element_type, rank, inner.as_raw())?)
 }

@@ -3283,6 +3283,44 @@ engine, three crossdiffs green, 70 stale entries pruned, 0 left.
 gets the same claimed-once / unclaimed / contested check before recording that the arm-vs-arm
 triage has had since M2b.
 
+### The evaluator-owned heap, and the placeholder allocation had been guarding (2026-09-23, Windows)
+
+`EVALUATOR.md` §8 question 8's stage 1: `newobj` on a class and `newarr` allocate in the
+interpreter's own heap, never the debuggee's, and a built object is an intermediate — one that
+reaches the result is refused by the type it would have been. Three full re-dumps of
+`captures-win-x64`, because the first two each showed a wall that needed naming before its rows
+could be triaged honestly. **All 377 "does not allocate" refusals are gone**; 336 rows re-triaged
+in eight classes (`tools/triage_classes_heap_stage1.json`, coverage clean beforehand), 38 of 38
+green, negative controls pass.
+
+**The first dump nearly shipped a wrong answer, and the harness could not have seen it.**
+`dictis[4]` — a `Dictionary<int,string>` with key 4 — stopped at a `System.SR` resource read,
+which is what CoreLib does while *formatting an exception message*. A trace
+(`HEXDBG_EVAL_TRACE`, new, in `cil::interp`) showed why: the lookup found the entry, then the
+indexer's `Unsafe.IsNullRef` called `Unsafe.AsPointer`, whose IL is the JIT placeholder `throw new
+PlatformNotSupportedException()`. Allocation used to be refused at that `newobj`; with a heap
+the exception was built, and only the unrelated `SR` read kept the row from saying "threw
+PlatformNotSupportedException". **A refusal both oracles disagree with looks the same in a diff
+whichever wall it names**, so the difference between "refused, correctly" and "one read away from
+a wrong answer" was invisible to the harness and visible only to a trace. The engine now refuses
+any `[Intrinsic]` whose whole body is `newobj; throw`, by name — `Unsafe.AsPointer` (303 rows),
+`Unsafe.As` (10), `RuntimeHelpers.IsBitwiseEquatable<T>` (1, `nums.Contains(9)`).
+
+**What got further, and where it stopped.** `list.FindAll(v => v > 998)` runs to completion and
+is refused as a `List<int>` the program does not have. `nums.Take(2)` and `nums.Where(...)` build
+their iterator and stop at `Environment.CurrentManagedThreadId`, an FCall. `s.WordCount()` builds
+its `char[]` and stops at the array initialiser's `ldtoken` of a field. The `$exception` getters
+reach `Monitor.TryEnter_FastPath` — a lock, which is a mutation and should refuse — or the
+`AsPointer` placeholder. And `method_with_exc()` as a breakpoint condition now says **"the call
+threw System.Exception"**, where netcoredbg says the condition's "result type is
+System.Exception": **netcoredbg reads a thrown exception as the call's value**, recorded as a gap
+against netcoredbg.
+
+**Two rules the refusals follow now.** A field read that fails on a stack value names the field
+(`Memory::describe_field`), which is what showed the largest class was `String._stringLength` on
+a string the evaluation built; and that field is answered from the characters, in UTF-16 code
+units (`Memory::string_field`), item 10's fact applied to our own strings.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

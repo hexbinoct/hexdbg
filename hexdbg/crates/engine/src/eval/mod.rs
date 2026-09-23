@@ -106,6 +106,22 @@ fn index_literal(arg: &Expr, text: &str) -> Result<u32> {
     })
 }
 
+/// The refusal for a result that is an object the interpreter built (`EVALUATOR.md` §8
+/// question 8, stage 1). One sentence for both callers, the binder and the getter, because
+/// difftest fingerprints on the text and two spellings of one rule would be two classes.
+///
+/// It names the type, which is the one thing the reader can use: that the expression would
+/// have produced a `List<int>` is true and useful, and showing that `List<int>`'s fields
+/// would be showing state the program never wrote.
+pub(super) fn built_result(memory: &mut memory::DebuggeeMemory<'_>, ty: cil::memory::TypeId) -> String {
+    use cil::Memory;
+    let name = memory.describe_type(ty);
+    format!(
+        "its result is a new '{name}' that this evaluation built and the program does not have, \
+         and an object like that is not shown"
+    )
+}
+
 fn unsupported(expr: &str) -> Error {
     Error::Unsupported(format!(
         "'{expr}' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and \

@@ -263,6 +263,14 @@
       "path": ".stops",
       "right": "9 members; only here: BREAK_ATTR1, BREAK_ATTR2, BREAK_ATTR3, BREAK_ATTR4, BREAK_ATTR5",
       "verdict": "gap"
+    },
+    "ffff43e2481638fc": {
+      "left": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was 'The breakpoint condition must evaluate to a boolean operation, result type is System.Exception'.\"",
+      "note": "THE GAP IS NETCOREDBG'S. method_with_exc() is 'throw new System.Exception();'. hexdbg now interprets it -- the exception object is built in the interpreter's own heap (stage 1 of the evaluator-owned heap) and thrown -- and reports the breakpoint condition as failing because 'the call threw System.Exception', which is what happened. netcoredbg reports 'The breakpoint condition must evaluate to a boolean operation, result type is System.Exception': it takes the thrown exception for the call's VALUE and then complains about its type. Both arms fail the condition and both keep going; netcoredbg's reason is wrong about the program, and under ROADMAP 5 a client told the result type is Exception concludes the method returned one. Used to refuse on the allocation of the exception. Recorded gap against netcoredbg, not blessed as expected, because the two sentences describe different events and only one of them occurred.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].breakpoint_messages[0].message",
+      "right": "\"The condition for a breakpoint failed to execute. The condition was 'method_with_exc()'. The error returned was ''method_with_exc()' is not evaluated: the call threw System.Exception'.\"",
+      "verdict": "gap"
     }
   },
   "rules": [

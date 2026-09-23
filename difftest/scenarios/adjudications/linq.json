@@ -328,6 +328,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "76b672bb21dd57ea": {
+      "left": "<absent>",
+      "note": "nums.Contains(9) on a List<int>: List<T>.Contains -> IndexOf -> Array.IndexOf, which asks RuntimeHelpers.IsBitwiseEquatable<T>() to pick a vectorised path. That method is [Intrinsic] with the IL body 'throw new InvalidOperationException()' -- a JIT placeholder, so the refusal is by name, the same rule as Unsafe.AsPointer. Before stage 1 this refused on allocating that exception; the first stage-1 dump showed it built and on its way to answering 'threw InvalidOperationException', stopped only by a System.SR read. The shape check is deliberately not specific to PlatformNotSupportedException: an [Intrinsic] method whose whole body unconditionally throws can only be a placeholder. sharpdbg answers true by func-eval; netcoredbg does not parse this. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Contains(9).message",
+      "right": "\"'nums.Contains(9)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsBitwiseEquatable' is a placeholder the runtime replaces when it compiles the method (it only throws System.InvalidOperationException), so there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "7725545b88da69ce": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -672,6 +680,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "e0650d87cb3ac0de": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "nums.Take(2) and nums.Where(...) now construct their iterator in the interpreter's own heap (stage 1 of the evaluator-owned heap) and stop in the iterator's base constructor: Iterator<T>() records _threadId = Environment.CurrentManagedThreadId, an FCall with no IL. The managed thread id of the stopped thread is program state, not a pure function of a value in hand, so it is not an intrinsic under eval::intrinsic's rule; reading it without a func-eval (Thread._managedThreadId through ICorDebugThread::GetObject) is possible and is a decision for later. Used to refuse on the allocation of the iterator. sharpdbg func-evals an answer. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
+      "right": "\"'nums.Where(n => n > 3)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
+      "verdict": "gap"
+    },
     "e194d606584d90be": {
       "left": "'System.Reflection.TargetParameterCountException'",
       "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
@@ -694,6 +710,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Take(2).Sum().result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e7712b3b9e0a5848": {
+      "left": "<absent>",
+      "note": "nums.Take(2) and nums.Where(...) now construct their iterator in the interpreter's own heap (stage 1 of the evaluator-owned heap) and stop in the iterator's base constructor: Iterator<T>() records _threadId = Environment.CurrentManagedThreadId, an FCall with no IL. The managed thread id of the stopped thread is program state, not a pure function of a value in hand, so it is not an intrinsic under eval::intrinsic's rule; reading it without a func-eval (Thread._managedThreadId through ICorDebugThread::GetObject) is possible and is a decision for later. Used to refuse on the allocation of the iterator. sharpdbg func-evals an answer. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Take(2).Sum().message",
+      "right": "\"'nums.Take(2)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
     "e800619e3491a3ee": {

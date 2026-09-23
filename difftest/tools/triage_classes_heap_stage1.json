@@ -1,0 +1,66 @@
+[
+ {
+  "id": "built-result-refused-by-type",
+  "scenarios": ["collections"],
+  "globs": [".stops[*].evaluate.list.FindAll(*).message"],
+  "right": "*its result is a new *that this evaluation built and the program does not have*",
+  "verdict": "gap",
+  "note": "EVALUATOR.md section 8 question 8, stage 1 (2026-09-23, Windows). list.FindAll(v => v > 998) now RUNS: List<T>.FindAll allocates its result List<int> and the element array in the interpreter's own heap, calls the lambda through invoke_delegate for every element, and adds the matches -- nothing is written to the debuggee. It is refused at the result boundary instead, naming the type: an object that exists nowhere in the program has no ICorDebugValue to expand, and showing its _items and _version would show state the program never wrote. Handing a built object back as the answer is stage 2 and a separate decision (EVALUATOR.md 8 q8). The row used to refuse on 'the interpreter does not allocate in the debuggee'. sharpdbg answers by func-eval, allocating the list in the debuggee; netcoredbg cannot parse the lambda. gap on hexdbg, deliberately not blessed: the reader does not get a value an oracle gives."
+ },
+ {
+  "id": "jit-placeholder-unsafe-aspointer",
+  "scenarios": ["graphs", "nc-evalarraysindexers", "nc-evaluate", "nc-exceptionbreakpoint", "nc-nojmcexceptionbreakpoint"],
+  "globs": ["*"],
+  "right": "*the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder*",
+  "verdict": "gap",
+  "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg."
+ },
+ {
+  "id": "jit-placeholder-unsafe-as",
+  "scenarios": ["nc-evaluate"],
+  "globs": ["*"],
+  "right": "*the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder*",
+  "verdict": "gap",
+  "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg."
+ },
+ {
+  "id": "jit-placeholder-isbitwiseequatable",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.nums.Contains(9).message"],
+  "right": "*RuntimeHelpers.IsBitwiseEquatable' is a placeholder*",
+  "verdict": "gap",
+  "note": "nums.Contains(9) on a List<int>: List<T>.Contains -> IndexOf -> Array.IndexOf, which asks RuntimeHelpers.IsBitwiseEquatable<T>() to pick a vectorised path. That method is [Intrinsic] with the IL body 'throw new InvalidOperationException()' -- a JIT placeholder, so the refusal is by name, the same rule as Unsafe.AsPointer. Before stage 1 this refused on allocating that exception; the first stage-1 dump showed it built and on its way to answering 'threw InvalidOperationException', stopped only by a System.SR read. The shape check is deliberately not specific to PlatformNotSupportedException: an [Intrinsic] method whose whole body unconditionally throws can only be a placeholder. sharpdbg answers true by func-eval; netcoredbg does not parse this. gap on hexdbg."
+ },
+ {
+  "id": "iterator-ctor-current-managed-thread-id",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.nums.Take(2).Sum().message", ".stops[*].evaluate.nums.Where(n => n > 3).Count().message"],
+  "right": "*'System.Environment.get_CurrentManagedThreadId' has no IL body*",
+  "verdict": "gap",
+  "note": "nums.Take(2) and nums.Where(...) now construct their iterator in the interpreter's own heap (stage 1 of the evaluator-owned heap) and stop in the iterator's base constructor: Iterator<T>() records _threadId = Environment.CurrentManagedThreadId, an FCall with no IL. The managed thread id of the stopped thread is program state, not a pure function of a value in hand, so it is not an intrinsic under eval::intrinsic's rule; reading it without a func-eval (Thread._managedThreadId through ICorDebugThread::GetObject) is possible and is a decision for later. Used to refuse on the allocation of the iterator. sharpdbg func-evals an answer. gap on hexdbg."
+ },
+ {
+  "id": "exception-getter-monitor-tryenter",
+  "scenarios": ["nc-exceptionbreakpoint", "nc-nojmcexceptionbreakpoint"],
+  "globs": ["*"],
+  "right": "*'System.Threading.Monitor.TryEnter_FastPath' has no IL body*",
+  "verdict": "gap",
+  "note": "An exception property getter (StackTrace and its neighbours on these exception types) gets further now that it can allocate in the interpreter's own heap, and stops taking a lock: Monitor.TryEnter_FastPath is an FCall. A refusal here is right twice over -- it has no IL, and acquiring a monitor is a mutation of the program's state that a debugger must not make by being asked to show a value (netcoredbg#238's family). Used to refuse on 'the interpreter does not allocate in the debuggee'. netcoredbg func-evals the property. gap on hexdbg."
+ },
+ {
+  "id": "array-initializer-ldtoken-field",
+  "scenarios": ["nc-extensionmethods"],
+  "globs": [".stops[*].evaluate.s.WordCount(*).message"],
+  "right": "*ldtoken of a field handle is not implemented*",
+  "verdict": "gap",
+  "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg."
+ },
+ {
+  "id": "condition-throw-netcoredbg-reads-exception-as-result",
+  "scenarios": ["nc-breakpoint"],
+  "globs": [".stops[*].breakpoint_messages[*].message"],
+  "right": "*'method_with_exc()' is not evaluated: the call threw System.Exception*",
+  "verdict": "gap",
+  "note": "THE GAP IS NETCOREDBG'S. method_with_exc() is 'throw new System.Exception();'. hexdbg now interprets it -- the exception object is built in the interpreter's own heap (stage 1 of the evaluator-owned heap) and thrown -- and reports the breakpoint condition as failing because 'the call threw System.Exception', which is what happened. netcoredbg reports 'The breakpoint condition must evaluate to a boolean operation, result type is System.Exception': it takes the thrown exception for the call's VALUE and then complains about its type. Both arms fail the condition and both keep going; netcoredbg's reason is wrong about the program, and under ROADMAP 5 a client told the result type is Exception concludes the method returned one. Used to refuse on the allocation of the exception. Recorded gap against netcoredbg, not blessed as expected, because the two sentences describe different events and only one of them occurred."
+ }
+]

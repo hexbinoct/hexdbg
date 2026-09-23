@@ -110,6 +110,20 @@ pub enum Value {
     TypeHandle(crate::memory::TypeId),
     /// &: a managed pointer to a field, an element, a local or an argument.
     ByRef(ManagedPtr),
+    /// An object or array **this evaluation allocated in its own heap**, by index into
+    /// [`crate::Interpreter`]'s table: what `newobj` on a class and `newarr` make
+    /// (`EVALUATOR.md` §8 question 8, stage 1).
+    ///
+    /// A variant of its own and not a range of [`Ref`], on purpose: `Obj` means *the
+    /// debuggee*, and every site that assumed so has to be made to decide what it does
+    /// with one of these rather than silently hand it to [`crate::Memory`]. Unlike
+    /// [`Value::Str`] and [`Value::Boxed`] this one **has identity** -- two `Built` are the
+    /// same object exactly when the index is the same -- because a constructor writes its
+    /// fields through `this` and a caller reads them through another copy of the reference.
+    ///
+    /// It is an *intermediate*: nothing built here is ever handed back as a result, and a
+    /// store of one into the debuggee is refused like every other store there.
+    Built(u32),
 }
 
 /// A managed pointer, `&`.
@@ -141,6 +155,10 @@ pub enum ManagedPtr {
     FieldOf { base: Box<ManagedPtr>, field: crate::memory::FieldId },
     /// The value inside a boxed object in the debuggee, from `unbox`.
     Unboxed { obj: Ref },
+    /// A field of an object this evaluation built ([`Value::Built`]).
+    BuiltField { obj: u32, field: crate::memory::FieldId },
+    /// An element of an array this evaluation built.
+    BuiltElement { array: u32, index: u32 },
 }
 
 /// The stack type, for the checks the interpreter does before an operation.
@@ -157,6 +175,7 @@ pub enum ValueKind {
     Lambda,
     TypeHandle,
     ByRef,
+    Built,
 }
 
 impl ValueKind {
@@ -182,6 +201,7 @@ impl ValueKind {
             ValueKind::Lambda => "a lambda from this expression rather than a delegate the debuggee holds",
             ValueKind::TypeHandle => "a type handle",
             ValueKind::ByRef => "a managed pointer",
+            ValueKind::Built => "an object this evaluation built rather than one the debuggee holds",
         }
     }
 }
@@ -200,6 +220,7 @@ impl Value {
             Value::Lambda(_) => ValueKind::Lambda,
             Value::TypeHandle(_) => ValueKind::TypeHandle,
             Value::ByRef(_) => ValueKind::ByRef,
+            Value::Built(_) => ValueKind::Built,
         }
     }
 
@@ -286,6 +307,8 @@ impl Value {
             Value::Lambda(_) => true,
             Value::TypeHandle(_) => true,
             Value::ByRef(_) => true,
+            // An allocation is never null.
+            Value::Built(_) => true,
         }
     }
 }

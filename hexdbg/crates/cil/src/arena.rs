@@ -26,6 +26,12 @@ pub struct Arena {
     defaults: HashMap<TypeId, Value>,
     /// The value type each constructor a test declares builds.
     value_ctors: HashMap<MethodId, TypeId>,
+    /// The class each constructor a test declares builds, with its fields at their zeros.
+    class_ctors: HashMap<MethodId, (TypeId, Vec<(FieldId, Value)>)>,
+    /// Element type -> the array type `newarr` makes of it.
+    array_types: HashMap<TypeId, TypeId>,
+    /// Which field stands for `System.String._stringLength`, for `string_field`.
+    pub string_length: Option<FieldId>,
     /// Boxed values by reference, for `unbox.any`.
     boxed: HashMap<Ref, Value>,
     /// `Nullable<T>` -> `T`, for the one boxing whose answer depends on the value.
@@ -119,6 +125,17 @@ impl Arena {
     /// Declare that `ctor` constructs the value type `ty`.
     pub fn define_value_ctor(&mut self, ctor: MethodId, ty: TypeId) {
         self.value_ctors.insert(ctor, ty);
+    }
+
+    /// Declare that `ctor` constructs the class `ty`, whose instance fields -- inherited
+    /// ones included -- start at the zeros given.
+    pub fn define_class_ctor(&mut self, ctor: MethodId, ty: TypeId, fields: Vec<(FieldId, Value)>) {
+        self.class_ctors.insert(ctor, (ty, fields));
+    }
+
+    /// Declare the array type `newarr` makes of `element`.
+    pub fn define_array_type(&mut self, element: TypeId, array: TypeId) {
+        self.array_types.insert(element, array);
     }
 
     /// A boxed value in the arena's heap.
@@ -263,6 +280,19 @@ impl Memory for Arena {
 
     fn constructed_value_type(&mut self, ctor: MethodId, _inst: &Instantiation) -> Result<Option<TypeId>, ArenaError> {
         Ok(self.value_ctors.get(&ctor).copied())
+    }
+
+    fn object_layout(&mut self, ctor: MethodId, _inst: &Instantiation) -> Result<Option<(TypeId, Vec<(FieldId, Value)>)>, ArenaError> {
+        Ok(self.class_ctors.get(&ctor).cloned())
+    }
+
+    fn array_type(&mut self, element: TypeId) -> Result<Option<TypeId>, ArenaError> {
+        Ok(self.array_types.get(&element).copied())
+    }
+
+    /// The arena's string length field is whichever `FieldId` a test declares.
+    fn string_field(&mut self, text: &str, field: FieldId) -> Result<Option<Value>, ArenaError> {
+        Ok((Some(field) == self.string_length).then(|| Value::I32(text.encode_utf16().count() as i32)))
     }
 
     fn read_memory(&mut self, address: u64, size: usize) -> Result<Vec<u8>, ArenaError> {

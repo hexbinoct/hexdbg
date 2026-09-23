@@ -32,6 +32,12 @@ pub struct Budget {
     pub wall_clock: Option<std::time::Duration>,
     pub max_frames: u32,
     pub max_stack: u32,
+    /// How many objects and arrays one interpretation may build in its own heap, and how
+    /// many values -- fields plus elements -- they may hold between them. The same reason
+    /// the others exist (`EVALUATOR.md` §8 question 8): a constructor in a loop, or a
+    /// `new int[n]` with a large `n`, must refuse rather than exhaust the controller thread.
+    pub allocations: u32,
+    pub heap_values: u64,
 }
 
 impl Default for Budget {
@@ -46,8 +52,38 @@ impl Default for Budget {
             wall_clock: Some(std::time::Duration::from_secs(2)),
             max_frames: 64,
             max_stack: 1024,
+            // First guesses too, sized so a `Split` of a sentence or a `FindAll` over a
+            // few thousand elements fits and a runaway loop does not.
+            allocations: 10_000,
+            heap_values: 1_000_000,
         }
     }
+}
+
+/// One allocation in the interpreter's own heap (`EVALUATOR.md` §8 question 8, stage 1).
+///
+/// An object is a field map exactly as [`Value::Struct`] is, and for the same reason:
+/// metadata gives the fields and nothing gives a layout. Fields are every instance field
+/// the type has, inherited ones included, present from the moment the object exists.
+#[derive(Debug, Clone)]
+enum Built {
+    Object { ty: TypeId, fields: Vec<(FieldId, Value)> },
+    /// A single-dimensional, zero-based array: all `newarr` makes.
+    Array { ty: TypeId, items: Vec<Value> },
+}
+
+impl Built {
+    fn ty(&self) -> TypeId {
+        match self {
+            Built::Object { ty, .. } | Built::Array { ty, .. } => *ty,
+        }
+    }
+}
+
+/// Where an element access lands: an array the debuggee holds, or one this evaluation built.
+enum ArrayAt {
+    Debuggee(Ref, u32),
+    Built(u32, u32),
 }
 
 #[derive(Debug)]
@@ -119,6 +155,17 @@ impl Frame {
     }
 }
 
+/// A diagnostic, off unless `HEXDBG_EVAL_TRACE` names a file: every body the interpreter
+/// enters, indented by depth, with its arguments. It exists because a refusal names the wall
+/// and not the road to it, and "which branch did CoreLib take" is otherwise a matter of
+/// reading source and guessing -- which is how a wrong turn hides behind a later refusal.
+fn trace_call<M: Memory>(memory: &mut M, depth: usize, method: MethodId, arguments: &[Value]) {
+    use std::io::Write;
+    let Some(path) = std::env::var_os("HEXDBG_EVAL_TRACE") else { return };
+    let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+    let _ = writeln!(file, "{:indent$}{} {:?}", "", memory.describe(method), arguments, indent = depth * 2);
+}
+
 /// The exception the interpreter raises itself, with no object behind it.
 fn thrown<E>(type_name: &str) -> ExecError<E> {
     ExecError::Thrown { exception: Ref::NULL, type_name: Some(type_name.to_string()) }
@@ -154,15 +201,127 @@ pub struct Interpreter {
     /// mishandles -- must refuse rather than overflow the controller thread's stack, which
     /// aborts the whole process where a refusal is a sentence a reader can act on.
     guard: u32,
+    /// Everything this interpretation allocated, indexed by what [`Value::Built`] carries.
+    /// It lives as long as the interpreter, which is one evaluation, and nothing in it is
+    /// ever handed back as a result -- see [`Interpreter::built_type`].
+    heap: Vec<Built>,
+    /// Fields plus elements across the whole heap, for [`Budget::heap_values`].
+    heap_values: u64,
 }
 
 impl Interpreter {
     pub fn new(budget: Budget) -> Interpreter {
-        Interpreter { budget, spent: 0, started: None, frames: Vec::new(), pinned: Vec::new(), next_frame: 0, constrained: None, guard: 0 }
+        Interpreter {
+            budget,
+            spent: 0,
+            started: None,
+            frames: Vec::new(),
+            pinned: Vec::new(),
+            next_frame: 0,
+            constrained: None,
+            guard: 0,
+            heap: Vec::new(),
+            heap_values: 0,
+        }
     }
 
     pub fn instructions_spent(&self) -> u64 {
         self.spent
+    }
+
+    /// The type of an object this evaluation built, when `value` is one.
+    ///
+    /// **This is how a caller refuses a built object as a result**, which stage 1 of §8
+    /// question 8 requires: an object that exists nowhere in the program has no
+    /// `ICorDebugValue` to expand, and showing its fields would show state the program never
+    /// wrote. The caller names the type in its refusal, so the reader learns what the
+    /// expression would have produced.
+    pub fn built_type(&self, value: &Value) -> Option<TypeId> {
+        match value {
+            Value::Built(h) => self.heap.get(*h as usize).map(Built::ty),
+            _ => None,
+        }
+    }
+
+    /// How many objects and arrays this interpretation built.
+    pub fn allocations(&self) -> usize {
+        self.heap.len()
+    }
+
+    /// A field of an object this evaluation built, for a test to look at.
+    pub fn built_field(&self, value: &Value, field: FieldId) -> Option<&Value> {
+        match value {
+            Value::Built(h) => match self.heap.get(*h as usize)? {
+                Built::Object { fields, .. } => fields.iter().find(|(f, _)| *f == field).map(|(_, v)| v),
+                Built::Array { .. } => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The elements of an array this evaluation built, for a test to look at.
+    pub fn built_elements(&self, value: &Value) -> Option<&[Value]> {
+        match value {
+            Value::Built(h) => match self.heap.get(*h as usize)? {
+                Built::Array { items, .. } => Some(items),
+                Built::Object { .. } => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Put a new object or array in the heap, charged against the budget first.
+    fn allocate<E>(&mut self, built: Built) -> Exec<Value, E> {
+        if self.heap.len() as u64 >= u64::from(self.budget.allocations) {
+            return Err(ExecError::Budget("allocations"));
+        }
+        let size = match &built {
+            Built::Object { fields, .. } => fields.len(),
+            Built::Array { items, .. } => items.len(),
+        } as u64;
+        if self.heap_values + size > self.budget.heap_values {
+            return Err(ExecError::Budget("heap"));
+        }
+        self.heap_values += size;
+        self.heap.push(built);
+        Ok(Value::Built(self.heap.len() as u32 - 1))
+    }
+
+    fn built<E>(&self, h: u32) -> Exec<&Built, E> {
+        self.heap.get(h as usize).ok_or_else(|| ExecError::Invalid(format!("built object {h} does not exist")))
+    }
+
+    fn built_read<E>(&self, h: u32, field: FieldId) -> Exec<Value, E> {
+        match self.heap.get(h as usize) {
+            Some(Built::Object { fields, .. }) => fields
+                .iter()
+                .find(|(f, _)| *f == field)
+                .map(|(_, v)| v.clone())
+                .ok_or_else(|| ExecError::Invalid("reading a field the built object does not have".to_string())),
+            Some(Built::Array { .. }) => Err(ExecError::Invalid("reading a field of an array".to_string())),
+            None => Err(ExecError::Invalid(format!("built object {h} does not exist"))),
+        }
+    }
+
+    fn built_write<E>(&mut self, h: u32, field: FieldId, value: Value) -> Exec<(), E> {
+        match self.heap.get_mut(h as usize) {
+            Some(Built::Object { fields, .. }) => match fields.iter_mut().find(|(f, _)| *f == field) {
+                Some(slot) => {
+                    slot.1 = value;
+                    Ok(())
+                }
+                None => Err(ExecError::Invalid("storing to a field the built object does not have".to_string())),
+            },
+            Some(Built::Array { .. }) => Err(ExecError::Invalid("storing to a field of an array".to_string())),
+            None => Err(ExecError::Invalid(format!("built object {h} does not exist"))),
+        }
+    }
+
+    fn built_items<E>(&self, h: u32) -> Exec<&Vec<Value>, E> {
+        match self.built(h)? {
+            Built::Array { items, .. } => Ok(items),
+            Built::Object { .. } => Err(ExecError::Invalid("an element access on an object that is not an array".to_string())),
+        }
     }
 
     /// Hold a value for the whole interpretation and hand back a pointer to it. A struct
@@ -396,6 +555,7 @@ impl Interpreter {
                             Value::Obj(r) if r.is_null() => return Err(self.null_reference("the address of a field of")),
                             Value::NativeInt(0) => return Err(self.null_reference("the address of a field of")),
                             Value::Obj(r) => ManagedPtr::Field { obj: r, field },
+                            Value::Built(h) => ManagedPtr::BuiltField { obj: h, field },
                             // A field of a struct reached through a pointer: `ldflda` on
                             // `ref entry` inside `Dictionary.FindValue`, and on `this`
                             // inside every struct method that hands a field out by ref.
@@ -502,6 +662,10 @@ impl Interpreter {
                             let len = memory.array_length(r).map_err(ExecError::Memory)?;
                             self.push(Value::NativeInt(len as i64));
                         }
+                        Value::Built(h) => {
+                            let len = self.built_items(h)?.len();
+                            self.push(Value::NativeInt(len as i64));
+                        }
                         other => {
                             return Err(ExecError::Invalid(format!(
                                 "ldlen on a {}, which is not an array",
@@ -513,22 +677,31 @@ impl Interpreter {
                 Instr::LdElem(_) => {
                     let index = self.pop()?;
                     let array = self.pop()?;
-                    let (array, index) = self.element_at(memory, array, index, "an element of")?;
-                    let value = memory.read_element(array, &[index]).map_err(ExecError::Memory)?;
+                    let value = match self.element_at(memory, array, index, "an element of")? {
+                        ArrayAt::Debuggee(array, index) => memory.read_element(array, &[index]).map_err(ExecError::Memory)?,
+                        ArrayAt::Built(array, index) => self.deref(memory, &ManagedPtr::BuiltElement { array, index })?,
+                    };
                     self.push(value);
                 }
                 Instr::LdElemA(_) => {
                     let index = self.pop()?;
                     let array = self.pop()?;
-                    let (array, index) = self.element_at(memory, array, index, "the address of an element of")?;
-                    self.push(Value::ByRef(ManagedPtr::Element { array, index }));
+                    let ptr = match self.element_at(memory, array, index, "the address of an element of")? {
+                        ArrayAt::Debuggee(array, index) => ManagedPtr::Element { array, index },
+                        ArrayAt::Built(array, index) => ManagedPtr::BuiltElement { array, index },
+                    };
+                    self.push(Value::ByRef(ptr));
                 }
                 Instr::StElem(_) => {
                     let value = self.pop()?;
                     let index = self.pop()?;
                     let array = self.pop()?;
-                    let (array, index) = self.element_at(memory, array, index, "an element of")?;
-                    memory.write_element(array, &[index], value).map_err(ExecError::Memory)?;
+                    match self.element_at(memory, array, index, "an element of")? {
+                        ArrayAt::Debuggee(array, index) => {
+                            memory.write_element(array, &[index], value).map_err(ExecError::Memory)?
+                        }
+                        ArrayAt::Built(array, index) => self.store(memory, &ManagedPtr::BuiltElement { array, index }, value)?,
+                    }
                 }
 
                 Instr::Add => self.binary_numeric("add")?,
@@ -655,7 +828,7 @@ impl Interpreter {
                                 }
                             }
                         }
-                        (Value::Obj(_) | Value::Str(_) | Value::Boxed { .. }, ConvTo::I | ConvTo::U) => {
+                        (Value::Obj(_) | Value::Str(_) | Value::Boxed { .. } | Value::Built(_), ConvTo::I | ConvTo::U) => {
                             return Err(ExecError::Unsupported(
                                 "converting an object reference to a pointer is not implemented".to_string(),
                             ))
@@ -686,11 +859,33 @@ impl Interpreter {
                 // extension method's body is an allocation as much as `new Foo()` is, and
                 // "an opcode this interpreter does not implement" would say it was
                 // unfinished work rather than a line it does not cross.
-                Instr::NewArr(_) => {
-                    return Err(ExecError::Refused(
-                        "the interpreter does not allocate in the debuggee; an array allocation is a func-eval"
-                            .to_string(),
-                    ))
+                // `EVALUATOR.md` §8 question 8, stage 1: an array this evaluation needs is
+                // built in *our* heap, zeroed at the element type's own zero, and never
+                // reaches the debuggee. Where the implementation cannot name the array's type
+                // the old sentence stands, because an array with no type cannot answer the
+                // `isinst` that generic code asks of it.
+                Instr::NewArr(token) => {
+                    let length = self.pop()?;
+                    let element = self.type_token(memory, token)?;
+                    let length = length
+                        .as_i64()
+                        .ok_or_else(|| ExecError::Invalid("an array length must be an integer".to_string()))?;
+                    // III.4.20: a negative length is an OverflowException.
+                    if length < 0 {
+                        return Err(thrown(OVERFLOW));
+                    }
+                    let Some(ty) = memory.array_type(element).map_err(ExecError::Memory)? else {
+                        return Err(ExecError::Refused(
+                            "the interpreter does not allocate in the debuggee; an array allocation is a func-eval"
+                                .to_string(),
+                        ));
+                    };
+                    if self.heap_values + length as u64 > self.budget.heap_values {
+                        return Err(ExecError::Budget("heap"));
+                    }
+                    let zero = memory.default_of(element).map_err(ExecError::Memory)?;
+                    let array = self.allocate(Built::Array { ty, items: vec![zero; length as usize] })?;
+                    self.push(array);
                 }
                 Instr::Throw | Instr::Rethrow => {
                     let value = self.pop::<M::Error>().ok();
@@ -699,6 +894,13 @@ impl Interpreter {
                         Some(Value::Boxed { ty, .. }) => {
                             let name = memory.describe_type(ty);
                             ExecError::Thrown { exception: Ref::NULL, type_name: Some(name) }
+                        }
+                        // `throw new InvalidOperationException(...)`: the exception object is
+                        // one we built, so there is nothing in the debuggee to offer, but its
+                        // type is known and is what the reader is told.
+                        Some(v @ Value::Built(_)) => {
+                            let name = self.built_type(&v).map(|ty| memory.describe_type(ty));
+                            ExecError::Thrown { exception: Ref::NULL, type_name: name }
                         }
                         _ => ExecError::Thrown { exception: Ref::NULL, type_name: None },
                     });
@@ -736,7 +938,7 @@ impl Interpreter {
                     let out = match v {
                         // `box !T` where `T` turned out to be a reference type is a no-op
                         // (III.4.1), and generic code emits it for every `T` it null-checks.
-                        Value::Obj(_) | Value::Str(_) | Value::Boxed { .. } | Value::TypeHandle(_) => v,
+                        Value::Obj(_) | Value::Str(_) | Value::Boxed { .. } | Value::TypeHandle(_) | Value::Built(_) => v,
                         Value::ByRef(_) => {
                             return Err(ExecError::Invalid("box on a managed pointer".to_string()))
                         }
@@ -989,6 +1191,12 @@ impl Interpreter {
                 self.read_field_of(memory, holder, *field)
             }
             ManagedPtr::Unboxed { obj } => memory.unbox(*obj).map_err(ExecError::Memory),
+            ManagedPtr::BuiltField { obj, field } => self.built_read(*obj, *field),
+            ManagedPtr::BuiltElement { array, index } => self
+                .built_items(*array)?
+                .get(*index as usize)
+                .cloned()
+                .ok_or_else(|| thrown(INDEX_OUT_OF_RANGE)),
         }
     }
 
@@ -1052,6 +1260,9 @@ impl Interpreter {
                 let mut holder = self.deref(memory, base)?;
                 match &mut holder {
                     Value::Obj(r) => return memory.write_field(*r, *field, value).map_err(ExecError::Memory),
+                    // A reference to an object we built: the store lands in our heap, and
+                    // the pointer that led here does not change.
+                    Value::Built(h) => return self.built_write(*h, *field, value),
                     Value::Struct { .. } => {
                         if !holder.set_struct_field(*field, value) {
                             return Err(ExecError::Invalid("storing to a field the value type does not have".to_string()));
@@ -1070,6 +1281,20 @@ impl Interpreter {
             ManagedPtr::Unboxed { .. } => Err(ExecError::Refused(
                 "an evaluation does not write to the debuggee; the interpreter reached a store into a boxed value".to_string(),
             )),
+            // §8 question 1 is about the debuggee, and these are not in it: a store here is
+            // a constructor filling in the object it was handed, which is the whole reason
+            // a local heap lets one run.
+            ManagedPtr::BuiltField { obj, field } => self.built_write(*obj, *field, value),
+            ManagedPtr::BuiltElement { array, index } => match self.heap.get_mut(*array as usize) {
+                Some(Built::Array { items, .. }) => match items.get_mut(*index as usize) {
+                    Some(slot) => {
+                        *slot = value;
+                        Ok(())
+                    }
+                    None => Err(thrown(INDEX_OUT_OF_RANGE)),
+                },
+                _ => Err(ExecError::Invalid("an element store into something that is not a built array".to_string())),
+            },
         }
     }
 
@@ -1128,6 +1353,7 @@ impl Interpreter {
         match target {
             Value::Obj(r) if r.is_null() => Err(self.null_reference("a field of")),
             Value::Obj(r) => memory.read_field(r, field).map_err(ExecError::Memory),
+            Value::Built(h) => self.built_read(h, field),
             Value::Struct { .. } => target
                 .struct_field(field)
                 .cloned()
@@ -1142,8 +1368,17 @@ impl Interpreter {
             Value::NativeInt(_) => Err(ExecError::Unsupported(
                 "reading a field through an unmanaged pointer is not implemented".to_string(),
             )),
+            Value::Str(text) => match memory.string_field(&text, field).map_err(ExecError::Memory)? {
+                Some(value) => Ok(value),
+                None => Err(ExecError::Unsupported(format!(
+                    "reading '{}' of {} on the stack is not implemented",
+                    memory.describe_field(field),
+                    Value::Str(text).kind().describe()
+                ))),
+            },
             other => Err(ExecError::Unsupported(format!(
-                "reading a field of {} on the stack is not implemented",
+                "reading '{}' of {} on the stack is not implemented",
+                memory.describe_field(field),
                 other.kind().describe()
             ))),
         }
@@ -1153,6 +1388,7 @@ impl Interpreter {
         match target {
             Value::Obj(r) if r.is_null() => Err(self.null_reference("a field of")),
             Value::Obj(r) => memory.write_field(r, field, value).map_err(ExecError::Memory),
+            Value::Built(h) => self.built_write(h, field, value),
             Value::NativeInt(0) => Err(self.null_reference("a field of")),
             Value::ByRef(ptr) => self.store(memory, &ManagedPtr::FieldOf { base: Box::new(ptr), field }, value),
             other => Err(ExecError::Unsupported(format!(
@@ -1269,7 +1505,7 @@ impl Interpreter {
         }
     }
 
-    fn element_at<M: Memory>(&mut self, memory: &mut M, array: Value, index: Value, what: &str) -> Exec<(Ref, u32), M::Error> {
+    fn element_at<M: Memory>(&mut self, memory: &mut M, array: Value, index: Value, what: &str) -> Exec<ArrayAt, M::Error> {
         let index = index.as_i64().ok_or_else(|| {
             ExecError::Invalid("an array index must be an integer".to_string())
         })?;
@@ -1280,7 +1516,14 @@ impl Interpreter {
                 if index < 0 || index >= i64::from(length) {
                     return Err(thrown(INDEX_OUT_OF_RANGE));
                 }
-                Ok((r, index as u32))
+                Ok(ArrayAt::Debuggee(r, index as u32))
+            }
+            Value::Built(h) => {
+                let length = self.built_items(h)?.len();
+                if index < 0 || index >= length as i64 {
+                    return Err(thrown(INDEX_OUT_OF_RANGE));
+                }
+                Ok(ArrayAt::Built(h, index as u32))
             }
             other => Err(ExecError::Invalid(format!(
                 "ldelem on a {}, which is not an array",
@@ -1342,6 +1585,9 @@ impl Interpreter {
                 self.check_boxed_type(memory, None, Some(actual), ty)?;
                 Ok(*value)
             }
+            // An object or array we built is never a box: unboxing one is the program's
+            // `InvalidCastException`, not a value.
+            Value::Built(_) => Err(thrown(INVALID_CAST)),
             // A primitive that never became a box, because the `box` that would have made
             // one was ours and we elided it. Its type was checked where it was pushed.
             other => Ok(other),
@@ -1409,6 +1655,10 @@ impl Interpreter {
                 memory.is_assignable(actual, ty).map_err(ExecError::Memory)?
             }
             Value::Boxed { ty: actual, .. } => memory.is_assignable(*actual, ty).map_err(ExecError::Memory)?,
+            Value::Built(h) => {
+                let actual = self.built(*h)?.ty();
+                actual == ty || memory.is_assignable(actual, ty).map_err(ExecError::Memory)?
+            }
             // A string this evaluation built is a `string`, and an `object`.
             Value::Str(_) => matches!(memory.describe_type(ty).as_str(), "string" | "object" | "System.String" | "System.Object"),
             other => {
@@ -1567,6 +1817,12 @@ impl Interpreter {
                 (true, Some(Value::Boxed { ty, .. }), None) => {
                     Some(memory.virtual_target_of_type(method, *ty, &instantiation).map_err(ExecError::Memory)?)
                 }
+                // An object we built carries its own type, so the override is found on it
+                // the way a box's is -- there is no object in the debuggee to ask.
+                (true, Some(Value::Built(h)), None) => {
+                    let ty = self.built(*h)?.ty();
+                    Some(memory.virtual_target_of_type(method, ty, &instantiation).map_err(ExecError::Memory)?)
+                }
                 _ => None,
             };
             match target {
@@ -1632,6 +1888,7 @@ impl Interpreter {
         if self.frames.len() as u32 >= self.budget.max_frames {
             return Err(ExecError::Budget("call frames"));
         }
+        trace_call(memory, self.frames.len(), method, &arguments);
         let base = self.frames.len();
         self.push_frame(method, body, instantiation, arguments);
         let result = self.run_top(memory);
@@ -1639,17 +1896,19 @@ impl Interpreter {
         result
     }
 
-    /// `newobj`: an allocation, refused -- unless the constructor is a value type's, in
-    /// which case nothing is allocated anywhere: a zeroed copy is made in this frame's
-    /// temporaries, the constructor runs against a pointer to it, and the copy is the
-    /// result. `new int?(5)` and every `KeyValuePair` a collection builds are this.
+    /// `newobj`. A value type's constructor allocates nothing anywhere: a zeroed copy is
+    /// made in this frame's temporaries, the constructor runs against a pointer to it, and
+    /// the copy is the result -- `new int?(5)` and every `KeyValuePair` a collection builds.
+    ///
+    /// A class's constructor allocates, and since `EVALUATOR.md` §8 question 8's stage 1 it
+    /// allocates **in this interpreter's heap**: the object is laid out from metadata with
+    /// every field at its zero, the constructor runs against it, and the reference is
+    /// [`Value::Built`]. Where the implementation cannot lay the type out, the old refusal
+    /// stands.
     fn new_object<M: Memory>(&mut self, memory: &mut M, token: Token) -> Exec<(), M::Error> {
         let (ctor, instantiation) = self.method(memory, token)?;
         let Some(ty) = memory.constructed_value_type(ctor, &instantiation).map_err(ExecError::Memory)? else {
-            return Err(ExecError::Refused(
-                "the interpreter does not allocate in the debuggee; an allocation is a func-eval"
-                    .to_string(),
-            ));
+            return self.new_class_object(memory, ctor, instantiation);
         };
         let count = memory
             .method_body(ctor, &instantiation)
@@ -1675,6 +1934,36 @@ impl Interpreter {
         self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true)?;
         let built = self.deref(memory, &this)?;
         self.push(built);
+        Ok(())
+    }
+
+    fn new_class_object<M: Memory>(&mut self, memory: &mut M, ctor: MethodId, instantiation: Instantiation) -> Exec<(), M::Error> {
+        let Some((ty, fields)) = memory.object_layout(ctor, &instantiation).map_err(ExecError::Memory)? else {
+            return Err(ExecError::Refused(
+                "the interpreter does not allocate in the debuggee; an allocation is a func-eval"
+                    .to_string(),
+            ));
+        };
+        let count = memory
+            .method_body(ctor, &instantiation)
+            .map_err(ExecError::Memory)?
+            .arguments
+            .len()
+            .saturating_sub(1);
+        let stack_len = self.top_ref().stack.len();
+        if stack_len < count {
+            return Err(ExecError::Invalid(format!(
+                "constructing an object with {count} argument(s) with {stack_len} value(s) on the stack"
+            )));
+        }
+        let rest: Vec<Value> = self.top().stack.split_off(stack_len - count);
+        let this = self.allocate(Built::Object { ty, fields })?;
+        let mut arguments = vec![this.clone()];
+        arguments.extend(rest);
+        // Not a virtual call: a constructor is named exactly, and `newobj` has no null check
+        // to make.
+        self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true)?;
+        self.push(this);
         Ok(())
     }
 
@@ -1885,6 +2174,28 @@ impl Interpreter {
                 _ => {
                     return Err(ExecError::Invalid(
                         "managed pointers can only be compared for equality".to_string(),
+                    ))
+                }
+            },
+            // Two objects this evaluation allocated are the same object exactly when they
+            // are the same allocation; one of ours is never the same object as anything
+            // else -- the debuggee's, null, a string or a box we made.
+            (Value::Built(x), Value::Built(y)) => match (how, unsigned) {
+                (Comparison::Equal, _) => x == y,
+                (Comparison::Greater, true) => x != y,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "object references can only be compared for equality".to_string(),
+                    ))
+                }
+            },
+            (Value::Built(_), Value::Obj(_) | Value::Str(_) | Value::Boxed { .. })
+            | (Value::Obj(_) | Value::Str(_) | Value::Boxed { .. }, Value::Built(_)) => match (how, unsigned) {
+                (Comparison::Equal, _) => false,
+                (Comparison::Greater, true) => true,
+                _ => {
+                    return Err(ExecError::Invalid(
+                        "object references can only be compared for equality".to_string(),
                     ))
                 }
             },
