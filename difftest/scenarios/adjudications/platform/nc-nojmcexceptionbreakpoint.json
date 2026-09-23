@@ -40,6 +40,14 @@
       "right": "'null'",
       "verdict": "expected"
     },
+    "1133346b23131211": {
+      "left": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
+      "note": "Exception.Message's fallback reads System.SR.s_usingResourceKeys, and hexdbg refuses that static read at the same point on both Unix boxes, spelled by what each runtime's HRESULT licenses: linux-aarch64 gets CORDBG_E_CLASS_NOT_LOADED, as win32-AMD64 does, and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges (item 12). With Linux answering the Windows code, the bare E_FAIL is the Mac's alone on this read too. Same refusal, same design (section 8 question 3), same arm-vs-arm verdict on all three (gap on hexdbg; netcoredbg answers by a func-eval that loads System.SR as a side effect); only the runtime's answer to one call differs and the engine reports it as it is. expected, value-keyed on both sentences.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
+      "verdict": "expected"
+    },
     "117311a9aba3c338": {
       "left": "5616",
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
@@ -54,6 +62,22 @@
       "pair": "nc-nojmcexceptionbreakpoint netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].namedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "216182fe77a0456e": {
+      "left": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
+      "note": "Exception.Message's fallback reads System.SR.s_usingResourceKeys, and hexdbg refuses that static read at the same point on both Unix boxes, spelled by what each runtime's HRESULT licenses: linux-aarch64 gets CORDBG_E_CLASS_NOT_LOADED, as win32-AMD64 does, and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges (item 12). With Linux answering the Windows code, the bare E_FAIL is the Mac's alone on this read too. Same refusal, same design (section 8 question 3), same arm-vs-arm verdict on all three (gap on hexdbg; netcoredbg answers by a func-eval that loads System.SR as a side effect); only the runtime's answer to one call differs and the engine reports it as it is. expected, value-keyed on both sentences.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
+      "verdict": "expected"
+    },
+    "230ec004d1b218fb": {
+      "left": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
+      "note": "Exception.Message's fallback reads System.SR.s_usingResourceKeys, and hexdbg refuses that static read at the same point on both Unix boxes, spelled by what each runtime's HRESULT licenses: linux-aarch64 gets CORDBG_E_CLASS_NOT_LOADED, as win32-AMD64 does, and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges (item 12). With Linux answering the Windows code, the bare E_FAIL is the Mac's alone on this read too. Same refusal, same design (section 8 question 3), same arm-vs-arm verdict on all three (gap on hexdbg; netcoredbg answers by a func-eval that loads System.SR as a side effect); only the runtime's answer to one call differs and the engine reports it as it is. expected, value-keyed on both sentences.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
       "verdict": "expected"
     },
     "249badc39f574ebf": {
@@ -182,6 +206,14 @@
       "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[22:SerializationWatsonBuckets].value",
       "right": "'null'",
+      "verdict": "expected"
+    },
+    "973bc82f2b3a3a12": {
+      "left": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
+      "note": "Exception.Message's fallback reads System.SR.s_usingResourceKeys, and hexdbg refuses that static read at the same point on both Unix boxes, spelled by what each runtime's HRESULT licenses: linux-aarch64 gets CORDBG_E_CLASS_NOT_LOADED, as win32-AMD64 does, and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges (item 12). With Linux answering the Windows code, the bare E_FAIL is the Mac's alone on this read too. Same refusal, same design (section 8 question 3), same arm-vs-arm verdict on all three (gap on hexdbg; netcoredbg answers by a func-eval that loads System.SR as a side effect); only the runtime's answer to one call differs and the engine reports it as it is. expected, value-keyed on both sentences.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
       "verdict": "expected"
     },
     "97c0274488f3a0d4": {
@@ -328,12 +360,28 @@
       "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
       "verdict": "expected"
     },
+    "ed8aa2b1f26c5e98": {
+      "left": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
+      "note": "Exception.Message's fallback reads System.SR.s_usingResourceKeys, and hexdbg refuses that static read at the same point on both Unix boxes, spelled by what each runtime's HRESULT licenses: linux-aarch64 gets CORDBG_E_CLASS_NOT_LOADED, as win32-AMD64 does, and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges (item 12). With Linux answering the Windows code, the bare E_FAIL is the Mac's alone on this read too. Same refusal, same design (section 8 question 3), same arm-vs-arm verdict on all three (gap on hexdbg; netcoredbg answers by a func-eval that loads System.SR as a side effect); only the runtime's answer to one call differs and the engine reports it as it is. expected, value-keyed on both sentences.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
+      "verdict": "expected"
+    },
     "eddf26be048e0944": {
       "left": "5616",
       "note": "System.Exception's Watson bucket state is Windows-only. At the unhandled stop _watsonBuckets is a byte[5616] on Windows and null on Linux (the count of its children and the paging hint follow), and SerializationWatsonBuckets follows it, typed byte[] against object. The runtime fills the field on Windows only; each debugger reads it as it is on both platforms. expected, value-keyed on the buffer's size. Same class as the one recorded here for the win-vs-osx and darwin-vs-linux pairings -- Windows against a Unix, either Unix -- and a separate entry only because entries are fingerprinted per pairing. It covers all four arms here: netcoredbg on net10.0 and net9.0, hexdbg and sharpdbg. sharpdbg carries three rows where the others carry five because it never populates the namedVariables/indexedVariables paging hints, which is its own recorded behaviour on the arm-vs-arm axis and not a second platform cause. The type row is the same story: with no buffer to type, SerializationWatsonBuckets reads as its declared object rather than the byte[] Windows gives it.",
       "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
       "path": ".stops[52].scopes[0:Locals].variables[0:$exception].children[12:_watsonBuckets].indexedVariables",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "fda9309df0e1d7a9": {
+      "left": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.>\"",
+      "note": "Exception.Message's fallback reads System.SR.s_usingResourceKeys, and hexdbg refuses that static read at the same point on both Unix boxes, spelled by what each runtime's HRESULT licenses: linux-aarch64 gets CORDBG_E_CLASS_NOT_LOADED, as win32-AMD64 does, and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges (item 12). With Linux answering the Windows code, the bare E_FAIL is the Mac's alone on this read too. Same refusal, same design (section 8 question 3), same arm-vs-arm verdict on all three (gap on hexdbg; netcoredbg answers by a func-eval that loads System.SR as a side effect); only the runtime's answer to one call differs and the engine reports it as it is. expected, value-keyed on both sentences.",
+      "pair": "nc-nojmcexceptionbreakpoint hexdbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<unavailable: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3>\"",
       "verdict": "expected"
     }
   },

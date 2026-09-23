@@ -1,13 +1,5 @@
 {
   "entries": {
-    "009e8dca1a8bead9": {
-      "left": "<absent>",
-      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(4).message",
-      "right": "\"'lists.ElementAt(4)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
-      "verdict": "gap"
-    },
     "014b34a15a2a7d80": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -32,14 +24,6 @@
       "right": "1",
       "verdict": "gap"
     },
-    "04bebb57a42969d2": {
-      "left": "<absent>",
-      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(3).message",
-      "right": "\"'lists.ElementAt(3)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
-      "verdict": "gap"
-    },
     "073778ae2ead77de": {
       "left": "'error: 0xADDR'",
       "note": "Both arms fail the call, and only one says why. hexdbg reports C#'s CS1503 -- which argument, and both types: 'argument 3: cannot convert from 'char' to 'bool'' for test3<bool>(101,\"string\",'a'), where W is bool and 'a' is a char. netcoredbg's entire explanation is `error: 0xADDR`, the recorded no-diagnostic class, the largest in the ported corpus. gap on netcoredbg. New in M3b because these calls carry type arguments and M3a refused them before binding.",
@@ -62,30 +46,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1).result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "1434cdb3ad520dc8": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(1).type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "160524b000bda0d3": {
-      "left": "<absent>",
-      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(2).message",
-      "right": "\"'lists.ElementAt(2)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
-      "verdict": "gap"
-    },
-    "160c33913d0a31ca": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(0).success",
-      "right": "False",
       "verdict": "gap"
     },
     "1b921affeb3e2d1e": {
@@ -144,14 +104,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "32c509131e0bf721": {
-      "left": "'\"third\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(3).result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "36e8b04e99bf5bf8": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -166,22 +118,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1).success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "3ceea6b0ee370002": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(0).type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "4160f97ab0a8470e": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(2).type",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "42812ff8eb7f79bb": {
@@ -272,14 +208,6 @@
       "right": "\"error: Argument 2: cannot convert from 'string' to 'int'\"",
       "verdict": "gap"
     },
-    "66a44db4d18bff93": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(3).success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "68ea7c6bcf1a90a1": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -318,22 +246,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1, \"first\").message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "7435fc21f71f74ee": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(1).success",
-      "right": "False",
-      "verdict": "gap"
-    },
-    "75da82acc30fc2ec": {
-      "left": "<absent>",
-      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(1).message",
-      "right": "\"'lists.ElementAt(1)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
     "7668962500adff35": {
@@ -384,14 +296,6 @@
       "right": "\"'s.WordCount( 1 + 1 )' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
       "verdict": "gap"
     },
-    "8e2cde1147210fd6": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(2).success",
-      "right": "False",
-      "verdict": "gap"
-    },
     "8f3b1fded5d6fc2a": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -406,22 +310,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1,1).result",
       "right": "\"error: No overload for method 'WordCount' takes 3 arguments\"",
-      "verdict": "gap"
-    },
-    "934261d40d374a52": {
-      "left": "'\"second\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(2).result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "94f415786314c352": {
-      "left": "'\"first\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(1).result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "9dd4f4f274b0fdcf": {
@@ -536,14 +424,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "cbfda2349f8c16a2": {
-      "left": "<absent>",
-      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(0).message",
-      "right": "\"'lists.ElementAt(0)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.ElementAt' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
-      "verdict": "gap"
-    },
     "cd48620c9cd9d889": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -592,14 +472,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "da8fbf80ac3d0dc2": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(4).type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "db0cff63335611ec": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -616,52 +488,12 @@
       "right": "False",
       "verdict": "gap"
     },
-    "dc6a6a69c38a1e47": {
-      "left": "'string'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(3).type",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "dfa0ae271f4f5430": {
-      "left": "'error: 0xADDR'",
-      "note": "lists.ElementAt(N) is Enumerable.ElementAt<TSource>(this IEnumerable<TSource>, int), found by M3b's [Extension] scan in System.Linq, and then refused: inferring TSource means walking List<string>'s interfaces to IEnumerable<string>, and M3b's inference binds a type parameter only where it *is* a parameter's whole type (EVALUATOR.md M3b). The refusal is C#'s CS0411 wording. Even inferred, the body is `if (source is IList<TSource> list) return list[index]`, an isinst against a generic interface the interpreter's is_assignable does not walk either. netcoredbg answers by func-eval, and for the two miscalls answers `error: 0xADDR`. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(\"first\").message",
-      "right": "'\\'lists.ElementAt(\"first\")\\' is not evaluated: The type arguments for method \\'System.Linq.Enumerable.ElementAt\\' cannot be inferred from the usage. Try specifying the type arguments explicitly.'",
-      "verdict": "gap"
-    },
     "e1c8cf9e174ace04": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1, \"first\").result",
       "right": "\"error: Argument 3: cannot convert from 'string' to 'int'\"",
-      "verdict": "gap"
-    },
-    "e27e5b74fb41187b": {
-      "left": "True",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(4).success",
-      "right": "False",
-      "verdict": "gap"
-    },
-    "e3ae1a0f69e912ae": {
-      "left": "'\"fourth\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(4).result",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
-    "e597061e8c8323fd": {
-      "left": "'\"null\"'",
-      "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.lists.ElementAt(0).result",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "e89f2975346e2895": {

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "xd-dictis-win-newobj-vs-linux-class-not-loaded",
+    "scenarios": [
+      "nc-evalarraysindexers"
+    ],
+    "pair": "*hexdbg/net10.0 on win32-AMD64 vs linux-aarch64*",
+    "globs": [
+      ".stops[0].evaluate.dictis[*].message"
+    ],
+    "left": "*does not allocate*",
+    "right": "*CORDBG_E_CLASS_NOT_LOADED*",
+    "verdict": "gap",
+    "note": "The platform half of the dictis[...] class on this pairing, re-opened by item 12 exactly as the 2026-09-18 entry it replaces said it would be. THREE PLATFORMS, THREE ANSWERS TO ONE STATIC READ, established 2026-09-23 with all three archives on the M5 engine: interpreting Dictionary<int,string>.get_Item reaches a read of EqualityComparer<int>.<Default>k__BackingField, and GetStaticFieldValue on that one instantiation answers a value on win32-AMD64 (CoreLib 10.0.1; the interpretation continues and refuses later at newobj), a bare E_FAIL on darwin-arm64 (10.0.11), and CORDBG_E_CLASS_NOT_LOADED on linux-aarch64 (10.0.12). The 2026-09-18 entry said Linux produced the Mac's sentence byte for byte and left open whether it reached it through E_FAIL at all, since the old mapping folded three HRESULTs into one sentence; item 12 made the engine name the HRESULT, and the answer is that it does not -- the bare E_FAIL is the Mac's alone. STILL GAP, NOT EXPECTED, as on the win-vs-osx pairing and for the same reason: this axis asks whether hexdbg answers the same on two boxes, and on Linux it refuses at a static the Windows runtime hands over without complaint, so the Linux side is the worse one and the reason the class is loaded on one box and not the other is not understood. The Linux HRESULT is at least specific, which narrows the question: it is no longer 'is the Unix ICorDebug confused' but 'why does Windows have EqualityComparer<int> loaded at this stop'. Platform and CoreLib patch remain confounded (every non-Windows box is 10.0.1x); NEXT.md item 16 is the measurement. Value-keyed, so it re-opens when either sentence changes."
+  },
+  {
+    "id": "xd-threads-sharpdbg-win-extra-thread-index-2",
+    "scenarios": [
+      "threads"
+    ],
+    "pair": "*sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64*",
+    "globs": [
+      ".stops[0].threads.names[2]"
+    ],
+    "left": "'<No Name>'",
+    "right": "'worker-named'",
+    "verdict": "gap",
+    "note": "sharpdbg's thread list is platform-dependent, the class this file already records on this pairing at .stops[0].threads.count, .names, .names[1] and .names[2]: on Windows it lists one runtime thread more than on Linux, a thread with no managed frames and no CreateThread callback shown as '<No Name>', and that thread holds managed id 1, which is how sharpdbg names 'Main Thread', so the thread running Main is '<No Name>' on Windows. This row is the names[2] entry with a new left-hand value: the 2026-09-19 Windows archive lists all three non-worker threads as '<No Name>' where the earlier archive had 'Main Thread' at index 2, which is the class's own sentence -- Main unnamed on Windows -- showing at one more index rather than a new cause. netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one (README 'The thread list'; upstream report drafted). Value-keyed; the older entry at this path goes to the stale report."
+  }
+]
