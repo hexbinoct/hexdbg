@@ -1,0 +1,20 @@
+[
+ {
+  "id": "xd-dictis-win-placeholder-vs-linux-class-not-loaded",
+  "scenarios": ["nc-evalarraysindexers"],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs linux-aarch64*",
+  "globs": [".stops[0].evaluate.dictis[*].message"],
+  "left": "*Unsafe.AsPointer' is a placeholder*",
+  "right": "*CORDBG_E_CLASS_NOT_LOADED*",
+  "verdict": "gap",
+  "note": "The platform half of the dictis[...] class on this pairing, re-opened a third time because the Windows side moved when the evaluator-owned heap landed (EVALUATOR.md 8 q8 stage 1, 2026-09-23) and the Linux side did not. THREE PLATFORMS, THREE ANSWERS TO ONE STATIC READ still stands, re-measured 2026-09-23 with all three archives on the stage-1 engine: interpreting Dictionary<int,string>.get_Item reaches a read of EqualityComparer<int>.<Default>k__BackingField, and GetStaticFieldValue on that one instantiation answers a value on win32-AMD64 (CoreLib 10.0.1), a bare E_FAIL on darwin-arm64 (10.0.11), and CORDBG_E_CLASS_NOT_LOADED on linux-aarch64 (10.0.12). What changed is only where Windows stops afterwards: the lookup finds the entry and the indexer's Unsafe.IsNullRef reaches Unsafe.AsPointer, whose IL body is the JIT placeholder 'throw new PlatformNotSupportedException()' -- refused by name, because with a heap that exception would otherwise be BUILT and reported as the call's outcome (NEXT.md, the stage-1 finding). The prediction written on Windows -- that the platform rows would move off the static-read refusal on every box -- was wrong for both Unix boxes: the static read comes BEFORE the placeholder in get_Item, and neither Unix runtime hands the static over. STILL GAP, NOT EXPECTED: this axis asks whether hexdbg answers the same on two boxes, on Linux it refuses at a static the Windows runtime reads without complaint, and why Windows has EqualityComparer<int> loaded at this stop and Linux not is not understood (item 16). Value-keyed, so it re-opens when either side's sentence changes."
+ },
+ {
+  "id": "xd-threads-netcoredbg-count-race-osx-four-linux-three",
+  "scenarios": ["threads"],
+  "pair": "*netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64*",
+  "globs": [".stops[0].threads.count", ".stops[0].threads.names", ".stops[0].threads.names[1]", ".stops[0].threads.names[2]"],
+  "verdict": "flaky",
+  "note": "Not a platform difference: the debuggee's thread count at both_waiting is the race the arm-vs-arm file records as flaky on every arm, and this pairing had not yet caught netcoredbg/net10.0 on opposite sides of it. Today's Mac archive (2026-09-23) lists four threads for netcoredbg/net10.0 -- a second '<No name>' at the head, shifting Main to index 2 and worker-named to 3 -- while the same run's hexdbg and sharpdbg arms on the Mac and all three arms on Linux list three. Four rows, one cause: the count, the list length, and the two indices the extra unnamed thread shifts. Debuggee-side (each arm launches the program itself; besides Main, worker-named and the unnamed worker the runtime sometimes has one more unnamed managed thread alive), so it lands on whichever arm loses the toss, and both boxes have been on both sides of it in earlier archives. Flaky, and entries rather than a rule so that a shape this has not produced re-opens, exactly as the darwin-vs-linux hexdbg and sharpdbg entries at the same paths were recorded on 2026-09-22 and 2026-09-23."
+ }
+]

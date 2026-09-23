@@ -288,14 +288,6 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
-    "0d546e89a008a603": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1 + i2 ].message",
-      "right": "\"'dictis[i1 + i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "0d86838bde0a82f7": {
       "left": "<absent>",
       "note": "Dictionary<MyInt,MyString> lookups. Interpreting get_Item reaches a read of 'System.Collections.Generic.EqualityComparer<VSCodeTestEvalArraysIndexers.MyInt>.<Default>k__BackingField', and the refusal now names that field, its declaring type and its instantiation instead of only asserting a conclusion -- item 12's second half, which is what turned this class from a sentence into a diagnosis in one run. MEASURED ON WINDOWS 2026-09-19: GetStaticFieldValue answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. What that HRESULT licenses is narrower than what this engine used to print for it: coreclr returns it from CordbClass::GetStaticFieldValue2 (src/coreclr/debug/di/rsclass.cpp, runtime v10.0.1, the patch this box runs) at one site, when the static's address comes back null, and the comment at that return reads \"type probably wasn't loaded yet\" -- the runtime hedges where hexdbg did not. So the reading this note has carried since it was written -- that the comparer for MyInt has never been loaded -- is still the likely one, and nothing in this program argues against it, but it is NOT ESTABLISHED and the message no longer claims it. The HRESULT is also per platform on these rows: the Mac recorded 0x80131522 for them and a bare E_FAIL for the int instantiation, where Windows answers CORDBG_E_STATIC_VAR_NOT_AVAILABLE. EVALUATOR.md section 8 question 3 is the rule being applied either way: read the storage as it is, never force the initializer. gap on hexdbg, because a reader wants the element netcoredbg prints.",
@@ -510,14 +502,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[11].message",
       "right": "\"'twoDimInt[11]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
-      "verdict": "gap"
-    },
-    "17103e6b8e253d63": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1 + i2].message",
-      "right": "\"'dictis[i1 + i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "1737055ee5f754e0": {
@@ -1016,14 +1000,6 @@
       "right": "'error: Evaluation threw System.IndexOutOfRangeException'",
       "verdict": "gap"
     },
-    "2ea5b8f4767c01d6": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1+i2 ].message",
-      "right": "\"'dictis[i1+i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "2edbc715bc3957cf": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1200,14 +1176,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "3587272cadbefb3e": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1+i2].message",
-      "right": "\"'dictis[i1+i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "35b201c74ec9f324": {
       "left": "'\"three\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1302,14 +1270,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[11].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "3a2282be81eecbde": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1 + i2 ].message",
-      "right": "\"'dictis[ i1 + i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "3bd4600e6d8afe93": {
@@ -1646,14 +1606,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[2 ]].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "4cfce93adf6d4e3c": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i7].message",
-      "right": "\"'dictis[i7]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "4d2ef3ad471fee5b": {
@@ -2040,14 +1992,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "637a1f1043ebec58": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ 4].message",
-      "right": "\"'dictis[ 4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "641a1efa6446abce": {
       "left": "True",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -2168,14 +2112,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "696ce70e6cac551e": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i4 ].message",
-      "right": "\"'dictis[i4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "697ae3502481778b": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2270,14 +2206,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.multiArray[i1,i0].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "6defd2b236c66a5b": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1+i2].message",
-      "right": "\"'dictis[ i1+i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "6f01778b07191864": {
@@ -2502,14 +2430,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[8:dictmsmi].namedVariables",
       "right": "1",
-      "verdict": "gap"
-    },
-    "7b2fd503dd4dd1bb": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[4].message",
-      "right": "\"'dictis[4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "7b83fb48c0a7a451": {
@@ -3096,14 +3016,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "93e804e6cad479fa": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i4].message",
-      "right": "\"'dictis[i4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "93fcb5be40e2f0ce": {
       "left": "<absent>",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -3118,14 +3030,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[3,str[3] ].message",
       "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
-      "verdict": "gap"
-    },
-    "969b8906a4c8a9af": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[4 ].message",
-      "right": "\"'dictis[4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "96b8a1cb843c4f4b": {
@@ -3263,14 +3167,6 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
-    },
-    "9e33787950c73b6a": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i4 ].message",
-      "right": "\"'dictis[ i4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
     },
     "9e7b88f2985911a1": {
       "left": "'int'",
@@ -3904,14 +3800,6 @@
       "right": "'error: CIL execution failed at IL_0005 (call): TypeLoadException: The type specification does not identify a runtime type'",
       "verdict": "gap"
     },
-    "c2200683570c2cb8": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1 + i2].message",
-      "right": "\"'dictis[ i1 + i2]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "c25f6b01ccdc8bf5": {
       "left": "'error: 0xADDR'",
       "note": "An index of the wrong type: dictsi[4] is a Dictionary<string,int> indexed with an int, listms[4.4] with a double. hexdbg answers C#'s own CS1503 naming both types; netcoredbg answers 'error: 0xADDR', a bare HRESULT. This is the recorded no-diagnostic class -- the single largest in the ported corpus -- reaching the indexer rows for the first time. Under ROADMAP 5 a bare HRESULT gives an agent nothing to act on. Gap on NETCOREDBG: hexdbg is the better arm here and both refuse.",
@@ -3974,14 +3862,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[2+2]].result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "c4a17e4a1333f0a3": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[1].message",
-      "right": "\"'dictis[1]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "c5293b1db891e178": {
@@ -4432,28 +4312,12 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "dc3d1d699a0a2c29": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ 4 ].message",
-      "right": "\"'dictis[ 4 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "dccd7b777862b396": {
       "left": "'System.ArgumentOutOfRangeException'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.listms[i7].type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "dd257cdd7b81a94e": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i4].message",
-      "right": "\"'dictis[ i4]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "dd3829f5f6ba0c4c": {
@@ -4622,14 +4486,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1+i4,1].message",
       "right": "\"'indexAsString[i1+i4,1]' is not evaluated: Index was outside the bounds of the array.\"",
-      "verdict": "gap"
-    },
-    "e634b64741f22fd6": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1+i2 ].message",
-      "right": "\"'dictis[ i1+i2 ]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "e6f61eb4b628ccd8": {
@@ -4958,14 +4814,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i4].success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "f8cc7748785f4c76": {
-      "left": "<absent>",
-      "note": "Dictionary<int,string> lookups. M4 runs the real get_Item and reaches EqualityComparer<TKey>.Default for a value-type key, which the runtime creates on demand -- an allocation, which is a func-eval, which this evaluator refuses by design. The keys are present and both oracles answer the value. Gap on hexdbg; the refusal names exactly what it will not do.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[5].message",
-      "right": "\"'dictis[5]' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "fa6aa13ef6e49567": {

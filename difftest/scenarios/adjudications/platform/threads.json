@@ -56,6 +56,14 @@
       "right": "3 items",
       "verdict": "flaky"
     },
+    "3584de0ef2d455fc": {
+      "left": "4 items",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is the race the arm-vs-arm file records as flaky on every arm, and this pairing had not yet caught netcoredbg/net10.0 on opposite sides of it. Today's Mac archive (2026-09-23) lists four threads for netcoredbg/net10.0 -- a second '<No name>' at the head, shifting Main to index 2 and worker-named to 3 -- while the same run's hexdbg and sharpdbg arms on the Mac and all three arms on Linux list three. Four rows, one cause: the count, the list length, and the two indices the extra unnamed thread shifts. Debuggee-side (each arm launches the program itself; besides Main, worker-named and the unnamed worker the runtime sometimes has one more unnamed managed thread alive), so it lands on whichever arm loses the toss, and both boxes have been on both sides of it in earlier archives. Flaky, and entries rather than a rule so that a shape this has not produced re-opens, exactly as the darwin-vs-linux hexdbg and sharpdbg entries at the same paths were recorded on 2026-09-22 and 2026-09-23.",
+      "pair": "threads netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].threads.names",
+      "right": "3 items",
+      "verdict": "flaky"
+    },
     "384ab8088702f551": {
       "left": "'Main Thread'",
       "note": "Not a platform difference: the debuggee's thread count at both_waiting is a race the arm-vs-arm file already records as flaky, and the Mac archive of 2026-09-09 caught netcoredbg/net10.0 on the four-thread side of it (a second unnamed managed thread alive, the sorted names list shifted) while the Windows archive holds the three-thread shape. Recorded under this pairing so the platform report can name it, flaky rather than expected so neither shape is blessed; the same run's hexdbg and sharpdbg arms listed three on the Mac, and a live re-run of threads.json here that day put netcoredbg/net10.0 on four again. The debuggee's thread count at both_waiting is not deterministic: besides Main, worker-named and the unnamed worker, the runtime sometimes has one more unnamed managed thread alive (a finalizer or a tiered-compilation worker), so an arm reports 4 threads and the head of the sorted names list gains a second '<No name>', shifting every later index. Debuggee-side, not debugger-side: each arm launches the program itself, so it lands on whichever arm loses the toss. Seen in 2 of 8 arm-runs on 2026-09-05, once on hexdbg inside a full-suite run and once on netcoredbg/net10.0 in a standalone run, with three other standalone runs clean - load-sensitive, like the recorded stepping race. Flaky, and recorded as entries rather than a rule so that a shape this has not produced re-opens: a rule over threads.count/names would also hide a genuine thread-list regression at this stop. corpus/Threads says so in its header - whatever else the runtime keeps alive is part of the answer, which is why the list is recorded rather than asserted. nc-threads covers the same surface with a one-line debuggee and has not raced.",
@@ -144,6 +152,14 @@
       "right": "'Main Thread'",
       "verdict": "gap"
     },
+    "a2bbe9a423421678": {
+      "left": "4",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is the race the arm-vs-arm file records as flaky on every arm, and this pairing had not yet caught netcoredbg/net10.0 on opposite sides of it. Today's Mac archive (2026-09-23) lists four threads for netcoredbg/net10.0 -- a second '<No name>' at the head, shifting Main to index 2 and worker-named to 3 -- while the same run's hexdbg and sharpdbg arms on the Mac and all three arms on Linux list three. Four rows, one cause: the count, the list length, and the two indices the extra unnamed thread shifts. Debuggee-side (each arm launches the program itself; besides Main, worker-named and the unnamed worker the runtime sometimes has one more unnamed managed thread alive), so it lands on whichever arm loses the toss, and both boxes have been on both sides of it in earlier archives. Flaky, and entries rather than a rule so that a shape this has not produced re-opens, exactly as the darwin-vs-linux hexdbg and sharpdbg entries at the same paths were recorded on 2026-09-22 and 2026-09-23.",
+      "pair": "threads netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].threads.count",
+      "right": "3",
+      "verdict": "flaky"
+    },
     "a629d1d5d3f64b37": {
       "left": "4 items",
       "note": "sharpdbg's thread list is platform-dependent. On Windows it lists one thread more than on macOS: a runtime thread with no managed frames and no CreateThread callback, shown as '<No Name>'. That thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on macOS in threads.json (in nc-threads, where the program creates no Thread, it is '<No Name>' on both). netcoredbg and hexdbg list the same threads with the same names on both platforms. gap on sharpdbg, the Windows side being the worse one; the arm-vs-arm files record the Windows values as gap and the upstream report is drafted (README 'The thread list').",
@@ -199,6 +215,22 @@
       "path": ".stops[0].threads.names[2]",
       "right": "'worker-named'",
       "verdict": "gap"
+    },
+    "e1a6372ec7b2c878": {
+      "left": "'<No name>'",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is the race the arm-vs-arm file records as flaky on every arm, and this pairing had not yet caught netcoredbg/net10.0 on opposite sides of it. Today's Mac archive (2026-09-23) lists four threads for netcoredbg/net10.0 -- a second '<No name>' at the head, shifting Main to index 2 and worker-named to 3 -- while the same run's hexdbg and sharpdbg arms on the Mac and all three arms on Linux list three. Four rows, one cause: the count, the list length, and the two indices the extra unnamed thread shifts. Debuggee-side (each arm launches the program itself; besides Main, worker-named and the unnamed worker the runtime sometimes has one more unnamed managed thread alive), so it lands on whichever arm loses the toss, and both boxes have been on both sides of it in earlier archives. Flaky, and entries rather than a rule so that a shape this has not produced re-opens, exactly as the darwin-vs-linux hexdbg and sharpdbg entries at the same paths were recorded on 2026-09-22 and 2026-09-23.",
+      "pair": "threads netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].threads.names[1]",
+      "right": "'Main Thread'",
+      "verdict": "flaky"
+    },
+    "e83610883be6197a": {
+      "left": "'Main Thread'",
+      "note": "Not a platform difference: the debuggee's thread count at both_waiting is the race the arm-vs-arm file records as flaky on every arm, and this pairing had not yet caught netcoredbg/net10.0 on opposite sides of it. Today's Mac archive (2026-09-23) lists four threads for netcoredbg/net10.0 -- a second '<No name>' at the head, shifting Main to index 2 and worker-named to 3 -- while the same run's hexdbg and sharpdbg arms on the Mac and all three arms on Linux list three. Four rows, one cause: the count, the list length, and the two indices the extra unnamed thread shifts. Debuggee-side (each arm launches the program itself; besides Main, worker-named and the unnamed worker the runtime sometimes has one more unnamed managed thread alive), so it lands on whichever arm loses the toss, and both boxes have been on both sides of it in earlier archives. Flaky, and entries rather than a rule so that a shape this has not produced re-opens, exactly as the darwin-vs-linux hexdbg and sharpdbg entries at the same paths were recorded on 2026-09-22 and 2026-09-23.",
+      "pair": "threads netcoredbg/net10.0 on darwin-arm64 vs linux-aarch64",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'worker-named'",
+      "verdict": "flaky"
     },
     "eb69d0d6c1a98911": {
       "left": "'<No name>'",

@@ -72,14 +72,6 @@
       "right": "'2'",
       "verdict": "gap"
     },
-    "167abe4e004daf1a": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "Select<TSource,TResult> and OrderBy<TSource,TKey> can only settle their second type parameter from the LAMBDA'S RETURN TYPE, which is C#'s second inference phase (section 12.6.3): bind the lambda's body under the parameter types already fixed, read the type of what it produces, and use that as a bound. hexdbg's inference now descends into constructed parameter types -- which is what made Any, Last and the rest resolve at all -- but stops at output type inference, and refuses by name rather than guessing. `words.Count(w => w.Length < 3)` is here for a different reason: `words` is a string[], and an array gets its IEnumerable<T> from the runtime rather than from InterfaceImpl rows, so the receiver is never assignable to the parameter. Two causes, one verdict, and the note says which row is which because they will be fixed by different work. gap on hexdbg; netcoredbg cannot parse any of them either (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.).",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
-      "right": "\"'nums.OrderBy(n => n)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.OrderBy' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
-      "verdict": "gap"
-    },
     "17cf55f89c235668": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
@@ -400,14 +392,6 @@
       "right": "True",
       "verdict": "expected"
     },
-    "9e8518a2254c8307": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
-      "right": "\"'nums.Where(n => n > 3)' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "a00782abb98a0de3": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
       "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
@@ -504,14 +488,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "afe0c69fd43684ba": {
-      "left": "<absent>",
-      "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Take(2).Sum().message",
-      "right": "\"'nums.Take(2)' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
-      "verdict": "gap"
-    },
     "b015a813cea52bb1": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -574,14 +550,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Min().type",
       "right": "'int'",
-      "verdict": "gap"
-    },
-    "ba64edd727128c98": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "Select<TSource,TResult> and OrderBy<TSource,TKey> can only settle their second type parameter from the LAMBDA'S RETURN TYPE, which is C#'s second inference phase (section 12.6.3): bind the lambda's body under the parameter types already fixed, read the type of what it produces, and use that as a bound. hexdbg's inference now descends into constructed parameter types -- which is what made Any, Last and the rest resolve at all -- but stops at output type inference, and refuses by name rather than guessing. `words.Count(w => w.Length < 3)` is here for a different reason: `words` is a string[], and an array gets its IEnumerable<T> from the runtime rather than from InterfaceImpl rows, so the receiver is never assignable to the parameter. Two causes, one verdict, and the note says which row is which because they will be fixed by different work. gap on hexdbg; netcoredbg cannot parse any of them either (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.).",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
-      "right": "\"'nums.Select(n => n * 2)' is not evaluated: The type arguments for method 'System.Linq.Enumerable.Select' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
       "verdict": "gap"
     },
     "bafc1992180096ce": {
@@ -750,14 +718,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Contains(9).success",
       "right": "False",
-      "verdict": "gap"
-    },
-    "f699b1b5e3079ab9": {
-      "left": "<absent>",
-      "note": "`nums.Contains(9)` binds to List<int>.Contains rather than to Enumerable.Contains, which is correct -- C# prefers an applicable instance method to an extension method (section 12.8.10.3) -- and List<T>.Contains reaches EqualityComparer<int>.Default, whose creation is an allocation. Same door as item 12's dictis[...] and as list.IndexOf(500) in the collections scenario, arriving through a third caller. Not a LINQ question and not a lambda question; recorded here because this is where the suite asks it. gap on hexdbg: both oracles answer true.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Contains(9).message",
-      "right": "\"'nums.Contains(9)' is not evaluated: the interpreter does not allocate in the debuggee; an allocation is a func-eval\"",
       "verdict": "gap"
     },
     "f923b6c56f3c3240": {
