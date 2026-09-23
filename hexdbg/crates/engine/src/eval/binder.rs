@@ -1445,7 +1445,7 @@ fn resolve_overload<'a>(
                 .find(|&i| {
                     applicable
                         .iter()
-                        .all(|&j| i == j || better(&bound[i], &bound[j], args) == Ordering::Less)
+                        .all(|&j| i == j || better(&bound[i], &bound[j], args, modules) == Ordering::Less)
                 });
             match best {
                 Some(i) => Ok(take(bound, i)),
@@ -1523,7 +1523,7 @@ fn conversion(arg: &Arg, param: &str, delegate_arity: Option<usize>) -> Option<C
 }
 
 /// Is `a` a better candidate than `b` for these arguments?
-fn better(a: &Bound, b: &Bound, args: &[Arg]) -> Ordering {
+fn better(a: &Bound, b: &Bound, args: &[Arg], modules: &Modules) -> Ordering {
     let mut any_better = false;
     for (((pa, pb), (da, db)), arg) in a
         .params
@@ -1536,6 +1536,20 @@ fn better(a: &Bound, b: &Bound, args: &[Arg]) -> Ordering {
         match (ca, cb) {
             (Some(x), Some(y)) if x < y => any_better = true,
             (Some(x), Some(y)) if x > y => return Ordering::Greater,
+            // Equal rank, and the argument is a lambda: §12.6.4.5's clause for one. Of two
+            // delegates with the same parameter list, the better is the one whose return
+            // type the lambda's *inferred* return type converts to better -- identity
+            // first. `Enumerable.Max` declares `Func<T, int>`, `Func<T, int?>`, `Func<T,
+            // long>` and seven more on one name, and `w => w.Length` fits every one of
+            // them by arity; only this rule makes it the `int` one.
+            (Some(_), Some(_)) if matches!(arg.value, Carried::Lambda(_)) => {
+                let Carried::Lambda(lambda) = &arg.value else { unreachable!() };
+                match better_delegate_for_lambda(lambda, pa, pb, modules) {
+                    Some(Ordering::Less) => any_better = true,
+                    Some(Ordering::Greater) => return Ordering::Greater,
+                    _ => {}
+                }
+            }
             // Equal rank: C# 12.6.4.5's better conversion target, which is what separates
             // two implicit conversions from the same argument.
             (Some(_), Some(_)) => match (cs_type(pa), cs_type(pb)) {
@@ -1563,9 +1577,123 @@ fn better(a: &Bound, b: &Bound, args: &[Arg]) -> Ordering {
     // so without this `nums.Max()` is ambiguous between a method and itself, which is what
     // a reader sees and cannot act on.
     match (a.candidate.method_arity, b.candidate.method_arity) {
-        (0, n) if n > 0 => Ordering::Less,
-        (n, 0) if n > 0 => Ordering::Greater,
+        (0, n) if n > 0 => return Ordering::Less,
+        (n, 0) if n > 0 => return Ordering::Greater,
+        _ => {}
+    }
+    // §12.6.4.3's next tie-break, **more specific parameter types**, compared on the
+    // declared shapes -- the ones that still carry `!!n` where the method's own type
+    // parameter stands. A type parameter is less specific than anything else, and a
+    // constructed type is more specific than another when an argument is and none is
+    // less. `Max<TSource>(…, Func<TSource, int>)` beats `Max<TSource, TResult>(…,
+    // Func<TSource, TResult>)` once `TResult` is inferred as `int` and the two render the
+    // same: the first says `int` itself, the second only learnt it.
+    let mut a_more = false;
+    let mut b_more = false;
+    for (pa, pb) in a.candidate.shape.iter().zip(&b.candidate.shape) {
+        match specificity(pa, pb) {
+            Ordering::Less => a_more = true,
+            Ordering::Greater => b_more = true,
+            Ordering::Equal => {}
+        }
+    }
+    match (a_more, b_more) {
+        (true, false) => Ordering::Less,
+        (false, true) => Ordering::Greater,
         _ => Ordering::Equal,
+    }
+}
+
+/// §12.6.4.3 "more specific", on two declared parameter shapes: `Less` when the first is
+/// more specific, `Greater` when the second is, `Equal` when neither -- including the
+/// shapes this does not compare, an array against an array, which stay a tie and so an
+/// ambiguity rather than a pick.
+fn specificity(pa: &str, pb: &str) -> Ordering {
+    if pa == pb {
+        return Ordering::Equal;
+    }
+    match (pa.starts_with("!!"), pb.starts_with("!!")) {
+        (true, false) => return Ordering::Greater,
+        (false, true) => return Ordering::Less,
+        (true, true) => return Ordering::Equal,
+        (false, false) => {}
+    }
+    match (split_generic(pa), split_generic(pb)) {
+        (Some((ha, aa)), Some((hb, ab))) if ha == hb && aa.len() == ab.len() => {
+            let (mut a_more, mut b_more) = (false, false);
+            for (x, y) in aa.iter().zip(&ab) {
+                match specificity(x, y) {
+                    Ordering::Less => a_more = true,
+                    Ordering::Greater => b_more = true,
+                    Ordering::Equal => {}
+                }
+            }
+            match (a_more, b_more) {
+                (true, false) => Ordering::Less,
+                (false, true) => Ordering::Greater,
+                _ => Ordering::Equal,
+            }
+        }
+        _ => Ordering::Equal,
+    }
+}
+
+/// C# §12.6.4.5, the clause for a lambda argument. Two delegate types with identical
+/// parameter lists; the lambda's return type is **inferred by typing its body** under
+/// those parameters (`lambda_body_type`, never by running it), and the better delegate is
+/// the one whose return type that type converts to better (§12.6.4.7): identity beats an
+/// implicit conversion, and between two implicit ones the narrower target wins -- `int`
+/// over `long`, `int` over `int?`. `None` where the rule does not apply: different
+/// parameter lists, a parameter type the typer has no vocabulary for, or a body outside
+/// the typed subset, all of which leave the pair as ambiguous as they were.
+fn better_delegate_for_lambda(lambda: &LambdaArg, pa: &str, pb: &str, modules: &Modules) -> Option<Ordering> {
+    let (inputs_a, return_a) = delegate_signature(pa, modules)?;
+    let (inputs_b, return_b) = delegate_signature(pb, modules)?;
+    if inputs_a != inputs_b || inputs_a.len() != lambda.parameters.len() {
+        return None;
+    }
+    let mut typed = Vec::with_capacity(inputs_a.len());
+    for (name, input) in lambda.parameters.iter().zip(&inputs_a) {
+        typed.push((name.clone(), cs_type(input)?));
+    }
+    let (inferred, _) = lambda_body_type(&lambda.body, &typed)?;
+    let x = inferred.name();
+    match (return_a == x, return_b == x) {
+        (true, false) => return Some(Ordering::Less),
+        (false, true) => return Some(Ordering::Greater),
+        (true, true) => return Some(Ordering::Equal),
+        (false, false) => {}
+    }
+    // §12.6.4.7, better conversion target: `T1` is better than `T2` when `T1` converts
+    // implicitly to `T2` and `T2` does not convert to `T1`.
+    let a_to_b = implicit_between(&return_a, &return_b);
+    let b_to_a = implicit_between(&return_b, &return_a);
+    Some(match (a_to_b, b_to_a) {
+        (true, false) => Ordering::Less,
+        (false, true) => Ordering::Greater,
+        _ => Ordering::Equal,
+    })
+}
+
+/// Whether an implicit conversion exists between two rendered primitive types, with `T?`
+/// understood: a `T` lifts to `T?` and to any `U?` it converts to, and a `T?` never
+/// converts to a non-nullable. Anything outside the primitive vocabulary is `false`,
+/// which keeps the pair a tie rather than a pick.
+fn implicit_between(from: &str, to: &str) -> bool {
+    let (from_inner, from_nullable) = match from.strip_suffix('?') {
+        Some(inner) => (inner, true),
+        None => (from, false),
+    };
+    let (to_inner, to_nullable) = match to.strip_suffix('?') {
+        Some(inner) => (inner, true),
+        None => (to, false),
+    };
+    if from_nullable && !to_nullable {
+        return false;
+    }
+    match (cs_type(from_inner), cs_type(to_inner)) {
+        (Some(f), Some(t)) => f == t || primitive::implicit_numeric_conversion(f, t),
+        _ => false,
     }
 }
 
@@ -1711,8 +1839,28 @@ fn is_constant(expr: &Expr) -> bool {
 /// `true` here would pick an overload the compiler would not.
 fn base_type_names(value: &ComPtr<ICorDebugValue>, modules: &Modules) -> Vec<String> {
     let Ok(peeled) = values::peel(value) else { return Vec::new() };
-    let Ok(chain) = values::hierarchy(&peeled.ty, modules) else { return Vec::new() };
     let mut out: Vec<String> = Vec::new();
+    // An array's bases and interfaces are the runtime's, not metadata's. `hierarchy`
+    // walks `extends` from a class and an array type has no class, so without this a
+    // `string[]` was assignable to nothing at all and `words.Max(w => w.Length)` --
+    // declared on `IEnumerable<TSource>` -- had no applicable overload. A vector carries
+    // `IList<T>` and its four relatives (`memory::SZ_ARRAY_INTERFACES`, ECMA-335
+    // I.8.7.1), and every array's class chain is `System.Array`'s, which is where the
+    // non-generic `IList`, `ICollection` and `IEnumerable` are declared. `IList<U>` for a
+    // base `U` of the element -- array covariance -- is not modelled; the effect is a
+    // refusal (no applicable overload), never a wrong pick.
+    let mut walked = peeled.ty.clone();
+    if let Some(element) = super::memory::sz_array_element(&peeled.ty) {
+        if let Ok(element_name) = types::type_name(&element, modules) {
+            out.extend(super::memory::sz_array_interface_names(&element_name));
+        }
+    }
+    if super::memory::is_array(&peeled.ty) {
+        if let Ok(array) = instantiate::named_type("System.Array", modules) {
+            walked = array;
+        }
+    }
+    let Ok(chain) = values::hierarchy(&walked, modules) else { return out };
     for (t, _, module_idx, td) in &chain {
         if let Ok(name) = types::type_name(t, modules) {
             out.push(name);
@@ -2062,5 +2210,39 @@ mod tests {
     fn a_method_type_parameter_placeholder_is_not_a_spellable_type() {
         assert_eq!(method_placeholders(2), vec!["!!0", "!!1"]);
         assert!(method_placeholders(0).is_empty());
+    }
+
+    #[test]
+    fn a_declared_type_is_more_specific_than_a_type_parameter_and_it_composes() {
+        // C# 12.6.4.3: `Max<TSource>(…, Func<TSource, int>)` beats
+        // `Max<TSource, TResult>(…, Func<TSource, TResult>)` once TResult is inferred as
+        // int and the two *bound* shapes are identical -- the declared shapes are not.
+        assert_eq!(specificity("int", "!!1"), Ordering::Less);
+        assert_eq!(specificity("!!1", "int"), Ordering::Greater);
+        assert_eq!(specificity("!!0", "!!1"), Ordering::Equal);
+        assert_eq!(specificity("System.Func<!!0, int>", "System.Func<!!0, !!1>"), Ordering::Less);
+        assert_eq!(specificity("System.Func<!!0, !!1>", "System.Func<!!0, int>"), Ordering::Greater);
+        assert_eq!(specificity("System.Func<!!0, int>", "System.Func<!!0, int>"), Ordering::Equal);
+        // More specific in one argument and less in another is neither.
+        assert_eq!(specificity("System.Func<int, !!1>", "System.Func<!!0, int>"), Ordering::Equal);
+        // Different constructed types are not compared, so they stay a tie.
+        assert_eq!(specificity("System.Func<int>", "System.Action<int>"), Ordering::Equal);
+    }
+
+    #[test]
+    fn better_conversion_target_between_delegate_return_types_understands_nullable() {
+        // C# 12.6.4.7 on the return types `Enumerable.Max` declares for a selector: from an
+        // inferred `int`, `int` is the identity; among the rest `int?` and `long` are each
+        // reachable, and neither converts to the other, so they stay tied with each other.
+        assert!(implicit_between("int", "int?"));
+        assert!(!implicit_between("int?", "int"));
+        assert!(implicit_between("int", "long"));
+        assert!(!implicit_between("long", "int"));
+        assert!(implicit_between("int", "long?"));
+        assert!(implicit_between("int?", "long?"));
+        assert!(!implicit_between("long?", "int?"));
+        assert!(!implicit_between("int?", "long"));
+        // Outside the primitive vocabulary nothing is claimed.
+        assert!(!implicit_between("string", "object"));
     }
 }

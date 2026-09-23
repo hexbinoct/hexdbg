@@ -3335,6 +3335,46 @@ allocates a cell with reference identity in the interpreter's heap and `unbox` p
 and a whole-suite re-dump in which not one row changed is the evidence that every boxing path the
 corpus exercises — a `Dictionary` null check on every lookup — kept its answer.
 
+### An array's interfaces are the runtime's, and a lambda picks its delegate (2026-09-23, Mac)
+
+`NEXT.md` resume step 9. An SZ array implements `IList<T>`, `ICollection<T>`,
+`IEnumerable<T>`, `IReadOnlyList<T>` and `IReadOnlyCollection<T>` with no `InterfaceImpl`
+row anywhere -- ECMA-335 I.8.7.1 says the runtime provides them -- and its class chain is
+`System.Array`'s. The binder and the interface walk now both know that
+(`eval::memory::SZ_ARRAY_INTERFACES`, `sz_array_element`, `class_type_of`), so a `string[]`
+reaches `Enumerable.Max<TSource>(IEnumerable<TSource>, …)` where before it was assignable to
+nothing and answered "No overload for method 'Max' takes 1 arguments". Dispatch follows the
+CLR's own special case: a call through one of those five on an array receiver goes to
+`System.SZArrayHelper`'s generic method of the same name, instantiated at the element type
+(`Array.CoreCLR.cs`, "READ THIS BEFORE YOU WORK ON THIS CLASS"), and `HEXDBG_EVAL_TRACE`
+shows `Enumerable.Max` → `MaxInteger` → `SZArrayHelper.GetEnumerator`, the road the runtime
+takes. Array covariance -- `IList<U>` for a base `U` of the element -- is not modelled, and
+`words is IEnumerable<object>` is an *incomplete* walk (refused) rather than a false.
+
+**Finding the overload was not enough, and the second half is two C# rules the binder
+lacked.** With the receiver assignable, `words.Max(w => w.Length)` was **ambiguous** between
+the ten `Max` overloads taking a selector -- `Func<T, int>`, `Func<T, int?>`, `Func<T, long>`
+and on -- because a lambda fits each by arity and nothing ranked them. §12.6.4.5's clause for a
+lambda now does: the lambda's return type is inferred **by typing its body** (the output type
+inference machinery, never by running it), and the delegate whose return type is that type
+wins, or else the one with the better conversion target (`int` over `int?`, `int` over
+`long`). That leaves `Max<TSource>(…, Func<TSource, int>)` tied with `Max<TSource,
+TResult>(…, Func<TSource, TResult>)` once `TResult` is inferred as `int`, which §12.6.4.3's
+**more specific parameter types** breaks on the declared shapes, the ones still carrying
+`!!n`. Both rules are unit-tested (`specificity`, `implicit_between`) and the whole road is
+a live test, `crates/engine/tests/linq.rs`, which pins the refusal *by the wall it names*:
+`Unsafe.As`, `SZArrayHelper.GetEnumerator<T>`'s first line and a JIT placeholder, not
+"ambiguous" and not "No overload". The live-test helpers moved to `tests/common/mod.rs`.
+
+**Two rows moved, both to walls the archive already names.** `words.Max(w => w.Length)`
+stops at the `Unsafe.As` placeholder (the class `Delegate.Method` is in); `words.Count(w =>
+w.Length < 3)`, which used to bind `MemoryExtensions.Count<T>(ReadOnlySpan<T>, T)` and fail
+to infer `T` (CS0411), binds `Enumerable.Count<TSource>(…, Func<TSource, bool>)` and stops at
+`RuntimeHelpers.GetMethodTable` with `nums.Count(n => n > 3)`. **Nothing else moved,
+measured**: `captures-osx-arm64` re-dumped whole on this engine (2026-09-23, one date, no
+stale-binary warning), 37 green as they were and one scenario re-opened on exactly those two
+rows (`tools/triage_classes_array_interfaces.json`). `cargo test` **212** (209 + 2 + 1).
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

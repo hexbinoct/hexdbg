@@ -1,6 +1,100 @@
 # Resume here
 
-**Latest: 2026-09-23 (Windows, second sitting): the three follow-ups to heap stage 1 —
+**Latest: 2026-09-23 (Mac, evening): the heap-stage-1 zip landed, all three archives
+re-dumped on one engine and the three-platform prune done (347); then resume step 9 built —
+an array's runtime-provided interfaces, and the two C# ranking rules it turned out to need.**
+Directly below; the Windows second sitting's block follows it.
+
+**Done 2026-09-23 (Mac, evening), the carry-in first.** `captures-win-x64.zip` verified by
+content (38 directories, every `taken` 2026-09-23 between 09:05Z and 09:16Z, runtimes ending
+10.0.1, 190 files); the 09-19 directory moved aside as `captures-win-x64-2026-09-19-dir`.
+`cargo build --release`, `cargo test` **209** (with `~/.dotnet` exported). `captures-osx-arm64`
+re-dumped whole: **38 of 38 green with no new arm-vs-arm triage at all** — every Windows
+fingerprint from the two stage-1 tables matched here. The container run for
+`captures-linux-arm64` took about 17 minutes end to end (image cached; the suite itself
+15:43Z to 15:59Z): 38 green, CoreLib 10.0.12, .NET 9 at
+9.0.20, the clone's own untriaged count 0. Commits `05ace0b` (win-vs-osx) and `2a6ae67`
+(both Linux crossdiffs, the prune).
+
+**The platform axis re-opened 43 rows in four classes, all recorded, all three crossdiffs
+green.** `tools/triage_classes_platform_heap_stage1.json` and `..._linux.json`, coverage
+clean on all three reports. The 19 `dictis[...]` spellings on win-vs-osx and again on
+win-vs-linux: the Windows side moved to the `Unsafe.AsPointer` placeholder and neither Unix
+side moved at all — **the prediction in the Windows block below, that the platform rows
+would "move off `E_FAIL` onto the placeholder on every box", was wrong for both Unix boxes**,
+because the static read comes *before* the placeholder in `get_Item` and neither Unix
+runtime hands the static over. Finding 1 (three platforms, three answers to one static read)
+stands exactly as written; still `gap`; item 16 is still the measurement. The other two
+classes are the thread-count race in new shapes: sharpdbg's unnamed Main on Windows lined up
+against the Mac's worker thread (`gap` on sharpdbg, as its win-vs-linux twin), and
+netcoredbg/net10.0 caught on the four-thread side on the Mac against three on Linux (`flaky`,
+four rows).
+
+**The prune: 347 stale, 347 pruned, 0 left**, the same 16 stale rules left for a person.
+Every one of the 347 was a pre-heap sentence — M2b's refused `$exception` getters (138), the
+MethodSpec/`TargetSite` allocation (136), the old `dictis` `newobj` (19), `Delegate.Method`
+and `HasSingleTarget` (10 + 10), `Exception.Message`, `WordCount` (9 + 9), `Where`/`Take`,
+`FindAll`, `Contains(9)`, `method_with_exc()` — the entries the Windows box said not to prune
+from there. All three archives 38 green from the dump afterwards. Both Unix zips re-packed,
+the previous ones kept as `captures-osx-arm64-2026-09-22.zip` and
+`captures-linux-arm64-2026-09-23-am.zip`.
+
+**Then resume step 9, built and measured.** An SZ array implements `IList<T>`,
+`ICollection<T>`, `IEnumerable<T>`, `IReadOnlyList<T>` and `IReadOnlyCollection<T>` with no
+`InterfaceImpl` row anywhere (ECMA-335 I.8.7.1) and its class chain is `System.Array`'s.
+`eval::memory` now says so (`SZ_ARRAY_INTERFACES`, `sz_array_element`, `is_array`,
+`class_type_of`), the binder's `base_type_names` reads it, `implements` answers it (and
+reports array covariance — `IList<U>` for a base `U` — as an *incomplete* walk, so `words is
+IEnumerable<object>` refuses rather than answering false), and `interface_target` dispatches
+a call through one of the five on an array receiver the way the CLR's interface stub does:
+to `System.SZArrayHelper`'s generic method **of the same name**, instantiated at the element
+type (`Array.CoreCLR.cs`, "READ THIS BEFORE YOU WORK ON THIS CLASS"). `HEXDBG_EVAL_TRACE`
+shows the road: `Enumerable.Max` → `MaxInteger` → `SZArrayHelper.GetEnumerator`.
+
+**Finding the overload was half of it; the other half was two C# rules the binder did not
+have.** With `string[]` assignable to `IEnumerable<string>`, `words.Max(w => w.Length)` was
+*ambiguous* between the ten `Max` overloads taking a selector, because a lambda fits each by
+arity. §12.6.4.5's clause for a lambda now ranks them: the lambda's return type is inferred by
+typing its body (`lambda_body_type`, the Windows output-inference work, never by running it),
+identity to the delegate's return type wins, else the better conversion target (`int` over
+`int?`, `int` over `long`; `implicit_between`). That leaves `Max<TSource>(…, Func<TSource,
+int>)` tied with `Max<TSource, TResult>(…, Func<TSource, TResult>)` once `TResult` is `int`,
+which §12.6.4.3's more-specific-parameter rule breaks on the *declared* shapes, the ones
+still carrying `!!n` (`specificity`). Both are unit-tested; `crates/engine/tests/linq.rs`
+is a new live test that pins the whole road by the wall it stops at; the live-test helpers
+moved to `tests/common/mod.rs`. `cargo test` **212**.
+
+**Two rows moved, and the whole-suite re-dump says only two.** `words.Max(w => w.Length)`
+stops at `Unsafe.As` — `SZArrayHelper.GetEnumerator<T>`'s first line and the placeholder
+`Delegate.Method` already stops at, so it joins item (a)'s question. `words.Count(w =>
+w.Length < 3)` used to bind `MemoryExtensions.Count<T>(ReadOnlySpan<T>, T)` and fail CS0411;
+it binds `Enumerable.Count<TSource>(…, Func<TSource, bool>)` and stops with `nums.Count(n =>
+n > 3)` at `RuntimeHelpers.GetMethodTable`. `captures-osx-arm64` re-dumped whole on the
+feature engine (a first attempt was stopped and restarted because the binary predated a
+test-only edit and the adapter said so on every scenario — rebuild `--release` right before
+a dump, after any edit under `hexdbg/crates`, tests included): 37 green as they were, `linq`
+re-opened on exactly those two rows, `tools/triage_classes_array_interfaces.json`, 38 green
+from the archive, negative controls pass, zip re-packed.
+
+**Where the three archives stand.** `captures-osx-arm64` is on the step-9 engine;
+`captures-win-x64` and `captures-linux-arm64` are on `b097e31`, one feature behind, and the
+platform axis is green across that difference because the two rows that moved are hexdbg
+arm-vs-arm rows whose platform twins never existed. **Do not prune until Windows and Linux
+are re-dumped on this engine** (the Linux re-dump is a `--docker` run from a clean clone, so
+push first). `python3 -m difftest.stale` over the three says 0 today, which is exactly the
+"prune quietly does nothing" state the tool's help warns about, not a clean bill.
+
+**Next**, in order: (a) the §8 decision on `Unsafe.IsNullRef`/`AsPointer`/`As` — 313 rows on
+Windows and now `words.Max` too; the `Environment.CurrentManagedThreadId` decision (four
+LINQ iterator rows); item 16 (a Mac run on 10.0.1 would do it from this box: install the
+runtime beside 10.0.11 and run `nc-evalarraysindexers` with the hexdbg arm); array covariance
+in `implements` and `interface_target` if a row ever asks for it; and the Phase 2 leftovers
+ROADMAP §7 lists (hex formatting, `$returnValue`, a `Static members` node) or §4A's cheap
+protocol items (`hitCondition`, logpoints, `breakpointLocations`), none of which has a row
+yet. Windows, on pull: `cargo build --release`, `cargo test` 212, re-dump, triage — expect
+`words.Max` and `words.Count` to move on that box exactly as here and nothing else.
+
+**Earlier the same day (Windows, second sitting): the three follow-ups to heap stage 1 —
 array initialisers, box identity, output type inference — all built, one re-dump, 11 rows
 re-triaged, 38 of 38 green, `cargo test` 209.** Directly below; the stage-1 block after it is
 the same day's first Windows sitting.

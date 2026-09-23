@@ -1775,6 +1775,27 @@ impl DebuggeeMemory<'_> {
     ) -> R<(MethodId, Instantiation)> {
         let (module, _) = self.method_module(method)?;
         let iface_full = module.metadata.type_def_full_name(declared.class).unwrap_or_default();
+        // A vector's `IList<T>` family is dispatched by the runtime itself: no type
+        // declares those interfaces, and the interface stub dispatcher special-cases an
+        // array receiver to `System.SZArrayHelper`, whose generic methods it matches *by
+        // name alone* and instantiates at the interface's argument (Array.CoreCLR.cs,
+        // "READ THIS BEFORE YOU WORK ON THIS CLASS"). The same mapping, made here, at the
+        // element type; `IList<U>` for a base `U` of the element is array covariance and
+        // is not modelled, so it falls through to the class walk and its truthful refusal.
+        if let Some(element) = sz_array_element(ty) {
+            if SZ_ARRAY_INTERFACES.contains(&iface_full.as_str()) {
+                if let Some((idx, helper, td)) = self.modules.find_type("System.SZArrayHelper") {
+                    for md in helper.metadata.enum_methods(td).unwrap_or_default() {
+                        let Ok(props) = helper.metadata.method_props(md) else { continue };
+                        if props.name != declared.name {
+                            continue;
+                        }
+                        let element = self.intern_type(element);
+                        return Ok((method_id(idx, md), Instantiation { class: Vec::new(), method: vec![element] }));
+                    }
+                }
+            }
+        }
         let class_names = self.type_names(&inst.class)?;
         let method_names = self.type_names(&inst.method)?;
         let wanted = types::method_param_types(&module.metadata, &declared.signature, &class_names, &method_names);
@@ -1881,6 +1902,21 @@ impl DebuggeeMemory<'_> {
     /// answered was complete. See [`DebuggeeMemory::is_assignable`] for why the second
     /// half is not a detail.
     fn implements(&mut self, from: &ComPtr<ICorDebugType>, target: &str) -> R<(bool, bool)> {
+        // A vector implements `IList<T>` and its four relatives without any row saying
+        // so (ECMA-335 I.8.7.1); they are answered here from the element type. It also
+        // implements `IList<U>` for every `U` an element could be assigned to -- array
+        // covariance -- which is not modelled, so a generic target of that family that
+        // is not the element's own is an *incomplete* answer rather than a false one:
+        // `words is IEnumerable<object>` refuses instead of taking the wrong branch.
+        if let Some(element) = sz_array_element(from) {
+            let element_name = types::type_name(&element, self.modules)?;
+            if sz_array_interface_names(&element_name).iter().any(|n| n == target) {
+                return Ok((true, true));
+            }
+            if SZ_ARRAY_INTERFACES.iter().any(|full| target.starts_with(&format!("{}<", types::strip_arity(full)))) {
+                return Ok((false, false));
+            }
+        }
         // A primitive or a string has no class to walk, and its interfaces are its
         // framework class's: `5 is IComparable` is true, and answering it from an empty
         // hierarchy would say false.
@@ -2006,6 +2042,14 @@ impl DebuggeeMemory<'_> {
     fn class_type_of(&mut self, ty: &ComPtr<ICorDebugType>) -> R<ComPtr<ICorDebugType>> {
         let mut et = 0u32;
         com_call!(ty, GetType, &mut et)?;
+        // An array has no class of its own either: `ICorDebugType::GetClass` does not
+        // answer for an `SZARRAY`, and the chain the runtime gives every array is
+        // `System.Array`'s -- which is where `IList`, `ICollection`, `IEnumerable` and the
+        // explicit implementations behind them are declared. The generic five a vector
+        // also carries are the runtime's, not metadata's; see [`sz_array_interface_names`].
+        if matches!(et, ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY) {
+            return Ok(super::instantiate::named_type("System.Array", self.modules).unwrap_or_else(|_| ty.clone()));
+        }
         let Some(keyword) = types::keyword(et) else { return Ok(ty.clone()) };
         Ok(super::instantiate::framework_name(keyword)
             .and_then(|full| super::instantiate::named_type(full, self.modules).ok())
@@ -2029,6 +2073,42 @@ impl DebuggeeMemory<'_> {
         }
         Ok(out)
     }
+}
+
+/// The generic interfaces the runtime provides on every vector (`T[]`) without an
+/// `InterfaceImpl` row anywhere: ECMA-335 I.8.7.1, and `Array.CoreCLR.cs`'s comment on
+/// `SZArrayHelper`, which is the class the runtime dispatches them to. Metadata names, as
+/// `Modules::find_type` and an `InterfaceImpl` row spell them.
+pub(crate) const SZ_ARRAY_INTERFACES: [&str; 5] = [
+    "System.Collections.Generic.IList`1",
+    "System.Collections.Generic.ICollection`1",
+    "System.Collections.Generic.IEnumerable`1",
+    "System.Collections.Generic.IReadOnlyList`1",
+    "System.Collections.Generic.IReadOnlyCollection`1",
+];
+
+/// The element type of a vector, and `None` for a type that is not one. A
+/// multi-dimensional array (`ELEMENT_TYPE_ARRAY`) is deliberately not one: the runtime
+/// gives it `System.Array`'s interfaces and none of the generic five.
+pub(crate) fn sz_array_element(ty: &ComPtr<ICorDebugType>) -> Option<ComPtr<ICorDebugType>> {
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).ok()?;
+    if et != ELEMENT_TYPE_SZARRAY {
+        return None;
+    }
+    com_get!(ty, GetFirstTypeParameter => ICorDebugType).ok()
+}
+
+/// Whether a type is an array of either shape, a vector or a multi-dimensional one.
+pub(crate) fn is_array(ty: &ComPtr<ICorDebugType>) -> bool {
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).is_ok() && matches!(et, ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY)
+}
+
+/// [`SZ_ARRAY_INTERFACES`] rendered at one element type -- `IEnumerable<string>` for a
+/// `string[]` -- in the one vocabulary the binder and the interface walk compare names in.
+pub(crate) fn sz_array_interface_names(element: &str) -> Vec<String> {
+    SZ_ARRAY_INTERFACES.iter().map(|full| types::apply_generic_args(full, &[element.to_string()])).collect()
 }
 
 /// The `TypeDefOrRef` token a `GENERICINST` TypeSpec blob names: `IEquatable<!0>` names

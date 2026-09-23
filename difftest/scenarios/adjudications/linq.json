@@ -600,6 +600,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c25176a15cabfdf1": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "The same array-interface change (NEXT.md resume step 9, 2026-09-23), seen on Count. With string[] assignable to nothing, the only candidate the binder could bind was MemoryExtensions.Count<T>(ReadOnlySpan<T>, T) and it failed to infer T from a lambda (CS0411, 'The type arguments for method System.MemoryExtensions.Count cannot be inferred from the usage'). With IEnumerable<string> visible it binds Enumerable.Count<TSource>(IEnumerable<TSource>, Func<TSource, bool>) -- the MemoryExtensions overloads are not applicable, a lambda converts to no ReadOnlySpan<T> -- and stops exactly where nums.Count(n => n > 3) stops: Count opens with TryGetSpan, which asks source.GetType() and reaches RuntimeHelpers.GetMethodTable, an [Intrinsic] whose IL body calls itself, a JIT placeholder. Refusing is the correct answer under CLAUDE.md. netcoredbg cannot parse the lambda; sharpdbg func-evals 2. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
+      "right": "\"'words.Count(w => w.Length < 3)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "c5b5b6ad87b4d150": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -742,6 +750,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Sum().result",
       "right": "'25'",
+      "verdict": "gap"
+    },
+    "fbba7a3ebf27d870": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "words is a string[], and an array's interfaces are the runtime's, not metadata's: IEnumerable<T> and the rest of the IList<T> family are on no InterfaceImpl row (ECMA-335 I.8.7.1), so until 2026-09-23 (NEXT.md resume step 9, built on the Mac) the binder saw a receiver assignable to nothing and answered 'No overload for method Max takes 1 arguments' -- true of the candidate set, and the candidate set was wrong. The binder now knows the five generic interfaces a vector carries and System.Array's chain, so the receiver reaches Enumerable.Max<TSource>(IEnumerable<TSource>, Func<TSource, int>): the int one of the ten Max overloads taking a selector, chosen by C# 12.6.4.5's clause for a lambda (its return type inferred by TYPING the body, never by running it; identity to int beats int?, long and the rest) and, against Max<TSource, TResult> with TResult inferred as int, by 12.6.4.3's more-specific-parameter rule on the declared shapes. Dispatch then follows the CLR's own special case for an array receiver: IEnumerable<string>.GetEnumerator goes to System.SZArrayHelper.GetEnumerator<string> (Array.CoreCLR.cs; HEXDBG_EVAL_TRACE shows Enumerable.Max -> MaxInteger -> SZArrayHelper.GetEnumerator), whose first line is Unsafe.As<T[]>(this), a JIT placeholder refused by name per CLAUDE.md. The wall is the same one Delegate.Method's rows stop at, and whether Unsafe.As may be answered is the section 8 decision NEXT.md item (a) leaves to a person. netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException); sharpdbg func-evals 7. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
+      "right": "\"'words.Max(w => w.Length)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "fc927d1b0843d534": {

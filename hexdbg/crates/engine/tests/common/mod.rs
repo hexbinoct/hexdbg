@@ -1,0 +1,61 @@
+//! What every live test shares: where the corpus is, building a corpus project, finding a
+//! `// BREAK: name` marker, and waiting on the engine's events.
+
+#![allow(dead_code)]
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc::Receiver;
+use std::time::{Duration, Instant};
+
+use engine::{DebugEvent, Engine, Reply, Request, StopReason, Variable};
+
+pub fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(3).unwrap().to_path_buf()
+}
+
+pub fn built(project: &str) -> PathBuf {
+    let dir = repo_root().join("difftest").join("corpus").join(project);
+    let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{project}.dll"));
+    if !dll.is_file() {
+        let status = Command::new("dotnet")
+            .args(["build", "-f", "net10.0", "-c", "Debug", "-v", "q", "--nologo"])
+            .arg(&dir)
+            .status()
+            .expect("dotnet must be installed to build the corpus");
+        assert!(status.success(), "dotnet build failed for {project}");
+    }
+    dll
+}
+
+pub fn marker_line(source: &Path, name: &str) -> u32 {
+    let text = std::fs::read_to_string(source).unwrap();
+    text.lines()
+        .position(|l| l.contains(&format!("// BREAK: {name}")))
+        .map(|i| i as u32 + 1)
+        .unwrap_or_else(|| panic!("no marker {name}"))
+}
+
+pub fn wait_stopped(events: &Receiver<DebugEvent>, timeout: Duration) -> (StopReason, u32) {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let left = deadline.checked_duration_since(Instant::now()).expect("timed out waiting for a stop");
+        match events.recv_timeout(left).expect("engine event") {
+            DebugEvent::Stopped { reason, thread_id } => return (reason, thread_id),
+            DebugEvent::Exited { code } => panic!("program exited with {code} before stopping"),
+            DebugEvent::Output(chunk) => eprint!("[debuggee] {}", chunk.text),
+            _ => {}
+        }
+    }
+}
+
+pub fn variables(engine: &Engine, reference: u32) -> Vec<Variable> {
+    match engine.request(Request::Variables { reference, start: 0, count: None }).unwrap() {
+        Reply::Variables(v) => v,
+        other => panic!("unexpected reply {other:?}"),
+    }
+}
+
+pub fn var<'a>(vars: &'a [Variable], name: &str) -> &'a Variable {
+    vars.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no variable {name} in {:?}", vars.iter().map(|v| &v.name).collect::<Vec<_>>()))
+}
