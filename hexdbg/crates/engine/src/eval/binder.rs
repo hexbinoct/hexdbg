@@ -1063,6 +1063,52 @@ fn bind<'a>(
                 inferred[index] = Some((spelt, ty));
             }
         }
+        // §12.6.3's second phase, output type inference: a lambda whose parameter types are
+        // now all fixed is typed, and its body's type fixes what the delegate *returns* --
+        // `Select<TSource, TResult>` learns `TSource` from the source above and `TResult`
+        // only here. Repeated while it makes progress, because one lambda's result can fix
+        // another's input.
+        loop {
+            let mut progress = false;
+            for (param, arg) in candidate.shape.iter().zip(args) {
+                let Carried::Lambda(lambda) = &arg.value else { continue };
+                let Some((inputs, output)) = delegate_signature(param, modules) else { continue };
+                if !output.contains("!!") || inputs.len() != lambda.parameters.len() {
+                    continue;
+                }
+                let output_unfixed = unfixed(&output, &inferred);
+                if output_unfixed.is_empty() {
+                    continue;
+                }
+                let mut typed = Vec::with_capacity(inputs.len());
+                for (name, input) in lambda.parameters.iter().zip(&inputs) {
+                    let fixed = substitute(input, &inferred);
+                    match cs_type(&fixed) {
+                        Some(ty) if !fixed.contains("!!") => typed.push((name.clone(), ty)),
+                        _ => break,
+                    }
+                }
+                if typed.len() != inputs.len() {
+                    continue;
+                }
+                let Some((body_ty, _)) = lambda_body_type(&lambda.body, &typed) else { continue };
+                let mut bound = Vec::new();
+                if !unify(&substitute(&output, &inferred), body_ty.name(), &mut bound) {
+                    continue;
+                }
+                for (index, spelt) in bound {
+                    if inferred[index].is_some() {
+                        continue;
+                    }
+                    let Some(ty) = named_type_of(&spelt, modules) else { continue };
+                    inferred[index] = Some((spelt, ty));
+                    progress = true;
+                }
+            }
+            if !progress {
+                break;
+            }
+        }
         if inferred.iter().any(Option::is_none) {
             return Err(cannot());
         }
@@ -1170,6 +1216,138 @@ fn delegate_arity(param: &str, modules: &Modules) -> Option<usize> {
         }
     }
     None
+}
+
+/// A delegate parameter's `Invoke`, rendered under the parameter's own type arguments:
+/// `Func<!!0, !!1>` gives `(["!!0"], "!!1")`. Read from the delegate's metadata for the
+/// reason `delegate_arity` gives -- which argument is the return is `Invoke`'s to say, not a
+/// table of BCL names'.
+fn delegate_signature(param: &str, modules: &Modules) -> Option<(Vec<String>, String)> {
+    let (head, args) = split_generic(param)?;
+    let (_, module, td) = modules.find_type(&format!("{head}`{}", args.len()))?;
+    delegate_arity(param, modules)?;
+    let names: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    for md in module.metadata.enum_methods(td).ok()? {
+        let Ok(props) = module.metadata.method_props(md) else { continue };
+        if props.name == "Invoke" {
+            let inputs = types::method_param_types(&module.metadata, &props.signature, &names, &[]);
+            let output = types::method_return_type_name(&module.metadata, &props.signature, &names, &[]);
+            return Some((inputs, output));
+        }
+    }
+    None
+}
+
+/// The `!!n` a rendered type still mentions that inference has not fixed.
+fn unfixed<T>(pattern: &str, inferred: &[Option<(String, T)>]) -> Vec<usize> {
+    placeholders(pattern).into_iter().filter(|i| inferred.get(*i).is_some_and(Option::is_none)).collect()
+}
+
+/// Every `!!n` in a rendered type, by index.
+fn placeholders(pattern: &str) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut rest = pattern;
+    while let Some(at) = rest.find("!!") {
+        let digits: String = rest[at + 2..].chars().take_while(char::is_ascii_digit).collect();
+        if let Ok(n) = digits.parse() {
+            out.push(n);
+        }
+        rest = &rest[at + 2 + digits.len()..];
+    }
+    out
+}
+
+/// A rendered type with every fixed `!!n` replaced by what it was fixed to. Token by token,
+/// so `!!1` is never rewritten inside `!!10`.
+fn substitute<T>(pattern: &str, inferred: &[Option<(String, T)>]) -> String {
+    let mut out = String::new();
+    let mut rest = pattern;
+    while let Some(at) = rest.find("!!") {
+        out.push_str(&rest[..at]);
+        let digits: String = rest[at + 2..].chars().take_while(char::is_ascii_digit).collect();
+        match digits.parse::<usize>().ok().and_then(|n| inferred.get(n)).and_then(Option::as_ref) {
+            Some((spelt, _)) => out.push_str(spelt),
+            None => {
+                out.push_str("!!");
+                out.push_str(&digits);
+            }
+        }
+        rest = &rest[at + 2 + digits.len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The C# type of a lambda body, **by typing it, not by running it** (§12.6.3.7), and the
+/// body's constant value where it is one -- which §10.2.11 needs, because `u + 1` is a `uint`
+/// and `u + x` a `long`.
+///
+/// Running the body on a sample value to see what comes back was the tempting shortcut, and
+/// it is wrong twice: `n => 10 / n` throws on the obvious sample, and `c ? 1 : 2L` would
+/// report the type of whichever branch ran. So this types the subset that output inference
+/// actually meets in a watch window -- literals, the lambda's own parameters, the primitive
+/// operators under C#'s promotion rules, a conditional, a primitive cast and `string.Length`
+/// -- and answers `None` for anything else, which leaves the type parameter unfixed and the
+/// call refused with CS0411 rather than bound to a guess.
+fn lambda_body_type(body: &Expr, params: &[(String, CsType)]) -> Option<(CsType, Option<CsValue>)> {
+    use super::primitive;
+    match &body.kind {
+        ExprKind::Paren(inner) => lambda_body_type(inner, params),
+        ExprKind::Literal(lit) => primitive::literal(lit).ok().map(|v| (v.ty(), Some(v))),
+        ExprKind::Ident { name, type_args } if type_args.is_empty() => {
+            params.iter().find(|(n, _)| n == name).map(|(_, t)| (*t, None))
+        }
+        ExprKind::Unary { op, operand } => {
+            let (ty, constant) = lambda_body_type(operand, params)?;
+            let out = primitive::unary_type(*op, ty, constant.as_ref()).ok()?;
+            let folded = constant.and_then(|v| primitive::unary(*op, &primitive::Operand::constant(v)).ok());
+            Some((out, folded))
+        }
+        ExprKind::Binary { op, left, right } => {
+            let (lt, lc) = lambda_body_type(left, params)?;
+            let (rt, rc) = lambda_body_type(right, params)?;
+            let out = primitive::binary_type(*op, lt, lc.as_ref(), rt, rc.as_ref()).ok()?;
+            let folded = match (lc, rc) {
+                (Some(l), Some(r)) => primitive::binary(*op, &primitive::Operand::constant(l), &primitive::Operand::constant(r)).ok(),
+                _ => None,
+            };
+            Some((out, folded))
+        }
+        ExprKind::Conditional { condition, when_true, when_false } => {
+            let (ct, _) = lambda_body_type(condition, params)?;
+            if ct != CsType::Bool {
+                return None;
+            }
+            let (a, ac) = lambda_body_type(when_true, params)?;
+            let (b, bc) = lambda_body_type(when_false, params)?;
+            // §12.18: the type one branch converts to implicitly, a constant branch taken at
+            // the other's type where it fits.
+            let ty = if a == b {
+                a
+            } else if ac.as_ref().is_some_and(|v| primitive::constant_converts(v, b)) || primitive::implicit_numeric_conversion(a, b) {
+                b
+            } else if bc.as_ref().is_some_and(|v| primitive::constant_converts(v, a)) || primitive::implicit_numeric_conversion(b, a) {
+                a
+            } else {
+                return None;
+            };
+            Some((ty, None))
+        }
+        ExprKind::Cast { ty, operand } => {
+            let csharp_expr::ast::TypeRefKind::Predefined(keyword) = &ty.kind else { return None };
+            if ty.nullable || !ty.array_ranks.is_empty() || ty.pointer_depth != 0 {
+                return None;
+            }
+            let target = CsType::from_keyword(*keyword)?;
+            let (_, constant) = lambda_body_type(operand, params)?;
+            Some((target, constant.and_then(|v| primitive::cast(target, &v).ok())))
+        }
+        ExprKind::Member { receiver, name, type_args, null_conditional: false } if name == "Length" && type_args.is_empty() => {
+            let (ty, _) = lambda_body_type(receiver, params)?;
+            (ty == CsType::String).then_some((CsType::Int, None))
+        }
+        _ => None,
+    }
 }
 
 /// The live type a rendered C# name denotes: a keyword through its framework name, anything
@@ -1656,6 +1834,8 @@ fn run_call(
     // `EVALUATOR.md` §8 question 8: an object the interpreter built is an intermediate and
     // never the answer -- it exists nowhere in the program, and expanding it would show
     // fields the program never wrote. Refused by the type it would have had to build.
+    // A box has no identity a reader could observe, so a boxed result is shown as its value.
+    let value = interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = interpreter.built_type(&value) {
         return Err(Error::Unsupported(format!("{lead}{}", super::built_result(&mut memory, ty))));
     }
@@ -1832,6 +2012,48 @@ mod tests {
         assert!(c("-1"));
         assert!(!c("i"));
         assert!(!c("i + 1"));
+    }
+
+    /// Output type inference types a lambda body without running it: C#'s promotion rules,
+    /// §10.2.11's constant conversion, and a refusal (`None`) for anything outside the subset.
+    #[test]
+    fn a_lambda_body_is_typed_by_csharps_rules_and_never_run() {
+        let ty = |text: &str, params: &[(&str, CsType)]| {
+            let params: Vec<(String, CsType)> = params.iter().map(|(n, t)| (n.to_string(), *t)).collect();
+            lambda_body_type(parse(text).expr.as_ref().unwrap(), &params).map(|(t, _)| t)
+        };
+        let n = [("n", CsType::Int)];
+        assert_eq!(ty("n * 2", &n), Some(CsType::Int));
+        assert_eq!(ty("n", &n), Some(CsType::Int));
+        assert_eq!(ty("n * 2L", &n), Some(CsType::Long));
+        assert_eq!(ty("n / 2.0", &n), Some(CsType::Double));
+        // Division by the parameter is typed, not evaluated: a sample run would throw here.
+        assert_eq!(ty("10 / n", &n), Some(CsType::Int));
+        // §10.2.11: the constant fits `uint`, so the sum stays `uint`; a variable `int` does
+        // not, and `uint + int` is `long`.
+        assert_eq!(ty("u + 1", &[("u", CsType::UInt)]), Some(CsType::UInt));
+        assert_eq!(ty("u + n", &[("u", CsType::UInt), ("n", CsType::Int)]), Some(CsType::Long));
+        assert_eq!(ty("-u", &[("u", CsType::UInt)]), Some(CsType::Long));
+        assert_eq!(ty("n > 3", &n), Some(CsType::Bool));
+        // Both branches decide the type, not the one a sample would have taken.
+        assert_eq!(ty("n > 0 ? 1 : 2L", &n), Some(CsType::Long));
+        assert_eq!(ty("(long)n", &n), Some(CsType::Long));
+        assert_eq!(ty("s.Length", &[("s", CsType::String)]), Some(CsType::Int));
+        assert_eq!(ty("\"x\" + n", &n), Some(CsType::String));
+        // Outside the subset: refused, which leaves the type parameter unfixed (CS0411).
+        assert_eq!(ty("n.ToString()", &n), None);
+        assert_eq!(ty("other * 2", &n), None);
+    }
+
+    /// `!!1` is fixed and `!!10` is not, so `!!10` must survive intact rather than become
+    /// `int0` -- the bug a plain string replace would have.
+    #[test]
+    fn substitution_replaces_whole_placeholders_only() {
+        let mut inferred: Vec<Option<(String, ())>> = vec![None; 11];
+        inferred[1] = Some(("int".to_string(), ()));
+        assert_eq!(substitute("Func<!!1, !!10>", &inferred), "Func<int, !!10>");
+        assert_eq!(placeholders("Func<!!1, !!10>"), vec![1, 10]);
+        assert_eq!(unfixed("Func<!!1, !!10>", &inferred), vec![10]);
     }
 
     /// The placeholder a method's own type parameter renders as has to be something no

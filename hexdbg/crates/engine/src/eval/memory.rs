@@ -664,7 +664,6 @@ impl<'a> DebuggeeMemory<'a> {
             Value::I64(v) => CsValue::Long(*v),
             Value::F(v) => CsValue::Double(*v),
             Value::Str(s) => CsValue::String(s.clone()),
-            Value::Boxed { value, .. } => return self.as_cs_value(value),
             Value::Obj(r) if r.is_null() => CsValue::Null,
             Value::Obj(_) => {
                 let live = self.handle_of(value)?;
@@ -1329,6 +1328,69 @@ impl Memory for DebuggeeMemory<'_> {
         let Some((_, module)) = self.modules.iter().next() else { return Ok(None) };
         let array = super::instantiate::composite(module, ELEMENT_TYPE_SZARRAY, 1, &element)?;
         Ok(Some(self.intern_type(array)))
+    }
+
+    /// `RuntimeHelpers.InitializeArray` into an array the interpreter built: the field's
+    /// constant bytes, read from **the assembly file** and decoded as `length` elements of
+    /// `element`.
+    ///
+    /// The file rather than the loaded image, deliberately: an RVA is an address in the
+    /// image's *mapped* layout, and whether the runtime mapped a given IL image or loaded it
+    /// flat differs by platform and by how the assembly was produced. The section table turns
+    /// the RVA into a file offset the same way everywhere, and the bytes are constant data, so
+    /// the file on disk is the same bytes the runtime copies.
+    fn initialize_array(&mut self, method: MethodId, field: FieldId, element: TypeId, length: usize) -> R<Option<Vec<Value>>> {
+        let (module, token) = self.method_module(method)?;
+        let props = module.metadata.method_props(token)?;
+        if props.name != "InitializeArray"
+            || module.metadata.type_def_full_name(props.class).ok().as_deref() != Some("System.Runtime.CompilerServices.RuntimeHelpers")
+        {
+            return Ok(None);
+        }
+        let slot = self.field_at(field)?;
+        let (class, field_token) = (slot.class.clone(), slot.token);
+        let (owner, _) = self.modules.for_class(&class)?;
+        let Some(rva) = owner.metadata.field_rva(field_token) else {
+            return err("the array initialiser's field has no data in the image (no FieldRVA row)");
+        };
+        let element_ty = self.type_at(element)?;
+        let mut et = 0u32;
+        com_call!(element_ty, GetType, &mut et)?;
+        // A primitive built through `GetParameterizedType` reports VALUETYPE, not its own
+        // element type -- the trap `zero_of` documents -- so `char` arrives as 0x11 here.
+        if et == ELEMENT_TYPE_VALUETYPE {
+            if let Ok(class) = com_get!(element_ty, GetClass => ICorDebugClass) {
+                if let Ok((m, td)) = self.modules.for_class(&class) {
+                    if let Some(pet) = m.metadata.type_def_full_name(td).ok().and_then(|n| types::primitive_element_type(&n)) {
+                        et = pet;
+                    }
+                }
+            }
+        }
+        let width = match et {
+            ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 => 1,
+            ELEMENT_TYPE_CHAR | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 => 2,
+            ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 | ELEMENT_TYPE_R4 => 4,
+            ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_R8 => 8,
+            other => return err(format!("an array initialiser of element type 0x{other:x} is not decoded")),
+        };
+        let bytes = image_bytes_at_rva(&owner.path, rva, width * length)?;
+        let mut out = Vec::with_capacity(length);
+        for chunk in bytes.chunks_exact(width) {
+            let mut b = [0u8; 8];
+            b[..width].copy_from_slice(chunk);
+            let u = u64::from_le_bytes(b);
+            out.push(match et {
+                ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_U1 | ELEMENT_TYPE_CHAR | ELEMENT_TYPE_U2 | ELEMENT_TYPE_U4 => Value::I32(u as u32 as i32),
+                ELEMENT_TYPE_I1 => Value::I32(i32::from(u as u8 as i8)),
+                ELEMENT_TYPE_I2 => Value::I32(i32::from(u as u16 as i16)),
+                ELEMENT_TYPE_I4 => Value::I32(u as u32 as i32),
+                ELEMENT_TYPE_R4 => Value::F(f64::from(f32::from_bits(u as u32))),
+                ELEMENT_TYPE_R8 => Value::F(f64::from_bits(u)),
+                _ => Value::I64(u as i64),
+            });
+        }
+        Ok(Some(out))
     }
 
     /// `System.String._stringLength` of a string this evaluation built, in UTF-16 code units
@@ -2009,6 +2071,40 @@ fn token_full_name(module: &Module, token: u32) -> Option<String> {
 /// a delegate the debuggee declares reaches the same name through a `TypeRef`. Following a
 /// `TypeRef` into another module is not needed and is not done: if the name is not one of
 /// the two, nothing above it can be either.
+/// `size` bytes at `rva` in the PE file at `path`, found through its section table
+/// (PE/COFF: the DOS header's `e_lfanew`, the COFF header's section count and optional-header
+/// size, then 40-byte section headers of `VirtualSize`, `VirtualAddress`, `SizeOfRawData`,
+/// `PointerToRawData`).
+fn image_bytes_at_rva(path: &str, rva: u32, size: usize) -> R<Vec<u8>> {
+    let image = std::fs::read(path).map_err(|e| MemoryError(format!("reading the assembly '{path}' for an array initialiser failed: {e}")))?;
+    let u16_at = |at: usize| image.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let u32_at = |at: usize| image.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let bad = || MemoryError(format!("'{path}' is not a PE image this engine can read"));
+    let pe = u32_at(0x3C).ok_or_else(bad)? as usize;
+    if image.get(pe..pe + 4) != Some(b"PE\0\0".as_slice()) {
+        return Err(bad());
+    }
+    let sections = u16_at(pe + 6).ok_or_else(bad)? as usize;
+    let optional = u16_at(pe + 20).ok_or_else(bad)? as usize;
+    let table = pe + 24 + optional;
+    for i in 0..sections {
+        let at = table + i * 40;
+        let virtual_size = u32_at(at + 8).ok_or_else(bad)?;
+        let virtual_address = u32_at(at + 12).ok_or_else(bad)?;
+        let raw_size = u32_at(at + 16).ok_or_else(bad)?;
+        let raw_pointer = u32_at(at + 20).ok_or_else(bad)?;
+        let extent = virtual_size.max(raw_size);
+        if rva >= virtual_address && rva < virtual_address + extent {
+            let start = (raw_pointer + (rva - virtual_address)) as usize;
+            return image
+                .get(start..start + size)
+                .map(<[u8]>::to_vec)
+                .ok_or_else(|| MemoryError(format!("the array initialiser's data runs past the end of '{path}'")));
+        }
+    }
+    err(format!("no section of '{path}' holds RVA 0x{rva:x}"))
+}
+
 /// The exception type, when a body is `[Intrinsic]` and consists of exactly `newobj
 /// <parameterless ctor>; throw` -- the shape CoreLib gives a method whose real body the
 /// runtime supplies. `Unsafe.AsPointer` throws `PlatformNotSupportedException`,

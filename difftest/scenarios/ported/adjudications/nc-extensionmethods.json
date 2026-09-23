@@ -48,6 +48,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "11c2c0d53c00b37b": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1,1).message",
+      "right": "\"'s.WordCount(1,1)' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "1b921affeb3e2d1e": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -70,6 +78,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1).message",
       "right": "\"'s.WordCount(1)' is not evaluated: the interpreter does not allocate in the debuggee; an array allocation is a func-eval\"",
+      "verdict": "gap"
+    },
+    "27a808f4f53532fe": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1 ).message",
+      "right": "\"'s.WordCount(1+1 )' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "27e52c361912f3c5": {
@@ -142,6 +158,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(\"first\", 1).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4d9611e693953ccb": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1 + 1 ).message",
+      "right": "\"'s.WordCount( 1 + 1 )' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "4ed798dc06e0617d": {
@@ -224,6 +248,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "6cf66efea93fc59f": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1).message",
+      "right": "\"'s.WordCount(1+1)' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "6cfb591b26245c08": {
       "left": "'error: 0xADDR'",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -254,6 +286,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1, \"first\").message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "74695c9e069f671a": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount().message",
+      "right": "\"'s.WordCount()' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "7668962500adff35": {
@@ -326,6 +366,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.s.WordCount(1,1,1).result",
       "right": "\"error: No overload for method 'WordCount' takes 3 arguments\"",
+      "verdict": "gap"
+    },
+    "92e546b19919d304": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1).message",
+      "right": "\"'s.WordCount( 1+1)' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "9c4e901183e39b70": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount( 1+1 ).message",
+      "right": "\"'s.WordCount( 1+1 )' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "9dd4f4f274b0fdcf": {
@@ -480,6 +536,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "d37da2de5b29b02c": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1).message",
+      "right": "\"'s.WordCount(1)' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "d63e5852453f8db9": {
       "left": "<absent>",
       "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, ...).Length. Stage 1 of the evaluator-owned heap builds the char[] (newarr now allocates in the interpreter's own heap), and the next instruction is the array initialiser C# emits for it: ldtoken <PrivateImplementationDetails> field; call RuntimeHelpers.InitializeArray, which copies the field's RVA data into the array. A field handle is unfinished work, not a rule -- the data is constant and in the module image -- and String.Split's span/stackalloc internals are the wall expected behind it. Used to refuse on 'an array allocation is a func-eval'. netcoredbg answers by func-eval. gap on hexdbg.",
@@ -494,6 +558,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.lists.ElementAt(\"first\").message",
       "right": "'\\'lists.ElementAt(\"first\")\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'int\\''",
+      "verdict": "gap"
+    },
+    "d7d2a4568bff47a2": {
+      "left": "<absent>",
+      "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.s.WordCount(1+1,1+1).message",
+      "right": "\"'s.WordCount(1+1,1+1)' is not evaluated: the IL body of 'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "d930e7036eee6175": {

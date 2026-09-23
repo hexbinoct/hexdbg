@@ -263,6 +263,25 @@ pub trait Memory {
         format!("type {}", ty.0)
     }
 
+    /// `RuntimeHelpers.InitializeArray(array, fieldHandle)` for an array this evaluation
+    /// built: the element values the field's constant data spells, `length` of them, each as
+    /// the stack holds an element of `element`. `None` means `method` is not
+    /// `InitializeArray`, and the call goes on as any other.
+    ///
+    /// The runtime implements the method natively -- a `memcpy` from the field's RVA -- so
+    /// there is no IL to interpret; but the bytes are constant data in the image, which makes
+    /// the answer a pure function of the field and the element type, and the array written is
+    /// ours. Only the implementation can read the image and decode an element type.
+    fn initialize_array(
+        &mut self,
+        _method: MethodId,
+        _field: FieldId,
+        _element: TypeId,
+        _length: usize,
+    ) -> Result<Option<Vec<Value>>, Self::Error> {
+        Ok(None)
+    }
+
     /// A field of a string this evaluation holds as characters ([`Value::Str`]), where the
     /// implementation can say what the field is from the text alone. `None` refuses.
     ///

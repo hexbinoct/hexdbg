@@ -784,6 +784,66 @@ fn unary_numeric_type(op: &'static str, operand: CsType) -> PrimResult<CsType> {
 }
 
 // =========================================================================================
+// Types without values: typing a lambda body (output type inference, §12.6.3.7)
+// =========================================================================================
+
+/// The type a binary operator's result has, from its operands' types -- and, for an operand
+/// that is a constant, its value, because §10.2.11 lets `u + 1` stay `uint` where `u + x` for
+/// an `int` `x` is `long`. Nothing is evaluated unless both sides are constants, in which case
+/// the fold's own answer is the type C# gives the folded constant.
+///
+/// The same promotion functions [`binary`] uses, so a type computed here and a value computed
+/// there cannot disagree about what `int * long` is.
+pub fn binary_type(op: BinaryOp, left: CsType, left_const: Option<&CsValue>, right: CsType, right_const: Option<&CsValue>) -> PrimResult<CsType> {
+    let text = op.text();
+    if let (Some(l), Some(r)) = (left_const, right_const) {
+        return binary(op, &Operand::constant(l.clone()), &Operand::constant(r.clone())).map(|v| v.ty());
+    }
+    // §10.2.11: a constant operand that fits the other side's type is taken at that type.
+    let (mut l, mut r) = (left, right);
+    if left_const.is_some_and(|v| constant_converts(v, right)) {
+        l = right;
+    } else if right_const.is_some_and(|v| constant_converts(v, left)) {
+        r = left;
+    }
+    let fail = || PrimError::NoBinaryOperator { op: text, left, right };
+    match op {
+        BinaryOp::Add if l == CsType::String || r == CsType::String => Ok(CsType::String),
+        BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply | BinaryOp::Divide | BinaryOp::Remainder => {
+            binary_numeric_type(text, l, r)
+        }
+        BinaryOp::And | BinaryOp::Or | BinaryOp::Xor if l == CsType::Bool && r == CsType::Bool => Ok(CsType::Bool),
+        BinaryOp::And | BinaryOp::Or | BinaryOp::Xor => binary_numeric_type_with(text, l, r, false),
+        BinaryOp::LogicalAnd | BinaryOp::LogicalOr if l == CsType::Bool && r == CsType::Bool => Ok(CsType::Bool),
+        BinaryOp::ShiftLeft | BinaryOp::ShiftRight if l.is_integral() && r.is_integral() => unary_numeric_type(text, l),
+        BinaryOp::Less | BinaryOp::Greater | BinaryOp::LessOrEqual | BinaryOp::GreaterOrEqual => {
+            binary_numeric_type(text, l, r).map(|_| CsType::Bool)
+        }
+        BinaryOp::Equal | BinaryOp::NotEqual if l == r => Ok(CsType::Bool),
+        BinaryOp::Equal | BinaryOp::NotEqual => binary_numeric_type(text, l, r).map(|_| CsType::Bool),
+        _ => Err(fail()),
+    }
+}
+
+/// The type a unary operator's result has, as [`binary_type`] is for a binary one.
+pub fn unary_type(op: UnaryOp, operand: CsType, constant: Option<&CsValue>) -> PrimResult<CsType> {
+    if let Some(v) = constant {
+        return unary(op, &Operand::constant(v.clone())).map(|v| v.ty());
+    }
+    let text = op.text();
+    match op {
+        UnaryOp::Plus => unary_numeric_type(text, operand),
+        // §12.9.3: `-uint` is `long`, and `-ulong` has no operator.
+        UnaryOp::Minus if operand == CsType::UInt => Ok(CsType::Long),
+        UnaryOp::Minus if operand == CsType::ULong => Err(PrimError::NoUnaryOperator { op: text, operand }),
+        UnaryOp::Minus => unary_numeric_type(text, operand),
+        UnaryOp::Complement if operand.is_integral() => unary_numeric_type(text, operand),
+        UnaryOp::Not if operand == CsType::Bool => Ok(CsType::Bool),
+        _ => Err(PrimError::NoUnaryOperator { op: text, operand }),
+    }
+}
+
+// =========================================================================================
 // Operators
 // =========================================================================================
 

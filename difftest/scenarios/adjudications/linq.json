@@ -176,6 +176,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "3e849ce9ba8be1a2": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "C# 12.6.3's second phase, output type inference, built 2026-09-23 (NEXT.md resume step 8): Select<TSource,TResult> and OrderBy<TSource,TKey> fix TSource from the source and their second type parameter only from the lambda's RETURN type, which the binder now computes by TYPING the lambda body under the parameter types already fixed -- literals, the lambda's parameters, the primitive operators under 12.4.7's promotion with 10.2.11's constant conversion, conditional, primitive cast, string.Length -- never by running it (a sample run throws on 10 / n and types a conditional by whichever branch ran). Anything outside that subset leaves the parameter unfixed and keeps CS0411. These two rows used to refuse with 'The type arguments for method ... cannot be inferred from the usage'; they now bind Select<int,int> and OrderBy<int,int>, build their iterator in the interpreter's own heap, and stop where nums.Where(...) and nums.Take(2) already stop: the Iterator<T> base constructor reads Environment.CurrentManagedThreadId, an FCall. All four LINQ iterator rows now share that one wall. netcoredbg cannot parse the lambda; sharpdbg func-evals an answer. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
+      "right": "\"'nums.Select(n => n * 2)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
+      "verdict": "gap"
+    },
     "41b1d442f0f7c569": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -726,6 +734,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
       "right": "\"'nums.All(n => n > 0)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "e9ac073fea8207ac": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "C# 12.6.3's second phase, output type inference, built 2026-09-23 (NEXT.md resume step 8): Select<TSource,TResult> and OrderBy<TSource,TKey> fix TSource from the source and their second type parameter only from the lambda's RETURN type, which the binder now computes by TYPING the lambda body under the parameter types already fixed -- literals, the lambda's parameters, the primitive operators under 12.4.7's promotion with 10.2.11's constant conversion, conditional, primitive cast, string.Length -- never by running it (a sample run throws on 10 / n and types a conditional by whichever branch ran). Anything outside that subset leaves the parameter unfixed and keeps CS0411. These two rows used to refuse with 'The type arguments for method ... cannot be inferred from the usage'; they now bind Select<int,int> and OrderBy<int,int>, build their iterator in the interpreter's own heap, and stop where nums.Where(...) and nums.Take(2) already stop: the Iterator<T> base constructor reads Environment.CurrentManagedThreadId, an FCall. All four LINQ iterator rows now share that one wall. netcoredbg cannot parse the lambda; sharpdbg func-evals an answer. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
+      "right": "\"'nums.OrderBy(n => n)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
     "ebee748b5c41b4a3": {

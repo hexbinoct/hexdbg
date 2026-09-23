@@ -32,6 +32,10 @@ pub struct Arena {
     array_types: HashMap<TypeId, TypeId>,
     /// Which field stands for `System.String._stringLength`, for `string_field`.
     pub string_length: Option<FieldId>,
+    /// The method that stands for `RuntimeHelpers.InitializeArray`, and the element values
+    /// each initialiser field spells, for `initialize_array`.
+    pub initialize_array: Option<MethodId>,
+    pub array_data: HashMap<FieldId, Vec<Value>>,
     /// Boxed values by reference, for `unbox.any`.
     boxed: HashMap<Ref, Value>,
     /// `Nullable<T>` -> `T`, for the one boxing whose answer depends on the value.
@@ -288,6 +292,17 @@ impl Memory for Arena {
 
     fn array_type(&mut self, element: TypeId) -> Result<Option<TypeId>, ArenaError> {
         Ok(self.array_types.get(&element).copied())
+    }
+
+    fn initialize_array(&mut self, method: MethodId, field: FieldId, _element: TypeId, _length: usize) -> Result<Option<Vec<Value>>, ArenaError> {
+        if Some(method) != self.initialize_array {
+            return Ok(None);
+        }
+        self.array_data
+            .get(&field)
+            .cloned()
+            .map(Some)
+            .ok_or_else(|| ArenaError(format!("no initialiser data for field {}", field.0)))
     }
 
     /// The arena's string length field is whichever `FieldId` a test declares.

@@ -669,6 +669,29 @@ fn boxing_a_value_is_ours_and_unboxing_gives_it_back() {
     assert_eq!(out, Some(Value::I32(1)));
 }
 
+/// A box has reference identity (`EVALUATOR.md` §8 question 8): a write through `unbox` on
+/// one copy of the reference is what `unbox.any` on another copy reads. The value-semantics
+/// box this replaced deep-cloned on `dup` and answered 0 -- a mutable struct in a box, an
+/// enumerator most often, silently reset.
+#[test]
+fn a_write_through_unbox_is_seen_through_every_copy_of_the_box() {
+    let mut arena = struct_arena();
+    // ldloca.s 0; initobj T; ldloc.0; box T; dup; unbox T; ldc.i4.7; stfld f1;
+    // unbox.any T; ldfld f1; ret
+    let mut il = vec![0x12, 0x00];
+    tok(&mut il, &[0xFE, 0x15], 0x1B00_0001);
+    il.push(0x06);
+    tok(&mut il, &[0x8C], 0x1B00_0001);
+    il.push(0x25);
+    tok(&mut il, &[0x79], 0x1B00_0001);
+    il.push(0x1D);
+    tok(&mut il, &[0x7D], 0x0400_0001);
+    tok(&mut il, &[0xA5], 0x1B00_0001);
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(7))));
+}
+
 /// An index outside the array is what the program would have thrown, named as such, and
 /// not a sentence about the interpreter.
 #[test]
@@ -1250,6 +1273,32 @@ fn a_built_strings_length_is_its_utf16_count_and_other_fields_are_named_when_ref
     il.push(0x2A);
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
     assert!(err.contains("'field 2'"), "{err}");
+}
+
+/// `new char[] {' ', '.', '?'}` as C# emits it: `newarr`, `dup`, `ldtoken` of the
+/// initialiser field, `call RuntimeHelpers.InitializeArray`. The call has no IL; the
+/// interpreter fills its own array from what `Memory::initialize_array` decodes, and never
+/// reaches `call_out`.
+#[test]
+fn an_array_initialiser_fills_a_built_array_from_its_fields_constant_data() {
+    let mut arena = class_arena();
+    arena.define_value_type(ELEMENT, Value::I32(0));
+    arena.map_token(Token(0x0400_0009), Resolved::Static(TypeId(0), FieldId(9)));
+    arena.map_token(Token(0x0A00_0009), Resolved::Method(MethodId(9)));
+    let mut init = body(Vec::new(), 0);
+    init.arguments = vec![TypeId(0); 2];
+    arena.define(MethodId(9), init);
+    arena.initialize_array = Some(MethodId(9));
+    arena.array_data.insert(FieldId(9), vec![Value::I32(32), Value::I32(46), Value::I32(63)]);
+    // ldc.i4.3; newarr E; dup; ldtoken f; call InitializeArray; ldc.i4.2; ldelem.i4; ret
+    let mut il = vec![0x19];
+    tok(&mut il, &[0x8D], 0x0100_0008);
+    il.push(0x25);
+    tok(&mut il, &[0xD0], 0x0400_0009);
+    tok(&mut il, &[0x28], 0x0A00_0009);
+    il.extend_from_slice(&[0x18, 0x94, 0x2A]);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(63))));
+    assert!(arena.call_outs.is_empty(), "InitializeArray must not become a func-eval");
 }
 
 #[test]

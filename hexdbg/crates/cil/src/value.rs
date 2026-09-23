@@ -82,18 +82,11 @@ pub enum Value {
     /// A primitive is *not* one of these even though `System.Int32` is a struct: it is an
     /// [`Value::I32`], and `ldfld m_value` on one is the value itself.
     Struct { ty: crate::memory::TypeId, fields: Vec<(crate::memory::FieldId, Value)> },
-    /// A value type boxed **by this evaluation**, with no object in the debuggee behind
-    /// it. Generic code boxes constantly for reasons that have nothing to do with the
-    /// heap — `obj?.GetHashCode()` on an unconstrained `T` is `box !T; brtrue` — and
-    /// refusing every one of those as an allocation would stop `Dictionary<int, string>`
-    /// at its first null check. The same licence as [`Value::Str`]: the debuggee has no
-    /// such object, so this has no identity to compare and is never handed back live.
-    Boxed { ty: crate::memory::TypeId, value: Box<Value> },
     /// A lambda written in the expression being evaluated, **which has no delegate object
     /// in the debuggee**: the index into the evaluator's own table, as
     /// [`crate::Delegate::Expression`] carries it.
     ///
-    /// The same licence as [`Value::Str`] and [`Value::Boxed`], and for the same reason:
+    /// The same licence as [`Value::Str`], and for the same reason:
     /// materialising a real `Predicate<T>` would mean allocating in the debuggee, and both
     /// oracles that manage this expression do it by compiling an assembly and loading it
     /// into the program under inspection. So this has no identity, cannot be stored into a
@@ -108,6 +101,11 @@ pub enum Value {
     /// collections pick a code path, and a `System.Type` is an object we can name but
     /// never materialise; the answers about it are pure functions of the type.
     TypeHandle(crate::memory::TypeId),
+    /// The `RuntimeFieldHandle` an `ldtoken` of a field pushed. C# emits one for every array
+    /// initialiser of constants -- `new char[] {' ', '.'}` is `newarr`, `dup`, `ldtoken
+    /// <PrivateImplementationDetails>::field`, `call RuntimeHelpers.InitializeArray` -- and the
+    /// field's data is constant bytes in the image, so the handle is only ever *read from*.
+    FieldHandle(crate::memory::FieldId),
     /// &: a managed pointer to a field, an element, a local or an argument.
     ByRef(ManagedPtr),
     /// An object or array **this evaluation allocated in its own heap**, by index into
@@ -117,9 +115,15 @@ pub enum Value {
     /// A variant of its own and not a range of [`Ref`], on purpose: `Obj` means *the
     /// debuggee*, and every site that assumed so has to be made to decide what it does
     /// with one of these rather than silently hand it to [`crate::Memory`]. Unlike
-    /// [`Value::Str`] and [`Value::Boxed`] this one **has identity** -- two `Built` are the
-    /// same object exactly when the index is the same -- because a constructor writes its
-    /// fields through `this` and a caller reads them through another copy of the reference.
+    /// [`Value::Str`] this one **has identity** -- two `Built` are the same object exactly
+    /// when the index is the same -- because a constructor writes its fields through `this`
+    /// and a caller reads them through another copy of the reference.
+    ///
+    /// **A box this evaluation makes is one of these too**, and that is §8 question 8's
+    /// point about boxes: a box has reference identity in the CLR, and a mutable struct in
+    /// a box -- an enumerator, most often -- is mutated through `unbox` or a method call and
+    /// read through another copy of the reference. The old value-semantics `Value::Boxed`
+    /// deep-cloned on `dup` and silently reset such a struct.
     ///
     /// It is an *intermediate*: nothing built here is ever handed back as a result, and a
     /// store of one into the debuggee is refused like every other store there.
@@ -159,6 +163,10 @@ pub enum ManagedPtr {
     BuiltField { obj: u32, field: crate::memory::FieldId },
     /// An element of an array this evaluation built.
     BuiltElement { array: u32, index: u32 },
+    /// The value inside a box this evaluation made, from `unbox` or a call on a boxed
+    /// struct: a pointer *into* the box, so a write through it is seen by every holder of
+    /// the box.
+    BuiltBox { obj: u32 },
 }
 
 /// The stack type, for the checks the interpreter does before an operation.
@@ -171,9 +179,9 @@ pub enum ValueKind {
     Obj,
     Str,
     Struct,
-    Boxed,
     Lambda,
     TypeHandle,
+    FieldHandle,
     ByRef,
     Built,
 }
@@ -197,9 +205,9 @@ impl ValueKind {
             // debuggee has, so it has no fields to read and no identity to compare.
             ValueKind::Str => "a string this evaluation built rather than one the debuggee holds",
             ValueKind::Struct => "a value type held by value",
-            ValueKind::Boxed => "a value this evaluation boxed rather than one the debuggee holds",
             ValueKind::Lambda => "a lambda from this expression rather than a delegate the debuggee holds",
             ValueKind::TypeHandle => "a type handle",
+            ValueKind::FieldHandle => "a field handle",
             ValueKind::ByRef => "a managed pointer",
             ValueKind::Built => "an object this evaluation built rather than one the debuggee holds",
         }
@@ -216,9 +224,9 @@ impl Value {
             Value::Obj(_) => ValueKind::Obj,
             Value::Str(_) => ValueKind::Str,
             Value::Struct { .. } => ValueKind::Struct,
-            Value::Boxed { .. } => ValueKind::Boxed,
             Value::Lambda(_) => ValueKind::Lambda,
             Value::TypeHandle(_) => ValueKind::TypeHandle,
+            Value::FieldHandle(_) => ValueKind::FieldHandle,
             Value::ByRef(_) => ValueKind::ByRef,
             Value::Built(_) => ValueKind::Built,
         }
@@ -299,13 +307,12 @@ impl Value {
             // the `box !T; brtrue` null check that made it exist.
             Value::Str(_) => true,
             Value::Struct { .. } => true,
-            Value::Boxed { .. } => true,
             // The same again, and it is load-bearing rather than cosmetic: every one of
             // `List<T>.Find`, `FindIndex` and `TrueForAll` opens with
             // `if (match == null) ThrowHelper...`, so a lambda that read as false here would
             // be refused by CoreLib's own guard before the loop it was passed to ever ran.
             Value::Lambda(_) => true,
-            Value::TypeHandle(_) => true,
+            Value::TypeHandle(_) | Value::FieldHandle(_) => true,
             Value::ByRef(_) => true,
             // An allocation is never null.
             Value::Built(_) => true,

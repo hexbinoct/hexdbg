@@ -423,6 +423,16 @@ impl Metadata {
         if hr == 0 { Some(td) } else { None }
     }
 
+    /// The RVA of a field's initial data (II.22.18, `FieldRVA`): where the constant bytes of a
+    /// `<PrivateImplementationDetails>` field -- an array initialiser's payload -- live in the
+    /// image. `None` for a field with no RVA.
+    pub fn field_rva(&self, fd: u32) -> Option<u32> {
+        let mut rva = 0u32;
+        let mut flags = 0u32;
+        let hr = unsafe { (self.import.vtbl().GetRVA)(self.import.as_raw(), fd, &mut rva, &mut flags) };
+        (hr == 0 && rva != 0).then_some(rva)
+    }
+
     /// Custom attribute blob by attribute type name (`System.Diagnostics.DebuggerHiddenAttribute`).
     pub fn custom_attribute(&self, token: u32, attribute: &str) -> Option<Vec<u8>> {
         let wide = icordebug::wide::to_wide(attribute);

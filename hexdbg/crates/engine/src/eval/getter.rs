@@ -238,6 +238,7 @@ fn run(
     };
     // A getter that returns an object it allocated -- `Dictionary.Keys` builds its
     // `KeyCollection` on first read -- hands back something the program does not have.
+    let value = interpreter.box_contents(&value).unwrap_or(value);
     if let Some(ty) = interpreter.built_type(&value) {
         return Err(Error::Unsupported(format!("{lead}{}", super::built_result(&mut memory, ty))));
     }

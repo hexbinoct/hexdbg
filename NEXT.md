@@ -1,6 +1,54 @@
 # Resume here
 
-**Latest: 2026-09-23 (Windows, after the Mac's morning): the evaluator-owned heap, stage 1,
+**Latest: 2026-09-23 (Windows, second sitting): the three follow-ups to heap stage 1 —
+array initialisers, box identity, output type inference — all built, one re-dump, 11 rows
+re-triaged, 38 of 38 green, `cargo test` 209.** Directly below; the stage-1 block after it is
+the same day's first Windows sitting.
+
+**Done 2026-09-23 (Windows, second sitting).** Items (b), (c) and (d) of the stage-1 block's
+"Next on Windows" list. (a), the §8 rule decision on `Unsafe.IsNullRef`/`AsPointer`/`As`, is
+still yours to make and is still the largest thing between the suite and more answers (313 rows).
+
+- **(b) Array initialisers.** `ldtoken` of a field pushes `Value::FieldHandle`, and
+  `RuntimeHelpers.InitializeArray` (an FCall) is answered by `Memory::initialize_array`: the
+  field's `FieldRVA` bytes, read **from the assembly file through its PE section table** (not the
+  mapped image, whose layout differs by platform), decoded at the element type — which arrives as
+  `VALUETYPE` for `char` and is mapped through `primitive_element_type`, the trap `zero_of`
+  documents. `s.WordCount()` now fills its `char[]` and reaches `String.Split`, whose span
+  constructor stops at `MemoryMarshal.GetArrayDataReference`, a self-calling JIT placeholder.
+  That is the wall every span over an array meets, and the right place to stop.
+- **(c) `Value::Boxed` is gone.** `box` allocates a `Built::Box` cell in the interpreter's
+  heap; `unbox`, and a call on a boxed struct, get `ManagedPtr::BuiltBox` — a pointer *into*
+  the box — so a mutation through one reference is what every other reads, as the CLR does.
+  The arena test `a_write_through_unbox_is_seen_through_every_copy_of_the_box` is the case the
+  old value-semantics box answered 0 for. `Interpreter::box_contents` is how an intrinsic, a
+  lambda argument and a result see what a box holds. **The whole suite re-dumped with not one
+  row moved by this**, which is the check that the corpus's boxing (every `Dictionary` null
+  check) survived.
+- **(d) Output type inference (§12.6.3.7).** `bind()` gains a second phase: a lambda whose
+  parameter types are fixed is **typed, not run** (`lambda_body_type`: literals, parameters,
+  primitive operators through `primitive::binary_type`/`unary_type` — the fold's own promotion
+  functions, plus §10.2.11 constant conversion — conditional, primitive cast, `string.Length`),
+  and the body's type fixes the delegate's return type parameter. Outside that subset the
+  parameter stays unfixed and CS0411 stands. `nums.Select(n => n * 2)` and `nums.OrderBy(n =>
+  n)` now bind `<int,int>` and stop at the iterator's base constructor.
+
+**All four LINQ iterator rows (`Where`, `Take`, `Select`, `OrderBy`) now share one wall:
+`Iterator<T>()` reads `Environment.CurrentManagedThreadId`, an FCall.** The managed thread id of
+the stopped thread is readable without a func-eval (`Thread._managedThreadId` through
+`ICorDebugThread::GetObject`), but it is program state, not a pure function of a value in hand,
+so it is not an intrinsic under `eval::intrinsic`'s rule — a §8 decision like (a), not code.
+
+`captures-win-x64` re-dumped whole (2026-09-23, one date), `difftest/tools/
+triage_classes_initarray_boxes_inference.json` (11 claimed once), negative controls pass, zip
+re-packed. **Still do not prune from this box**; the Mac re-dumps on this zip, not the morning's.
+
+**Next on Windows**: (a) as above; then the `CurrentManagedThreadId` decision; then NEXT's
+resume step 9, an array's runtime-provided interfaces (`words.Max(w => w.Length)`,
+`words.Count(...)` binding `MemoryExtensions` because `string[]`'s `IEnumerable<string>` is
+invisible to the binder).
+
+**Earlier the same day (Windows, first sitting): the evaluator-owned heap, stage 1,
 built and re-triaged — and it caught a wrong answer that allocation had been hiding.** The
 account is the block directly below; the Mac and Linux blocks after it are the same day's
 earlier sittings.

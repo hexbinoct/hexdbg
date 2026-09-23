@@ -1132,8 +1132,11 @@ netcoredbg#239.
    inherited ones included, keyed by the ids a `ldfld` resolves to) and declines strings,
    delegates, interfaces and abstract types; `Memory::array_type` names `T[]` for `newarr`;
    `Budget` gained `allocations` and `heap_values`; `Interpreter::built_type` is how the binder
-   and the getter refuse a built result by type. `Value::Boxed`'s identity was **not** moved
-   onto the heap and is still open. The re-triage is in `NEXT.md`: 336 rows, eight classes,
+   and the getter refuse a built result by type. **Boxes followed the same day** (second
+   Windows sitting): `Value::Boxed` is removed, `box` allocates a `Built::Box`, and `unbox`
+   hands back a pointer into it — the reference-identity fix this section assigned to stage 1.
+   A boxed *result* is shown as its value (`Interpreter::box_contents`): unlike an object, a box
+   has no identity a reader could observe. The re-triage is in `NEXT.md`: 336 rows, eight classes,
    and every one of the 377 allocation refusals moved to a named wall.
 
    **What it taught, which the design above did not predict: allocation had been standing in

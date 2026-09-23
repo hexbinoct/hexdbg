@@ -1,0 +1,18 @@
+[
+ {
+  "id": "wordcount-span-getarraydatareference-placeholder",
+  "scenarios": ["nc-extensionmethods"],
+  "globs": [".stops[*].evaluate.s.WordCount(*).message"],
+  "right": "*MemoryMarshal.GetArrayDataReference' calls itself*placeholder*",
+  "verdict": "gap",
+  "note": "s.WordCount(...) is str.Split(new char[] {' ', '.', '?'}, StringSplitOptions.RemoveEmptyEntries).Length. The char[] is built in the interpreter's own heap (EVALUATOR.md 8 q8, stage 1) and, since 2026-09-23, FILLED by its initialiser: ldtoken of the <PrivateImplementationDetails> field now pushes a field handle, and RuntimeHelpers.InitializeArray -- an FCall with no IL -- is answered by copying the field's constant FieldRVA bytes, read from the assembly file through its PE section table (the file rather than the mapped image, because whether an IL image is loaded mapped or flat differs by platform), decoded at the element type. String.Split then wraps the array in a ReadOnlySpan<char>, whose constructor calls MemoryMarshal.GetArrayDataReference -- a body that calls itself unchanged, a JIT placeholder, refused by name per CLAUDE.md. That is the wall every span over an array reaches, and the right place to stop. Used to refuse at 'ldtoken of a field handle is not implemented'. netcoredbg answers by func-eval. gap on hexdbg."
+ },
+ {
+  "id": "select-orderby-bound-by-output-inference-then-iterator-ctor",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.nums.Select(n => n * 2).Sum().message", ".stops[*].evaluate.nums.OrderBy(n => n).First().message"],
+  "right": "*'System.Environment.get_CurrentManagedThreadId' has no IL body*",
+  "verdict": "gap",
+  "note": "C# 12.6.3's second phase, output type inference, built 2026-09-23 (NEXT.md resume step 8): Select<TSource,TResult> and OrderBy<TSource,TKey> fix TSource from the source and their second type parameter only from the lambda's RETURN type, which the binder now computes by TYPING the lambda body under the parameter types already fixed -- literals, the lambda's parameters, the primitive operators under 12.4.7's promotion with 10.2.11's constant conversion, conditional, primitive cast, string.Length -- never by running it (a sample run throws on 10 / n and types a conditional by whichever branch ran). Anything outside that subset leaves the parameter unfixed and keeps CS0411. These two rows used to refuse with 'The type arguments for method ... cannot be inferred from the usage'; they now bind Select<int,int> and OrderBy<int,int>, build their iterator in the interpreter's own heap, and stop where nums.Where(...) and nums.Take(2) already stop: the Iterator<T> base constructor reads Environment.CurrentManagedThreadId, an FCall. All four LINQ iterator rows now share that one wall. netcoredbg cannot parse the lambda; sharpdbg func-evals an answer. gap on hexdbg."
+ }
+]

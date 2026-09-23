@@ -68,14 +68,18 @@ impl Default for Budget {
 #[derive(Debug, Clone)]
 enum Built {
     Object { ty: TypeId, fields: Vec<(FieldId, Value)> },
-    /// A single-dimensional, zero-based array: all `newarr` makes.
-    Array { ty: TypeId, items: Vec<Value> },
+    /// A single-dimensional, zero-based array: all `newarr` makes. `element` is what
+    /// `RuntimeHelpers.InitializeArray` decodes the initialiser's bytes as.
+    Array { ty: TypeId, element: TypeId, items: Vec<Value> },
+    /// A value type boxed by this evaluation: `ty` is the value's type, and the box has
+    /// reference identity, so `unbox` and a call on the box reach this one cell.
+    Box { ty: TypeId, value: Value },
 }
 
 impl Built {
     fn ty(&self) -> TypeId {
         match self {
-            Built::Object { ty, .. } | Built::Array { ty, .. } => *ty,
+            Built::Object { ty, .. } | Built::Array { ty, .. } | Built::Box { ty, .. } => *ty,
         }
     }
 }
@@ -243,6 +247,22 @@ impl Interpreter {
         }
     }
 
+    /// The value inside `value`, when `value` is a box this evaluation made.
+    ///
+    /// For every caller that wants what a box *holds* rather than the box: an intrinsic
+    /// asking about `Object.ToString()` on a boxed int, a lambda handed a boxed element, and
+    /// a result at the boundary -- a boxed value has no identity a reader could observe, so
+    /// it is shown as the value, where an object we built is refused.
+    pub fn box_contents(&self, value: &Value) -> Option<Value> {
+        match value {
+            Value::Built(h) => match self.heap.get(*h as usize)? {
+                Built::Box { value, .. } => Some(value.clone()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     /// How many objects and arrays this interpretation built.
     pub fn allocations(&self) -> usize {
         self.heap.len()
@@ -253,7 +273,7 @@ impl Interpreter {
         match value {
             Value::Built(h) => match self.heap.get(*h as usize)? {
                 Built::Object { fields, .. } => fields.iter().find(|(f, _)| *f == field).map(|(_, v)| v),
-                Built::Array { .. } => None,
+                Built::Array { .. } | Built::Box { .. } => None,
             },
             _ => None,
         }
@@ -264,7 +284,7 @@ impl Interpreter {
         match value {
             Value::Built(h) => match self.heap.get(*h as usize)? {
                 Built::Array { items, .. } => Some(items),
-                Built::Object { .. } => None,
+                Built::Object { .. } | Built::Box { .. } => None,
             },
             _ => None,
         }
@@ -278,6 +298,7 @@ impl Interpreter {
         let size = match &built {
             Built::Object { fields, .. } => fields.len(),
             Built::Array { items, .. } => items.len(),
+            Built::Box { .. } => 1,
         } as u64;
         if self.heap_values + size > self.budget.heap_values {
             return Err(ExecError::Budget("heap"));
@@ -299,6 +320,15 @@ impl Interpreter {
                 .map(|(_, v)| v.clone())
                 .ok_or_else(|| ExecError::Invalid("reading a field the built object does not have".to_string())),
             Some(Built::Array { .. }) => Err(ExecError::Invalid("reading a field of an array".to_string())),
+            // A field of a boxed struct, or `m_value` of a boxed primitive -- which is the
+            // primitive itself, as it is on the stack.
+            Some(Built::Box { value, .. }) => match value {
+                Value::Struct { .. } => value
+                    .struct_field(field)
+                    .cloned()
+                    .ok_or_else(|| ExecError::Invalid("reading a field the boxed value does not have".to_string())),
+                other => Ok(other.clone()),
+            },
             None => Err(ExecError::Invalid(format!("built object {h} does not exist"))),
         }
     }
@@ -313,6 +343,12 @@ impl Interpreter {
                 None => Err(ExecError::Invalid("storing to a field the built object does not have".to_string())),
             },
             Some(Built::Array { .. }) => Err(ExecError::Invalid("storing to a field of an array".to_string())),
+            Some(Built::Box { value: boxed, .. }) => {
+                if !boxed.set_struct_field(field, value.clone()) {
+                    *boxed = value;
+                }
+                Ok(())
+            }
             None => Err(ExecError::Invalid(format!("built object {h} does not exist"))),
         }
     }
@@ -320,7 +356,7 @@ impl Interpreter {
     fn built_items<E>(&self, h: u32) -> Exec<&Vec<Value>, E> {
         match self.built(h)? {
             Built::Array { items, .. } => Ok(items),
-            Built::Object { .. } => Err(ExecError::Invalid("an element access on an object that is not an array".to_string())),
+            Built::Object { .. } | Built::Box { .. } => Err(ExecError::Invalid("an element access on an object that is not an array".to_string())),
         }
     }
 
@@ -560,12 +596,6 @@ impl Interpreter {
                             // `ref entry` inside `Dictionary.FindValue`, and on `this`
                             // inside every struct method that hands a field out by ref.
                             Value::ByRef(base) => ManagedPtr::FieldOf { base: Box::new(base), field },
-                            // A field of a value this evaluation boxed: pin the value the
-                            // box holds and point into that.
-                            Value::Boxed { value, .. } => {
-                                let base = self.pin(*value);
-                                ManagedPtr::FieldOf { base: Box::new(base), field }
-                            }
                             // `describe` already supplies the article ("a 32-bit integer"), so
                             // the sentence must not: "a field of a a managed pointer" reached a
                             // watch window once.
@@ -828,7 +858,7 @@ impl Interpreter {
                                 }
                             }
                         }
-                        (Value::Obj(_) | Value::Str(_) | Value::Boxed { .. } | Value::Built(_), ConvTo::I | ConvTo::U) => {
+                        (Value::Obj(_) | Value::Str(_) | Value::Built(_), ConvTo::I | ConvTo::U) => {
                             return Err(ExecError::Unsupported(
                                 "converting an object reference to a pointer is not implemented".to_string(),
                             ))
@@ -884,17 +914,13 @@ impl Interpreter {
                         return Err(ExecError::Budget("heap"));
                     }
                     let zero = memory.default_of(element).map_err(ExecError::Memory)?;
-                    let array = self.allocate(Built::Array { ty, items: vec![zero; length as usize] })?;
+                    let array = self.allocate(Built::Array { ty, element, items: vec![zero; length as usize] })?;
                     self.push(array);
                 }
                 Instr::Throw | Instr::Rethrow => {
                     let value = self.pop::<M::Error>().ok();
                     return Err(match value {
                         Some(Value::Obj(r)) => ExecError::Thrown { exception: r, type_name: None },
-                        Some(Value::Boxed { ty, .. }) => {
-                            let name = memory.describe_type(ty);
-                            ExecError::Thrown { exception: Ref::NULL, type_name: Some(name) }
-                        }
                         // `throw new InvalidOperationException(...)`: the exception object is
                         // one we built, so there is nothing in the debuggee to offer, but its
                         // type is known and is what the reader is told.
@@ -938,7 +964,7 @@ impl Interpreter {
                     let out = match v {
                         // `box !T` where `T` turned out to be a reference type is a no-op
                         // (III.4.1), and generic code emits it for every `T` it null-checks.
-                        Value::Obj(_) | Value::Str(_) | Value::Boxed { .. } | Value::TypeHandle(_) | Value::Built(_) => v,
+                        Value::Obj(_) | Value::Str(_) | Value::TypeHandle(_) | Value::Built(_) => v,
                         Value::ByRef(_) => {
                             return Err(ExecError::Invalid("box on a managed pointer".to_string()))
                         }
@@ -947,19 +973,24 @@ impl Interpreter {
                             // III.4.1: boxing a `Nullable<T>` with no value is null, and
                             // boxing one with a value boxes the value at `T`. The copy is a
                             // field map in metadata order, `hasValue` then `value`.
-                            match memory.nullable_of(ty).map_err(ExecError::Memory)? {
+                            //
+                            // A box is an allocation in *our* heap (§8 question 8), with the
+                            // reference identity a box has in the CLR.
+                            let (ty, value) = match memory.nullable_of(ty).map_err(ExecError::Memory)? {
                                 Some(inner) => match &value {
                                     Value::Struct { fields, .. } if fields.len() == 2 => {
-                                        if fields[0].1.is_truthy() {
-                                            Value::Boxed { ty: inner, value: Box::new(fields[1].1.clone()) }
-                                        } else {
-                                            Value::Obj(Ref::NULL)
+                                        if !fields[0].1.is_truthy() {
+                                            self.push(Value::Obj(Ref::NULL));
+                                            self.top().ip = next;
+                                            continue;
                                         }
+                                        (inner, fields[1].1.clone())
                                     }
-                                    _ => Value::Boxed { ty, value: Box::new(value) },
+                                    _ => (ty, value),
                                 },
-                                None => Value::Boxed { ty, value: Box::new(value) },
-                            }
+                                None => (ty, value),
+                            };
+                            self.allocate(Built::Box { ty, value })?
                         }
                     };
                     self.push(out);
@@ -984,10 +1015,16 @@ impl Interpreter {
                             self.check_boxed_type(memory, Some(r), None, ty)?;
                             ManagedPtr::Unboxed { obj: r }
                         }
-                        Value::Boxed { ty: actual, value } => {
-                            self.check_boxed_type(memory, None, Some(actual), ty)?;
-                            self.pin(*value)
-                        }
+                        // A pointer *into* our box, not into a copy: a write through it is
+                        // what every other holder of the box then reads.
+                        Value::Built(h) => match self.built(h)? {
+                            Built::Box { ty: actual, .. } => {
+                                let actual = *actual;
+                                self.check_boxed_type(memory, None, Some(actual), ty)?;
+                                ManagedPtr::BuiltBox { obj: h }
+                            }
+                            _ => return Err(thrown(INVALID_CAST)),
+                        },
                         other => {
                             return Err(ExecError::Invalid(format!("unbox on {}", other.kind().describe())))
                         }
@@ -1015,11 +1052,9 @@ impl Interpreter {
                 Instr::LdToken(token) => {
                     let value = match memory.resolve(token, self.top_ref().method, &self.top_ref().instantiation).map_err(ExecError::Memory)? {
                         Resolved::Type(ty) => Value::TypeHandle(ty),
-                        Resolved::Field(_) | Resolved::Static(..) => {
-                            return Err(ExecError::Unsupported(
-                                "ldtoken of a field handle is not implemented".to_string(),
-                            ))
-                        }
+                        // A field handle: what an array initialiser hands
+                        // `RuntimeHelpers.InitializeArray`, and nothing else in C# makes one.
+                        Resolved::Field(field) | Resolved::Static(_, field) => Value::FieldHandle(field),
                         Resolved::Method(_)
                         | Resolved::Instantiated(..)
                         | Resolved::ArrayAccessor { .. }
@@ -1192,6 +1227,10 @@ impl Interpreter {
             }
             ManagedPtr::Unboxed { obj } => memory.unbox(*obj).map_err(ExecError::Memory),
             ManagedPtr::BuiltField { obj, field } => self.built_read(*obj, *field),
+            ManagedPtr::BuiltBox { obj } => match self.built(*obj)? {
+                Built::Box { value, .. } => Ok(value.clone()),
+                _ => Err(ExecError::Invalid("a pointer into a box that is not one".to_string())),
+            },
             ManagedPtr::BuiltElement { array, index } => self
                 .built_items(*array)?
                 .get(*index as usize)
@@ -1268,11 +1307,6 @@ impl Interpreter {
                             return Err(ExecError::Invalid("storing to a field the value type does not have".to_string()));
                         }
                     }
-                    Value::Boxed { value: inner, .. } => {
-                        if !inner.set_struct_field(*field, value.clone()) {
-                            **inner = value;
-                        }
-                    }
                     // A primitive's one field is the value itself.
                     _ => holder = value,
                 }
@@ -1285,6 +1319,13 @@ impl Interpreter {
             // a constructor filling in the object it was handed, which is the whole reason
             // a local heap lets one run.
             ManagedPtr::BuiltField { obj, field } => self.built_write(*obj, *field, value),
+            ManagedPtr::BuiltBox { obj } => match self.heap.get_mut(*obj as usize) {
+                Some(Built::Box { value: boxed, .. }) => {
+                    *boxed = value;
+                    Ok(())
+                }
+                _ => Err(ExecError::Invalid("a store into a box that is not one".to_string())),
+            },
             ManagedPtr::BuiltElement { array, index } => match self.heap.get_mut(*array as usize) {
                 Some(Built::Array { items, .. }) => match items.get_mut(*index as usize) {
                     Some(slot) => {
@@ -1358,7 +1399,6 @@ impl Interpreter {
                 .struct_field(field)
                 .cloned()
                 .ok_or_else(|| ExecError::Invalid("reading a field the value type does not have".to_string())),
-            Value::Boxed { value, .. } => self.read_field_of(memory, *value, field),
             Value::ByRef(ptr) => {
                 let holder = self.deref(memory, &ptr)?;
                 self.read_field_of(memory, holder, field)
@@ -1450,6 +1490,9 @@ impl Interpreter {
                 )))
             }
         };
+        // A lambda reads its arguments as values, and the implementation cannot see our heap:
+        // a boxed element goes over as what the box holds.
+        let popped: Vec<Value> = popped.into_iter().map(|v| self.box_contents(&v).unwrap_or(v)).collect();
         let value = memory.invoke_delegate(&delegate, &popped).map_err(ExecError::Memory)?;
         // An `Action` returns nothing, and pushing its placeholder would leave the stack a
         // value deeper than the IL that follows expects.
@@ -1581,13 +1624,16 @@ impl Interpreter {
                 self.check_boxed_type(memory, Some(r), None, ty)?;
                 memory.unbox(r).map_err(ExecError::Memory)
             }
-            Value::Boxed { ty: actual, value } => {
-                self.check_boxed_type(memory, None, Some(actual), ty)?;
-                Ok(*value)
-            }
-            // An object or array we built is never a box: unboxing one is the program's
-            // `InvalidCastException`, not a value.
-            Value::Built(_) => Err(thrown(INVALID_CAST)),
+            // One of our boxes gives back a copy of its value; an object or array we built
+            // is never a box, and unboxing one is the program's `InvalidCastException`.
+            Value::Built(h) => match self.built(h)? {
+                Built::Box { ty: actual, value } => {
+                    let (actual, value) = (*actual, value.clone());
+                    self.check_boxed_type(memory, None, Some(actual), ty)?;
+                    Ok(value)
+                }
+                _ => Err(thrown(INVALID_CAST)),
+            },
             // A primitive that never became a box, because the `box` that would have made
             // one was ours and we elided it. Its type was checked where it was pushed.
             other => Ok(other),
@@ -1654,7 +1700,6 @@ impl Interpreter {
                 let actual = memory.type_of(*r).map_err(ExecError::Memory)?;
                 memory.is_assignable(actual, ty).map_err(ExecError::Memory)?
             }
-            Value::Boxed { ty: actual, .. } => memory.is_assignable(*actual, ty).map_err(ExecError::Memory)?,
             Value::Built(h) => {
                 let actual = self.built(*h)?.ty();
                 actual == ty || memory.is_assignable(actual, ty).map_err(ExecError::Memory)?
@@ -1755,21 +1800,19 @@ impl Interpreter {
     /// The arguments with every managed pointer followed and every synthetic box opened,
     /// for an intrinsic to look at; `None` where one of them could not be followed.
     fn dereferenced<M: Memory>(&mut self, memory: &mut M, arguments: &[Value]) -> Exec<Option<Vec<Value>>, M::Error> {
-        if !arguments.iter().any(|a| matches!(a, Value::ByRef(_) | Value::Boxed { .. })) {
+        if !arguments.iter().any(|a| matches!(a, Value::ByRef(_)) || self.box_contents(a).is_some()) {
             return Ok(None);
         }
         let mut out = Vec::with_capacity(arguments.len());
         for a in arguments {
             match a {
                 Value::ByRef(ptr) => match self.deref(memory, ptr) {
-                    Ok(Value::Boxed { value, .. }) => out.push(*value),
-                    Ok(v) => out.push(v),
+                    Ok(v) => out.push(self.box_contents(&v).unwrap_or(v)),
                     // Not readable here: no intrinsic can apply, and the real call below
                     // still gets the pointer it was given.
                     Err(_) => return Ok(None),
                 },
-                Value::Boxed { value, .. } => out.push((**value).clone()),
-                other => out.push(other.clone()),
+                other => out.push(self.box_contents(other).unwrap_or_else(|| other.clone())),
             }
         }
         Ok(Some(out))
@@ -1787,6 +1830,27 @@ impl Interpreter {
         value_type: Option<TypeId>,
         has_caller: bool,
     ) -> Exec<Option<Value>, M::Error> {
+        // `RuntimeHelpers.InitializeArray(array, field)` on an array we built: the runtime's
+        // `memcpy` of constant image data, done into our own heap. Asked before anything else
+        // because the method has no IL and would otherwise reach `call_out`.
+        if let [Value::Built(h), Value::FieldHandle(field)] = arguments.as_slice() {
+            if let Some(Built::Array { element, items, .. }) = self.heap.get(*h as usize) {
+                let (h, element, length) = (*h, *element, items.len());
+                if let Some(values) = memory.initialize_array(method, *field, element, length).map_err(ExecError::Memory)? {
+                    if values.len() != length {
+                        return Err(ExecError::Invalid(format!(
+                            "an array initialiser gave {} element(s) for an array of {length}",
+                            values.len()
+                        )));
+                    }
+                    if let Some(Built::Array { items, .. }) = self.heap.get_mut(h as usize) {
+                        *items = values;
+                    }
+                    return Ok(None);
+                }
+            }
+        }
+
         let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
 
         // `callvirt` null-checks its receiver before anything else (III.4.2), and C# emits
@@ -1814,9 +1878,6 @@ impl Interpreter {
                 (true, Some(Value::Obj(receiver)), None) => {
                     Some(memory.virtual_target(method, *receiver, &instantiation).map_err(ExecError::Memory)?)
                 }
-                (true, Some(Value::Boxed { ty, .. }), None) => {
-                    Some(memory.virtual_target_of_type(method, *ty, &instantiation).map_err(ExecError::Memory)?)
-                }
                 // An object we built carries its own type, so the override is found on it
                 // the way a box's is -- there is no object in the debuggee to ask.
                 (true, Some(Value::Built(h)), None) => {
@@ -1833,13 +1894,16 @@ impl Interpreter {
                 _ => (method, instantiation, body),
             }
         };
-        // A value-type method takes `this` as a pointer. A receiver we boxed ourselves is
-        // a value, so the method gets a pointer to a pinned copy of it; the base
-        // declaration (`Object.ToString` on a struct with no override) is answered by an
-        // intrinsic that sees the value through `asked`.
+        // A value-type method takes `this` as a pointer. A receiver we boxed ourselves gets
+        // a pointer *into the box* -- not into a copy -- so an override that mutates its
+        // struct mutates the box, as the CLR's does. The base declaration (`Object.ToString`
+        // on a struct with no override) is answered by an intrinsic that sees the value
+        // through `asked`.
         if method != declared {
-            if let Some(Value::Boxed { value, .. }) = arguments.first().cloned() {
-                arguments[0] = Value::ByRef(self.pin(*value));
+            if let Some(Value::Built(h)) = arguments.first() {
+                if matches!(self.heap.get(*h as usize), Some(Built::Box { .. })) {
+                    arguments[0] = Value::ByRef(ManagedPtr::BuiltBox { obj: *h });
+                }
             }
         }
 
@@ -2189,8 +2253,8 @@ impl Interpreter {
                     ))
                 }
             },
-            (Value::Built(_), Value::Obj(_) | Value::Str(_) | Value::Boxed { .. })
-            | (Value::Obj(_) | Value::Str(_) | Value::Boxed { .. }, Value::Built(_)) => match (how, unsigned) {
+            (Value::Built(_), Value::Obj(_) | Value::Str(_))
+            | (Value::Obj(_) | Value::Str(_), Value::Built(_)) => match (how, unsigned) {
                 (Comparison::Equal, _) => false,
                 (Comparison::Greater, true) => true,
                 _ => {
@@ -2201,7 +2265,7 @@ impl Interpreter {
             },
             // A value this evaluation built -- a string, a box -- is never the same object
             // as anything the debuggee holds, and never null.
-            (Value::Str(_) | Value::Boxed { .. }, Value::Obj(_)) | (Value::Obj(_), Value::Str(_) | Value::Boxed { .. }) => {
+            (Value::Str(_), Value::Obj(_)) | (Value::Obj(_), Value::Str(_)) => {
                 match (how, unsigned) {
                     (Comparison::Equal, _) => false,
                     (Comparison::Greater, true) => true,

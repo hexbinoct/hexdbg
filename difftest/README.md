@@ -3321,6 +3321,20 @@ against netcoredbg.
 a string the evaluation built; and that field is answered from the characters, in UTF-16 code
 units (`Memory::string_field`), item 10's fact applied to our own strings.
 
+### Array initialisers, boxes with identity, and output type inference (2026-09-23, Windows)
+
+Three follow-ups to the heap, one re-dump. **11 rows moved, in two classes**
+(`tools/triage_classes_initarray_boxes_inference.json`), 38 of 38 green. `s.WordCount()` fills
+its `char[]` from the initialiser's `FieldRVA` bytes (read from the assembly file through the PE
+section table) and stops where every span over an array stops, at
+`MemoryMarshal.GetArrayDataReference`. `nums.Select(n => n * 2)` and `nums.OrderBy(n => n)` bind
+now that the binder types a lambda body to fix a delegate's return type — statically, with the
+fold's own promotion rules, never by running it — and stop with `Where` and `Take` at the iterator
+constructor's `Environment.CurrentManagedThreadId`. **The box change moved nothing**: `box` now
+allocates a cell with reference identity in the interpreter's heap and `unbox` points into it,
+and a whole-suite re-dump in which not one row changed is the evidence that every boxing path the
+corpus exercises — a `Dictionary` null check on every lookup — kept its answer.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
