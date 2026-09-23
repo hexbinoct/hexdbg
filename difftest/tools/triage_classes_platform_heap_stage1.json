@@ -1,0 +1,22 @@
+[
+ {
+  "id": "xd-dictis-static-read-win-placeholder-vs-osx-efail",
+  "scenarios": ["nc-evalarraysindexers"],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+  "globs": [".stops[0].evaluate.dictis[*].message"],
+  "left": "*Unsafe.AsPointer' is a placeholder*",
+  "right": "*bare E_FAIL*",
+  "verdict": "gap",
+  "note": "The platform half of the dictis[...] class, re-opened a third time: the Windows side moved when the evaluator-owned heap landed (EVALUATOR.md 8 q8 stage 1, 2026-09-23) and the Mac side did not. On win32-AMD64 (CoreLib 10.0.1) interpreting Dictionary<int,string>.get_Item reads EqualityComparer<int>.<Default>k__BackingField without complaint, finds the entry, and stops in the indexer's Unsafe.IsNullRef at Unsafe.AsPointer, whose IL body is the JIT placeholder 'throw new PlatformNotSupportedException()' -- refused by name, because with a heap that exception would otherwise be BUILT and one unrelated read away from being reported as the call's outcome (NEXT.md, the stage-1 finding). On darwin-arm64 (10.0.11) the evaluation never gets that far: GetStaticFieldValue on that same static answers a bare E_FAIL (0x80004005) and the refusal names the field, its declaring type, its instantiation and the HRESULT, saying only what E_FAIL licenses. The prediction written on Windows -- that the platform rows would 'move off E_FAIL onto the placeholder on every box' -- was wrong for the Mac, measured 2026-09-23: the static read comes BEFORE the placeholder in get_Item, and the Mac's runtime still refuses the read, so finding 1 (three platforms, three answers to one static read) stands unchanged. STILL GAP, NOT EXPECTED, for the same reason as before: this axis asks whether hexdbg answers the same on two boxes, on the Mac it cannot read a static the Windows runtime hands over, and whether the E_FAIL is the Unix ICorDebug's or the CoreLib patch's is still unmeasured (item 16: a Mac run on 10.0.1, or Windows on 10.0.11). linux-aarch64 (10.0.12) answers CORDBG_E_CLASS_NOT_LOADED on this read and is its own entry. Value-keyed, so it re-opens when either side's sentence changes."
+ },
+ {
+  "id": "xd-threads-sharpdbg-unnamed-main-offset-by-win-fourth-thread",
+  "scenarios": ["threads"],
+  "pair": "*sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+  "globs": [".stops[0].threads.names[2]"],
+  "left": "'<No Name>'",
+  "right": "'worker-named'",
+  "verdict": "gap",
+  "note": "sharpdbg's thread-naming class composed with the recorded thread-count race, at index 2 in a shape this pairing had not caught before. Today's Windows archive (2026-09-23) has sharpdbg listing four threads at both_waiting -- '<No Name>', '<No Name>', '<No Name>', 'worker-named' -- and today's Mac archive three -- '<No Name>', 'Main Thread', 'worker-named'. Two things are stacked: the count race this file already records as flaky on every pairing (the fourth thread is there or not per run on every box), which offsets the list by one, and sharpdbg's naming defect, which on Windows names the thread running Main '<No Name>' because a runtime thread with no managed frames holds managed id 1 there (README 'The thread list'; the names[1] entry on this pairing is the same defect at the index Main sits at in the 3-thread shape). The names[1] entry matches again today; this row is the worker thread on the Mac lining up with Windows's still-unnamed Main. Same cause, same sentence, same verdict as the win-vs-linux twin already recorded at names[2] ('<No Name>' vs 'worker-named'): gap on sharpdbg, the Windows side being the worse one. Value-keyed and index-keyed, so a Windows archive that catches the 3-thread shape leaves this one for the stale report."
+ }
+]
