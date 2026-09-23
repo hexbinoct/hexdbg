@@ -2,8 +2,9 @@
 
 Last session: **2026-09-22, Mac** — **the M5 zip landed, macOS re-dumped on the M5 engine and
 triaged, the win-vs-osx axis green, and two settled findings overturned: macOS really does answer
-a bare E_FAIL where Windows answers a CLR code, and the .NET 9 "patch axis" was a race.** The
-Linux half and the prune are the open steps — see the 2026-09-22 block. Before it, 2026-09-19,
+a bare E_FAIL where Windows answers a CLR code, and the .NET 9 "patch axis" was a race.**
+**Finished 2026-09-23 (Mac, morning): the Linux archive, both Linux crossdiffs, the three-platform
+prune (70), all three archives on the M5 engine, every report green, pushed.** Before it, 2026-09-19,
 Windows: **the evaluator-owned heap decided (`EVALUATOR.md` §8
 question 8), M5 in both halves: the lambda half built, and the LINQ half taken as far as it
 goes**, and before them the same day **item 12, and the two HRESULTs it turned out to be
@@ -91,8 +92,36 @@ captures-win-x64 captures-osx-arm64` says 280; 185 of them are `nc-asyncstepping
 `nc-nojmcasyncstepping` entries that only a Linux archive matches. Read it after Linux, as
 "Resuming on the Mac" says, and not before.
 
+**Finished 2026-09-23 (Mac, morning): the Linux half.** The container run took 25 minutes end to
+end with the base image cached (the 35-minute pull the night before was the whole delay).
+`captures-linux-arm64`: 38 on one date, CoreLib **10.0.12** still, 37 green, one scenario
+re-opened. Both Linux crossdiffs triaged (`tools/triage_classes_linux_m5_*.json`, coverage clean,
+100 rows claimed once across the three reports), all three crossdiffs and all three archives
+green, `python3 -m difftest.stale` over three platforms: **70 stale, 70 pruned, 0 left**, the
+same 16 stale rules left for a person. Negative controls pass. Both Unix zips re-packed (the
+09-18 ones kept under dated names). Commit `8e6fbff`; all pushed.
+
+**Finding 1, sharpened by the third box: three platforms, three answers to one static read.**
+`GetStaticFieldValue` on `EqualityComparer<int>.<Default>k__BackingField` answers a value on
+Windows (10.0.1), `CORDBG_E_CLASS_NOT_LOADED` on Linux (10.0.12), and a bare `E_FAIL` on macOS
+(10.0.11). The 2026-09-18 question — whether Linux reached the old "not loaded" sentence through
+`E_FAIL` at all — is answered: it did not; **the bare `E_FAIL` is the Mac's alone**, on all 33
+rows, and on `test_nested_3` and `System.SR` Linux answers the Windows code. The platform-vs-
+patch confound is narrower (10.0.11 and 10.0.12 sit one patch apart and answer different HRESULT
+kinds) but not closed, and a new question replaces the old one: **why does Windows have
+`EqualityComparer<int>` loaded at that stop and Linux not?** Item 16 stands as the measurement.
+
+**Finding 2, sealed:** Linux at 9.0.20 unchanged took the 13-frame inline shape today after the
+5-frame dispatched one on 09-15 and 09-18 — the mirror of the Mac the day before. Two boxes,
+each contradicting itself at a fixed patch, in opposite directions. `flaky` on every pairing.
+
+**One tool gap found, not fixed:** `difftest.stale` reads only the arm-vs-arm files, so the
+platform files keep entries nothing matches (the 24 re-noted darwin-vs-linux stepping entries,
+the 3-thread `threads` entries). For a race that is harmless — they match again when the shapes
+flip back — but the platform axis has no prune, and the tool should say so or grow one.
+
 **The container run was stopped on 2026-09-22 at ~22:00 local before the suite started — the
-laptop was going to sleep on battery.** It had spent 35 minutes pulling the new
+laptop was going to sleep on battery** (kept as the record of why the Linux half was a day late). It had spent 35 minutes pulling the new
 `mcr.microsoft.com/dotnet/sdk:10.0` base image (that layer is now in Docker's cache and will not
 be pulled again unless the cache is pruned) and was in the rustup layer when it was killed;
 `captures-linux-arm64` on disk is still the 2026-09-18 archive, untouched, and must not be diffed
@@ -3749,7 +3778,9 @@ who is waiting for whom when a stop never arrives.
    `words.Max(w => w.Length)` on a `string[]` never finds an applicable overload and answers
    "No overload for method 'Max' takes 1 arguments" — true of the candidate set, and the
    candidate set is wrong. One row in `linq` is recorded on it.
-10. **Item 16 — the 10.0.11 runtime on this box**, a measurement rather than code, before the
+10. **Nothing to carry.** The Mac finished the M5 platform work on 2026-09-23; adjudications
+    travel in git, and the two Unix zips are only needed here if this box wants to crossdiff.
+11. **Item 16 — the 10.0.11 runtime on this box**, a measurement rather than code, before the
     `dictis[...]` platform entry can say whose fault the bare `E_FAIL` is. Written 2026-09-22 on
     the Mac; the brief is item 16 under "Do these next".
 

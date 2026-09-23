@@ -3269,6 +3269,15 @@ The method note: an axis that reads "two platforms agree, one differs" cannot te
 race until one box contradicts itself, and only a re-dump on the same box at the same patch can
 supply that witness. The archives now hold one.
 
+**The third box, the next morning (2026-09-23).** The Linux archive gave the same static read a
+third answer: Windows reads `EqualityComparer<int>.<Default>k__BackingField`, Linux (10.0.12)
+answers `CORDBG_E_CLASS_NOT_LOADED`, macOS (10.0.11) answers a bare `E_FAIL` — so the bare
+`E_FAIL` is the Mac's alone, on every one of the 33 rows, and the open question moved from "is
+the Unix runtime confused" to "why is that instantiation loaded on Windows and not on Linux".
+And Linux at 9.0.20 flipped to the inline stepping shape the same morning the Mac flipped away
+from it, which is as clean a witness of a race as two boxes can give. Three archives on one
+engine, three crossdiffs green, 70 stale entries pruned, 0 left.
+
 **One harness change.** `tools/triage_coverage.py` reads `difftest.crossdiff` output as well as
 `difftest.run` output (the crossdiff section header carries the scenario), so a platform triage
 gets the same claimed-once / unclaimed / contested check before recording that the arm-vs-arm
