@@ -739,7 +739,10 @@ second backend) → optionally .NET Framework.
 **Phase 8 — Distribution.** Open VSX extension (where Cursor, Windsurf, Kiro and
 VSCodium install from), AUR / nixpkgs / Scoop, docs site. **launch.json
 compatibility:** match `dotnet/vscode-csharp`'s schema closely enough that migration
-is changing one `"type"` field.
+is changing one `"type"` field. *(2026-09-24: not started, but the engine is already driven
+by the real VS Code client in `vscode-smoke/`, an integration test with a throwaway
+extension: 43 checks across two sessions pass on VS Code 1.138. The extension proper can
+start from its debug-type contribution and adapter-descriptor factory.)*
 
 Rationale for the order: Phases 1–2 are what a user notices in the first ten minutes.
 Phase 3 is what actually closes the gap with vsdbg. Phase 4 is the differentiator, and

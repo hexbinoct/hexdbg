@@ -1,6 +1,36 @@
 # Resume here
 
-**Latest: 2026-09-24 (Windows, later the same sitting): predicates over objects — a lambda
+**Latest: 2026-09-24 (Windows, afternoon): hexdbg debugs in real VS Code — `vscode-smoke/`,
+43 checks over two sessions, all passing on VS Code 1.138, first run.** The two blocks below
+are the same day's earlier work.
+
+**Done.** `vscode-smoke/` is an integration test, not the Phase 8 extension: a throwaway
+extension registers the `hexdbg` debug type against `target/release/hexdbg.exe` and a DAP
+tracker records every message; `@vscode/test-electron` runs it in a **portable** VS Code with
+a throwaway profile. Session 1 drives the Linq corpus (breakpoint on a multi-line statement,
+stack, locals and a `List<Person>` expanded, `evaluate` in `watch`/`hover`/`repl` including the
+object lambdas, a refusal arriving as a clean DAP error, step over, run to exit). Session 2
+drives its own `debuggee/` (a conditional breakpoint `i == 3` stopping once with `i`/`total`
+right, breakpoints changed while stopped, step in to the callee and out again, the `all`
+exception filter on a caught exception plus `exceptionInfo`, pause of a spinning thread,
+`setVariable` ending the loop, exit code 0). No request unanswered, none slower than a second,
+the only failed response the deliberate refusal. **Run it after any change to the DAP
+surface** (`CLAUDE.md` now says so): `cd vscode-smoke && npm install && npm test`.
+
+**Two things worth knowing, both recorded in `vscode-smoke/README.md`.** The installed VS Code
+refused to start ("Code is currently being updated", an updater mutex), so the test downloads
+its own portable build and never touches the installed one. And the debuggee lives in
+`debuggee/`, **not** `target/`: the root `.gitignore` ignores every `target/` for Cargo, and the
+first layout would have committed the test without its program, silently.
+
+**Next**, unchanged from the block below: (a) exception clauses, `leave` and `endfinally`,
+with the catch-region safety rule; (b) a call on a lambda parameter; (c) the Mac/Linux
+re-dumps on `ed0682f` and the three-platform prune; (d) item 16. Smoke gaps worth closing when
+their feature is touched: function breakpoints, hit counts (not supported yet —
+`supportsHitConditionalBreakpoints: false`), `setExpression`, restart, attach, multi-thread
+stops, async.
+
+**Earlier the same day (Windows): predicates over objects — a lambda
 parameter is bound to the live value and a chain rooted at it walks like a local — and a
 JIT placeholder the heap-stage-1 check had been missing.** The morning's block follows.
 

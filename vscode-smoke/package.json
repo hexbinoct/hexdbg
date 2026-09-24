@@ -1,0 +1,65 @@
+{
+  "name": "hexdbg-vscode-smoke",
+  "displayName": "hexdbg smoke test",
+  "description": "Local-only: drives the real VS Code debug client against target/release/hexdbg.exe. Not the Phase 8 extension.",
+  "version": "0.0.1",
+  "private": true,
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onDebug"
+  ],
+  "contributes": {
+    "debuggers": [
+      {
+        "type": "hexdbg",
+        "label": "hexdbg (.NET)",
+        "languages": [
+          "csharp"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string"
+              },
+              "args": {
+                "type": "array"
+              },
+              "cwd": {
+                "type": "string"
+              },
+              "env": {
+                "type": "object"
+              },
+              "stopAtEntry": {
+                "type": "boolean"
+              },
+              "justMyCode": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "csharp"
+      }
+    ]
+  },
+  "scripts": {
+    "pretest": "dotnet build debuggee -v q -nologo && dotnet build ../difftest/corpus/Linq -v q -nologo",
+    "test": "node ./test/runTest.js"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^2.4.1"
+  }
+}

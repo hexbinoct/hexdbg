@@ -1,0 +1,306 @@
+// The smoke test proper, run inside VS Code's extension host. It drives the REAL debug
+// client (breakpoints set through the editor API, a launch through startDebugging) and then
+// asks what the UI asks. Every check is recorded rather than thrown at once, so one run
+// reports everything that is wrong; the run fails at the end if anything did.
+//
+// Two sessions:
+//   linq  -- difftest's Linq corpus: stop, stack, locals, evaluate in every context
+//            (watch, hover, repl), lambdas over objects, a refusal, step over, run to end.
+//   smoke -- vscode-smoke/debuggee: a conditional breakpoint, breakpoints changed while
+//            running, step in / step out, a first-chance exception with exceptionInfo,
+//            pause in a spinning loop, setVariable to end it, and the exit code.
+const vscode = require("vscode");
+const path = require("path");
+const fs = require("fs");
+const ext = require("../extension.js");
+
+const REPO = path.resolve(__dirname, "..", "..");
+const LINQ_DIR = path.join(REPO, "difftest", "corpus", "Linq");
+const SMOKE_DIR = path.join(REPO, "vscode-smoke", "debuggee");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function until(what, predicate, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const hit = predicate();
+    if (hit) return hit;
+    await sleep(100);
+  }
+  throw new Error(`timed out after ${timeoutMs} ms waiting for ${what}`);
+}
+
+/** The first DAP event of a kind the adapter sent at or after traffic index `from`. */
+function eventAfter(kind, from) {
+  for (let i = from; i < ext.traffic.length; i++) {
+    const t = ext.traffic[i];
+    if (t.dir === "<-" && t.m.type === "event" && t.m.event === kind) return { index: i, body: t.m.body || {} };
+  }
+  return null;
+}
+
+/** Every stdout the debuggee wrote at or after `from`, joined. */
+function outputAfter(from) {
+  return ext.traffic
+    .slice(from)
+    .filter((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "output")
+    .map((t) => t.m.body.output)
+    .join("");
+}
+
+/** 0-based line of the first line containing `marker`. */
+function lineOf(file, marker) {
+  const at = fs.readFileSync(file, "utf8").split(/\r?\n/).findIndex((l) => l.includes(marker));
+  if (at < 0) throw new Error(`no '${marker}' in ${file}`);
+  return at;
+}
+
+function breakpointAt(file, line0, condition) {
+  const uri = vscode.Uri.file(file);
+  return new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(line0, 0)), true, condition);
+}
+
+function clearBreakpoints() {
+  vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
+}
+
+async function launch(name, program) {
+  return vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+    type: "hexdbg",
+    request: "launch",
+    name,
+    program,
+    cwd: path.dirname(program),
+    justMyCode: true,
+  });
+}
+
+/** Resume or step, then wait for the next stop; answers the stopped event's body. */
+async function andStop(session, command, args, what, timeoutMs = 30000) {
+  const from = ext.traffic.length;
+  await session.customRequest(command, args);
+  return (await until(what, () => eventAfter("stopped", from), timeoutMs)).body;
+}
+
+async function topFrame(session, threadId) {
+  const trace = await session.customRequest("stackTrace", { threadId, startFrame: 0, levels: 20 });
+  return trace.stackFrames;
+}
+
+async function evaluate(session, frameId, expression, context) {
+  try {
+    const r = await session.customRequest("evaluate", { expression, frameId, context });
+    return { ok: true, result: r.result, type: r.type };
+  } catch (e) {
+    return { ok: false, error: e && e.message ? e.message : String(e) };
+  }
+}
+
+async function waitForEnd(from) {
+  await until("the session to end", () => eventAfter("terminated", from), 30000);
+  await until("no active session", () => !vscode.debug.activeDebugSession, 10000);
+}
+
+// ---- session 1: the Linq corpus --------------------------------------------------------
+
+async function linqSession(check) {
+  const source = path.join(LINQ_DIR, "Program.cs");
+  const program = path.join(LINQ_DIR, "bin", "Debug", "net10.0", "Linq.dll");
+  const lines = fs.readFileSync(source, "utf8").split(/\r?\n/);
+  const markerLine = lineOf(source, "// BREAK: linq");
+  let firstStatementLine = markerLine;
+  while (firstStatementLine > 0 && !lines[firstStatementLine].trimStart().startsWith("Console.WriteLine")) firstStatementLine--;
+
+  check("program is built", fs.existsSync(program), program);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, markerLine)]);
+
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: linq", program));
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  check("stopped reason is breakpoint", stop.reason === "breakpoint", stop);
+  const threadId = stop.threadId;
+  // Give the UI time to make its own requests: those are what this test exists to record.
+  await sleep(3000);
+
+  const session = vscode.debug.activeDebugSession;
+  check("an active session", !!session);
+  const top = (await topFrame(session, threadId))[0];
+  check("top frame is Main", /Main/.test(top.name), top.name);
+  check("top frame line is the statement's first line", top.line === firstStatementLine + 1, { got: top.line, want: firstStatementLine + 1 });
+  check("top frame has the source path", top.source && path.resolve(top.source.path || "") === path.resolve(source), top.source);
+
+  const scopes = await session.customRequest("scopes", { frameId: top.id });
+  check("a Locals scope", scopes.scopes.length > 0, scopes.scopes.map((s) => s.name));
+  const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
+  const names = locals.variables.map((v) => v.name);
+  for (const want of ["nums", "words", "people", "indexOver40", "youngest"]) check(`local ${want} is listed`, names.includes(want), names);
+  const people = locals.variables.find((v) => v.name === "people");
+  if (people && people.variablesReference) {
+    const kids = await session.customRequest("variables", { variablesReference: people.variablesReference });
+    check("people expands to its three elements", kids.variables.filter((v) => /^\[\d+\]$/.test(v.name)).length === 3, kids.variables.map((v) => `${v.name}=${v.value}`));
+  }
+
+  const expectations = [
+    ["indexOver40", "watch", "2"],
+    ["nums.Count", "hover", "5"],
+    ["nums.Last(n => n > 4)", "watch", "7"],
+    ["people.FindIndex(p => p.Age > 40)", "watch", "2"],
+    ["people.Exists(p => p.Name.Length == 2)", "repl", "true"],
+    ["people[1].Name", "hover", "\"Bo\""],
+    ["1 + 2 * 3", "repl", "7"],
+  ];
+  for (const [expr, ctx, want] of expectations) {
+    const got = await evaluate(session, top.id, expr, ctx);
+    check(`evaluate ${expr} (${ctx}) = ${want}`, got.ok && got.result === want, got);
+  }
+  const refused = await evaluate(session, top.id, "people.Exists(p => p.Name.StartsWith(\"B\"))", "watch");
+  check("an unsupported expression fails with a message, not a crash", !refused.ok && /not evaluated/.test(refused.error || ""), refused);
+
+  const stepped = await andStop(session, "next", { threadId }, "the step stop");
+  check("next stops with reason step", stepped.reason === "step", stepped);
+  const after = (await topFrame(session, threadId))[0];
+  check("next moved past the statement", after.line > markerLine + 1, after.line);
+
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId });
+  await waitForEnd(beforeContinue);
+  check("the program ran to its end", !!eventAfter("exited", beforeContinue), eventAfter("exited", beforeContinue));
+}
+
+// ---- session 2: the smoke target --------------------------------------------------------
+
+async function smokeSession(check) {
+  const source = path.join(SMOKE_DIR, "Program.cs");
+  const program = path.join(SMOKE_DIR, "bin", "Debug", "net10.0", "Smoke.dll");
+  check("smoke target is built", fs.existsSync(program), program);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+
+  // A conditional breakpoint in a loop: it must stop once, on the iteration the condition
+  // names, and not on the three before it.
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "SMOKE: conditional"), "i == 3")]);
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: target", program));
+  const stop = (await until("the conditional stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  let threadId = stop.threadId;
+  check("conditional breakpoint stops with reason breakpoint", stop.reason === "breakpoint", stop);
+  let frame = (await topFrame(session, threadId))[0];
+  for (const [expr, want] of [["i", "3"], ["total", "5"]]) {
+    const got = await evaluate(session, frame.id, expr, "watch");
+    check(`at the conditional stop, ${expr} = ${want}`, got.ok && got.result === want, got);
+  }
+
+  // Breakpoints changed while stopped: VS Code re-sends setBreakpoints for the file.
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "SMOKE: step-in"))]);
+  await sleep(500);
+  let s = await andStop(session, "continue", { threadId }, "the step-in line");
+  check("the breakpoint set while stopped is hit", s.reason === "breakpoint" && (await topFrame(session, s.threadId))[0].line === lineOf(source, "SMOKE: step-in") + 1, s);
+  threadId = s.threadId;
+
+  s = await andStop(session, "stepIn", { threadId }, "step in");
+  frame = (await topFrame(session, threadId))[0];
+  check("stepIn lands in Twice", s.reason === "step" && /Twice/.test(frame.name), { reason: s.reason, frame: frame.name, line: frame.line });
+  s = await andStop(session, "stepOut", { threadId }, "step out");
+  frame = (await topFrame(session, threadId))[0];
+  check("stepOut returns to Main", s.reason === "step" && /Main/.test(frame.name), { reason: s.reason, frame: frame.name, line: frame.line });
+
+  // A first-chance exception: only the "all" filter stops for one the program catches.
+  clearBreakpoints();
+  await session.customRequest("setExceptionBreakpoints", { filters: ["all"] });
+  s = await andStop(session, "continue", { threadId }, "the exception stop");
+  check("an 'all' exception filter stops with reason exception", s.reason === "exception", s);
+  try {
+    const info = await session.customRequest("exceptionInfo", { threadId });
+    check("exceptionInfo names the exception", /InvalidOperationException/.test(info.exceptionId || ""), info);
+  } catch (e) {
+    check("exceptionInfo names the exception", false, String(e && e.message));
+  }
+  await session.customRequest("setExceptionBreakpoints", { filters: [] });
+
+  // Pause a thread that is spinning, find the loop's frame, end the loop by writing its
+  // local, and let the program finish.
+  const running = ext.traffic.length;
+  await session.customRequest("continue", { threadId });
+  await sleep(1500);
+  check("the program is running before pause", !eventAfter("stopped", running));
+  s = await andStop(session, "pause", { threadId }, "the pause stop");
+  check("pause stops with reason pause", s.reason === "pause", s);
+  threadId = s.threadId || threadId;
+  const frames = await topFrame(session, threadId);
+  const spin = frames.find((f) => /Spin/.test(f.name));
+  check("the paused stack shows Spin", !!spin, frames.map((f) => f.name));
+  if (spin) {
+    const scopes = await session.customRequest("scopes", { frameId: spin.id });
+    const ref = scopes.scopes[0].variablesReference;
+    const vars = await session.customRequest("variables", { variablesReference: ref });
+    const keep = vars.variables.find((v) => v.name === "keepGoing");
+    check("keepGoing is true while spinning", keep && keep.value === "true", vars.variables.map((v) => `${v.name}=${v.value}`));
+    try {
+      const set = await session.customRequest("setVariable", { variablesReference: ref, name: "keepGoing", value: "false" });
+      check("setVariable keepGoing = false", set.value === "false", set);
+    } catch (e) {
+      check("setVariable keepGoing = false", false, String(e && e.message));
+    }
+  }
+  const end = ext.traffic.length;
+  await session.customRequest("continue", { threadId });
+  await waitForEnd(end);
+  const exited = eventAfter("exited", end);
+  check("the program exits with code 0", exited && exited.body.exitCode === 0, exited);
+  check("the program saw its loop run", /\[smoke\] spun True/.test(outputAfter(from)), outputAfter(from));
+}
+
+async function run() {
+  const checks = [];
+  let prefix = "";
+  const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
+  check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession]]) {
+    prefix = `${name}: `;
+    try {
+      await session(check);
+    } catch (e) {
+      check("the session ran to completion", false, e && e.stack ? e.stack : String(e));
+      if (vscode.debug.activeDebugSession) await vscode.debug.stopDebugging();
+      await sleep(1000);
+    }
+  }
+  report(checks);
+  const failed = checks.filter((c) => !c.ok);
+  if (failed.length) throw new Error(`${failed.length} of ${checks.length} checks failed; see vscode-smoke/out/report.json`);
+}
+
+/** The whole exchange, plus what a reader wants from it first: failures and slow replies. */
+function report(checks) {
+  const requests = new Map();
+  const failures = [];
+  const slow = [];
+  for (const t of ext.traffic) {
+    if (t.dir === "->" && t.m.type === "request") requests.set(t.m.seq, t);
+    if (t.dir === "<-" && t.m.type === "response") {
+      const req = requests.get(t.m.request_seq);
+      requests.delete(t.m.request_seq);
+      if (!t.m.success) failures.push({ command: t.m.command, message: t.m.message, body: t.m.body, arguments: req && req.m.arguments });
+      if (req && t.ms - req.ms > 1000) slow.push({ command: t.m.command, ms: t.ms - req.ms });
+    }
+  }
+  const unanswered = [...requests.values()].map((t) => ({ command: t.m.command, arguments: t.m.arguments }));
+  const sequence = ext.traffic
+    .filter((t) => t.m.type === "request" || t.m.type === "event")
+    .map((t) => `${t.ms}ms ${t.dir} ${t.m.type === "request" ? t.m.command : "event " + t.m.event}`);
+  fs.mkdirSync(ext.OUT, { recursive: true });
+  fs.writeFileSync(path.join(ext.OUT, "traffic.json"), JSON.stringify(ext.traffic, null, 1));
+  fs.writeFileSync(
+    path.join(ext.OUT, "report.json"),
+    JSON.stringify({ checks, failedResponses: failures, unanswered, slow, sequence }, null, 1)
+  );
+  const failed = checks.filter((c) => !c.ok);
+  console.log(`[hexdbg smoke] ${checks.length - failed.length}/${checks.length} checks passed`);
+  for (const c of failed) console.log(`[hexdbg smoke] FAIL ${c.name}: ${JSON.stringify(c.detail).slice(0, 400)}`);
+}
+
+module.exports = { run };

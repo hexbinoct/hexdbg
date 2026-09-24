@@ -1,0 +1,66 @@
+# vscode-smoke
+
+The real VS Code debug client, driven against `hexdbg/target/release/hexdbg.exe`. It answers a
+question `difftest` cannot: `difftest` speaks DAP through its own client, in the order it
+chooses, and VS Code sends a different sequence with different arguments (its own
+`initialize` capabilities, a lowercase drive letter in `program`, a default
+`user-unhandled` exception filter, `threads`/`stackTrace` from the UI on every stop,
+`exceptionInfo` before anyone asks, `disconnect` with `terminateDebuggee: false`). This
+proves the adapter holds up against the client most users will use.
+
+**It is not the Phase 8 extension** (`ROADMAP.md` §7). It is a test fixture: an extension
+with no packaging, run only through `@vscode/test-electron`, with a throwaway profile.
+
+## Run
+
+```
+cd hexdbg && cargo build --release        # the test runs whatever is there
+cd ../vscode-smoke
+npm install                               # once
+npm test                                  # builds both debuggees, then runs VS Code
+```
+
+`npm test` downloads a portable VS Code (1.138.0 by default) into `.vscode-test/` the first
+time and opens its window for about a minute. **It never starts the installed VS Code**, which
+matters: on 2026-09-24 the installed copy refused to launch with "Code is currently being
+updated" because its updater held a mutex, and a portable build has no updater.
+`HEXDBG_SMOKE_CODE=path/to/Code.exe` runs a specific build instead;
+`HEXDBG_SMOKE_VERSION` picks another download.
+
+The result is the exit code, one line on the console (`[hexdbg smoke] 43/43 checks
+passed`), and three files in `out/`:
+
+- `report.json`: every check with its evidence, every response with `success: false`, any
+  request never answered, any reply slower than a second, and the whole request/event
+  sequence with timestamps.
+- `traffic.json`: every DAP message in both directions, as VS Code's tracker saw it.
+- `hexdbg.log`: the adapter's own log (`--log`).
+
+## What it checks
+
+**Session 1, `difftest/corpus/Linq`**: a breakpoint set through the editor API on the last
+line of a multi-line statement stops on its first line, with the right source path and
+`Main` on top; locals are listed and `people` (a `List<Person>`) expands to its elements;
+`evaluate` answers in the `watch`, `hover` and `repl` contexts (a local, `nums.Count`,
+`people[1].Name`, arithmetic, `nums.Last(n => n > 4)` and the lambdas over objects); an
+unsupported expression fails with a message rather than a crash; `next` moves past the
+statement; `continue` runs to `exited`/`terminated`.
+
+**Session 2, `debuggee/`** (this folder's own program, one straight road past every stop):
+a conditional breakpoint (`i == 3`) stops once, with `i` and `total` right; a breakpoint
+changed while stopped is re-sent by VS Code and hit; `stepIn` lands in the callee and
+`stepOut` returns; the `all` exception filter stops on an exception the program catches and
+`exceptionInfo` names it; `pause` stops a thread spinning in a loop, the loop's frame is on
+the stack, `setVariable` writes its local, and the program exits with code 0 having printed
+what proves the write took.
+
+**Not checked yet**: how things *look* (hover and variables rendering are only read back as
+strings), function breakpoints, hit counts, `setExpression`, restart, attach, multiple
+threads stopping at once, and anything async.
+
+## Adding a check
+
+Add it to `test/suite.js`: `check(name, ok, detail)` records instead of throwing, so one run
+reports every failure. Find lines in a debuggee by a `// SMOKE:` marker rather than by
+number. **The debuggee folder is `debuggee/`, not `target/`**: the repo root ignores every
+`target/` (Cargo's output), and a `target/` here would silently never be committed.

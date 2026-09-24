@@ -1,0 +1,42 @@
+// Registers the `hexdbg` debug type against the repo's release build, and records every
+// DAP message VS Code exchanges with it. The recording is the point: it shows the request
+// sequence the real client sends, which the difftest harness's own client never does.
+const vscode = require("vscode");
+const path = require("path");
+const fs = require("fs");
+
+const REPO = path.resolve(__dirname, "..");
+const ADAPTER = path.join(REPO, "hexdbg", "target", "release", "hexdbg.exe");
+const OUT = path.join(__dirname, "out");
+
+/** Every message, in order, with a direction and a timestamp. Read by the test. */
+const traffic = [];
+
+function activate(context) {
+  fs.mkdirSync(OUT, { recursive: true });
+  context.subscriptions.push(
+    vscode.debug.registerDebugAdapterDescriptorFactory("hexdbg", {
+      createDebugAdapterDescriptor() {
+        return new vscode.DebugAdapterExecutable(ADAPTER, [
+          "--interpreter=vscode",
+          "--log",
+          path.join(OUT, "hexdbg.log"),
+        ]);
+      },
+    }),
+    vscode.debug.registerDebugAdapterTrackerFactory("hexdbg", {
+      createDebugAdapterTracker() {
+        const t0 = Date.now();
+        const log = (dir, m) => traffic.push({ ms: Date.now() - t0, dir, m });
+        return {
+          onWillReceiveMessage: (m) => log("->", m),
+          onDidSendMessage: (m) => log("<-", m),
+          onError: (e) => log("!!", { error: String(e) }),
+          onExit: (code, signal) => log("xx", { exit: code, signal }),
+        };
+      },
+    })
+  );
+}
+
+module.exports = { activate, deactivate() {}, traffic, ADAPTER, OUT };

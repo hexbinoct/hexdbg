@@ -71,6 +71,21 @@ the whole suite diffs code that is no longer there. That is the one failure mode
 harness cannot catch by itself, because it comes back **green**. The adapter warns when the
 binary is older than the sources; do not rely on reading the warning.
 
+## The editor is a client too
+
+`difftest` proves two debuggers agree; it does not prove VS Code can drive ours, because
+its DAP client is not VS Code's. **After any change to the DAP surface** (`crates/hexdbg`,
+a new request or capability, a change to launch, stop, step or exception handling) run the
+real client as well:
+
+```
+cd vscode-smoke && npm install && npm test     # after cargo build --release
+```
+
+It opens a portable VS Code for about a minute and never the installed one; the verdict is
+the exit code and `out/report.json`. `vscode-smoke/README.md` says what it covers and what
+it does not.
+
 ## Oracles are evidence, not dependencies
 
 netcoredbg and sharpdbg are diffed against, not shipped with, and both are pinned to an
