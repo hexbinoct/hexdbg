@@ -3375,6 +3375,49 @@ measured**: `captures-osx-arm64` re-dumped whole on this engine (2026-09-23, one
 stale-binary warning), 37 green as they were and one scenario re-opened on exactly those two
 rows (`tools/triage_classes_array_interfaces.json`). `cargo test` **212** (209 + 2 + 1).
 
+### Two JIT placeholders answered, and the thread id read (2026-09-24, Windows)
+
+`EVALUATOR.md` §8, decided by the user: `Unsafe.IsNullRef` and `Unsafe.As<T>(object)` are
+answered, since both are questions about a value the interpreter already holds; `AsPointer`,
+`As<TFrom, TTo>(ref)` and every other placeholder are still refused. `Environment.
+CurrentManagedThreadId` is answered as a named *read* of the stopped thread's
+`Thread._managedThreadId`, not as an intrinsic. First the carry-in: `captures-win-x64`
+re-dumped on the Mac's step-9 engine came back 38 of 38 green with nothing to triage, the
+Mac's fingerprints matching here exactly.
+
+**The first build moved nothing, and the run was green.** It answered the two methods in
+`Memory::intrinsic`, whose arguments arrive with pointers followed and boxes opened, so
+`IsNullRef` was asked about the string the dictionary entry held, declined, and the IL ran on
+to `AsPointer` as before. Nothing re-opened, because nothing changed. What showed it was that
+the rows expected to move had not moved. The answer now lives in the interpreter, on the raw
+arguments (`cil::JitIntrinsic`, named by `Memory::jit_intrinsic`), and the placeholder refusal
+rides on the body (`Body::placeholder`) so that it comes *after* the question is asked.
+
+**What moved, measured by diffing the two archives value by value, and a correction to the
+entry above.** The heap-stage-1 section attributes 303 `AsPointer` rows to `IsNullRef` and
+10 `Unsafe.As` rows to `Delegate.Method`. Only the 19 `dictis[...]` spellings go through
+`IsNullRef`. The `$exception` getters and `Delegate.Method` reach `AsPointer` through
+`ObjectHandleOnStack.Create(ref T)`, which takes a raw address to hand to a QCall. That is a
+correct refusal, and it is unchanged. The 10 `Unsafe.As` rows are `HasSingleTarget
+(System.Delegate)`.
+
+- **17 found-key `dictis[...]` spellings now answer** (`"four"`, `"three"`, `"one"`) and agree
+  with netcoredbg on message, type and success; their old entries are stale.
+- **10 `HasSingleTarget (System.Delegate)` rows answer `true`**, as netcoredbg does.
+- **`dictis[5]` and `dictis[i7]`** take the program's own road: `Unsafe.NullRef<T>()` is not a
+  throwing placeholder (it is `AsRef<T>((void*)0)` and runs), `IsNullRef` answers true on the
+  zero pointer it leaves, and `ThrowKeyNotFoundException` stops at the `System.SR` static while
+  formatting its message. Both oracles say the evaluation throws `KeyNotFoundException`. `gap`.
+- **The four LINQ iterator rows** reach the thread-id read and find nothing to read: the corpus's
+  main thread has no `System.Threading.Thread` object, because the runtime makes one only on the
+  first `Thread.CurrentThread`, and the id the FCall returns lives in the runtime's native
+  thread, which ICorDebug does not expose. Refused by name, not guessed. `gap`.
+- **`words.Max(w => w.Length)`** enumerates the array through `SZArrayHelper` and reaches the
+  user's lambda, where `w.Length`, a member of a lambda parameter, is not built yet. `gap`.
+
+Seven rows in three classes (`tools/triage_classes_unsafe_threadid.json`, coverage clean),
+38 of 38 green from the re-dumped archive, negative controls pass, `cargo test` **216**.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

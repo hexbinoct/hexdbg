@@ -1179,6 +1179,17 @@ netcoredbg#239.
    name. Nothing runs, nothing is written, and a thread with no managed `Thread` refuses.
    Every LINQ iterator's base constructor stores it.
 
+   **What it bought, measured (and the "313 rows" above was wrong).** Only the 19
+   `dictis[...]` spellings reached `AsPointer` through `IsNullRef`. The `$exception` getters
+   and `Delegate.Method` reach it through `ObjectHandleOnStack.Create(ref T)`, a raw address
+   for a QCall, which stays refused. The 10 `Unsafe.As` rows were `HasSingleTarget
+   (System.Delegate)`, not `Method`. Found keys now answer and agree with netcoredbg (17
+   spellings); `HasSingleTarget` answers `true` (10); missing keys run the program's own
+   `KeyNotFoundException` road to a `System.SR` static; `words.Max` reaches the user's lambda.
+   The thread-id read finds no `Thread` object on any corpus thread (the runtime makes it
+   lazily; the FCall's id lives in the native thread, which ICorDebug does not expose), so
+   the four iterator rows refuse by name. Details and the table in `NEXT.md`, 2026-09-24.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write
