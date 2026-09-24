@@ -314,10 +314,9 @@ fn evaluate_chain_reporting(
     let (name, steps) = phase1_chain(tree, expr)?;
 
     let locals = frames::locals(frame, modules)?;
-    let raw_frame = Some(&frame.frame);
     let mut skip = 0usize;
     let mut uninitialised: Option<UninitialisedStatic> = None;
-    let mut current = match locals.iter().find(|(n, _)| *n == name) {
+    let current = match locals.iter().find(|(n, _)| *n == name) {
         Some((_, v)) => v.clone(),
         None => match resolve_bare_identifier(&name, &locals, frame, modules) {
             Ok(read) => {
@@ -351,12 +350,39 @@ fn evaluate_chain_reporting(
             }
         },
     };
+    walk_steps(current, steps.into_iter().skip(skip).collect(), uninitialised, expr, frame, modules)
+}
 
+/// The chain walk with its root already in hand, for a root that is not a name in the
+/// frame: a lambda's parameter, bound to the element the program's own code passed it.
+/// `tree` must be a Phase 1 chain; its root identifier is replaced by `root`.
+pub(super) fn evaluate_chain_from(
+    root: &ComPtr<ICorDebugValue>,
+    tree: &Expr,
+    expr: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<ComPtr<ICorDebugValue>> {
+    let (_, steps) = phase1_chain(tree, expr)?;
+    Ok(walk_steps(root.clone(), steps, None, expr, frame, modules)?.0)
+}
+
+/// Every step after the root: a field, else a computed property through its getter, else
+/// an element. `uninitialised` is the root's origin note, if it has one.
+fn walk_steps(
+    mut current: ComPtr<ICorDebugValue>,
+    steps: Vec<Step>,
+    uninitialised: Option<UninitialisedStatic>,
+    expr: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<(ComPtr<ICorDebugValue>, Option<UninitialisedStatic>)> {
+    let raw_frame = Some(&frame.frame);
     // Only the *first* step can be refused because the root read as a default: a second
     // step runs only if the first handed back a different value, and that value's nulls
     // are its own.
     let mut taken = 0usize;
-    for step in steps.into_iter().skip(skip) {
+    for step in steps {
         let note = if taken == 0 { uninitialised.clone() } else { None };
         taken += 1;
         match step {
@@ -420,24 +446,42 @@ pub(super) fn grown(e: Error, note: &Option<UninitialisedStatic>) -> Error {
     }
 }
 
+/// One parameter of a lambda the user wrote, bound to the value the debuggee's own code
+/// passed it.
+///
+/// Two readings, because the body uses a parameter in two ways. `n => n > 3` wants it as a
+/// C# primitive, which the fold computes with; `p => p.Age > 40` wants it as a *live* value
+/// the chain walk can start from, the way it starts from a local. An element of a
+/// `List<int>` has only the first (the interpreter holds it as an int32, not as a debuggee
+/// value); a `Person` has only the second; a string element has both.
+pub(super) struct LambdaArg {
+    pub(super) name: String,
+    pub(super) value: Option<CsValue>,
+    pub(super) live: Option<ComPtr<ICorDebugValue>>,
+    /// What a refusal calls the value's type: `'Linq.Person'`.
+    pub(super) type_name: String,
+}
+
 /// M5: the body of a lambda the user wrote, with its parameters bound to the values the
 /// debuggee's own code passed them.
 ///
 /// **The scope is a wrapper round [`DebuggeeLeaves`], not a change to name resolution.**
 /// A lambda parameter is in scope for the body and nowhere else, and it shadows nothing a
 /// frame could have: `List<T>.Find`'s `match(_items[i])` is evaluated with `v` bound and
-/// then the binding is gone. Wrapping the leaf resolver is the whole mechanism, which is
-/// why `evaluate_chain`, the binder and the fold are untouched by it.
+/// then the binding is gone. Wrapping the leaf resolver is the whole mechanism.
 ///
-/// **What this does not reach, and it is a refusal rather than a wrong answer.** A
-/// parameter used as the *root of a chain* — `p => p.Name.Length > 3` — is a leaf the fold
-/// hands to `evaluate_chain`, which resolves identifiers against the frame and has never
-/// heard of `p`. It comes back as "The name 'p' does not exist in the current context",
-/// which is true of the frame and misleading about the lambda; carrying a binding into the
-/// chain walk is the next increment and wants the parameter's declared type with it.
+/// **A parameter at the root of a chain** -- `p => p.Home.City == "Oslo"` -- is walked from
+/// the bound value by the same walk a local gets ([`evaluate_chain_from`]): a field first,
+/// a computed property through its getter (`p.Initial`), an element. Built 2026-09-24; before
+/// it the chain walk looked `p` up in the frame and could only have answered "The name 'p'
+/// does not exist". **What is still refused, each by name:** a *call* on a parameter
+/// (`p.Name.StartsWith("B")` is the binder's, which resolves receivers against the frame),
+/// a member of a parameter the interpreter holds only as a primitive or a value it built
+/// (no live value to walk from), and a chain that ends at an object, which the fold cannot
+/// hold.
 struct LambdaLeaves<'a> {
     inner: DebuggeeLeaves<'a>,
-    bindings: &'a [(String, CsValue)],
+    bindings: &'a [LambdaArg],
 }
 
 impl Leaves for LambdaLeaves<'_> {
@@ -446,28 +490,55 @@ impl Leaves for LambdaLeaves<'_> {
         // parameter however it is spelt.
         if let ExprKind::Ident { name, type_args } = &expr.kind {
             if type_args.is_empty() {
-                if let Some((_, value)) = self.bindings.iter().find(|(n, _)| n == name) {
+                if let Some(arg) = self.bindings.iter().find(|a| &a.name == name) {
                     // Never a constant, for `DebuggeeLeaves`' own reason: it came out of a
                     // running program, so no implicit constant conversion applies to it.
-                    return Ok(Operand::live(value.clone()));
+                    return match &arg.value {
+                        Some(value) => Ok(Operand::live(value.clone())),
+                        None => Err(FoldError::Leaf(format!(
+                            "'{name}' is this lambda's parameter and holds a '{}', which is read through its members ({name}.Field) and on its own only as a C# primitive",
+                            arg.type_name
+                        ))),
+                    };
                 }
             }
         }
-        // `p => p.Name.Length > 3`: the leaf is a *chain* rooted at the parameter, and the
-        // chain walk resolves names against the frame, which has never heard of `p`. Left
-        // to itself it answers "The name 'p' does not exist in the current context" — a
-        // true statement about the frame and a false one about the user's expression, which
-        // is exactly the shape of wrongness item 12 was raised for. Say what is actually
-        // the matter instead.
-        if let Some(root) = chain_root(expr) {
-            if self.bindings.iter().any(|(n, _)| n == root) {
-                return Err(FoldError::Leaf(format!(
-                    "'{root}' is this lambda's parameter, and a member of one is not evaluated yet: \
-                     a lambda parameter is read as a whole value only"
-                )));
-            }
+        let Some(root) = chain_root(expr) else { return self.inner.leaf(expr) };
+        let Some(arg) = self.bindings.iter().find(|a| a.name == root) else { return self.inner.leaf(expr) };
+        let text = expr.span.slice(self.inner.text).unwrap_or_default();
+        // A call anywhere in it: the binder's, and the binder resolves a receiver against the
+        // frame, which has never heard of the parameter.
+        if phase1_chain(expr, self.inner.text).is_err() {
+            return Err(FoldError::Leaf(format!(
+                "'{root}' is this lambda's parameter, and a call on one is not evaluated yet: its fields and properties are read, its methods are not"
+            )));
         }
-        self.inner.leaf(expr)
+        let Some(live) = &arg.live else {
+            return Err(FoldError::Leaf(format!(
+                "'{root}' is this lambda's parameter and holds a '{}' the evaluation has only as a value, not as one in the program, so a member of it is not read",
+                arg.type_name
+            )));
+        };
+        let frame = self.inner.frame;
+        let modules = self.inner.modules;
+        match evaluate_chain_from(live, expr, self.inner.text, frame, modules) {
+            Ok(value) => match primitive_of(&value, modules, frame) {
+                Some(read) => Ok(Operand::live(read)),
+                None => {
+                    let what = values::describe(&value, modules, Some(&frame.frame))
+                        .map(|d| d.type_name)
+                        .unwrap_or_else(|_| "an unnamed type".into());
+                    Err(FoldError::Leaf(format!(
+                        "'{text}' is a '{what}', and a lambda's body is evaluated only when it comes to a C# primitive"
+                    )))
+                }
+            },
+            // `p.Name.Length` on a string is synthesized, as the chain walk does for a local.
+            Err(Error::Synthetic { value, type_name }) => {
+                parse_primitive(&value, &type_name).map(Operand::live).ok_or(FoldError::NotPrimitive)
+            }
+            Err(other) => Err(FoldError::Leaf(other.to_string())),
+        }
     }
 }
 
@@ -487,7 +558,7 @@ fn chain_root(expr: &Expr) -> Option<&str> {
 pub(super) fn evaluate_lambda_body(
     body: &Expr,
     text: &str,
-    bindings: &[(String, CsValue)],
+    bindings: &[LambdaArg],
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<CsValue> {

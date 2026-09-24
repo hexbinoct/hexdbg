@@ -51,11 +51,47 @@ public static class Program
         var orderedFirst = nums.OrderBy(n => n).First();
         var takenSum = nums.Take(2).Sum();
 
+        // Predicates over OBJECTS: the lambda's parameter is a class instance, and the body
+        // reaches into it -- a field, an auto-property's backing field, a computed property,
+        // a member of a member, a string's Length. List<T>'s own Find* and Exists are used
+        // rather than Enumerable's because they call the predicate straight from a loop over
+        // _items, where Enumerable's operators on a List<T> first take the TryGetSpan fast
+        // path and stop at a JIT placeholder before any lambda runs.
+        var people = new List<Person>
+        {
+            new("Ann", 34, new Address("Oslo")),
+            new("Bo", 27, new Address("Lima")),
+            new("Cyd", 41, new Address("Oslo")),
+        };
+        var indexOver40 = people.FindIndex(p => p.Age > 40);
+        var anyTwoLetterName = people.Exists(p => p.Name.Length == 2);
+        var lastInOslo = people.FindLastIndex(p => p.Home.City == "Oslo");
+        var indexInitialC = people.FindIndex(p => p.Initial == 'C');
+        var youngest = people.Find(p => p.Age < 30);
+        // A call on the parameter: the boundary of the increment, recorded as a refusal.
+        var anyStartsWithB = people.Exists(p => p.Name.StartsWith("B"));
+
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
                           $"min={minAll} has9={contains9} at2={elementAt2} n={countNoPredicate} " +
                           $"longest={longestWord} short={shortWords} " +
                           $"where={whereCount} select={selectSum} ordered={orderedFirst} " +
-                          $"take={takenSum}"); // BREAK: linq
+                          $"take={takenSum} over40={indexOver40} twoLetter={anyTwoLetterName} " +
+                          $"lastOslo={lastInOslo} initialC={indexInitialC} youngest={youngest.Name} " +
+                          $"startsB={anyStartsWithB}"); // BREAK: linq
     }
+}
+
+public sealed class Address(string city)
+{
+    public string City = city;
+}
+
+public sealed class Person(string name, int age, Address home)
+{
+    public string Name { get; } = name;
+    public int Age = age;
+    public Address Home = home;
+    /// <summary>A computed property: no backing field, so reading it runs the getter.</summary>
+    public char Initial => Name[0];
 }

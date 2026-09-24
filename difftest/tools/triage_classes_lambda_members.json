@@ -1,0 +1,93 @@
+[
+ {
+  "id": "object-predicate-answers-where-netcoredbg-cannot-parse",
+  "scenarios": ["linq"],
+  "globs": [
+   ".stops[*].evaluate.people.FindIndex(p => p.Age > 40).*",
+   ".stops[*].evaluate.people.Exists(p => p.Name.Length == 2).*",
+   ".stops[*].evaluate.people.FindLastIndex(p => p.Home.City == \"Oslo\").*",
+   ".stops[*].evaluate.people.Find(p => p.Age < 30).*"
+  ],
+  "verdict": "gap",
+  "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg."
+ },
+ {
+  "id": "computed-property-in-lambda-reaches-unsafe-add-placeholder",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.people.FindIndex(p => p.Initial == 'C').message"],
+  "right": "*'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder*",
+  "verdict": "gap",
+  "note": "p.Initial is a computed property (=> Name[0]), so the chain walk from the bound Person runs its getter, and Name[0] is String.get_Chars, whose body is Unsafe.Add(ref _firstChar, index) -- a JIT placeholder, refused by name. THIS ROW IS HOW A MISSED PLACEHOLDER WAS FOUND (2026-09-24): Unsafe.Add's IL is 'typeof(T).ToString(); throw new PlatformNotSupportedException();' (so is ReadUnaligned's and WriteUnaligned's), which the heap-stage-1 check -- an exact six-byte 'newobj; throw' -- did not recognise, so the interpreter RAN it; HEXDBG_EVAL_TRACE showed Unsafe.Add entered and typeof(T).ToString() reaching RuntimeHelpers.GetMethodTable, the only thing between the row and 'threw PlatformNotSupportedException' where the program answers 2. cil::opcode::throws_unconditionally now claims any [Intrinsic] body that is straight-line code ending in 'newobj; throw' with no ret, branch or leave. Answering Unsafe.Add would be pointer arithmetic on a managed pointer into a debuggee string, a section 8 decision like IsNullRef's, not taken. sharpdbg func-evals 2; netcoredbg cannot parse the lambda. gap on hexdbg."
+ },
+ {
+  "id": "call-on-lambda-parameter-refused-by-name",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message"],
+  "right": "*p* is this lambda*s parameter, and a call on one is not evaluated yet*",
+  "verdict": "gap",
+  "note": "The boundary of the lambda-member increment (2026-09-24), recorded as a refusal on purpose: a lambda parameter's fields and properties are read from the bound value, but a CALL on one (p.Name.StartsWith(\"B\")) is the binder's, and the binder resolves a receiver against the frame, which has never heard of p. Left alone it would say \"The name 'p' does not exist in the current context\" -- true of the frame, false about the user's expression -- so it is refused by what it is. Carrying the binding into the binder's receiver resolution is the next increment for this row. sharpdbg answers true (the program's anyStartsWithB); netcoredbg cannot parse the lambda. gap on hexdbg."
+ },
+ {
+  "id": "words-max-runs-lambda-to-end-stops-at-leave",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.words.Max(w => w.Length).message"],
+  "right": "*leave at IL_*is an opcode this interpreter does not implement*",
+  "verdict": "gap",
+  "note": "words.Max(w => w.Length) after the lambda-member increment (2026-09-24): w is bound to the live string element and w.Length read from it, so every element goes through the user's lambda (HEXDBG_EVAL_TRACE shows MaxInteger pulling all four through SZGenericArrayEnumerator and comparing 2,5,7,2), and the loop ends -- at MaxInteger's 'using (IEnumerator<TSource> e = ...)', whose try is exited with 'leave'. The interpreter implements neither leave nor endfinally, and the engine does not read a method's exception clauses (ICorDebug hands back the IL bytes only; the clauses are in the method header in the PE file). That is the next increment, and a safety one besides: today a throw inside a CoreLib try/catch would be reported as 'the evaluation threw' where the program catches it. Before this the row stopped at 'a member of one is not evaluated yet'. sharpdbg func-evals 7; netcoredbg cannot parse the lambda. gap on hexdbg."
+ },
+ {
+  "id": "linq-iterator-thread-has-no-managed-thread-object-sentence-fixed",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.nums.OrderBy(n => n).First().message", ".stops[*].evaluate.nums.Select(n => n * 2).Sum().message", ".stops[*].evaluate.nums.Take(2).Sum().message", ".stops[*].evaluate.nums.Where(n => n > 3).Count().message"],
+  "right": "*CurrentManagedThreadId*has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread*",
+  "verdict": "gap",
+  "note": "The four LINQ iterator rows, unchanged in substance from their 2026-09-24 morning entry and re-recorded because the SENTENCE was wrong: a line continuation lost when the source was written through a shell heredoc put eighteen spaces in the middle of it, and the fingerprints were taken on that text. The same slip was in three new sentences of the lambda-member work and was caught there; tests/linq.rs now rejects a doubled space. The substance: Environment.CurrentManagedThreadId is admitted (EVALUATOR.md section 8) as a named read of the stopped thread's Thread._managedThreadId, and the linq corpus's main thread has no System.Threading.Thread object -- the runtime creates one lazily, on the first Thread.CurrentThread, and the id the FCall returns lives in the runtime's native thread, which ICorDebug does not expose -- so it is refused by name rather than guessed. netcoredbg cannot parse the lambdas (Take(2) has none; its row is absent); sharpdbg func-evals. gap on hexdbg."
+ },
+ {
+  "id": "linq-breakpoint-line-moved-with-the-statement",
+  "scenarios": ["linq"],
+  "globs": [".breakpoints[0].line"],
+  "left": "81",
+  "right": "74",
+  "verdict": "expected",
+  "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 74 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 81, where the `// BREAK: linq` comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all four arms stop at line 74 (checked in the 2026-09-24 captures), so the scenario compares one program state. The same class as the 59/54 entry recorded before, re-opened only because the object-predicate rows added to the corpus (2026-09-24) moved and lengthened the statement."
+ },
+ {
+  "id": "people-list-collection-view",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].scopes[0:Locals].variables[19:people].*"],
+  "verdict": "gap",
+  "note": "Collection views, on the List<Person> added 2026-09-24. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{System.Collections.Generic.List<Linq.Person>}'. hexdbg presents the elements, values the collection 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); the same cause reaching a new local. gap on netcoredbg."
+ },
+ {
+  "id": "sharpdbg-answers-object-predicates-netcoredbg-cannot-parse",
+  "scenarios": ["linq"],
+  "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+  "globs": [
+   ".stops[*].evaluate.people.FindIndex(p => p.Age > 40).*",
+   ".stops[*].evaluate.people.Exists(p => p.Name.Length == 2).*",
+   ".stops[*].evaluate.people.FindLastIndex(p => p.Home.City == \"Oslo\").*",
+   ".stops[*].evaluate.people.FindIndex(p => p.Initial == 'C').*",
+   ".stops[*].evaluate.people.Find(p => p.Age < 30).*",
+   ".stops[*].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).*"
+  ],
+  "verdict": "gap",
+  "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio."
+ },
+ {
+  "id": "sharpdbg-paging-hints-and-views-on-new-locals",
+  "scenarios": ["linq"],
+  "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+  "globs": [".stops[*].scopes[0:Locals].variables[19:people].*", ".stops[*].scopes[0:Locals].variables[24:youngest].namedVariables"],
+  "verdict": "gap",
+  "note": "Two long-recorded sharpdbg classes reaching the locals added 2026-09-24. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does (people, and the Person in youngest), so a client that pages a large collection gets different behaviour. And sharpdbg presents the List<Person> by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there."
+ },
+ {
+  "id": "span-indexer-unsafe-add-placeholder-recognised",
+  "scenarios": ["collections"],
+  "globs": [".stops[*].evaluate.span[3].message"],
+  "right": "*'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder*",
+  "verdict": "gap",
+  "note": "span[3] on a Span<int>: its indexer is Unsafe.Add(ref _reference, index), a JIT placeholder whose IL is 'typeof(T).ToString(); throw new PlatformNotSupportedException();'. Until 2026-09-24 the placeholder check matched only an exact 'newobj; throw' body, so the interpreter RAN this one, and the row stopped at RuntimeHelpers.GetMethodTable inside typeof(T).ToString() -- a correct stop for the wrong reason, one unrelated wall from answering 'threw PlatformNotSupportedException'. Found through p.Initial in the linq corpus (String.get_Chars is the same Unsafe.Add); cil::opcode::throws_unconditionally now claims any [Intrinsic] body that is straight-line code ending in 'newobj; throw', and this is the one archived row it moved. Answering Unsafe.Add is pointer arithmetic on a managed pointer, a section 8 decision not taken. netcoredbg answers a bare 'error: 0xADDR'. gap on hexdbg."
+ }
+]

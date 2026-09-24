@@ -25,7 +25,13 @@
     "nums.Where(n => n > 3).Count()",
     "nums.Select(n => n * 2).Sum()",
     "nums.OrderBy(n => n).First()",
-    "nums.Take(2).Sum()"
+    "nums.Take(2).Sum()",
+    "people.FindIndex(p => p.Age > 40)",
+    "people.Exists(p => p.Name.Length == 2)",
+    "people.FindLastIndex(p => p.Home.City == \"Oslo\")",
+    "people.FindIndex(p => p.Initial == 'C')",
+    "people.Find(p => p.Age < 30)",
+    "people.Exists(p => p.Name.StartsWith(\"B\"))"
   ],
   "arms": [
     {

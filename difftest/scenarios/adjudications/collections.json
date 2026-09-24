@@ -320,6 +320,14 @@
       "right": "3 members; only here: [0..99], [100..199], [200..299]",
       "verdict": "gap"
     },
+    "59a3008a859c5281": {
+      "left": "'error: 0xADDR'",
+      "note": "span[3] on a Span<int>: its indexer is Unsafe.Add(ref _reference, index), a JIT placeholder whose IL is 'typeof(T).ToString(); throw new PlatformNotSupportedException();'. Until 2026-09-24 the placeholder check matched only an exact 'newobj; throw' body, so the interpreter RAN this one, and the row stopped at RuntimeHelpers.GetMethodTable inside typeof(T).ToString() -- a correct stop for the wrong reason, one unrelated wall from answering 'threw PlatformNotSupportedException'. Found through p.Initial in the linq corpus (String.get_Chars is the same Unsafe.Add); cil::opcode::throws_unconditionally now claims any [Intrinsic] body that is straight-line code ending in 'newobj; throw', and this is the one archived row it moved. Answering Unsafe.Add is pointer arithmetic on a managed pointer, a section 8 decision not taken. netcoredbg answers a bare 'error: 0xADDR'. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.span[3].message",
+      "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
     "5ff522e0543b2673": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), measured against a working implementation. netcoredbg cannot resolve member access on a local in several shapes that sharpdbg handles: array .Length (numbers.Length, empty.Length), Nullable<T>.HasValue, a property through a generic (named.Name), a nested tuple field (named.Where.Y), and indexing a Span<T> (span[3], which netcoredbg fails with a bare 'error: 0xADDR'). It does resolve names.Count and chain.Next.Name, so this is not 'member access is broken' flat - the boundary is the finding.",

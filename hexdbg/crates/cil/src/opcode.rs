@@ -537,9 +537,77 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// The exception constructor, when `il` can only end by throwing a new exception: every
+/// instruction runs in order, none returns, branches or leaves, and the last two are `newobj
+/// <ctor>; throw`.
+///
+/// This is the IL half of recognising a JIT placeholder -- a CoreLib `[Intrinsic]` whose real
+/// body the runtime supplies at compile time; the caller checks the attribute. Two shapes
+/// exist and both must be caught: `newobj; throw` alone (`Unsafe.AsPointer`), and the same
+/// preceded by `typeof(T).ToString();`, which CoreLib writes into `Unsafe.Add`,
+/// `ReadUnaligned` and `WriteUnaligned` "for the type token used by the actual method body".
+/// Measured 2026-09-24: the second shape slipped past an exact six-byte match, and every
+/// string indexer (`String.get_Chars` -> `Unsafe.Add`) ran it; only an unrelated wall inside
+/// `typeof(T).ToString()` stood between that and "threw PlatformNotSupportedException".
+/// A body with a branch or a `ret` anywhere is not claimed: it has a way not to throw.
+pub fn throws_unconditionally(il: &[u8]) -> Option<Token> {
+    let mut offset = 0u32;
+    let mut last_two: [Option<Instr>; 2] = [None, None];
+    while (offset as usize) < il.len() {
+        let decoded = decode(il, offset).ok()?;
+        match decoded.instr {
+            Instr::Ret
+            | Instr::Br(_)
+            | Instr::BrTrue(_)
+            | Instr::BrFalse(_)
+            | Instr::Beq(_)
+            | Instr::Bne(_)
+            | Instr::Bge { .. }
+            | Instr::Bgt { .. }
+            | Instr::Ble { .. }
+            | Instr::Blt { .. }
+            | Instr::Switch(_)
+            | Instr::Leave(_)
+            | Instr::EndFinally
+            | Instr::Rethrow => return None,
+            _ => {}
+        }
+        last_two = [last_two[1].take(), Some(decoded.instr)];
+        offset = decoded.next;
+    }
+    match last_two {
+        [Some(Instr::NewObj(ctor)), Some(Instr::Throw)] => Some(ctor),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_placeholder_body_is_newobj_then_throw_with_or_without_a_type_token_before_it() {
+        // newobj 0x0A000010; throw -- `Unsafe.AsPointer`
+        let bare = [0x73, 0x10, 0x00, 0x00, 0x0A, 0x7A];
+        assert_eq!(throws_unconditionally(&bare), Some(Token(0x0A00_0010)));
+        // ldtoken !!0; call GetTypeFromHandle; callvirt ToString; pop; newobj; throw
+        // -- `Unsafe.Add`, the shape the exact six-byte match missed
+        let mut with_token = vec![0xD0, 0x01, 0x00, 0x00, 0x1B, 0x28, 0x02, 0x00, 0x00, 0x0A, 0x6F, 0x03, 0x00, 0x00, 0x0A, 0x26];
+        with_token.extend_from_slice(&bare);
+        assert_eq!(throws_unconditionally(&with_token), Some(Token(0x0A00_0010)));
+    }
+
+    #[test]
+    fn a_body_that_can_return_or_branch_is_not_a_placeholder() {
+        // ldarg.0; brtrue.s +6; newobj; throw; ldc.i4.1; ret
+        let guarded = [0x02, 0x2D, 0x06, 0x73, 0x10, 0x00, 0x00, 0x0A, 0x7A, 0x17, 0x2A];
+        assert_eq!(throws_unconditionally(&guarded), None);
+        // ldc.i4.1; ret
+        assert_eq!(throws_unconditionally(&[0x17, 0x2A]), None);
+        // ldarg.0; throw -- rethrowing a value it was given is not building one
+        assert_eq!(throws_unconditionally(&[0x02, 0x7A]), None);
+    }
+
 
     #[test]
     fn the_short_load_constants_cover_minus_one_to_eight() {

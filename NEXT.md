@@ -1,6 +1,58 @@
 # Resume here
 
-**Latest: 2026-09-24 (Windows, morning): both §8 decisions taken by the user and built —
+**Latest: 2026-09-24 (Windows, later the same sitting): predicates over objects — a lambda
+parameter is bound to the live value and a chain rooted at it walks like a local — and a
+JIT placeholder the heap-stage-1 check had been missing.** The morning's block follows.
+
+**Done.** `LambdaArg` (`eval::mod`) binds each parameter two ways: the C# primitive the fold
+computes with, and the live `ICorDebugValue` a chain walks from; `invoke_delegate` no longer
+refuses a non-primitive argument (a use it cannot serve is refused instead).
+`evaluate_chain_from` is the Phase 1 walk with its root in hand (the step loop moved out as
+`walk_steps`), so `p.Age`, `p.Name.Length`, `p.Home.City` and a computed property through its
+getter all read the way a local's members do. **Refused by name, each deliberately:** a call on
+a parameter (`p.Name.StartsWith("B")` — the binder resolves receivers against the frame; that
+is the next increment for it), a member of a parameter held only as a value, and a chain that
+ends at an object.
+
+**The Linq corpus gained six object-predicate rows** (a `Person`/`Address` pair, each answer
+also a local the program computed). They use `List<T>`'s own `FindIndex`/`FindLastIndex`/
+`Find`/`Exists`, because `Enumerable`'s operators on a `List<T>` stop at `TryGetSpan` →
+`GetMethodTable` before any lambda runs. **Four answer, and match the program and sharpdbg**
+(2, true, 2, the `Person` 'Bo'); netcoredbg cannot parse a lambda.
+
+**The finding: `Unsafe.Add` was a placeholder the check did not see.** Its IL is
+`typeof(T).ToString(); throw new PlatformNotSupportedException();` (so are `ReadUnaligned`'s and
+`WriteUnaligned`'s); the heap-stage-1 check matched an exact six-byte `newobj; throw`, so the
+interpreter *ran* it — `p.Initial` (`Name[0]` → `String.get_Chars` → `Unsafe.Add`) and the
+archived `span[3]` both stopped at `GetMethodTable` inside `typeof(T).ToString()`, one unrelated
+wall from "threw PlatformNotSupportedException". Found by `HEXDBG_EVAL_TRACE` on a wall that made
+no sense for `Name[0]`. `cil::opcode::throws_unconditionally` now states the rule the 09-23 note
+gave in words: an `[Intrinsic]` body that is straight-line code ending in `newobj; throw`, with no
+`ret`, branch or `leave`, is a placeholder. Two unit tests. Answering `Unsafe.Add` would be
+pointer arithmetic on a managed pointer — a §8 decision, not taken.
+
+**`words.Max(w => w.Length)` now runs every element through the lambda and stops at `leave`**
+(`MaxInteger`'s `using`). **A sentence bug, found and fixed:** a `\`-newline continuation lost
+through a shell heredoc put eighteen spaces into three new refusals *and* into the thread-id
+sentence committed this morning (`4fd6f4b`), whose four fingerprints were recorded on it; fixed
+before the Mac dumped, the rows re-triaged, and `tests/linq.rs` now rejects a doubled space.
+
+`cargo test` **218**. `captures-win-x64` re-dumped whole (one date), **55 rows in ten classes**
+(`difftest/tools/triage_classes_lambda_members.json`, coverage clean), 38 green, negative
+controls pass, zip re-packed. The Mac re-dumps on this commit, not on `4fd6f4b`.
+
+**Next**, in order: (a) **exception clauses, `leave` and `endfinally`**, scoped: `GetMethodProps`
+already returns the method RVA (dropped in `metadata.rs`), `image_bytes_at_rva` already reads the
+PE file (wants a per-file cache — CoreLib is large), parse the fat header's EH sections (ECMA
+II.25.4.5–6) into the `Body::exception_regions` the interpreter already carries; `leave` runs the
+enclosed `finally` handlers innermost first, `endfinally` resumes. **And a safety rule in the same
+change:** a throw inside a `try` that has a `catch`/`filter` handler must be *refused*, not
+reported as "the evaluation threw" — today it would be, where the program catches it. `run_top`
+leaves the frame's `ip` on the throwing instruction, which is where to check. `words.Max` waits
+on nothing else. (b) a call on a lambda parameter (the binder's receiver). (c) the Mac/Linux
+re-dumps and the three-platform prune. (d) item 16.
+
+**Earlier the same day (Windows, morning): both §8 decisions taken by the user and built —
 `Unsafe.IsNullRef` and `Unsafe.As<T>(object)` answered, `Environment.CurrentManagedThreadId`
 read from the debuggee — and the "313 rows wait on them" figure turned out to be 29.** The
 Mac's evening block (step 9) follows this one.

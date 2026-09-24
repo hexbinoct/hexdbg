@@ -3418,6 +3418,33 @@ correct refusal, and it is unchanged. The 10 `Unsafe.As` rows are `HasSingleTarg
 Seven rows in three classes (`tools/triage_classes_unsafe_threadid.json`, coverage clean),
 38 of 38 green from the re-dumped archive, negative controls pass, `cargo test` **216**.
 
+### Predicates over objects, and a placeholder the check missed (2026-09-24, Windows)
+
+A lambda's parameter is now bound to the live value the program's own code passed it, and a
+chain rooted at the parameter walks from that value the way a chain rooted at a local walks from
+the frame: `people.FindIndex(p => p.Age > 40)`, `p.Name.Length`, `p.Home.City`. Six rows were
+added to the Linq corpus, each with its answer also computed by the program as a local, and
+they use `List<T>`'s own `Find*`/`Exists`: `Enumerable`'s operators on a `List<T>` stop at the
+`TryGetSpan` fast path before any lambda is called, so they could not measure this. **Four
+answer and agree with the program and with sharpdbg**; a call on a parameter
+(`p.Name.StartsWith("B")`) is refused by what it is rather than as "the name 'p' does not exist".
+
+**`p.Initial` found a placeholder the heap-stage-1 check did not recognise.** `Name[0]` is
+`String.get_Chars`, whose body is `Unsafe.Add`, and `Unsafe.Add`'s IL is `typeof(T).ToString();
+throw new PlatformNotSupportedException();`, not the bare `newobj; throw` the check matched
+byte for byte. The interpreter ran it; the trace showed `typeof(T).ToString()` reaching
+`RuntimeHelpers.GetMethodTable`, and that unrelated wall was the only thing keeping the row from
+"threw PlatformNotSupportedException". The archive had one more row on the same road without
+anyone knowing: `span[3]` in `collections`, which now refuses at `Unsafe.Add` by name. The rule
+is now structural (`cil::opcode::throws_unconditionally`): an `[Intrinsic]` body of straight-line
+code ending in `newobj; throw`, with no `ret`, branch or `leave`.
+
+`words.Max(w => w.Length)` now calls the lambda for every element and stops at `leave`, the
+exit from `MaxInteger`'s `using`; exception clauses are the next increment. 55 rows in ten
+classes (`tools/triage_classes_lambda_members.json`), including the four iterator rows
+re-recorded because their refusal sentence had eighteen stray spaces in it from a lost line
+continuation. 38 of 38 green, `cargo test` **218**.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

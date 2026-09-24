@@ -1148,6 +1148,12 @@ netcoredbg#239.
    Any future change that makes more IL runnable should ask the same question: which refusals
    were quietly guarding something else?
 
+   **The shape check was too narrow, found 2026-09-24.** It matched exactly `newobj; throw`,
+   and `Unsafe.Add`, `ReadUnaligned` and `WriteUnaligned` are `typeof(T).ToString(); newobj;
+   throw` — so `String.get_Chars` and `Span<T>`'s indexer ran a placeholder and were saved by
+   an unrelated wall. The rule is now structural (`cil::opcode::throws_unconditionally`):
+   `[Intrinsic]`, straight-line code, no `ret`/branch/`leave`, ending in `newobj; throw`.
+
    **A question this raises for a later sitting, not answered here:** `Unsafe.IsNullRef`,
    `AsPointer` and `As` are pure questions about a managed pointer the interpreter already
    holds, and 313 of the 336 rows stop at one of them. `CLAUDE.md` says do not reimplement

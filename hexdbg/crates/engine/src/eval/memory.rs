@@ -361,7 +361,7 @@ impl<'a> DebuggeeMemory<'a> {
         });
         if is_null {
             return err(format!(
-                "{WHAT}, and this thread has none yet: the runtime makes it only when the program first asks for                  Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read"
+                "{WHAT}, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read"
             ));
         }
         let id = values::member(&object, "_managedThreadId", self.modules, self.frame)
@@ -698,47 +698,60 @@ impl<'a> DebuggeeMemory<'a> {
         })
     }
 
-    /// A value the debuggee passed to a lambda, read as the C# value the body will see.
+    /// A value the debuggee passed to a lambda, bound the two ways the body can use it: as
+    /// the C# primitive the fold computes with, and as the live value a chain like `p.Age`
+    /// walks from ([`super::LambdaArg`]).
     ///
-    /// **The stack type is all that arrives, and III.1.1 is why that is a limit worth
-    /// stating.** The CLR widens `bool`, `char`, `byte` and `short` all to int32 before a
-    /// call, so an element of a `List<bool>` reaches here as `I32(1)` and is read as the
-    /// `int` 1. Only the delegate's own `Invoke` signature could say otherwise, and
+    /// **The stack type is all that arrives for a primitive, and III.1.1 is why that is a
+    /// limit worth stating.** The CLR widens `bool`, `char`, `byte` and `short` all to int32
+    /// before a call, so an element of a `List<bool>` reaches here as `I32(1)` and is read as
+    /// the `int` 1. Only the delegate's own `Invoke` signature could say otherwise, and
     /// carrying it through is the increment this wants when a corpus row asks: `b => b`
     /// then **refuses** in the fold, because an `int` is not a condition, rather than
     /// answering something wrong. A live object is read through the value layer instead and
-    /// has its real type, which is why `List<string>` needs none of this.
-    fn as_cs_value(&mut self, value: &Value) -> R<CsValue> {
+    /// has its real type, which is why `List<string>` and `List<Person>` need none of this.
+    ///
+    /// Nothing is refused here: a parameter the body never reads through must not stop the
+    /// call, so a value with neither reading is bound as such and the *use* is refused.
+    fn lambda_arg(&mut self, name: &str, value: &Value) -> R<super::LambdaArg> {
+        let computed = |read: CsValue| super::LambdaArg {
+            name: name.to_string(),
+            type_name: read.ty().name().to_string(),
+            value: Some(read),
+            live: None,
+        };
         Ok(match value {
-            Value::I32(v) => CsValue::Int(*v),
-            Value::I64(v) => CsValue::Long(*v),
-            Value::F(v) => CsValue::Double(*v),
-            Value::Str(s) => CsValue::String(s.clone()),
-            Value::Obj(r) if r.is_null() => CsValue::Null,
+            Value::I32(v) => computed(CsValue::Int(*v)),
+            Value::I64(v) => computed(CsValue::Long(*v)),
+            Value::F(v) => computed(CsValue::Double(*v)),
+            Value::Str(s) => computed(CsValue::String(s.clone())),
+            Value::Obj(r) if r.is_null() => super::LambdaArg {
+                name: name.to_string(),
+                type_name: "null".to_string(),
+                value: Some(CsValue::Null),
+                live: None,
+            },
             Value::Obj(_) => {
                 let live = self.handle_of(value)?;
                 let Some(frame) = self.frame_info else {
                     return err("a lambda cannot be called from an evaluation that has no frame");
                 };
-                match super::primitive_of(&live, self.modules, frame) {
-                    Some(read) => read,
-                    None => {
-                        let what = values::describe(&live, self.modules, Some(&frame.frame))
-                            .map(|d| d.type_name)
-                            .unwrap_or_else(|_| "an unnamed type".into());
-                        return err(format!(
-                            "this lambda was passed a '{what}', and a lambda parameter is only read as a \
-                             C# primitive yet"
-                        ));
-                    }
+                let type_name = values::describe(&live, self.modules, Some(&frame.frame))
+                    .map(|d| d.type_name)
+                    .unwrap_or_else(|_| "an unnamed type".into());
+                super::LambdaArg {
+                    name: name.to_string(),
+                    value: super::primitive_of(&live, self.modules, frame),
+                    live: Some(live),
+                    type_name,
                 }
             }
-            other => {
-                return err(format!(
-                    "this lambda was passed {}, which it cannot read",
-                    other.kind().describe()
-                ))
-            }
+            other => super::LambdaArg {
+                name: name.to_string(),
+                type_name: other.kind().describe().to_string(),
+                value: None,
+                live: None,
+            },
         })
     }
 
@@ -1256,8 +1269,7 @@ impl Memory for DebuggeeMemory<'_> {
         }
         let mut bindings = Vec::with_capacity(args.len());
         for (name, value) in names.iter().zip(args) {
-            let read = self.as_cs_value(value)?;
-            bindings.push((name.clone(), read));
+            bindings.push(self.lambda_arg(name, value)?);
         }
         let Some(frame) = self.frame_info else {
             return err("a lambda cannot be called from an evaluation that has no frame");
@@ -2268,21 +2280,21 @@ fn image_bytes_at_rva(path: &str, rva: u32, size: usize) -> R<Vec<u8>> {
     err(format!("no section of '{path}' holds RVA 0x{rva:x}"))
 }
 
-/// The exception type, when a body is `[Intrinsic]` and consists of exactly `newobj
-/// <parameterless ctor>; throw` -- the shape CoreLib gives a method whose real body the
-/// runtime supplies. `Unsafe.AsPointer` throws `PlatformNotSupportedException`,
-/// `RuntimeHelpers.IsBitwiseEquatable<T>` `InvalidOperationException`, and others
-/// `NotSupportedException` or `UnreachableException`; the exception varies and the shape does
-/// not. An intrinsic whose whole body unconditionally throws can only be a placeholder.
+/// The exception type, when a body is `[Intrinsic]` and can only end by throwing a new
+/// exception ([`cil::opcode::throws_unconditionally`]) -- the shape CoreLib gives a method
+/// whose real body the runtime supplies. `Unsafe.AsPointer` throws
+/// `PlatformNotSupportedException`, `RuntimeHelpers.IsBitwiseEquatable<T>`
+/// `InvalidOperationException`, and others `NotSupportedException` or
+/// `UnreachableException`; the exception varies and the shape does not. An intrinsic whose
+/// whole body unconditionally throws can only be a placeholder. `Unsafe.Add` and its
+/// relatives put `typeof(T).ToString();` first, which an exact `newobj; throw` match missed
+/// until 2026-09-24 (the IL half's doc has the measurement).
 ///
 /// Both halves are required: without the attribute the same IL is a method that really
 /// throws, and running it is the right answer.
 fn jit_placeholder(module: &Module, method: u32, il: &[u8]) -> Option<String> {
-    if il.len() != 6 || il[0] != 0x73 || il[5] != 0x7A {
-        return None;
-    }
+    let ctor = cil::opcode::throws_unconditionally(il)?.0;
     module.metadata.custom_attribute(method, "System.Runtime.CompilerServices.IntrinsicAttribute")?;
-    let ctor = u32::from_le_bytes([il[1], il[2], il[3], il[4]]);
     let owner = match ctor >> 24 {
         0x06 => module.metadata.method_props(ctor).ok().and_then(|p| module.metadata.type_def_full_name(p.class).ok()),
         0x0a => module.metadata.member_ref_props(ctor).ok().and_then(|p| token_full_name(module, p.parent)),
