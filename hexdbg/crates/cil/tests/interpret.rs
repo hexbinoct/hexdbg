@@ -7,7 +7,7 @@
 //! run by the interpreter and by a func-eval, on the same stop, must agree.
 
 use cil::memory::{Body, FieldId, MethodId, Resolved, Token, TypeId};
-use cil::{Arena, Budget, ExecError, Interpreter, Value};
+use cil::{Arena, Budget, ExecError, Interpreter, JitIntrinsic, Value};
 
 fn body(il: Vec<u8>, locals: usize) -> Body {
     Body {
@@ -17,6 +17,7 @@ fn body(il: Vec<u8>, locals: usize) -> Body {
         init_locals: true,
         exception_regions: Vec::new(),
         arguments: Vec::new(),
+        placeholder: None,
     }
 }
 
@@ -1317,4 +1318,79 @@ fn throwing_an_object_we_built_names_its_type_and_isinst_sees_it() {
     tok(&mut il, &[0x75], 0x0100_0007);
     il.extend_from_slice(&[0x14, 0xFE, 0x03, 0x2A]);
     assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(1))));
+}
+
+/// A JIT placeholder standing in for `Unsafe.IsNullRef` / `Unsafe.As<T>(object)`: one
+/// argument, and a body that throws if it is ever run -- which is what CoreLib's IL does.
+fn placeholder_callee(arena: &mut Arena, question: JitIntrinsic) -> Token {
+    let token = Token(0x0A00_00F1);
+    arena.map_token(token, Resolved::Method(MethodId(2)));
+    // ldnull; throw
+    let mut callee = body(vec![0x14, 0x7A], 0);
+    callee.arguments = vec![TypeId(0)];
+    callee.placeholder = Some("the IL body of 'Unsafe' is a placeholder".to_string());
+    arena.define(MethodId(2), callee);
+    arena.jit_intrinsics.insert(MethodId(2), question);
+    token
+}
+
+/// `EVALUATOR.md` §8, 2026-09-24: a managed pointer to something that exists is not null,
+/// and the interpreter answers that from the pointer -- never from what it points at, which
+/// is what `Memory::intrinsic` would have been shown.
+#[test]
+fn is_null_ref_on_a_real_pointer_is_false_without_running_the_placeholder() {
+    let mut arena = Arena::new();
+    let token = placeholder_callee(&mut arena, JitIntrinsic::IsNullRef);
+    // ldc.i4.7; stloc.0; ldloca.s 0; call IsNullRef; ret
+    let mut il = vec![0x1D, 0x0A, 0x12, 0x00];
+    tok(&mut il, &[0x28], token.0);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(0))));
+}
+
+/// `Unsafe.NullRef<T>()` is `AsRef<T>((void*)0)` and *runs*: the null it makes is a zero
+/// pointer, and `Dictionary`'s indexer asks `IsNullRef` of exactly that for a missing key.
+#[test]
+fn is_null_ref_on_the_zero_pointer_null_ref_makes_is_true() {
+    let mut arena = Arena::new();
+    let token = placeholder_callee(&mut arena, JitIntrinsic::IsNullRef);
+    // ldc.i4.0; conv.u; call IsNullRef; ret
+    let mut il = vec![0x16, 0xE0];
+    tok(&mut il, &[0x28], token.0);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(1))));
+}
+
+/// A shape the admitted answer does not cover is refused with the placeholder's sentence,
+/// before the throwing body can run and be reported as the program's exception.
+#[test]
+fn an_admitted_placeholder_outside_its_shape_is_still_refused() {
+    let mut arena = Arena::new();
+    let token = placeholder_callee(&mut arena, JitIntrinsic::IsNullRef);
+    // ldc.i4.3; call IsNullRef; ret
+    let mut il = vec![0x19];
+    tok(&mut il, &[0x28], token.0);
+    il.push(0x2A);
+    let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
+    assert!(err.contains("placeholder"), "{err}");
+    assert!(!err.contains("threw"), "{err}");
+}
+
+/// `As<T>(object)` hands back the same reference -- for a box we made, the box, not the
+/// value in it, which is what the dereferenced arguments of `Memory::intrinsic` would have
+/// given. `unbox.any` after it only works on a box.
+#[test]
+fn as_on_a_box_hands_back_the_box_itself() {
+    let mut arena = struct_arena();
+    let token = placeholder_callee(&mut arena, JitIntrinsic::AsObject);
+    // ldloca.s 0; initobj T; ldloc.0; box T; call As; unbox.any T; ldfld f1; ret
+    let mut il = vec![0x12, 0x00];
+    tok(&mut il, &[0xFE, 0x15], 0x1B00_0001);
+    il.push(0x06);
+    tok(&mut il, &[0x8C], 0x1B00_0001);
+    tok(&mut il, &[0x28], token.0);
+    tok(&mut il, &[0xA5], 0x1B00_0001);
+    tok(&mut il, &[0x7B], 0x0400_0001);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(0))));
 }

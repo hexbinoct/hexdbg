@@ -56,10 +56,15 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     // taking a selector, C# 12.6.4.5 picks the `Func<string, int>` one because the
     // lambda's inferred return type is `int` (otherwise "ambiguous"); and the interface
     // call `GetEnumerator` on the array goes where the CLR sends it, to
-    // `SZArrayHelper.GetEnumerator<string>`, whose first line is `Unsafe.As<T[]>(this)`,
-    // a JIT placeholder refused by name.
+    // `SZArrayHelper.GetEnumerator<string>`, whose first line is `Unsafe.As<T[]>(this)`.
+    // That placeholder was the wall until `EVALUATOR.md` §8 admitted `As<T>(object)`
+    // (2026-09-24); now the enumerator runs, `MaxInteger` pulls the first element, and the
+    // evaluation reaches the *user's* lambda body -- where `w.Length`, a member of a lambda
+    // parameter, is the next thing not built. Reaching the lambda at all is what proves the
+    // enumeration went through.
     let err = eval("words.Max(w => w.Length)").unwrap_err().to_string();
-    assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.As' is a placeholder"), "{err}");
+    assert!(err.contains("a member of one is not evaluated yet"), "{err}");
+    assert!(!err.contains("placeholder"), "{err}");
     assert!(!err.contains("ambiguous") && !err.contains("No overload"), "{err}");
 
     // With the same interface visible, `Count` with a predicate binds
@@ -67,6 +72,15 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     // `MemoryExtensions.Count<T>(ReadOnlySpan<T>, T)`, which is what it used to bind and
     // then fail to infer (CS0411). It stops where `nums.Count(n => n > 3)` stops: the
     // span fast path's `RuntimeHelpers.GetMethodTable`, a placeholder.
+    // Every LINQ iterator's base constructor stores `Environment.CurrentManagedThreadId`,
+    // which §8 admitted (2026-09-24) as a read of the stopped thread's
+    // `Thread._managedThreadId`. This program's main thread has no `Thread` object -- the
+    // runtime makes one only when `Thread.CurrentThread` is first asked for -- so the read
+    // has nothing to read, and must say so rather than leak `E_POINTER` or guess an id.
+    let err = eval("nums.Take(2)").unwrap_err().to_string();
+    assert!(err.contains("CurrentManagedThreadId") && err.contains("has none yet"), "{err}");
+    assert!(!err.contains("E_POINTER"), "{err}");
+
     let err = eval("words.Count(w => w.Length < 3)").unwrap_err().to_string();
     assert!(err.contains("RuntimeHelpers.GetMethodTable"), "{err}");
     assert!(!err.contains("MemoryExtensions"), "{err}");

@@ -28,7 +28,7 @@
 
 use std::fmt;
 
-use cil::memory::{ArrayOp, Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, TypeId};
+use cil::memory::{ArrayOp, Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
@@ -317,6 +317,56 @@ impl<'a> DebuggeeMemory<'a> {
             .get(idx)
             .ok_or_else(|| MemoryError(format!("module {idx} is not loaded")))?;
         Ok((module, token))
+    }
+
+    /// `Environment.CurrentManagedThreadId`, an FCall, answered by **reading** the stopped
+    /// thread's `Thread._managedThreadId` -- frame, chain, `ICorDebugThread::GetObject`, the
+    /// field -- which is what the FCall returns for the thread it runs on, and the thread an
+    /// evaluation at this stop would run on.
+    ///
+    /// **Not an intrinsic, and deliberately not in that list.** The answer is program state,
+    /// not a pure function of a value in hand, so `eval::intrinsic`'s rule excludes it;
+    /// `EVALUATOR.md` §8 admitted it (2026-09-24) as a named *read* of the debuggee, the
+    /// same read the thread list makes for a thread's name. Nothing runs and nothing is
+    /// written. It is what every LINQ iterator's base constructor stores (`Iterator<T>()`
+    /// records `_threadId`), so `Where`, `Take`, `Select` and `OrderBy` all stopped on it.
+    /// `None` for every other method; an error where the stop has no frame or the thread
+    /// has no managed `Thread` object yet, which refuses rather than guessing an id.
+    fn current_managed_thread_id(&mut self, method: MethodId) -> R<Option<Value>> {
+        let (module, token) = self.method_module(method)?;
+        let props = module.metadata.method_props(token)?;
+        if props.name != "get_CurrentManagedThreadId"
+            || module.metadata.type_def_full_name(props.class).ok().as_deref() != Some("System.Environment")
+        {
+            return Ok(None);
+        }
+        let Some(frame) = self.frame else {
+            return err("Environment.CurrentManagedThreadId is the stopped thread's id, and this evaluation has no stopped frame to take a thread from");
+        };
+        const WHAT: &str = "Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread";
+        let chain = com_get!(frame, GetChain => ICorDebugChain).map_err(|e| MemoryError(format!("{WHAT}, and the frame's chain could not be read: {e}")))?;
+        let thread = com_get!(chain, GetThread => ICorDebugThread).map_err(|e| MemoryError(format!("{WHAT}, and the chain's thread could not be read: {e}")))?;
+        let object = com_get!(thread, GetObject => ICorDebugValue)
+            .map_err(|e| MemoryError(format!("{WHAT}, and this thread has none the debugger can see: {e}")))?;
+        // **The object is often not there.** The runtime makes a thread's
+        // `System.Threading.Thread` lazily, the first time something asks for
+        // `Thread.CurrentThread`, and the FCall reads the id from the runtime's *native*
+        // thread, which ICorDebug does not expose (`ICorDebugThread::GetID` is the OS id).
+        // Measured 2026-09-24 on the `linq` corpus: its main thread has none, `GetObject`
+        // answers a null reference, and there is no id to read. Refused, rather than
+        // guessing one -- "the main thread is 1" is usually true and is not a read.
+        let is_null = object.cast::<ICorDebugReferenceValue>().ok().is_some_and(|r| {
+            let mut null = 0i32;
+            com_call!(r, IsNull, &mut null).is_ok() && null != 0
+        });
+        if is_null {
+            return err(format!(
+                "{WHAT}, and this thread has none yet: the runtime makes it only when the program first asks for                  Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read"
+            ));
+        }
+        let id = values::member(&object, "_managedThreadId", self.modules, self.frame)
+            .map_err(|e| MemoryError(format!("{WHAT}, and its _managedThreadId could not be read: {e}")))?;
+        self.to_stack(&id).map(Some)
     }
 
     fn method_name(&self, id: MethodId) -> String {
@@ -830,13 +880,18 @@ impl Memory for DebuggeeMemory<'_> {
         // `AsPointer`. Measured 2026-09-23: only an unrelated `System.SR` read stood between
         // that wrong answer and a reader. `CLAUDE.md`'s rule: refuse and say so, do not
         // reimplement what the JIT would have done.
-        if let Some(thrown) = jit_placeholder(module, token, &il) {
+        //
+        // The refusal rides on the body and the interpreter makes it after asking
+        // `intrinsic`, which answers the two §8 admitted (2026-09-24): `Unsafe.IsNullRef` and
+        // `Unsafe.As<T>(object)`. Every other placeholder, and those two whenever the
+        // intrinsic declines, is refused exactly as before.
+        let placeholder = jit_placeholder(module, token, &il).map(|thrown| {
             let name = self.method_name(method);
-            return err(format!(
+            format!(
                 "the IL body of '{name}' is a placeholder the runtime replaces when it compiles the \
                  method (it only throws {thrown}), so there is nothing here to interpret"
-            ));
-        }
+            )
+        });
 
         // The locals: `GetLocalVarSigToken` names the blob, the blob says how many there
         // are, and the count is all the interpreter wants -- a slot is `None` until a store
@@ -863,6 +918,7 @@ impl Memory for DebuggeeMemory<'_> {
             init_locals: true,
             exception_regions: Vec::new(),
             arguments,
+            placeholder,
         })
     }
 
@@ -1125,7 +1181,34 @@ impl Memory for DebuggeeMemory<'_> {
     /// interpretation that reaches here stops and says which method it would have had to
     /// run. Letting it through silently would make the engine's answers indistinguishable
     /// from netcoredbg's — including netcoredbg#238's.
+    /// **Two JIT placeholders, admitted by `EVALUATOR.md` §8 (2026-09-24)**, named here and
+    /// answered by the interpreter ([`JitIntrinsic`] says what each answer is). Both are
+    /// `[Intrinsic]` with a body that only throws, and `method_body` marks them so; whatever
+    /// the interpreter cannot answer from the arguments is refused with that sentence.
+    ///
+    /// `IsNullRef` is what `Dictionary`'s indexer asks of the entry `FindValue` found (the
+    /// 19 `dictis[...]` spellings) and what the `Exception` and `Delegate` getters ask on the
+    /// way; `As<T>(object)` is `SZArrayHelper`'s first line and `Delegate.Method`'s wall. The
+    /// generic arity is what tells `As<T>(object)` from `As<TFrom, TTo>(ref TFrom)`, which
+    /// reinterprets storage and stays refused. `AsPointer` is not here and never asked for:
+    /// our heap has no addresses to give.
+    fn jit_intrinsic(&mut self, method: MethodId) -> R<Option<JitIntrinsic>> {
+        let (module, token) = self.method_module(method)?;
+        let props = module.metadata.method_props(token)?;
+        if module.metadata.type_def_full_name(props.class).ok().as_deref() != Some("System.Runtime.CompilerServices.Unsafe") {
+            return Ok(None);
+        }
+        Ok(match (props.name.as_str(), types::method_generic_arity(&props.signature)) {
+            ("IsNullRef", 1) => Some(JitIntrinsic::IsNullRef),
+            ("As", 1) => Some(JitIntrinsic::AsObject),
+            _ => None,
+        })
+    }
+
     fn call_out(&mut self, method: MethodId, _args: &[Value]) -> R<Value> {
+        if let Some(id) = self.current_managed_thread_id(method)? {
+            return Ok(id);
+        }
         let name = self.method_name(method);
         self.refused.push(name.clone());
         err(format!("'{name}' has no IL body to interpret, and running it would be a func-eval"))

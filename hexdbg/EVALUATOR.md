@@ -1154,6 +1154,31 @@ netcoredbg#239.
    what the JIT would have done. Whether a pointer's null-ness is "reimplementing the JIT" or
    "a pure function of a value in hand" (`eval::intrinsic`'s rule) is the decision.
 
+   **Decided 2026-09-24 (Windows, by the user): two are admitted, the rest stay refused.**
+   `Unsafe.IsNullRef<T>(ref readonly T)` and `Unsafe.As<T>(object)` are answered; `AsPointer`,
+   `As<TFrom, TTo>(ref TFrom)` and every other placeholder are not. The line: an admitted
+   placeholder's answer must be a question about a value the interpreter *already holds in its
+   own representation*, which the JIT's body is only the machine-level spelling of. A
+   pointer's null-ness is that (every `ManagedPtr` was made by an address-of on something that
+   exists; the one null is the `NativeInt(0)` `Unsafe.NullRef<T>()` makes, and `NullRef` runs,
+   it is `AsRef<T>((void*)0)`), and so is handing back a reference unchanged. An address is
+   not (our heap has none), and reinterpreting storage is not (a field-map object has no
+   layout to reinterpret). **How:** `Body::placeholder` carries the refusal instead of
+   `method_body` returning it, the interpreter asks `Memory::jit_intrinsic` to *name* the
+   method, answers on the raw arguments (`cil::JitIntrinsic`), and refuses with the
+   placeholder's sentence whenever the shape does not fit. **Not through `Memory::intrinsic`**,
+   and that was measured, not reasoned: its arguments arrive with pointers followed and boxes
+   opened, so the first build asked `IsNullRef` of the *string the entry held*, declined, and
+   moved not one row; and `As<T>` on a box would have handed back the box's contents.
+
+   **And `Environment.CurrentManagedThreadId` (same day, same decision-maker): admitted as a
+   named read of debuggee state, not as an intrinsic.** It is program state, so
+   `eval::intrinsic`'s rule excludes it and still does; `call_out` answers this one FCall by
+   reading the stopped thread's `Thread._managedThreadId` (frame → chain →
+   `ICorDebugThread::GetObject` → the field), the read the thread list already makes for a
+   name. Nothing runs, nothing is written, and a thread with no managed `Thread` refuses.
+   Every LINQ iterator's base constructor stores it.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

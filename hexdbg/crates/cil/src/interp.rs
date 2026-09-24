@@ -16,7 +16,7 @@
 //! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
 //! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{ArrayOp, Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{ArrayOp, Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -156,6 +156,14 @@ impl Frame {
     pub fn with_id(method: MethodId, body: Body, instantiation: Instantiation, arguments: Vec<Value>, id: u32) -> Frame {
         let locals = vec![None; body.locals.len()];
         Frame { method, instantiation, body, ip: 0, locals, arguments, stack: Vec::new(), temps: Vec::new(), id }
+    }
+}
+
+/// Refuse a body whose IL the runtime replaces at compile time. See [`Body::placeholder`].
+fn refuse_placeholder<E>(body: &Body) -> Exec<(), E> {
+    match &body.placeholder {
+        Some(reason) => Err(ExecError::Refused(reason.clone())),
+        None => Ok(()),
     }
 }
 
@@ -407,6 +415,7 @@ impl Interpreter {
         arguments: Vec<Value>,
     ) -> Exec<Option<Value>, M::Error> {
         let body = memory.method_body(method, &instantiation).map_err(ExecError::Memory)?;
+        refuse_placeholder(&body)?;
         // Without `.locals init` the CLR does not zero them, so an unwritten local holds
         // whatever was on the stack. The frame still runs; it is the *read* of an unwritten
         // local that refuses, rather than inventing a zero.
@@ -1914,12 +1923,33 @@ impl Interpreter {
         // at an allocation or an internal call -- which is to say at a func-eval. See
         // `Memory::intrinsic` for the rule that keeps that list from becoming a second
         // CoreLib.
+        // The two admitted JIT placeholders, answered on the arguments *as they are*: a
+        // pointer, not what it points at, and a box, not what it holds. Anything that does
+        // not fit the shape falls through to the placeholder refusal below.
+        if let Some(question) = memory.jit_intrinsic(method).map_err(ExecError::Memory)? {
+            let answer = match (question, arguments.as_slice()) {
+                (JitIntrinsic::IsNullRef, [Value::ByRef(_)]) => Some(Value::I32(0)),
+                (JitIntrinsic::IsNullRef, [Value::NativeInt(address)]) => Some(Value::I32(i32::from(*address == 0))),
+                (JitIntrinsic::AsObject, [reference @ (Value::Obj(_) | Value::Built(_) | Value::Str(_) | Value::Lambda(_))]) => {
+                    Some(reference.clone())
+                }
+                _ => None,
+            };
+            if answer.is_some() {
+                return Ok(answer);
+            }
+        }
+
         let asked = asked.unwrap_or_else(|| arguments.clone());
         if asked.len() == arguments.len() {
             if let Some(value) = memory.intrinsic(method, &asked).map_err(ExecError::Memory)? {
                 return Ok(Some(value));
             }
         }
+        // Only now, with the intrinsic asked and declined: a placeholder's IL throws an
+        // exception the program never sees, and running it would report that throw as the
+        // answer. See `Body::placeholder`.
+        refuse_placeholder(&body)?;
 
         if body.il.is_empty() {
             return memory.call_out(method, &arguments).map(Some).map_err(ExecError::Memory);

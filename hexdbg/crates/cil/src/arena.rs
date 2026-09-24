@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::memory::{Body, Delegate, FieldId, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
 use crate::value::{Instantiation, Ref, Value};
 
 #[derive(Debug, Default)]
@@ -36,6 +36,8 @@ pub struct Arena {
     /// each initialiser field spells, for `initialize_array`.
     pub initialize_array: Option<MethodId>,
     pub array_data: HashMap<FieldId, Vec<Value>>,
+    /// Which methods stand for the admitted JIT placeholders, for `jit_intrinsic`.
+    pub jit_intrinsics: HashMap<MethodId, JitIntrinsic>,
     /// Boxed values by reference, for `unbox.any`.
     boxed: HashMap<Ref, Value>,
     /// `Nullable<T>` -> `T`, for the one boxing whose answer depends on the value.
@@ -303,6 +305,10 @@ impl Memory for Arena {
             .cloned()
             .map(Some)
             .ok_or_else(|| ArenaError(format!("no initialiser data for field {}", field.0)))
+    }
+
+    fn jit_intrinsic(&mut self, method: MethodId) -> Result<Option<JitIntrinsic>, ArenaError> {
+        Ok(self.jit_intrinsics.get(&method).copied())
     }
 
     /// The arena's string length field is whichever `FieldId` a test declares.

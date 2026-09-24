@@ -1,9 +1,81 @@
 # Resume here
 
-**Latest: 2026-09-23 (Mac, evening): the heap-stage-1 zip landed, all three archives
+**Latest: 2026-09-24 (Windows, morning): both §8 decisions taken by the user and built —
+`Unsafe.IsNullRef` and `Unsafe.As<T>(object)` answered, `Environment.CurrentManagedThreadId`
+read from the debuggee — and the "313 rows wait on them" figure turned out to be 29.** The
+Mac's evening block (step 9) follows this one.
+
+**Done 2026-09-24 (Windows).** First the carry-in: `808ff5f` pulled, `cargo test` 212,
+`captures-win-x64` re-dumped on the step-9 engine — **38 of 38 green with nothing to triage**,
+the Mac's two `array_interfaces` fingerprints matched here as predicted. That archive is kept as
+`captures-win-x64-2026-09-24-am.zip` (the 09-23 one as `captures-win-x64-2026-09-23.zip`).
+
+**Then the two decisions, recorded in `EVALUATOR.md` §8 with their reasons:**
+
+- **`IsNullRef` and `As<T>(object)` admitted; `AsPointer`, `As<TFrom,TTo>(ref)` and every
+  other placeholder still refused.** The placeholder refusal moved onto the body
+  (`Body::placeholder`) so the interpreter makes it *after* asking; the engine only *names*
+  the method (`Memory::jit_intrinsic`) and the interpreter answers on the raw arguments
+  (`cil::JitIntrinsic`). **It is not in `Memory::intrinsic`, and that was measured:** the first
+  build put it there, re-dumped the whole suite, and moved *nothing* — `intrinsic` is handed
+  arguments with pointers followed and boxes opened, so it was asking `IsNullRef` of the string
+  the entry held. A trace showed it; the lesson is the same as heap stage 1's: check that the
+  rows you meant to move actually moved before believing a green run.
+- **`Unsafe.NullRef<T>()` is not a throwing placeholder.** It is `AsRef<T>((void*)0)` and runs,
+  leaving `NativeInt(0)`; `IsNullRef` answers true on exactly that (a missing key's road).
+- **`CurrentManagedThreadId` admitted as a named read, in `call_out`, not as an intrinsic** —
+  frame → chain → `ICorDebugThread::GetObject` → `_managedThreadId`. **Built, and on the
+  corpus it has nothing to read:** the linq main thread has *no* `System.Threading.Thread`;
+  the runtime makes one lazily on the first `Thread.CurrentThread`, and the FCall reads the
+  id from the native thread, which ICorDebug does not expose. The first build leaked
+  `E_POINTER` from `peel` reading the type of that null reference; it now refuses by name.
+  **The same null is why `session.rs`'s thread names always fall back** to "Main Thread" /
+  "<No name>" — `.ok()` swallows it. Not a bug in the output, but the name read has probably
+  never succeeded for a thread that never touched `Thread.CurrentThread`.
+
+**What actually moved, and a correction to the 09-23 record.** The stage-1 table said 303
+rows stop at `AsPointer` "reached through `Unsafe.IsNullRef`" and 10 at `Unsafe.As` for
+`Delegate.Method`. **Both were wrong in their attribution:** only the 19 `dictis[...]`
+spellings were `IsNullRef`; the `$exception` getters and `Delegate.Method` reach `AsPointer`
+through **`ObjectHandleOnStack.Create(ref T)`** — a raw address handed to a QCall
+(`GetStackFramesInternal`), a correct refusal that nothing here changes; and the 10 `Unsafe.As`
+rows were **`HasSingleTarget (System.Delegate)`**, not `Method`. Measured by diffing the two
+archives value by value:
+
+| rows | 09-24 am | now |
+|---|---|---|
+| 17 found-key `dictis[...]` (message, type, success) | `AsPointer` via `IsNullRef` | **`"four"`/`"three"`/`"one"`, agree with netcoredbg** |
+| 10 `HasSingleTarget (System.Delegate)` | `Unsafe.As` | **`true`, agrees with netcoredbg** |
+| `dictis[5]`, `dictis[i7]` | `AsPointer` | `KeyNotFoundException`'s road, stops at the `SR` static (`gap`) |
+| 4 LINQ iterators | FCall refused | the read, and no `Thread` object (`gap`) |
+| `words.Max(w => w.Length)` | `Unsafe.As` | enumerates, reaches the lambda: **`w.Length`, a member of a lambda parameter, is not built** (`gap`) |
+| 286 `$exception` getters, `Delegate.Method` | `AsPointer` | unchanged, rightly |
+
+`cargo test` **216** (4 new interpreter tests: `IsNullRef` on a real pointer and on `NativeInt(0)`,
+an admitted placeholder outside its shape still refused, `As` on a box hands back the box;
+`tests/linq.rs` re-pinned to both new walls). `captures-win-x64` re-dumped whole on this
+engine (2026-09-24, 05:17Z–05:39Z), `difftest/tools/triage_classes_unsafe_threadid.json`,
+`triage_coverage.py` clean (7 claimed once), 38 green from the archive, negative controls pass,
+zip re-packed. `difftest.stale captures-win-x64` says 408 against 326 on the old archive;
+the difference is the entries for the rows that now **agree** (the found-key `dictis` rows,
+`HasSingleTarget`) plus the classes this re-triage superseded.
+
+**Do not prune from this box.** The Mac re-dumps `captures-osx-arm64` and (clean clone,
+`--docker`) `captures-linux-arm64` on this engine, triages — expect exactly the seven rows
+above to re-open on each Unix box, and the `dictis` platform rows (finding 1) to change
+shape again, since the found-key road no longer reaches `AsPointer` on any platform; whether
+the Unix boxes' static read still refuses first is the measurement — then prunes over three.
+
+**Next**, in order: (a) **member access on a lambda parameter** (`w => w.Length`) — the
+evaluator's lambda body reads a parameter whole only; `words.Max` now waits on nothing else,
+and it is the first thing any real LINQ predicate over objects needs; (b) the Mac/Linux re-dump
+and prune above; (c) item 16; then the Phase 2 leftovers and §4A's protocol items as before.
+The thread-id read will answer on any program that has touched `Thread.CurrentThread`; no
+corpus program has, so a scenario that does would be the check.
+
+**Earlier: 2026-09-23 (Mac, evening): the heap-stage-1 zip landed, all three archives
 re-dumped on one engine and the three-platform prune done (347); then resume step 9 built —
 an array's runtime-provided interfaces, and the two C# ranking rules it turned out to need.**
-Directly below; the Windows second sitting's block follows it.
 
 **Done 2026-09-23 (Mac, evening), the carry-in first.** `captures-win-x64.zip` verified by
 content (38 directories, every `taken` 2026-09-23 between 09:05Z and 09:16Z, runtimes ending

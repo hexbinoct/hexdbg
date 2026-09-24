@@ -38,6 +38,30 @@ pub struct Body {
     /// The arguments the body expects, `this` included where the method is an instance
     /// method, so `ldarg.0` has a type.
     pub arguments: Vec<TypeId>,
+    /// `Some(reason)` where the IL is a placeholder the runtime replaces when it compiles the
+    /// method -- CoreLib's `[Intrinsic]` bodies that only throw -- so it must never run.
+    ///
+    /// Carried on the body rather than returned as an error from [`Memory::method_body`]
+    /// because the refusal has to come **after** [`Memory::intrinsic`] is asked: a handful
+    /// of placeholders (`Unsafe.IsNullRef`, `Unsafe.As<T>(object)`) have answers that are a
+    /// pure function of a value in hand, and an error from `method_body` would stop the call
+    /// before anything could answer them. Everything the intrinsic declines is refused here,
+    /// with this sentence, before a single instruction of the throwing body runs.
+    pub placeholder: Option<String>,
+}
+
+/// The JIT placeholders `EVALUATOR.md` §8 admitted (2026-09-24): `[Intrinsic]` CoreLib
+/// methods whose IL only throws, answered because each is a pure question about a value
+/// the interpreter already holds. Every other placeholder stays refused (`Body::placeholder`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JitIntrinsic {
+    /// `Unsafe.IsNullRef<T>(ref readonly T)`: a managed pointer is null only as the
+    /// `NativeInt(0)` that `Unsafe.NullRef<T>()` makes (`AsRef<T>((void*)0)`); every
+    /// [`crate::value::ManagedPtr`] was made by an address-of on something that exists.
+    IsNullRef,
+    /// `Unsafe.As<T>(object)`: the same reference, unchecked. The JIT emits nothing for it.
+    /// Not `As<TFrom, TTo>(ref TFrom)`, which reinterprets storage.
+    AsObject,
 }
 
 /// A try/handler pair. Carried from M0 so a body that has them is recognisable; unwinding
@@ -352,6 +376,16 @@ pub trait Memory {
     /// strings, and `Object.ToString()` naming the runtime type all qualify. Anything that
     /// reads mutable program state does not.
     fn intrinsic(&mut self, _method: MethodId, _args: &[Value]) -> Result<Option<Value>, Self::Error> {
+        Ok(None)
+    }
+
+    /// Whether `method` is one of the JIT placeholders the interpreter answers itself
+    /// ([`JitIntrinsic`]). The implementation only *names* the method -- recognising
+    /// `Unsafe.IsNullRef` is a metadata question -- and the interpreter computes the answer
+    /// from the arguments as they are, because both questions are about its own values:
+    /// [`Memory::intrinsic`] is handed the arguments with pointers followed and boxes
+    /// opened, which is exactly what these two must not see.
+    fn jit_intrinsic(&mut self, _method: MethodId) -> Result<Option<JitIntrinsic>, Self::Error> {
         Ok(None)
     }
 

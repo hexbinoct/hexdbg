@@ -1,0 +1,26 @@
+[
+ {
+  "id": "missing-key-takes-keynotfound-path-stops-at-sr-static",
+  "scenarios": ["nc-evalarraysindexers"],
+  "globs": [".stops[*].evaluate.dictis[5].message", ".stops[*].evaluate.dictis[i7].message"],
+  "right": "*reading the static 'System.SR.s_usingResourceKeys'*CORDBG_E_CLASS_NOT_LOADED*",
+  "verdict": "gap",
+  "note": "A missing dictionary key, after EVALUATOR.md section 8 admitted Unsafe.IsNullRef (2026-09-24, Windows, decided by the user). Dictionary.FindValue does not find 5 (or i7) and returns ref Unsafe.NullRef<TValue>() -- which is NOT a throwing placeholder: its body is AsRef<T>((void*)0) and it runs, leaving the zero pointer NativeInt(0) (HEXDBG_EVAL_TRACE shows NullRef -> AsRef [NativeInt(0)]). The indexer's IsNullRef is answered true on exactly that, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the runtime has not loaded, which is a refusal by section 8 question 3 (read the storage, never run the initializer). Before this the row refused at Unsafe.AsPointer inside IsNullRef. Both oracles say the evaluation throws KeyNotFoundException (netcoredbg as success:true with the exception as the value, sharpdbg as 'error: Evaluation threw'); hexdbg is on that road and stops before it can name the exception. The found-key spellings (dictis[4], dictis[i1+i2] and the rest) now answer \"four\"/\"three\" and agree with both oracles, which is why they are not here. gap on hexdbg."
+ },
+ {
+  "id": "linq-iterator-thread-has-no-managed-thread-object",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.nums.OrderBy(n => n).First().message", ".stops[*].evaluate.nums.Select(n => n * 2).Sum().message", ".stops[*].evaluate.nums.Take(2).Sum().message", ".stops[*].evaluate.nums.Where(n => n > 3).Count().message"],
+  "right": "*CurrentManagedThreadId*has none yet*",
+  "verdict": "gap",
+  "note": "The four LINQ iterator rows, after EVALUATOR.md section 8 admitted Environment.CurrentManagedThreadId (2026-09-24, decided by the user) as a named READ of debuggee state -- the stopped thread's Thread._managedThreadId through frame -> chain -> ICorDebugThread::GetObject -- not as an intrinsic. The read is built and it has nothing to read here: the linq corpus's main thread has no System.Threading.Thread object. The runtime creates one lazily, only when the program first asks for Thread.CurrentThread; the FCall itself reads the id from the runtime's native Thread, which ICorDebug does not expose (ICorDebugThread::GetID is the OS thread id). Measured: GetObject answers a null reference, and the first build leaked 'null interface pointer failed: E_POINTER' from peel's type read of that null -- now refused by name. The same silent failure is why the thread list's names fall back to 'Main Thread'/'<No name>' (session.rs swallows it). Guessing an id ('the main thread is 1') would usually be right and would not be a read; refused instead. Iterator<T>() stores the id only to compare it on GetEnumerator, so a real answer needs either a Thread object in the debuggee or a DAC-level read. netcoredbg cannot parse the lambdas (Take(2) has none, and its row is absent); sharpdbg func-evals. gap on hexdbg."
+ },
+ {
+  "id": "words-max-reaches-lambda-member-of-parameter",
+  "scenarios": ["linq"],
+  "globs": [".stops[*].evaluate.words.Max(w => w.Length).message"],
+  "right": "*'w' is this lambda's parameter, and a member of one is not evaluated yet*",
+  "verdict": "gap",
+  "note": "words.Max(w => w.Length) after EVALUATOR.md section 8 admitted Unsafe.As<T>(object) (2026-09-24, decided by the user): SZArrayHelper.GetEnumerator<string>'s first line, Unsafe.As<T[]>(this), is answered as the same reference (the JIT emits nothing for it; the CLR guarantees this is a T[]), the enumerator runs, Enumerable.MaxInteger pulls the first element and invokes the user's lambda -- and w.Length, a member access on a lambda parameter, is the next thing not built in the expression evaluator (lambda parameters are read as whole values only; every nums lambda uses n whole, which is why no earlier row met this). Before this the row stopped at the Unsafe.As placeholder. crates/engine/tests/linq.rs pins the new wall. netcoredbg cannot parse the lambda (SyntaxKindNotImplementedException); sharpdbg func-evals 7. gap on hexdbg."
+ }
+]

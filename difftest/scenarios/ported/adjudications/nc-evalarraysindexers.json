@@ -3504,6 +3504,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "afaf562ebc4e67ac": {
+      "left": "<absent>",
+      "note": "A missing dictionary key, after EVALUATOR.md section 8 admitted Unsafe.IsNullRef (2026-09-24, Windows, decided by the user). Dictionary.FindValue does not find 5 (or i7) and returns ref Unsafe.NullRef<TValue>() -- which is NOT a throwing placeholder: its body is AsRef<T>((void*)0) and it runs, leaving the zero pointer NativeInt(0) (HEXDBG_EVAL_TRACE shows NullRef -> AsRef [NativeInt(0)]). The indexer's IsNullRef is answered true on exactly that, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the runtime has not loaded, which is a refusal by section 8 question 3 (read the storage, never run the initializer). Before this the row refused at Unsafe.AsPointer inside IsNullRef. Both oracles say the evaluation throws KeyNotFoundException (netcoredbg as success:true with the exception as the value, sharpdbg as 'error: Evaluation threw'); hexdbg is on that road and stops before it can name the exception. The found-key spellings (dictis[4], dictis[i1+i2] and the rest) now answer \"four\"/\"three\" and agree with both oracles, which is why they are not here. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[5].message",
+      "right": "\"'dictis[5]' is not evaluated: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "b3c66e6cb6881a05": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3958,6 +3966,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[ \"one\"].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c7eaa6502eecd6d3": {
+      "left": "<absent>",
+      "note": "A missing dictionary key, after EVALUATOR.md section 8 admitted Unsafe.IsNullRef (2026-09-24, Windows, decided by the user). Dictionary.FindValue does not find 5 (or i7) and returns ref Unsafe.NullRef<TValue>() -- which is NOT a throwing placeholder: its body is AsRef<T>((void*)0) and it runs, leaving the zero pointer NativeInt(0) (HEXDBG_EVAL_TRACE shows NullRef -> AsRef [NativeInt(0)]). The indexer's IsNullRef is answered true on exactly that, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the runtime has not loaded, which is a refusal by section 8 question 3 (read the storage, never run the initializer). Before this the row refused at Unsafe.AsPointer inside IsNullRef. Both oracles say the evaluation throws KeyNotFoundException (netcoredbg as success:true with the exception as the value, sharpdbg as 'error: Evaluation threw'); hexdbg is on that road and stops before it can name the exception. The found-key spellings (dictis[4], dictis[i1+i2] and the rest) now answer \"four\"/\"three\" and agree with both oracles, which is why they are not here. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictis[i7].message",
+      "right": "\"'dictis[i7]' is not evaluated: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
     "c8c16d640084f6c4": {
