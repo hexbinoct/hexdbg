@@ -29,6 +29,11 @@ fn breakpoint_json(s: &BreakpointStatus) -> Value {
     b
 }
 
+/// A string field a client sends as `""` when it has nothing to say: read as absent.
+fn non_empty(v: &Value) -> Option<String> {
+    v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
 fn breakpoints_body(reply: &Reply) -> Option<Value> {
     match reply {
         Reply::Breakpoints(statuses) => Some(json!({ "breakpoints": statuses.iter().map(breakpoint_json).collect::<Vec<_>>() })),
@@ -208,7 +213,9 @@ impl Adapter {
                         "supportsConfigurationDoneRequest": true,
                         "supportsFunctionBreakpoints": true,
                         "supportsConditionalBreakpoints": true,
-                        "supportsHitConditionalBreakpoints": false,
+                        "supportsHitConditionalBreakpoints": true,
+                        "supportsLogPoints": true,
+                        "supportsBreakpointLocationsRequest": true,
                         "supportsEvaluateForHovers": true,
                         "supportsSetVariable": true,
                         "supportsSetExpression": true,
@@ -272,44 +279,59 @@ impl Adapter {
             }
             "setBreakpoints" => {
                 let path = args["source"]["path"].as_str().unwrap_or("").to_string();
-                // `breakpoints` with a `condition` per entry when the client gives one
-                // (`hitCondition` and `logMessage` are ignored, not refused); the older
-                // `lines` array when that is all it sent.
+                // `breakpoints` with a `condition`, `hitCondition` and `logMessage` per
+                // entry when the client gives them, an empty string meaning none as VS
+                // Code sends it; the older `lines` array when that is all it sent.
                 let breakpoints: Vec<LineBreakpoint> = match args["breakpoints"].as_array() {
                     Some(bps) => bps
                         .iter()
                         .filter_map(|b| {
                             b["line"].as_u64().map(|l| LineBreakpoint {
                                 line: l as u32,
-                                condition: b["condition"].as_str().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string),
+                                condition: non_empty(&b["condition"]),
+                                hit_condition: non_empty(&b["hitCondition"]),
+                                log_message: non_empty(&b["logMessage"]),
                             })
                         })
                         .collect(),
                     None => args["lines"]
                         .as_array()
-                        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|l| LineBreakpoint { line: l as u32, condition: None })).collect())
+                        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|l| LineBreakpoint { line: l as u32, ..Default::default() })).collect())
                         .unwrap_or_default(),
                 };
                 self.reply(request, self.engine.request(Request::SetBreakpoints { path, breakpoints }), breakpoints_body);
                 false
             }
             "setFunctionBreakpoints" => {
-                // `name` as the client spelled it and `condition` when given; the engine
-                // reads both. `hitCondition` is not honoured and is ignored rather than
-                // refused, so a client that always sends the field still gets its
-                // breakpoints.
+                // `name` as the client spelled it, `condition` and `hitCondition` when
+                // given; the engine reads all three.
                 let requests: Vec<FunctionBreakpoint> = args["breakpoints"]
                     .as_array()
                     .map(|a| {
                         a.iter()
                             .map(|b| FunctionBreakpoint {
                                 name: b["name"].as_str().unwrap_or("").to_string(),
-                                condition: b["condition"].as_str().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string),
+                                condition: non_empty(&b["condition"]),
+                                hit_condition: non_empty(&b["hitCondition"]),
                             })
                             .collect()
                     })
                     .unwrap_or_default();
                 self.reply(request, self.engine.request(Request::SetFunctionBreakpoints(requests)), breakpoints_body);
+                false
+            }
+            "breakpointLocations" => {
+                // `line` and an optional `endLine`; columns are not read, since a
+                // breakpoint binds by line and the answer says which column it lands on.
+                let path = args["source"]["path"].as_str().unwrap_or("").to_string();
+                let line = args["line"].as_u64().unwrap_or(0) as u32;
+                let end_line = args["endLine"].as_u64().map(|l| l as u32);
+                self.reply(request, self.engine.request(Request::BreakpointLocations { path, line, end_line }), |r| match r {
+                    Reply::BreakpointLocations(locations) => Some(json!({
+                        "breakpoints": locations.iter().map(|l| json!({ "line": l.line, "column": l.column, "endLine": l.end_line, "endColumn": l.end_column })).collect::<Vec<_>>()
+                    })),
+                    _ => None,
+                });
                 false
             }
             "setExceptionBreakpoints" => {
@@ -527,6 +549,19 @@ impl Adapter {
             DebugEvent::Exited { code } => self.writer.event("exited", json!({ "exitCode": code })),
             DebugEvent::Terminated => self.writer.event("terminated", json!({})),
             DebugEvent::Output(chunk) => self.writer.event("output", json!({ "category": if chunk.stderr { "stderr" } else { "stdout" }, "output": chunk.text })),
+            DebugEvent::Log { text, source, line } => {
+                // A logpoint: the debugger's own line in the console, with where it was
+                // written from, which is what the specification lets an `output` carry.
+                let mut body = json!({ "category": "console", "output": text });
+                if let Some(path) = source {
+                    let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
+                    body["source"] = json!({ "name": name, "path": path });
+                }
+                if let Some(line) = line {
+                    body["line"] = json!(line);
+                }
+                self.writer.event("output", body);
+            }
             DebugEvent::ThreadStarted(id) => self.writer.event("thread", json!({ "reason": "started", "threadId": id })),
             DebugEvent::ThreadExited(id) => self.writer.event("thread", json!({ "reason": "exited", "threadId": id })),
             DebugEvent::Breakpoint(s) => {

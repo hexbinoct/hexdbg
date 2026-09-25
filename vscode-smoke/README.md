@@ -27,6 +27,12 @@ updated" because its updater held a mutex, and a portable build has no updater.
 `HEXDBG_SMOKE_CODE=path/to/Code.exe` runs a specific build instead;
 `HEXDBG_SMOKE_VERSION` picks another download.
 
+On macOS and Linux the adapter is `target/release/hexdbg` (no `.exe`; `extension.js` picks
+by platform), and the portable build needs `@vscode/test-electron` 3.x: VS Code 1.110+
+renamed the macOS executable from `Contents/MacOS/Electron` to `Code`, and 2.x still
+spawns the old name (`spawn .../Electron ENOENT`, measured 2026-09-25 on the first Mac
+run). 3.x wants Node 22.
+
 The result is the exit code, one line on the console (`[hexdbg smoke] 43/43 checks
 passed`), and three files in `out/`:
 
@@ -47,16 +53,22 @@ unsupported expression fails with a message rather than a crash; `next` moves pa
 statement; `continue` runs to `exited`/`terminated`.
 
 **Session 2, `debuggee/`** (this folder's own program, one straight road past every stop):
-a conditional breakpoint (`i == 3`) stops once, with `i` and `total` right; a breakpoint
-changed while stopped is re-sent by VS Code and hit; `stepIn` lands in the callee and
-`stepOut` returns; the `all` exception filter stops on an exception the program catches and
-`exceptionInfo` names it; `pause` stops a thread spinning in a loop, the loop's frame is on
-the stack, `setVariable` writes its local, and the program exits with code 0 having printed
-what proves the write took.
+a conditional breakpoint (`i == 3`) stops once, with `i` and `total` right;
+`breakpointLocations` answers a line, a range over a loop body (one location per line,
+the `{` included, since Roslyn gives it a point) and nothing past the end of the file; a
+hit-count breakpoint (`% 2`) in a six-iteration loop stops at 2, 4 and 6; a logpoint on
+the line above it writes six `console` output events, one per iteration, each with the
+values rendered at that hit, a refused expression rendered as its refusal in braces,
+`{{ }}` as braces, and the source and line it was written from, and never stops; a
+breakpoint changed while stopped is re-sent by VS Code and hit; `stepIn` lands in the
+callee and `stepOut` returns; the `all` exception filter stops on an exception the program
+catches and `exceptionInfo` names it; `pause` stops a thread spinning in a loop, the loop's
+frame is on the stack, `setVariable` writes its local, and the program exits with code 0
+having printed what proves the write took.
 
 **Not checked yet**: how things *look* (hover and variables rendering are only read back as
-strings), function breakpoints, hit counts, `setExpression`, restart, attach, multiple
-threads stopping at once, and anything async.
+strings), function breakpoints, `setExpression`, restart, attach, multiple threads stopping
+at once, and anything async.
 
 ## Adding a check
 

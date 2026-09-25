@@ -6,9 +6,10 @@
 // Two sessions:
 //   linq  -- difftest's Linq corpus: stop, stack, locals, evaluate in every context
 //            (watch, hover, repl), lambdas over objects, a refusal, step over, run to end.
-//   smoke -- vscode-smoke/debuggee: a conditional breakpoint, breakpoints changed while
-//            running, step in / step out, a first-chance exception with exceptionInfo,
-//            pause in a spinning loop, setVariable to end it, and the exit code.
+//   smoke -- vscode-smoke/debuggee: a conditional breakpoint, a logpoint, a hit-count
+//            breakpoint, breakpointLocations, breakpoints changed while running, step in /
+//            step out, a first-chance exception with exceptionInfo, pause in a spinning
+//            loop, setVariable to end it, and the exit code.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -55,9 +56,22 @@ function lineOf(file, marker) {
   return at;
 }
 
-function breakpointAt(file, line0, condition) {
+function breakpointAt(file, line0, condition, hitCondition, logMessage) {
   const uri = vscode.Uri.file(file);
-  return new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(line0, 0)), true, condition);
+  return new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(line0, 0)), true, condition, hitCondition, logMessage);
+}
+
+/** Every `output` event of a category the adapter sent at or after `from`. */
+function outputsAfter(kind, from) {
+  return ext.traffic
+    .slice(from)
+    .filter((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "output" && (t.m.body || {}).category === kind)
+    .map((t) => t.m.body);
+}
+
+/** Every `stopped` event the adapter sent at or after `from`. */
+function stopsAfter(from) {
+  return ext.traffic.slice(from).filter((t) => t.dir === "<-" && t.m.type === "event" && t.m.event === "stopped").map((t) => t.m.body);
 }
 
 function clearBreakpoints() {
@@ -177,10 +191,19 @@ async function smokeSession(check) {
   check("smoke target is built", fs.existsSync(program), program);
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
 
-  // A conditional breakpoint in a loop: it must stop once, on the iteration the condition
-  // names, and not on the three before it.
+  // Three breakpoints set before the launch, so VS Code sends them in one setBreakpoints:
+  // a conditional breakpoint in the first loop, which must stop once, on the iteration
+  // the condition names, and not on the three before it; a logpoint on the first line of
+  // the second loop, which must write six times and never stop; and a hit-count
+  // breakpoint on its second line, which must stop on every second iteration.
+  const logLine = lineOf(source, "SMOKE: logpoint");
+  const hitLine = lineOf(source, "SMOKE: hit-count");
   clearBreakpoints();
-  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "SMOKE: conditional"), "i == 3")]);
+  vscode.debug.addBreakpoints([
+    breakpointAt(source, lineOf(source, "SMOKE: conditional"), "i == 3"),
+    breakpointAt(source, logLine, undefined, undefined, "product={product} j={j} {missing} {{literal}}"),
+    breakpointAt(source, hitLine, undefined, "% 2"),
+  ]);
   const from = ext.traffic.length;
   check("startDebugging accepted", await launch("hexdbg smoke: target", program));
   const stop = (await until("the conditional stop", () => eventAfter("stopped", from), 90000)).body;
@@ -193,11 +216,45 @@ async function smokeSession(check) {
     check(`at the conditional stop, ${expr} = ${want}`, got.ok && got.result === want, got);
   }
 
+  // breakpointLocations, as VS Code asks it for inline candidates (1-based lines): the
+  // logpoint's line binds to itself, with a column; a range from the `for` header to the
+  // hit-count line answers the header, the `{` (a point of its own) and the two body
+  // lines, once each; a line past the end of the file has none.
+  try {
+    const one = await session.customRequest("breakpointLocations", { source: { path: source }, line: logLine + 1 });
+    check("breakpointLocations answers the logpoint line", one.breakpoints.length === 1 && one.breakpoints[0].line === logLine + 1 && one.breakpoints[0].column > 1, one);
+    const range = await session.customRequest("breakpointLocations", { source: { path: source }, line: logLine - 1, endLine: hitLine + 1 });
+    check("breakpointLocations over the loop answers each line once", range.breakpoints.map((b) => b.line).join(",") === [logLine - 1, logLine, logLine + 1, hitLine + 1].join(","), range);
+    const none = await session.customRequest("breakpointLocations", { source: { path: source }, line: 100000 });
+    check("breakpointLocations past the end answers nothing", none.breakpoints.length === 0, none);
+  } catch (e) {
+    check("breakpointLocations is answered", false, String(e && e.message));
+  }
+
+  // The hit-count breakpoint: iterations 2, 4 and 6, each with the logpoint having
+  // written once more per iteration and never having stopped.
+  const beforeLoop = ext.traffic.length;
+  let s;
+  for (const j of [2, 4, 6]) {
+    s = await andStop(session, "continue", { threadId }, `the hit-count stop at j=${j}`);
+    threadId = s.threadId;
+    frame = (await topFrame(session, threadId))[0];
+    const got = await evaluate(session, frame.id, "j", "watch");
+    check(`hit-count % 2 stops at j=${j}`, s.reason === "breakpoint" && frame.line === hitLine + 1 && got.ok && got.result === String(j), { stop: s, line: frame.line, got });
+  }
+  const logs = outputsAfter("console", beforeLoop);
+  check("the logpoint wrote once per iteration and stopped for none", logs.length === 6 && stopsAfter(beforeLoop).length === 3, logs.map((l) => l.output));
+  // product is the value before the multiply: 1, 1, 2, 6, 24, 120.
+  const wantLogs = [1, 1, 2, 6, 24, 120].map((p, i) => `product=${p} j=${i + 1} {`);
+  check("the logpoint renders each expression at its hit", logs.every((l, i) => (l.output || "").startsWith(wantLogs[i])), logs.map((l) => l.output));
+  check("a refused expression renders its refusal in braces, and {{ }} are braces", logs.every((l) => /\{[^}]*'missing'[^}]*\} \{literal\}\n$/.test(l.output || "")), logs.map((l) => l.output));
+  check("the logpoint's output names its source and line", logs.every((l) => l.source && path.resolve(l.source.path) === path.resolve(source) && l.line === logLine + 1), logs.map((l) => [l.source && l.source.path, l.line]));
+
   // Breakpoints changed while stopped: VS Code re-sends setBreakpoints for the file.
   clearBreakpoints();
   vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "SMOKE: step-in"))]);
   await sleep(500);
-  let s = await andStop(session, "continue", { threadId }, "the step-in line");
+  s = await andStop(session, "continue", { threadId }, "the step-in line");
   check("the breakpoint set while stopped is hit", s.reason === "breakpoint" && (await topFrame(session, s.threadId))[0].line === lineOf(source, "SMOKE: step-in") + 1, s);
   threadId = s.threadId;
 

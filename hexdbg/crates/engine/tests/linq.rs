@@ -30,7 +30,7 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
         }))
         .expect("launch");
     let Reply::Breakpoints(statuses) = engine
-        .request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![LineBreakpoint { line, condition: None }] })
+        .request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![LineBreakpoint { line, ..Default::default() }] })
         .unwrap()
     else {
         panic!()

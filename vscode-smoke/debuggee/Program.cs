@@ -17,8 +17,18 @@ public static class Program
             total += Square(i); // SMOKE: conditional
         }
 
+        // A second loop for the gates that do not stop every time: a logpoint on the
+        // first line, a hit-count breakpoint on the second, six iterations each.
+        var product = 1;
+        var steps = 0;
+        for (var j = 1; j <= 6; j++)
+        {
+            product *= j; // SMOKE: logpoint
+            steps++; // SMOKE: hit-count
+        }
+
         var answer = Twice(total); // SMOKE: step-in
-        Console.WriteLine($"[smoke] total={total} answer={answer}");
+        Console.WriteLine($"[smoke] total={total} answer={answer} product={product} steps={steps}");
 
         try
         {

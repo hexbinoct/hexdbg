@@ -414,6 +414,22 @@ impl PortablePdb {
         }
     }
 
+    /// The distinct lines of `document` in `first..=last` on which a visible sequence
+    /// point starts, in order: the lines a breakpoint can be asked for in a range without
+    /// resolving every line of the range.
+    pub fn lines_with_code(&self, document: usize, first: u32, last: u32) -> Vec<u32> {
+        let mut lines: Vec<u32> = self
+            .sequence_points
+            .iter()
+            .flatten()
+            .filter(|p| !p.hidden && p.document == document && (first..=last).contains(&p.start_line))
+            .map(|p| p.start_line)
+            .collect();
+        lines.sort_unstable();
+        lines.dedup();
+        lines
+    }
+
     /// The source location of `il_offset`: the last non-hidden sequence point at or
     /// before it, hidden points skipped. An offset inside compiler-generated code (a
     /// `using`'s finally, an await's resume plumbing, the epilogue of a state machine)

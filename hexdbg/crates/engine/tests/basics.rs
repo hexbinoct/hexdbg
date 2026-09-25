@@ -35,7 +35,7 @@ fn basics_stops_at_entry_then_at_probe_and_reads_what_the_source_says() {
 
     // Breakpoints before configurationDone: resolved through the program's PDB, so the
     // answer is verified with the real line even though no module has loaded yet.
-    let statuses = match engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![LineBreakpoint { line: probe, condition: None }] }).unwrap() {
+    let statuses = match engine.request(Request::SetBreakpoints { path: source.to_string_lossy().into_owned(), breakpoints: vec![LineBreakpoint { line: probe, ..Default::default() }] }).unwrap() {
         Reply::Breakpoints(s) => s,
         other => panic!("{other:?}"),
     };

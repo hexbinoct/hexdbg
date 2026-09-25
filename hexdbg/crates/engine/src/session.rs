@@ -18,10 +18,11 @@ use icordebug::shim::DbgShim;
 use icordebug::*;
 use ppdb::PortablePdb;
 
-use crate::breakpoints::{same_breakpoint, BreakpointStatus, Breakpoints, FunctionBreakpoint, LineBreakpoint};
+use crate::breakpoints::{same_breakpoint, BreakpointLocation, BreakpointStatus, Breakpoints, FunctionBreakpoint, HitGate, LineBreakpoint};
 use crate::condition;
 use crate::eval;
 use crate::frames::{self, FrameInfo};
+use crate::logpoint;
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
 use crate::module::{Module, Modules};
 use crate::values::{self, Node, Source, ValueTable, Variable};
@@ -63,6 +64,9 @@ pub enum DebugEvent {
     Exited { code: i32 },
     Terminated,
     Output(OutputChunk),
+    /// A logpoint's message, rendered at its hit: the debugger's output, not the
+    /// program's, with the source and line it was written from when known.
+    Log { text: String, source: Option<String>, line: Option<u32> },
     ThreadStarted(u32),
     ThreadExited(u32),
     Breakpoint(BreakpointStatus),
@@ -84,6 +88,8 @@ pub enum Request {
     SetBreakpoints { path: String, breakpoints: Vec<LineBreakpoint> },
     /// Replace the function breakpoints; an empty list clears them.
     SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
+    /// Where a breakpoint on a line, or any line of a range, of a document would bind.
+    BreakpointLocations { path: String, line: u32, end_line: Option<u32> },
     ConfigurationDone,
     Threads,
     StackTrace { thread_id: u32, start: usize, levels: usize },
@@ -239,6 +245,7 @@ struct ExceptionInFlight {
 pub enum Reply {
     Done,
     Breakpoints(Vec<BreakpointStatus>),
+    BreakpointLocations(Vec<BreakpointLocation>),
     Threads(Vec<ThreadSummary>),
     StackTrace { frames: Vec<StackFrame>, total: usize },
     Scopes(Vec<Scope>),
@@ -824,33 +831,48 @@ impl Controller {
                 let ids = self.breakpoints.hit_ids(breakpoint, &process.modules);
                 let mut stop_ids = Vec::with_capacity(ids.len());
                 for id in ids {
-                    let Some(cond) = self.breakpoints.condition_of(id).map(str::to_string) else {
-                        stop_ids.push(id);
-                        continue;
-                    };
-                    match condition_holds(&cond, thread, &process.modules) {
-                        Ok(true) => stop_ids.push(id),
-                        Ok(false) => {}
-                        Err(e) => {
-                            // netcoredbg's answer, and vsdbg's: a condition that cannot
-                            // be evaluated stops, and the breakpoint says why, rather
-                            // than the run silently passing a breakpoint the user set.
-                            self.emit(DebugEvent::Breakpoint(BreakpointStatus {
-                                id,
-                                verified: true,
-                                line: self.breakpoints.line_of(id),
-                                message: Some(format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'.")),
-                                source: None,
-                            }));
-                            stop_ids.push(id);
+                    // A breakpoint we no longer own: replaced by a later setBreakpoints.
+                    let Some(gate) = self.breakpoints.gate_of(id) else { continue };
+                    // The condition first: a hit it refuses is not a hit at all, so the
+                    // hit count does not move, which is how VS Code documents the two.
+                    if let Some(cond) = &gate.condition {
+                        match condition_holds(cond, thread, &process.modules) {
+                            Ok(true) => {}
+                            Ok(false) => continue,
+                            Err(e) => {
+                                // netcoredbg's answer, and vsdbg's: a condition that
+                                // cannot be evaluated stops, and the breakpoint says
+                                // why, rather than the run silently passing a
+                                // breakpoint the user set.
+                                self.breakpoint_says(id, format!("The condition for a breakpoint failed to execute. The condition was '{cond}'. The error returned was '{e}'."));
+                                stop_ids.push(id);
+                                continue;
+                            }
                         }
                     }
+                    let hits = self.breakpoints.count_hit(id);
+                    match &gate.hit {
+                        HitGate::None => {}
+                        HitGate::Some(h) if h.holds(hits) => {}
+                        HitGate::Some(_) => continue,
+                        // Said when the breakpoint was set; said again here and the
+                        // stop taken, the answer a condition that failed gets.
+                        HitGate::Invalid { .. } => {
+                            self.breakpoint_says(id, gate.hit.message().unwrap_or_default());
+                            stop_ids.push(id);
+                            continue;
+                        }
+                    }
+                    if let Some(message) = &gate.log_message {
+                        self.log_point(id, message, thread, &process.modules);
+                        continue;
+                    }
+                    stop_ids.push(id);
                 }
                 if !stop_ids.is_empty() {
                     return Ok(Some((thread.clone(), StopReason::Breakpoint(stop_ids))));
                 }
-                // A breakpoint we no longer own (replaced by a later setBreakpoints), or
-                // one whose condition did not hold.
+                // Nothing to stop for: every id was gated off, logged, or no longer ours.
             }
             EventKind::StepComplete { thread, reason, .. } => {
                 if let Some(plan) = process.step_plan.take() {
@@ -896,6 +918,43 @@ impl Controller {
             _ => {}
         }
         Ok(None)
+    }
+
+    /// A `breakpoint` event that keeps the breakpoint verified and gives it a message:
+    /// how a gate that could not be applied is reported, at the stop it takes instead.
+    fn breakpoint_says(&self, id: u32, message: String) {
+        self.emit(DebugEvent::Breakpoint(BreakpointStatus { id, verified: true, line: self.breakpoints.line_of(id), message: Some(message), source: None }));
+    }
+
+    /// A logpoint's hit: render its message in the stopping thread's top frame, from
+    /// inside the callback as a condition is evaluated, and write it. Every `{expr}` goes
+    /// through the evaluator `evaluate` uses and is rendered as the value layer renders
+    /// a watch; one the evaluator refuses is rendered as its refusal, in braces, so the
+    /// line is still written (`logpoint.rs`).
+    fn log_point(&self, id: u32, message: &str, thread: &ComPtr<ICorDebugThread>, modules: &Modules) {
+        let top = frames::walk(thread, modules).ok().and_then(|f| f.into_iter().next());
+        let text = logpoint::render(message, |expr| match &top {
+            None => Err("no managed frame to evaluate in".to_string()),
+            Some(frame) => match eval::evaluate(expr, frame, modules) {
+                Ok(value) => values::describe(&value, modules, Some(&frame.frame)).map(|d| d.value).map_err(|e| e.to_string()),
+                Err(Error::Synthetic { value, .. }) => Ok(value),
+                Err(e) => Err(e.to_string()),
+            },
+        });
+        let (source, line) = match &top {
+            Some(frame) => (frame.source_path.clone(), Some(frame.line).filter(|l| *l > 0)),
+            None => (None, None),
+        };
+        self.emit(DebugEvent::Log { text: format!("{text}\n"), source, line: line.or_else(|| self.breakpoints.line_of(id)) });
+    }
+
+    /// The modules of the process, whatever state it is in; `None` before a launch.
+    fn modules(&self) -> Option<&Modules> {
+        match &self.state {
+            State::Running(p) => Some(&p.modules),
+            State::Stopped(s) => Some(&s.process.modules),
+            _ => None,
+        }
     }
 
     fn on_load_module(&mut self, process: &mut Process, raw: &ComPtr<ICorDebugModule>) -> Result<()> {
@@ -949,6 +1008,12 @@ impl Controller {
             Request::SetFunctionBreakpoints(requests) => {
                 let statuses = self.synchronised(|this, modules| this.breakpoints.set_functions(&requests, modules));
                 Ok(Reply::Breakpoints(statuses))
+            }
+            Request::BreakpointLocations { path, line, end_line } => {
+                // A read over the symbols, so no stop is needed to answer it.
+                let empty = Modules::default();
+                let modules = self.modules().unwrap_or(&empty);
+                Ok(Reply::BreakpointLocations(Breakpoints::locations(&path, line, end_line, modules, self.program_symbols.as_ref())))
             }
             Request::ConfigurationDone => {
                 self.config_done = true;
