@@ -2,7 +2,9 @@
 
 **Latest: 2026-09-25 (Mac, evening): the exception-clauses zip landed, all three archives
 re-dumped on `8cae26f`, the platform axis triaged (200 rows, eight classes) and the
-three-platform prune done (54).** Item (c) of the Windows list below, done.
+three-platform prune done (54); then item 16 measured (the platform, not the patch), and
+item (b) built — a call on a lambda parameter, four rows answering.** Items (b), (c) and
+(d) of the Windows list below, done.
 
 **Done, the carry-in first.** `captures-win-x64.zip` verified by content (38 directories, 190
 files, every `taken` 2026-09-25 between 04:42Z and 05:04Z, runtime 10.0.1); the 09-23 directory
@@ -67,8 +69,47 @@ code), loaded but uninitialised (Mac, JIT code), loaded and initialised (Windows
 in the list has the reading and the hypothesis; the discriminating run belongs to the
 Windows box.
 
-**Next**, in order: (b) from the Windows list — a call on a lambda parameter
-(`p.Name.StartsWith("B")`, the binder's receiver); item 16b, the *why* above, which decides
+**Item (b), built the same evening by a worktree agent and integrated here: a call on a
+lambda parameter.** `eval::binder::evaluate_as_value_from` is the chain walk with its root
+already in hand — the `LambdaArg`'s live value, else the primitive the interpreter holds it
+as — guarded by `rooted_at` so only a chain hanging off exactly the parameter's plain name
+is rebound; the call itself binds and runs exactly as a call on a local. Refused by name:
+a parameter used *inside* a call or index argument (`p.Name.StartsWith(p.Home.City)`; the
+next increment for the lambda body), a parameter with neither reading, and a shape neither
+walk takes (`p?.Age`, a named argument). No `cil` change, no §8 decision. **Four corpus
+rows answer, each a local the program computed and each what sharpdbg answers:**
+`people.FindIndex(p => p.IsOlderThan(30))` 0 (the user's own method, overload resolution
+on `Person`), `people.FindIndex(p => p.Age.ToString() == "27")` 1,
+`people.Exists(p => p.Name.ToString() == "Bo")` true, `nums.Last(n => n.ToString() == "7")`
+7. `cargo test` **234**. `linq` re-dumped on the Mac: 34 rows in four classes
+(`tools/triage_classes_lambda_call.json`), green, commit `ac2bf9d`.
+
+**Measured, and the hope did not survive it: no `string` method with an argument answers
+on a live string today**, and none stops in the binder — each stops where the same call on
+a local would. `p.Name.StartsWith("B")` gets further than the old refusal said: the live
+string's span is taken, `CompareInfo.IsPrefix` is reached, and it stops taking the address
+of a field of the *literal argument* `"B"`, a string the evaluation holds as text (`ldflda`
+on `Value::Str`; an interpreter limit, not a placeholder). `StartsWith('B')` is plain IL
+and stops reading `String._firstChar` on the live string, which ICorDebug refuses with
+`E_INVALIDARG`. **A decision for the user, not taken:** `memory.rs` answers `_stringLength`
+as a pure function of the text in hand; `_firstChar` (the first UTF-16 unit, `'\0'` when
+empty) is the same rule and would make `StartsWith(char)` answer. `EndsWith(char)`,
+`Contains`, `Equals`, `IndexOf` reach an `Unsafe` placeholder; `ToUpper` would store the
+culture's lazily-made `TextInfo` into the live `CultureInfo` and is refused as a write.
+Two walls worth a later item: `ldflda` on a built string (every literal argument to a
+span-based CoreLib method) and `_firstChar`.
+
+**The platform axis on `linq` is skewed, not divergent:** win-vs-osx re-opens two rows on
+every arm, the breakpoint line and the stop key, at 74 against 88 — the corpus moved the
+marker eight lines and only the Mac's archive is on the new corpus. Not triaged (the
+README's archive-skew lesson); it clears when Windows and Linux re-dump. Two `linq`
+entries are stale on this archive and current on the other two; not pruned for the same
+reason.
+
+**Next**, in order: the lambda body's next increment — a parameter inside a call or index
+argument (`p.M(p.X)`, a nested lambda reading an outer parameter), which needs
+`argument()`/`fold` to resolve leaves through `LambdaLeaves`; the `_firstChar` decision
+above; item 16b, the *why* above, which decides
 whether the dictionary indexer can ever answer on Unix; a corpus row that throws under a
 CoreLib `catch`, to give the catch rule a live check; the smoke gaps. **Windows, on pull:**
 nothing to re-dump — its archive is on this engine and the axis is green across it — but
