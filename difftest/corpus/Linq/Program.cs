@@ -68,8 +68,22 @@ public static class Program
         var lastInOslo = people.FindLastIndex(p => p.Home.City == "Oslo");
         var indexInitialC = people.FindIndex(p => p.Initial == 'C');
         var youngest = people.Find(p => p.Age < 30);
-        // A call on the parameter: the boundary of the increment, recorded as a refusal.
+        // A CALL on the parameter (2026-09-25): the receiver is the value the predicate was
+        // handed, not a name in the frame, and the call binds its overload and runs the
+        // way a call on a local does. Which calls answer is a property of the bodies, not
+        // of the binder. StartsWith(string) is kept as the recorded refusal: it reaches
+        // CompareInfo.IsPrefix and stops taking the address of the literal "B", a string
+        // the evaluation holds as text. Every other string method with an argument stops
+        // at a wall too (StartsWith(char) reads _firstChar, which ICorDebug will not hand
+        // over; EndsWith(char), Contains, Equals and IndexOf reach an Unsafe placeholder;
+        // ToUpper would store the culture's lazily-made TextInfo into the debuggee). What
+        // answers: the user's own method with a parameter, ToString on a primitive member,
+        // String.ToString (which returns this), and ToString on a primitive parameter.
         var anyStartsWithB = people.Exists(p => p.Name.StartsWith("B"));
+        var firstOver30 = people.FindIndex(p => p.IsOlderThan(30));
+        var indexAge27 = people.FindIndex(p => p.Age.ToString() == "27");
+        var anyNameIsBo = people.Exists(p => p.Name.ToString() == "Bo");
+        var lastSpelt7 = nums.Last(n => n.ToString() == "7");
 
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
@@ -78,7 +92,8 @@ public static class Program
                           $"where={whereCount} select={selectSum} ordered={orderedFirst} " +
                           $"take={takenSum} over40={indexOver40} twoLetter={anyTwoLetterName} " +
                           $"lastOslo={lastInOslo} initialC={indexInitialC} youngest={youngest.Name} " +
-                          $"startsB={anyStartsWithB}"); // BREAK: linq
+                          $"startsB={anyStartsWithB} over30={firstOver30} age27={indexAge27} " +
+                          $"nameBo={anyNameIsBo} spelt7={lastSpelt7}"); // BREAK: linq
     }
 }
 
@@ -94,4 +109,7 @@ public sealed class Person(string name, int age, Address home)
     public Address Home = home;
     /// <summary>A computed property: no backing field, so reading it runs the getter.</summary>
     public char Initial => Name[0];
+    /// <summary>A method with a parameter, for a call on a lambda parameter that binds an
+    /// overload the way a call on a local does and runs the user's own IL.</summary>
+    public bool IsOlderThan(int age) => Age > age;
 }

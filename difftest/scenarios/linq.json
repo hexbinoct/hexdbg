@@ -31,7 +31,11 @@
     "people.FindLastIndex(p => p.Home.City == \"Oslo\")",
     "people.FindIndex(p => p.Initial == 'C')",
     "people.Find(p => p.Age < 30)",
-    "people.Exists(p => p.Name.StartsWith(\"B\"))"
+    "people.Exists(p => p.Name.StartsWith(\"B\"))",
+    "people.FindIndex(p => p.IsOlderThan(30))",
+    "people.FindIndex(p => p.Age.ToString() == \"27\")",
+    "people.Exists(p => p.Name.ToString() == \"Bo\")",
+    "nums.Last(n => n.ToString() == \"7\")"
   ],
   "arms": [
     {

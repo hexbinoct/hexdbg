@@ -109,9 +109,53 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     let err = eval("people.FindIndex(p => p.Initial == 'C')").unwrap_err().to_string();
     assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"), "{err}");
 
-    // A call on the parameter is the binder's, which resolves receivers against the frame:
-    // refused by what it is, not as "The name 'p' does not exist".
+    // A CALL on the parameter (2026-09-25): the binder's chain walk with its root already
+    // in hand, the live value the program passed the predicate, so the call binds its
+    // overload against the receiver the members reached and runs through the interpreter
+    // exactly as a call on a local does. The user's own method with a parameter, the
+    // intrinsic ToString on a primitive member, String.ToString (a body of `ldarg.0; ret`)
+    // on a string member, and ToString on a parameter the interpreter holds only as an
+    // int32. Each answer is a local the program computed.
+    assert_eq!(answer("people.FindIndex(p => p.IsOlderThan(30))"), answer("firstOver30"));
+    assert_eq!(answer("people.FindIndex(p => p.IsOlderThan(30))"), "0");
+    assert_eq!(answer("people.FindIndex(p => p.Age.ToString() == \"27\")"), answer("indexAge27"));
+    assert_eq!(answer("people.FindIndex(p => p.Age.ToString() == \"27\")"), "1");
+    assert_eq!(answer("people.Exists(p => p.Name.ToString() == \"Bo\")"), answer("anyNameIsBo"));
+    assert_eq!(answer("people.Exists(p => p.Name.ToString() == \"Bo\")"), "true");
+    assert_eq!(answer("nums.Last(n => n.ToString() == \"7\")"), answer("lastSpelt7"));
+    assert_eq!(answer("nums.Last(n => n.ToString() == \"7\")"), "7");
+    // A chain can go on after the call, and an overload that does not fit is C#'s CS1503.
+    assert_eq!(answer("people.Find(p => p.IsOlderThan(30)).Home.City"), "\"Oslo\"");
+    let err = eval("people.Exists(p => p.IsOlderThan(\"a\"))").unwrap_err().to_string();
+    assert!(err.contains("cannot convert from 'string' to 'int'"), "{err}");
+
+    // The string methods, each measured (2026-09-25, Mac) and each a wall in a CoreLib
+    // body rather than in the binder -- the same wall the same call on a local meets.
+    // `StartsWith(string)` reaches `CompareInfo.IsPrefix`, takes the address of the LIVE
+    // string's `_firstChar` without trouble, and stops taking the address of the literal
+    // "B", a string the evaluation holds as text. The recorded refusal for this row moves
+    // here from "a call on one is not evaluated yet".
     let err = eval("people.Exists(p => p.Name.StartsWith(\"B\"))").unwrap_err().to_string();
-    assert!(err.contains("a call on one is not evaluated yet"), "{err}");
+    assert!(err.contains("'p.Name.StartsWith(\"B\")' is not evaluated"), "{err}");
+    assert!(err.contains("a string this evaluation built"), "{err}");
+    assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
+    // `StartsWith(char)` is `Length != 0 && _firstChar == value`, plain IL -- and
+    // `_firstChar` is a field ICorDebug will not read out of a string (E_INVALIDARG; only
+    // `_stringLength` is answered, as a pure function of the text in hand). Not a
+    // placeholder: the refusal names the field.
+    let err = eval("people.Exists(p => p.Name.StartsWith('B'))").unwrap_err().to_string();
+    assert!(err.contains("'System.String._firstChar'"), "{err}");
+    // `EndsWith(char)` indexes `this[lastPos]`: `get_Chars`, `Unsafe.Add`, a placeholder.
+    let err = eval("people.FindIndex(p => p.Name.EndsWith('d'))").unwrap_err().to_string();
+    assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"), "{err}");
+
+    // Refused by name, each: the parameter inside a call's ARGUMENT (arguments are
+    // evaluated against the frame, which has never heard of `p`), and a shape neither walk
+    // takes (a named argument). Neither may leak "The name 'p' does not exist".
+    let err = eval("people.Exists(p => p.Name.StartsWith(p.Home.City))").unwrap_err().to_string();
+    assert!(err.contains("'p.Home.City' uses it inside an argument"), "{err}");
+    assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
+    let err = eval("people.Exists(p => p.IsOlderThan(age: 30))").unwrap_err().to_string();
+    assert!(err.contains("in a shape neither the member walk nor the binder takes"), "{err}");
     assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
 }

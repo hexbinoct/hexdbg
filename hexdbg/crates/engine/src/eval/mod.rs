@@ -474,11 +474,19 @@ pub(super) struct LambdaArg {
 /// the bound value by the same walk a local gets ([`evaluate_chain_from`]): a field first,
 /// a computed property through its getter (`p.Initial`), an element. Built 2026-09-24; before
 /// it the chain walk looked `p` up in the frame and could only have answered "The name 'p'
-/// does not exist". **What is still refused, each by name:** a *call* on a parameter
-/// (`p.Name.StartsWith("B")` is the binder's, which resolves receivers against the frame),
-/// a member of a parameter the interpreter holds only as a primitive or a value it built
-/// (no live value to walk from), and a chain that ends at an object, which the fold cannot
-/// hold.
+/// does not exist".
+///
+/// **A parameter at the root of a chain that calls something** -- `p.Name.StartsWith('B')`,
+/// `p.IsOlderThan(30)`, `p.Age.ToString()` -- is the binder's walk with its root already in
+/// hand ([`binder::evaluate_as_value_from`], 2026-09-25): the members walk from the bound
+/// value, the call binds its overload against the receiver that walk reached, and the
+/// interpreter runs it, exactly as `name.StartsWith('B')` on a local. A parameter held only
+/// as a primitive (`n` over a `List<int>`) roots the same walk as a computed receiver, which
+/// answers `n.ToString()` and names anything else. **What is still refused, each by name:**
+/// the parameter *inside an argument* of a call or an index (`p.Name.StartsWith(p.Home.City)`,
+/// and a nested lambda that reads it), because arguments are evaluated against the frame; a
+/// member of a parameter with no live value, and a call on one with neither reading; and a
+/// chain that ends at an object, which the fold cannot hold.
 struct LambdaLeaves<'a> {
     inner: DebuggeeLeaves<'a>,
     bindings: &'a [LambdaArg],
@@ -506,12 +514,36 @@ impl Leaves for LambdaLeaves<'_> {
         let Some(root) = chain_root(expr) else { return self.inner.leaf(expr) };
         let Some(arg) = self.bindings.iter().find(|a| a.name == root) else { return self.inner.leaf(expr) };
         let text = expr.span.slice(self.inner.text).unwrap_or_default();
-        // A call anywhere in it: the binder's, and the binder resolves a receiver against the
-        // frame, which has never heard of the parameter.
+        let frame = self.inner.frame;
+        let modules = self.inner.modules;
+        // Not a plain chain of members and literal indexes: a call somewhere in it, an
+        // index by an expression, a `?.`. The binder's shape, walked from the bound value.
         if phase1_chain(expr, self.inner.text).is_err() {
-            return Err(FoldError::Leaf(format!(
-                "'{root}' is this lambda's parameter, and a call on one is not evaluated yet: its fields and properties are read, its methods are not"
-            )));
+            // The parameter inside an argument first, because it is the more specific
+            // reason and the binder would otherwise report it as a name the frame lacks.
+            // The names of *every* binding, not only the root's: `(a, b) => a.M(b)` uses
+            // `b` as an argument just the same.
+            if let Some((name, inside)) = argument_mentioning(expr, self.bindings, self.inner.text) {
+                return Err(FoldError::Leaf(format!(
+                    "'{name}' is this lambda's parameter, and '{inside}' uses it inside an argument, which is not evaluated yet: a parameter is bound as the receiver of a call, not as an argument of one"
+                )));
+            }
+            // A parameter with neither reading -- a struct element, an object the
+            // evaluation built -- has nothing a call could be bound on.
+            if arg.live.is_none() && arg.value.is_none() {
+                return Err(FoldError::Leaf(format!(
+                    "'{root}' is this lambda's parameter and holds a '{}' the evaluation has neither as a C# primitive nor as a value in the program, so a method of it is not called",
+                    arg.type_name
+                )));
+            }
+            let (live, computed) = (arg.live.as_ref(), arg.value.as_ref());
+            return match binder::evaluate_as_value_from(live, computed, root, expr, self.inner.text, frame, modules) {
+                Some(Ok(value)) => Ok(Operand::live(value)),
+                Some(Err(e)) => Err(FoldError::Leaf(e.to_string())),
+                None => Err(FoldError::Leaf(format!(
+                    "'{text}' is not evaluated: it is rooted at this lambda's parameter '{root}' in a shape neither the member walk nor the binder takes"
+                ))),
+            };
         }
         let Some(live) = &arg.live else {
             return Err(FoldError::Leaf(format!(
@@ -519,19 +551,10 @@ impl Leaves for LambdaLeaves<'_> {
                 arg.type_name
             )));
         };
-        let frame = self.inner.frame;
-        let modules = self.inner.modules;
         match evaluate_chain_from(live, expr, self.inner.text, frame, modules) {
             Ok(value) => match primitive_of(&value, modules, frame) {
                 Some(read) => Ok(Operand::live(read)),
-                None => {
-                    let what = values::describe(&value, modules, Some(&frame.frame))
-                        .map(|d| d.type_name)
-                        .unwrap_or_else(|_| "an unnamed type".into());
-                    Err(FoldError::Leaf(format!(
-                        "'{text}' is a '{what}', and a lambda's body is evaluated only when it comes to a C# primitive"
-                    )))
-                }
+                None => Err(FoldError::Leaf(not_a_primitive(text, &value, frame, modules))),
             },
             // `p.Name.Length` on a string is synthesized, as the chain walk does for a local.
             Err(Error::Synthetic { value, type_name }) => {
@@ -551,6 +574,98 @@ fn chain_root(expr: &Expr) -> Option<&str> {
         ExprKind::Invoke { callee, .. } => chain_root(callee),
         ExprKind::Paren(inner) => chain_root(inner),
         _ => None,
+    }
+}
+
+/// The sentence for a chain in a lambda body that came to an object: the fold computes
+/// with primitives and cannot hold one. One sentence for both walks (the member walk and
+/// the binder's), because difftest fingerprints on the text.
+pub(super) fn not_a_primitive(text: &str, value: &ComPtr<ICorDebugValue>, frame: &FrameInfo, modules: &Modules) -> String {
+    let what = values::describe(value, modules, Some(&frame.frame))
+        .map(|d| d.type_name)
+        .unwrap_or_else(|_| "an unnamed type".into());
+    format!("'{text}' is a '{what}', and a lambda's body is evaluated only when it comes to a C# primitive")
+}
+
+/// Along the chain `expr` is, the first call or index argument that mentions one of the
+/// lambda's parameters: the parameter's name and the argument's text. The binder evaluates
+/// arguments against the frame, which has never heard of the parameter, so such a call is
+/// refused by name before the binder can report "The name 'p' does not exist".
+///
+/// Only the arguments *along the chain* are looked into -- `p.Name.StartsWith(p.Home.City)`
+/// is caught at `StartsWith`'s argument -- and every node under an argument is, so a nested
+/// lambda that reads an outer parameter (`p.Tags.Any(t => t == p.Name)`) is caught too.
+fn argument_mentioning<'a>(expr: &'a Expr, bindings: &[LambdaArg], text: &'a str) -> Option<(String, &'a str)> {
+    let names: Vec<&str> = bindings.iter().map(|b| b.name.as_str()).collect();
+    let mut current = expr;
+    loop {
+        let (args, next): (Vec<&Expr>, &Expr) = match &current.kind {
+            ExprKind::Invoke { callee, args } => (args.iter().map(|a| &a.value).collect(), callee),
+            ExprKind::Index { receiver, args, .. } => (args.iter().collect(), receiver),
+            ExprKind::Member { receiver, .. } => (Vec::new(), receiver),
+            ExprKind::Paren(inner) => (Vec::new(), inner),
+            _ => return None,
+        };
+        for arg in args {
+            if let Some(name) = mentions(arg, &names) {
+                return Some((name.to_string(), arg.span.slice(text).unwrap_or_default()));
+            }
+        }
+        current = next;
+    }
+}
+
+/// The first of `names` that `expr` mentions as a bare identifier, anywhere in it. Every
+/// node kind is listed rather than defaulted, so a node added to the grammar with children
+/// is a compile error here rather than a silent miss.
+fn mentions<'n>(expr: &Expr, names: &[&'n str]) -> Option<&'n str> {
+    use csharp_expr::ast::InterpolationPart;
+    fn any<'a, 'n>(exprs: impl Iterator<Item = &'a Expr>, names: &[&'n str]) -> Option<&'n str> {
+        let mut exprs = exprs;
+        exprs.find_map(|e| mentions(e, names))
+    }
+    match &expr.kind {
+        ExprKind::Ident { name, .. } => names.iter().copied().find(|n| n == name),
+        ExprKind::Literal(_)
+        | ExprKind::PseudoVar(_)
+        | ExprKind::This
+        | ExprKind::Base
+        | ExprKind::PredefinedType(_)
+        | ExprKind::TypeOf(_)
+        | ExprKind::SizeOf(_)
+        | ExprKind::Default(_) => None,
+        ExprKind::Member { receiver, .. } => mentions(receiver, names),
+        ExprKind::Invoke { callee, args } => {
+            mentions(callee, names).or_else(|| any(args.iter().map(|a| &a.value), names))
+        }
+        ExprKind::Index { receiver, args, .. } => mentions(receiver, names).or_else(|| any(args.iter(), names)),
+        ExprKind::Unary { operand, .. }
+        | ExprKind::Cast { operand, .. }
+        | ExprKind::As { operand, .. }
+        | ExprKind::Is { operand, .. } => mentions(operand, names),
+        ExprKind::Binary { left, right, .. } | ExprKind::Coalesce { left, right } => {
+            mentions(left, names).or_else(|| mentions(right, names))
+        }
+        ExprKind::Conditional { condition, when_true, when_false } => {
+            any([condition, when_true, when_false].into_iter().map(|b| &**b), names)
+        }
+        ExprKind::New { args, initializer, array_sizes, .. } => any(args.iter().map(|a| &a.value), names)
+            .or_else(|| any(initializer.iter(), names))
+            .or_else(|| any(array_sizes.iter(), names)),
+        ExprKind::NameOf(inner) | ExprKind::Checked(inner) | ExprKind::Unchecked(inner) | ExprKind::Paren(inner) => {
+            mentions(inner, names)
+        }
+        // A nested lambda's own parameters could shadow an outer one; refusing the shadowed
+        // spelling too is the safe side, and nothing in a debugger expression writes it.
+        ExprKind::Lambda { body, .. } => mentions(body, names),
+        ExprKind::Tuple(elements) => any(elements.iter().map(|e| &e.value), names),
+        ExprKind::Interpolation(parts) => parts.iter().find_map(|part| match part {
+            InterpolationPart::Text(_) => None,
+            InterpolationPart::Hole { expr, alignment, .. } => {
+                mentions(expr, names).or_else(|| alignment.as_ref().and_then(|a| mentions(a, names)))
+            }
+        }),
+        ExprKind::Assign { target, value, .. } => mentions(target, names).or_else(|| mentions(value, names)),
     }
 }
 
@@ -943,6 +1058,36 @@ mod tests {
                 "{text:?} was refused with {error:?}"
             );
         }
+    }
+
+    /// A lambda parameter that turns up inside a call's or an index's argument is refused
+    /// by name (2026-09-25): the binder evaluates arguments against the frame, and letting
+    /// it would report a name the frame lacks. Only the arguments along the chain count --
+    /// the receiver chain itself is what the increment binds -- and a nested lambda's body
+    /// is looked into, because it is evaluated against the frame too.
+    #[test]
+    fn a_parameter_inside_a_call_argument_is_found_and_named() {
+        let found = |text: &str, params: &[&str]| {
+            let bindings: Vec<LambdaArg> = params
+                .iter()
+                .map(|p| LambdaArg { name: p.to_string(), value: None, live: None, type_name: String::new() })
+                .collect();
+            let parsed = parse(text);
+            argument_mentioning(parsed.expr.as_ref().unwrap(), &bindings, text).map(|(n, a)| (n, a.to_string()))
+        };
+        assert_eq!(found("p.Name.StartsWith('B')", &["p"]), None);
+        assert_eq!(found("p.IsOlderThan(30)", &["p"]), None);
+        assert_eq!(found("p.Name.StartsWith(p.Home.City)", &["p"]), Some(("p".into(), "p.Home.City".into())));
+        assert_eq!(found("p.Name.StartsWith(other, p.Age)", &["p"]), Some(("p".into(), "p.Age".into())));
+        assert_eq!(found("p.Items[p.Age].Name", &["p"]), Some(("p".into(), "p.Age".into())));
+        assert_eq!(found("p.Tags.Any(t => t == p.Name)", &["p"]), Some(("p".into(), "t => t == p.Name".into())));
+        assert_eq!(found("a.M(b)", &["a", "b"]), Some(("b".into(), "b".into())));
+        assert_eq!(found("a.M(1 + (b * 2))", &["a", "b"]), Some(("b".into(), "1 + (b * 2)".into())));
+        assert_eq!(found("a.M($\"{b}\")", &["a", "b"]), Some(("b".into(), "$\"{b}\"".into())));
+        // A name that merely contains the parameter's spelling is not the parameter.
+        assert_eq!(found("p.M(pp, p2, x.p)", &["p"]), None);
+        // The receiver chain is the increment's business, not this check's.
+        assert_eq!(found("p.Name.Length", &["p"]), None);
     }
 
     #[test]

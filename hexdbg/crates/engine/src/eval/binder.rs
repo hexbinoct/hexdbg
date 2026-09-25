@@ -227,7 +227,14 @@ pub fn evaluate_as_value(
     modules: &Modules,
 ) -> Option<Result<CsValue>> {
     let chain = chain_of(tree)?;
-    Some(match walk_chain(chain, source, frame, modules) {
+    Some(as_value(walk_chain(chain, source, frame, modules), frame, modules))
+}
+
+/// A walked chain as a C# value, for a fold that wants an operand. A live value that is
+/// not a primitive comes back as an *empty* `Unsupported`, which the fold reads as "not
+/// primitive" and refuses whole rather than with a sentence about this operand.
+fn as_value(walked: Result<Carried>, frame: &FrameInfo, modules: &Modules) -> Result<CsValue> {
+    match walked {
         Ok(Carried::Computed(v)) => Ok(v),
         Ok(Carried::Live(v)) => match super::primitive_of(&v, modules, frame) {
             Some(cs) => Ok(cs),
@@ -238,7 +245,63 @@ pub fn evaluate_as_value(
         )),
         Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
         Err(e) => Err(e),
+    }
+}
+
+/// The same walk for a chain rooted at a **lambda parameter**: `p.Name.StartsWith('B')`,
+/// `p.IsOlderThan(30)`, `p.Age.ToString()` inside the body of a lambda the debuggee's own
+/// code is calling back (2026-09-25, the increment after `evaluate_chain_from`).
+///
+/// [`walk_chain`] resolves a root name against the frame, which has never heard of `p`.
+/// Here the root is `root`, the live value the program passed the predicate, and the rest
+/// is [`continue_chain`] exactly as for a local: the members walk, the call binds its
+/// overload against the receiver's type and its arguments, and the interpreter runs the
+/// body. Nothing about the *call* is different, which is the point -- a method that
+/// answers on a local answers here, and one that stops at a placeholder stops at the same
+/// placeholder.
+///
+/// The root is the parameter's live value where it has one, else the primitive the
+/// interpreter holds it as (an element of a `List<int>` is an int32 on its stack and nothing
+/// in the debuggee), on which the walk answers what it answers on any computed receiver:
+/// `n.ToString()` through the intrinsic, and a refusal naming the method for the rest.
+///
+/// `None` where the expression is not this walk's shape, or is not rooted at `root_name`
+/// at all; the caller says what it was instead. A result that is a live object rather than
+/// a primitive is refused here with the sentence the member walk uses for the same thing,
+/// because the fold cannot hold an object.
+pub(super) fn evaluate_as_value_from(
+    live: Option<&ComPtr<ICorDebugValue>>,
+    computed: Option<&CsValue>,
+    root_name: &str,
+    tree: &Expr,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Option<Result<CsValue>> {
+    let chain = chain_of(tree)?;
+    if !rooted_at(&chain, root_name) {
+        return None;
+    }
+    let root = match (live, computed) {
+        (Some(v), _) => Carried::Live(v.clone()),
+        (None, Some(v)) => Carried::Computed(v.clone()),
+        (None, None) => return None,
+    };
+    let walked = continue_chain(root, chain.links, None, source, frame, modules);
+    Some(match walked {
+        Ok(Carried::Live(v)) if super::primitive_of(&v, modules, frame).is_none() => {
+            let text = tree.span.slice(source).unwrap_or_default();
+            Err(Error::Message(super::not_a_primitive(text, &v, frame, modules)))
+        }
+        other => as_value(other, frame, modules),
     })
+}
+
+/// Whether the chain hangs off the plain name `name`: `p.Name.StartsWith('B')` is rooted at
+/// `p`; `Calc()`, `7.ToString()` and `p<int>.M()` are rooted at nothing a lambda parameter
+/// could be.
+fn rooted_at(chain: &Chain, name: &str) -> bool {
+    matches!(&chain.root, Root::Name { name: n, type_args } if n == name && type_args.is_empty())
 }
 
 fn run_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) -> Result<ComPtr<ICorDebugValue>> {
@@ -2142,6 +2205,32 @@ mod tests {
         assert_eq!(shape("test2<int>(10)"), Some(("bare call test2<1>".into(), 0)));
         assert_eq!(shape("ttt.test2<MY>(my)"), Some(("name ttt".into(), 1)));
         assert_eq!(shape("TestNested<int,string>.Nested<char,bool>.static_test1('a')"), Some(("generic name TestNested<2>".into(), 2)));
+    }
+
+    /// A call inside a lambda body is rebound to the parameter's live value only when the
+    /// chain hangs off that very name. A literal root, a bare call and a generic name are
+    /// not a parameter however the lambda spells its parameters, and rebinding one would
+    /// hand the wrong receiver to a method that then answers confidently.
+    #[test]
+    fn a_call_is_rebound_to_a_lambda_parameter_only_when_it_is_the_root() {
+        let rooted = |text: &str, name: &str| {
+            let parsed = parse(text);
+            chain_of(parsed.expr.as_ref().unwrap()).map(|chain| rooted_at(&chain, name))
+        };
+        assert_eq!(rooted("p.Name.StartsWith('B')", "p"), Some(true));
+        assert_eq!(rooted("p.Home.City.StartsWith('L')", "p"), Some(true));
+        assert_eq!(rooted("p.IsOlderThan(30)", "p"), Some(true));
+        assert_eq!(rooted("p.Age.ToString()", "p"), Some(true));
+        assert_eq!(rooted("(p).Age.ToString()", "p"), Some(true));
+        assert_eq!(rooted("p.Name.StartsWith('B')", "q"), Some(false));
+        assert_eq!(rooted("q.Name.StartsWith('B')", "p"), Some(false));
+        assert_eq!(rooted("Calc()", "p"), Some(false));
+        assert_eq!(rooted("7.ToString()", "p"), Some(false));
+        assert_eq!(rooted("\"p\".ToString()", "p"), Some(false));
+        assert_eq!(rooted("p<int>.M()", "p"), Some(false));
+        // Not this walk's shape at all: no call, no generic name, no index expression.
+        assert_eq!(rooted("p.Name", "p"), None);
+        assert_eq!(rooted("p?.Name", "p"), None);
     }
 
     /// A named argument binds by name and a `ref` argument writes back. Reading either
