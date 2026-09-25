@@ -3543,6 +3543,23 @@ loaded but uninitialised (the Mac with everything JIT-compiled), loaded and init
 item 16 says what each outcome means. Not recorded in any adjudication: a measurement,
 dumped to scratch.
 
+### A call on a lambda parameter (2026-09-25, Mac)
+
+The binder's chain walk now starts from the value a predicate was handed instead of looking
+its receiver up in the frame, so `p.IsOlderThan(30)`, `p.Age.ToString()`, `p.Name.ToString()`
+and `n.ToString()` inside a lambda bind their overload and run the way a call on a local
+does. **Four corpus rows answer** — 0, 1, true, 7 — each the local the program computed and
+each what sharpdbg answers; netcoredbg cannot parse a lambda, so the only divergences are
+against it: 32 rows on two pairings, `gap` on netcoredbg. The `StartsWith("B")` row moved
+from the by-name refusal to a real wall: the call now runs as far as `CompareInfo.IsPrefix`
+and stops taking the address of a field of the *literal argument*, a string the evaluation
+holds as text. Measured and recorded in the entry: no `string` method with an argument
+answers on a live string yet, each stopping where the same call on a local would.
+`tools/triage_classes_lambda_call.json`, coverage clean, `linq` green from the archive. The
+platform axis on `linq` is skewed by the corpus (the marker moved eight lines, and only the
+Mac's archive is on the new corpus) rather than divergent; it is left for the Windows and
+Linux re-dumps, as the archive-skew lesson above says.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
