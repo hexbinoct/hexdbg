@@ -1,0 +1,56 @@
+[
+ {
+  "id": "call-on-lambda-parameter-answers-where-netcoredbg-cannot-parse",
+  "scenarios": [
+   "linq"
+  ],
+  "globs": [
+   ".stops[*].evaluate.people.FindIndex(p => p.IsOlderThan(30)).*",
+   ".stops[*].evaluate.people.FindIndex(p => p.Age.ToString() == \"27\").*",
+   ".stops[*].evaluate.people.Exists(p => p.Name.ToString() == \"Bo\").*",
+   ".stops[*].evaluate.nums.Last(n => n.ToString() == \"7\").*"
+  ],
+  "verdict": "gap",
+  "note": "A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg."
+ },
+ {
+  "id": "sharpdbg-answers-calls-on-lambda-parameter-netcoredbg-cannot-parse",
+  "scenarios": [
+   "linq"
+  ],
+  "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+  "globs": [
+   ".stops[*].evaluate.people.FindIndex(p => p.IsOlderThan(30)).*",
+   ".stops[*].evaluate.people.FindIndex(p => p.Age.ToString() == \"27\").*",
+   ".stops[*].evaluate.people.Exists(p => p.Name.ToString() == \"Bo\").*",
+   ".stops[*].evaluate.nums.Last(n => n.ToString() == \"7\").*"
+  ],
+  "verdict": "gap",
+  "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse."
+ },
+ {
+  "id": "startswith-on-lambda-parameter-stops-at-built-string-address",
+  "scenarios": [
+   "linq"
+  ],
+  "globs": [
+   ".stops[*].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message"
+  ],
+  "right": "*taking the address of a field of a string this evaluation built*",
+  "verdict": "gap",
+  "note": "people.Exists(p => p.Name.StartsWith(\"B\")) after the call-on-a-parameter increment (2026-09-25): the call is now bound and run -- it gets further than the old refusal said it could: CultureInfo.CurrentCulture is read from the live object, CompareInfo.IsPrefix is reached, MemoryExtensions.AsSpan on the LIVE string takes &_firstChar -- and stops at AsSpan(\"B\") on the literal ARGUMENT: String.GetRawStringData is an ldflda on a string the evaluation holds as text (cil's Value::Str), and taking the address of a field of a built string is not implemented. Not a placeholder; an interpreter limit, refused by name. Measured on the Mac with HEXDBG_EVAL_TRACE: no string method with an argument answers on a live string today, and each stops where the same call on a local would (StartsWith(char) at String._firstChar, which ICorDebug will not hand over -- E_INVALIDARG -- and which memory.rs could answer as it answers _stringLength, a decision not taken; EndsWith(char), Contains, Equals, IndexOf at an Unsafe placeholder; ToUpper at a field store into the live CultureInfo). sharpdbg answers true, the program's anyStartsWithB. gap on hexdbg: a reader wants true. The old entry on this row (the by-name refusal of any call on a parameter) is stale on this archive and still current on the Windows and Linux ones until they re-dump."
+ },
+ {
+  "id": "linq-breakpoint-line-moved-with-the-corpus",
+  "scenarios": [
+   "linq"
+  ],
+  "globs": [
+   ".breakpoints[0].line"
+  ],
+  "left": "96",
+  "right": "88",
+  "verdict": "expected",
+  "note": "The corpus gained four rows on 2026-09-25 and the multi-line Console.WriteLine that carries the marker moved down eight lines: the same two answers as before, at 96 and 88 instead of 81 and 74. hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 88 -- the line it will stop on, the first line of the statement. netcoredbg answers verified:false 'pending' and echoes the requested line 96, where the `// BREAK: linq` comment sits at the statement's end, and binds later. Both are legitimate DAP; the earlier entry says why. expected, value-keyed on the two lines."
+ }
+]
