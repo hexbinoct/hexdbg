@@ -303,6 +303,11 @@ difftest scenario going green.
   Phase 0 lacks, done small and where an independent truth exists.
 * `difftest`: the real score. `ROADMAP` §8.1 — no feature without a scenario that fails
   before and is green after.
+* `vscode-smoke` (repo root, added 2026-09-24): the real VS Code debug client driving the
+  release build through a throwaway extension, in a portable VS Code that never touches the
+  installed one. `difftest` proves two debuggers agree; it cannot prove VS Code can drive
+  ours, because its DAP client is not VS Code's. Run after any change to the DAP surface
+  (`npm test`; the verdict is the exit code and `out/report.json`).
 
 ## 10. Open questions, stated rather than hidden
 

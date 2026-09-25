@@ -22,15 +22,15 @@
 //! [`Memory::virtual_target`] chooses the override, and an empty [`Body::il`] is the
 //! implementation saying "no IL here", which is the only route to [`Memory::call_out`].
 //!
-//! Still open, and named rather than silently missing: exception regions are parsed and
-//! carried but not unwound; `ldstr` decodes and has no arm, because [`Value`] has nowhere
-//! to put a string that must not be materialised in the debuggee; and a generic callee is
-//! run under its caller's instantiation, which is why the engine refuses a generic type's
-//! getter outright instead of reaching this crate with the wrong one.
+//! Exception handling is half there, deliberately: `finally` and `fault` handlers run, on a
+//! `leave` and while an exception unwinds, and no `catch` or filter ever does. An exception
+//! one of those would see is refused rather than reported, because the program would have
+//! handled it and gone on. [`header`] reads the clauses from the body the runtime loaded.
 
 #![forbid(unsafe_code)]
 
 pub mod arena;
+pub mod header;
 pub mod interp;
 pub mod memory;
 pub mod opcode;

@@ -15,6 +15,7 @@ mod frames;
 mod launch;
 mod metadata;
 mod module;
+mod pe;
 mod session;
 mod types;
 mod values;

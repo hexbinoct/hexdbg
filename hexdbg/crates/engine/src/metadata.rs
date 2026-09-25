@@ -28,6 +28,8 @@ pub struct MethodProps {
     pub name: String,
     pub attrs: u32,
     pub signature: Vec<u8>,
+    /// Where the method's body starts in the image (II.22.26); 0 for a method with none.
+    pub rva: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -132,7 +134,7 @@ impl Metadata {
             })?
         };
         let signature = if sig.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(sig, sig_len as usize) }.to_vec() };
-        Ok(MethodProps { class, name, attrs, signature })
+        Ok(MethodProps { class, name, attrs, signature, rva })
     }
 
     pub fn field_props(&self, fd: u32) -> Result<FieldProps> {

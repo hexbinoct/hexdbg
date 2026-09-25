@@ -64,8 +64,12 @@ pub enum JitIntrinsic {
     AsObject,
 }
 
-/// A try/handler pair. Carried from M0 so a body that has them is recognisable; unwinding
-/// through them is M2, when a getter can actually throw.
+/// A try/handler pair: one clause of a method body's exception table (II.25.4.6), as
+/// [`crate::header::exception_regions`] reads it.
+///
+/// The interpreter runs `finally` and `fault` handlers, on a `leave` and while an exception
+/// unwinds, and runs no `catch` or filter: an exception thrown where one of those would see
+/// it is refused (`Interpreter::run_top` says why).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExceptionRegion {
     pub kind: HandlerKind,
@@ -76,6 +80,13 @@ pub struct ExceptionRegion {
     /// The caught type for `catch`, the filter's IL offset for `filter`.
     pub class_token: Option<Token>,
     pub filter_offset: Option<u32>,
+}
+
+impl ExceptionRegion {
+    /// Whether the protected block covers the instruction at `ip`.
+    pub fn try_contains(&self, ip: u32) -> bool {
+        ip >= self.try_offset && ip - self.try_offset < self.try_length
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

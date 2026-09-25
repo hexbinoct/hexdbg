@@ -59,13 +59,14 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     // `SZArrayHelper.GetEnumerator<string>`, whose first line is `Unsafe.As<T[]>(this)`
     // (§8 admitted `As<T>(object)`, 2026-09-24); and `w.Length`, a member of a lambda
     // parameter, is read from the live string (same day). The loop then runs to its end,
-    // and `MaxInteger`'s `using` leaves its `try` -- `leave`, which the interpreter does
-    // not implement yet. Reaching `leave` is what proves the whole enumeration and every
-    // call of the lambda went through.
-    let err = eval("words.Max(w => w.Length)").unwrap_err().to_string();
-    assert!(err.contains("leave"), "{err}");
-    assert!(!err.contains("placeholder") && !err.contains("lambda's parameter"), "{err}");
-    assert!(!err.contains("ambiguous") && !err.contains("No overload"), "{err}");
+    // and `MaxInteger`'s `using` leaves its `try`: `leave` runs the `finally` that disposes
+    // the enumerator, read from the method's exception table in CoreLib's image. Until that
+    // existed this row stopped at `leave`; now it answers, and the answer is the one the
+    // program computed into `longestWord`.
+    let Reply::Evaluate(v) = eval("words.Max(w => w.Length)").unwrap() else { panic!() };
+    let Reply::Evaluate(expected) = eval("longestWord").unwrap() else { panic!() };
+    assert_eq!((v.value.as_str(), v.type_name.as_str()), ("7", "int"));
+    assert_eq!(v.value, expected.value);
 
     // With the same interface visible, `Count` with a predicate binds
     // `Enumerable.Count<TSource>(IEnumerable<TSource>, Func<TSource, bool>)` and not

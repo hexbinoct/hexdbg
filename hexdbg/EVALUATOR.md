@@ -1196,6 +1196,36 @@ netcoredbg#239.
    lazily; the FCall's id lives in the native thread, which ICorDebug does not expose), so
    the four iterator rows refuse by name. Details and the table in `NEXT.md`, 2026-09-24.
 
+   **Exception clauses (2026-09-24, Windows, evening): `finally` and `fault` run, `catch`
+   and filters never do, and an exception one of them would see is refused.** The clauses
+   are not in what `ICorDebugCode::GetCode` returns; they follow the code in the same body,
+   so `method_body` reads them from the image at the method's RVA (`GetMethodProps` had
+   always returned it and `metadata.rs` dropped it) through `cil::header`, the II.25.4 format
+   as a pure function over a reader. The file, not the loaded image, for the reason
+   `InitializeArray` already gave (`engine::pe`); the section table is read once per module
+   and each method's clauses once per session. **The header's code size is checked against
+   the IL ICorDebug returned**, because a clause is a pair of offsets into one particular
+   IL, and unreadable clauses are an error rather than an empty table: a body run without
+   them would skip its `finally` and report as thrown an exception the program catches.
+
+   `leave` empties the stack and runs the `finally` of every block it leaves, innermost
+   first, skipping a block that also contains the target (every `using` inside a
+   `foreach`); `endfinally` moves to the next or to the target. A throw first asks every
+   live frame whether its current instruction is inside a `try` with a `catch` or a filter
+   (the CLR's first pass finds a handler before any `finally` runs) and **refuses** if one
+   is, naming the frame: "the evaluation threw" would be a confident wrong answer where the
+   program handles the exception and goes on. The check does not ask whether the `catch`
+   *matches*; the safe side of not knowing. Otherwise the exception leaves each frame through
+   its `finally` and `fault` handlers, and a handler that throws replaces it. A lambda that
+   fails under a live `catch` is refused the same way, because the implementation reports a
+   throw in a lambda as an error `cil` cannot tell from any other.
+
+   **What it bought, measured:** one row. `words.Max(w => w.Length)` answers 7, agreeing with
+   the program's own `longestWord` and with sharpdbg. The catch rule refused nothing in the
+   corpus, because no row throws under a `catch` yet; a scenario that does would be its live
+   check. Every other opcode the decoder names now has an arm, so the interpreter's catch-all
+   is gone and an opcode added without one is a compile error.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

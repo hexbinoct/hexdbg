@@ -1,6 +1,51 @@
 # Resume here
 
-**Latest: 2026-09-24 (Windows, afternoon): hexdbg debugs in real VS Code — `vscode-smoke/`,
+**Latest: 2026-09-25 (Windows, morning): exception clauses — `leave`, `endfinally`, `finally`
+and `fault` handlers, and the catch rule. `words.Max(w => w.Length)` answers 7.** Item (a) of
+the lists below, done.
+
+**Done.** The clauses come from the image, not ICorDebug: `GetMethodProps` returns the method's
+RVA (now kept in `MethodProps::rva`), `cil::header` parses II.25.4's method header and EH
+sections over a reader, and `engine::pe` reads bytes by RVA from the assembly file with the
+section table cached per module (`Module::image`) and each method's clauses cached once per
+session (`Module::exception_regions`). **The header's code size must equal the IL length
+ICorDebug returned, and unreadable clauses are an error, never an empty table**, since a body
+run without its clauses skips every `finally`. A dynamic or in-memory module has no file and
+refuses by name. `image_bytes_at_rva` (the array-initialiser reader) now goes through the same
+cached image.
+
+In `cil`: `leave` empties the stack and runs, innermost first, the `finally` of every block it
+leaves, skipping one that also contains the target; `endfinally` moves to the next handler or
+the target (`Frame::pending`, a stack, because a handler can hold a `try` of its own). **A
+throw first asks every live frame whether its `ip` is inside a `try` with a `catch` or filter
+and refuses if one is** ("the program would have handled this: … the interpreter does not run
+catch handlers"). This happens before any `finally` runs, as the CLR's first pass does, and without
+checking whether the catch matches. Otherwise the exception unwinds through each frame's
+`finally`/`fault` handlers, and a handler that throws replaces it. **A lambda that fails
+under a live `catch` is refused the same way**: the engine reports a throw in a lambda as a
+plain `MemoryError`, which `cil` cannot tell from any other failure. Every decoded opcode now
+has an arm, so the interpreter's catch-all is gone.
+
+**Measured.** `cargo test` **232** (5 header tests, 9 interpreter tests; `tests/linq.rs` now
+pins `words.Max` to 7 and to the program's `longestWord`). `captures-win-x64` re-dumped whole
+(2026-09-25, 04:42Z–05:04Z): **one row moved**, 4 divergences in one class, all against
+netcoredbg, which cannot parse a lambda; sharpdbg answers 7 too. Recorded as `gap` on
+netcoredbg (`difftest/tools/triage_classes_exception_clauses.json`, coverage clean). 38 green
+from the archive, negative controls pass, zip re-packed; the ed0682f archive is kept as
+`captures-win-x64-2026-09-24-lambda.zip`. The catch rule refused nothing in the corpus, because
+no row throws under a `catch` yet. `difftest.stale` says 422 on this box; not pruned.
+
+**Docs.** `EVALUATOR.md` §8 has the entry; the difftest log has the day; `hexdbg/DESIGN.md` §9
+and `difftest/README.md` now name `vscode-smoke` as the check difftest cannot make.
+
+**Next**, in order: (b) a call on a lambda parameter (`p.Name.StartsWith("B")`, the binder's
+receiver); (c) **the Mac re-dumps `captures-osx-arm64` and (clean clone, `--docker`)
+`captures-linux-arm64` on this commit** and triages. Expect `words.Max` to move to 7 the same
+way, plus yesterday's expected changes from `ed0682f`. Then the three-platform prune. (d) item
+16. A corpus row that throws under a CoreLib `catch` would give the catch rule a live
+check; none exists. The smoke gaps below are unchanged.
+
+**Earlier: 2026-09-24 (Windows, afternoon): hexdbg debugs in real VS Code — `vscode-smoke/`,
 43 checks over two sessions, all passing on VS Code 1.138, first run.** The two blocks below
 are the same day's earlier work.
 

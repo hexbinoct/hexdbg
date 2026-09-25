@@ -1,12 +1,17 @@
 //! Loaded modules: the durable `ICorDebugModule`, its metadata, and its symbols.
 
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
+use std::rc::Rc;
+
+use cil::ExceptionRegion;
 
 use icordebug::*;
 use ppdb::PortablePdb;
 
 use crate::metadata::{module_name, Metadata};
+use crate::pe::Image;
 use crate::{Error, Result};
 
 pub struct Module {
@@ -19,6 +24,11 @@ pub struct Module {
     pub pdb: Option<PortablePdb>,
     pub dynamic: bool,
     pub in_memory: bool,
+    /// The file's section table, read on first use. See [`crate::pe`].
+    image: OnceCell<std::result::Result<Image, String>>,
+    /// Each method's exception clauses and the code size its header gave, read once: a
+    /// session enters the same CoreLib methods over and over.
+    clauses: RefCell<HashMap<u32, (u32, Rc<Vec<ExceptionRegion>>)>>,
 }
 
 impl Module {
@@ -47,7 +57,65 @@ impl Module {
             },
             None => None,
         };
-        Ok(Self { raw, base, path, name, metadata, pdb, dynamic: dynamic != 0, in_memory: in_memory != 0 })
+        Ok(Self {
+            raw,
+            base,
+            path,
+            name,
+            metadata,
+            pdb,
+            dynamic: dynamic != 0,
+            in_memory: in_memory != 0,
+            image: OnceCell::new(),
+            clauses: RefCell::new(HashMap::new()),
+        })
+    }
+
+    /// The assembly's bytes by RVA, from its file. Refused for a module with no file behind
+    /// it -- a dynamic or in-memory one -- rather than read from somewhere that might not be
+    /// the image the runtime loaded.
+    pub fn image(&self) -> std::result::Result<&Image, String> {
+        self.image
+            .get_or_init(|| {
+                if self.dynamic || self.in_memory {
+                    return Err(format!("'{}' is a dynamic or in-memory module, with no file to read its image from", self.name));
+                }
+                Image::open(&self.path)
+            })
+            .as_ref()
+            .map_err(String::clone)
+    }
+
+    /// A method's exception clauses (II.25.4.5-6), read from the body at `rva`.
+    ///
+    /// **`il_len` is checked against the header's code size**, because a clause is a pair of
+    /// offsets into one particular IL: were the IL `ICorDebugCode` handed back ever not the
+    /// body in the file -- an Edit and Continue version, a file replaced on disk -- the
+    /// clauses would be applied to the wrong instructions, and a `finally` run at the wrong
+    /// offset is worse than none. A mismatch is an error, not an empty table.
+    pub fn exception_regions(&self, method: u32, rva: u32, il_len: usize) -> std::result::Result<Rc<Vec<ExceptionRegion>>, String> {
+        let cached = self.clauses.borrow().get(&method).cloned();
+        let (code_size, regions) = match cached {
+            Some(hit) => hit,
+            None => {
+                if rva == 0 {
+                    return Err("the method has IL but no RVA to read its header from".to_string());
+                }
+                let image = self.image()?;
+                let mut read = |offset: u32, len: usize| image.read(rva + offset, len);
+                let (header, regions) = cil::header::exception_regions(&mut read)?;
+                let entry = (header.code_size, Rc::new(regions));
+                self.clauses.borrow_mut().insert(method, entry.clone());
+                entry
+            }
+        };
+        if code_size as usize != il_len {
+            return Err(format!(
+                "the method's header in '{}' says its code is {code_size} bytes and the debugger read {il_len}, so its exception clauses would not line up with the IL",
+                self.path
+            ));
+        }
+        Ok(regions)
     }
 
     /// Whether this module counts as the user's code: it has symbols we can read.

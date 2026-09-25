@@ -232,6 +232,14 @@
       "right": "\"'nums.Select(n => n * 2)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
       "verdict": "gap"
     },
+    "2d9060835b395d51": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Exception clauses, built 2026-09-24/25 (Windows): leave runs the finally handler of every protected block it leaves, innermost first, and endfinally resumes; the clauses are read from the method's exception table in the image at its RVA (cil::header, engine::pe), because ICorDebugCode::GetCode returns the IL alone. words.Max(w => w.Length) had enumerated every element through the lambda and then stopped at MaxInteger's using (leave); it now runs the finally that disposes SZGenericArrayEnumerator and answers 7 -- the value the program computed into longestWord, and what sharpdbg answers (no hexdbg-vs-sharpdbg divergence). A throw where a catch or filter would see it is refused rather than reported as thrown; this row throws nothing. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!, a .NET exception type name handed to the user), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "30912a1f04f8b847": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -616,6 +624,14 @@
       "right": "'{Linq.Person}'",
       "verdict": "gap"
     },
+    "82352e9a23bfc3cf": {
+      "left": "<absent>",
+      "note": "Exception clauses, built 2026-09-24/25 (Windows): leave runs the finally handler of every protected block it leaves, innermost first, and endfinally resumes; the clauses are read from the method's exception table in the image at its RVA (cil::header, engine::pe), because ICorDebugCode::GetCode returns the IL alone. words.Max(w => w.Length) had enumerated every element through the lambda and then stopped at MaxInteger's using (leave); it now runs the finally that disposes SZGenericArrayEnumerator and answers 7 -- the value the program computed into longestWord, and what sharpdbg answers (no hexdbg-vs-sharpdbg divergence). A throw where a catch or filter would see it is refused rather than reported as thrown; this row throws nothing. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!, a .NET exception type name handed to the user), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
     "89ca369d51de9c17": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -832,6 +848,14 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "b37afcace348b642": {
+      "left": "False",
+      "note": "Exception clauses, built 2026-09-24/25 (Windows): leave runs the finally handler of every protected block it leaves, innermost first, and endfinally resumes; the clauses are read from the method's exception table in the image at its RVA (cil::header, engine::pe), because ICorDebugCode::GetCode returns the IL alone. words.Max(w => w.Length) had enumerated every element through the lambda and then stopped at MaxInteger's using (leave); it now runs the finally that disposes SZGenericArrayEnumerator and answers 7 -- the value the program computed into longestWord, and what sharpdbg answers (no hexdbg-vs-sharpdbg divergence). A throw where a catch or filter would see it is refused rather than reported as thrown; this row throws nothing. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!, a .NET exception type name handed to the user), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "b3b848bd8ac33632": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -1006,6 +1030,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d4957d3d2e72b7e1": {
+      "left": "<absent>",
+      "note": "Exception clauses, built 2026-09-24/25 (Windows): leave runs the finally handler of every protected block it leaves, innermost first, and endfinally resumes; the clauses are read from the method's exception table in the image at its RVA (cil::header, engine::pe), because ICorDebugCode::GetCode returns the IL alone. words.Max(w => w.Length) had enumerated every element through the lambda and then stopped at MaxInteger's using (leave); it now runs the finally that disposes SZGenericArrayEnumerator and answers 7 -- the value the program computed into longestWord, and what sharpdbg answers (no hexdbg-vs-sharpdbg divergence). A throw where a catch or filter would see it is refused rather than reported as thrown; this row throws nothing. netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException: Parameter not implemented!, a .NET exception type name handed to the user), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.words.Max(w => w.Length).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "d684cbb49fd03459": {

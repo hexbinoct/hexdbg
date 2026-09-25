@@ -16,7 +16,7 @@
 //! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
 //! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{ArrayOp, Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{ArrayOp, Body, Delegate, FieldId, HandlerKind, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -146,6 +146,53 @@ pub struct Frame {
     /// pointer `ldloca`/`ldarga` hands out. See [`crate::value::ManagedPtr`]: it is how a
     /// pointer into a caller's local is followed to the right frame from a callee.
     pub id: u32,
+    /// `finally` handlers this frame has still to run on its way out of protected blocks,
+    /// innermost last. See [`Pending`].
+    pending: Vec<Pending>,
+}
+
+/// Why a frame is running `finally` handlers, and what it does once they have all run.
+///
+/// A stack rather than one slot because a handler can contain a `try` of its own: a `leave`
+/// inside a `finally` pushes, its `endfinally` pops, and the outer handler's `endfinally`
+/// finds its own entry underneath. At most one [`Pending::Unwind`] is ever present, at the
+/// bottom -- an exception abandons whatever the frame was on its way to do, so a throw
+/// clears the stack before it pushes.
+#[derive(Debug, Clone)]
+enum Pending {
+    /// `leave target` (III.3.46): the handlers still to run, the next one *last*, and then
+    /// the jump.
+    Leave { target: u32, handlers: Vec<u32> },
+    /// An exception on its way out of this frame: the `finally` and `fault` handlers still
+    /// to run, the next one last. The exception itself is held by [`Interpreter::run_top`],
+    /// which throws it on once the last handler ends.
+    Unwind { handlers: Vec<u32> },
+}
+
+/// How [`Interpreter::run_frame`] stopped without an error.
+enum Stop {
+    Returned(Option<Value>),
+    /// The last handler of a [`Pending::Unwind`] reached its `endfinally`.
+    Unwound,
+}
+
+/// The `finally` handlers -- and on an exception the `fault` handlers too -- whose protected
+/// block contains `ip`, **innermost first**, which is the order II.19 requires them run in.
+/// For a `leave`, a block that also contains the target is not being left and is skipped.
+///
+/// Innermost is shortest: II.19 requires protected blocks to nest or be disjoint, so of two
+/// blocks that both contain `ip` the inner one is strictly inside the outer. The clause
+/// table is required to list inner blocks first as well; sorting rather than trusting the
+/// order costs nothing and does not depend on a compiler having followed the rule.
+fn handlers_leaving(body: &Body, ip: u32, target: Option<u32>, faults: bool) -> Vec<u32> {
+    let mut regions: Vec<_> = body
+        .exception_regions
+        .iter()
+        .filter(|r| r.kind == HandlerKind::Finally || (faults && r.kind == HandlerKind::Fault))
+        .filter(|r| r.try_contains(ip) && !target.is_some_and(|t| r.try_contains(t)))
+        .collect();
+    regions.sort_by_key(|r| r.try_length);
+    regions.iter().map(|r| r.handler_offset).collect()
 }
 
 impl Frame {
@@ -155,7 +202,7 @@ impl Frame {
 
     pub fn with_id(method: MethodId, body: Body, instantiation: Instantiation, arguments: Vec<Value>, id: u32) -> Frame {
         let locals = vec![None; body.locals.len()];
-        Frame { method, instantiation, body, ip: 0, locals, arguments, stack: Vec::new(), temps: Vec::new(), id }
+        Frame { method, instantiation, body, ip: 0, locals, arguments, stack: Vec::new(), temps: Vec::new(), id, pending: Vec::new() }
     }
 }
 
@@ -508,7 +555,89 @@ impl Interpreter {
 
     // ------------------------------------------------------------------ the loop
 
+    /// Run the top frame to its `ret`, carrying an exception out of it through the frame's
+    /// `finally` and `fault` handlers.
+    ///
+    /// **An exception a `catch` or a filter would see is refused, not reported.** The CLR
+    /// looks for a handler before it runs a single `finally` (the first of its two passes,
+    /// I.12.4.2.5), and so does this: every live frame is asked, from the one that threw
+    /// down to the one the evaluation started in, whether its current instruction is inside
+    /// a `try` that has a `catch` or a filter. If any is, the program would have handled the
+    /// exception and gone on, and "the evaluation threw" would be a confident wrong answer,
+    /// so the interpreter names the handler it did not run instead. It does not ask whether
+    /// the `catch` matches the exception's type: that needs a subtype walk this crate does
+    /// not have for an exception it raised itself, and a refusal is the safe side of not
+    /// knowing.
+    ///
+    /// Otherwise nothing inside the evaluation catches it, and it leaves each frame the way
+    /// the CLR's second pass does: that frame's handlers run innermost first, a handler that
+    /// throws replaces the exception and the search starts again from where it threw, and
+    /// the caller receives it at its `call` -- where its own `ip` still is.
     fn run_top<M: Memory>(&mut self, memory: &mut M) -> Exec<Option<Value>, M::Error> {
+        let mut unwinding: Option<ExecError<M::Error>> = None;
+        loop {
+            match self.run_frame(memory) {
+                Ok(Stop::Returned(value)) => return Ok(value),
+                Ok(Stop::Unwound) => {
+                    return Err(unwinding.take().unwrap_or_else(|| {
+                        ExecError::Invalid("a handler finished unwinding with no exception to carry on".to_string())
+                    }))
+                }
+                Err(error @ ExecError::Thrown { .. }) => {
+                    if let Some(refusal) = self.handled_by_the_program(memory, &error) {
+                        return Err(refusal);
+                    }
+                    self.constrained = None;
+                    let frame = self.top();
+                    frame.pending.clear();
+                    let mut handlers = handlers_leaving(&frame.body, frame.ip, None, true);
+                    if handlers.is_empty() {
+                        return Err(error);
+                    }
+                    let first = handlers.remove(0);
+                    handlers.reverse();
+                    frame.pending.push(Pending::Unwind { handlers });
+                    frame.stack.clear();
+                    frame.ip = first;
+                    unwinding = Some(error);
+                }
+                Err(other) => return Err(other),
+            }
+        }
+    }
+
+    /// The refusal for an exception some live frame would catch, or `None` when none would.
+    fn handled_by_the_program<M: Memory>(&self, memory: &mut M, error: &ExecError<M::Error>) -> Option<ExecError<M::Error>> {
+        let (method, ip, handler) = self.catching_frame()?;
+        let thrown = match error {
+            ExecError::Thrown { type_name: Some(name), .. } => name.clone(),
+            _ => "an exception".to_string(),
+        };
+        let name = memory.describe(method);
+        Some(ExecError::Refused(format!(
+            "the program would have handled this: {thrown} was thrown inside a try block in '{name}' (IL_{ip:04x}) that has {handler}, and the interpreter does not run catch handlers"
+        )))
+    }
+
+    /// The innermost live frame whose current instruction is inside a `try` with a `catch`
+    /// or a filter: its method, that instruction, and which kind of handler.
+    fn catching_frame(&self) -> Option<(MethodId, u32, &'static str)> {
+        self.frames.iter().rev().find_map(|frame| {
+            let region = frame
+                .body
+                .exception_regions
+                .iter()
+                .filter(|r| matches!(r.kind, HandlerKind::Catch | HandlerKind::Filter) && r.try_contains(frame.ip))
+                .min_by_key(|r| r.try_length)?;
+            let handler = match region.kind {
+                HandlerKind::Filter => "an exception filter",
+                _ => "a catch handler",
+            };
+            Some((frame.method, frame.ip, handler))
+        })
+    }
+
+    fn run_frame<M: Memory>(&mut self, memory: &mut M) -> Exec<Stop, M::Error> {
         loop {
             self.spent += 1;
             if self.spent > self.budget.instructions {
@@ -529,7 +658,7 @@ impl Interpreter {
 
             let decoded = decode(&frame.body.il, frame.ip)
                 .map_err(|e| ExecError::Invalid(format!("{} at IL_{:04x}", e.message, e.offset)))?;
-            let next = decoded.next;
+            let mut next = decoded.next;
             // A `constrained.` prefix qualifies the very next instruction and nothing
             // after it.
             let constrained = self.constrained.take();
@@ -547,7 +676,7 @@ impl Interpreter {
                 Instr::Constrained(token) => self.constrained = Some(token),
                 Instr::Ret => {
                     let value = self.top().stack.pop();
-                    return Ok(value);
+                    return Ok(Stop::Returned(value));
                 }
 
                 Instr::LdcI4(v) => self.push(Value::I32(v)),
@@ -941,6 +1070,50 @@ impl Interpreter {
                     });
                 }
 
+                // `leave` (III.3.46) empties the stack and runs, innermost first, the
+                // `finally` handler of every protected block it leaves; `endfinally`
+                // (III.3.35) ends one and moves on to the next, or to the target. C# lowers
+                // every `using`, every `foreach` over an enumerator and every `lock` to this.
+                Instr::Leave(offset) => {
+                    let target = branch(next, offset)?;
+                    let frame = self.top();
+                    frame.stack.clear();
+                    let mut handlers = handlers_leaving(&frame.body, frame.ip, Some(target), false);
+                    if handlers.is_empty() {
+                        next = target;
+                    } else {
+                        next = handlers.remove(0);
+                        handlers.reverse();
+                        frame.pending.push(Pending::Leave { target, handlers });
+                    }
+                }
+                Instr::EndFinally => {
+                    let frame = self.top();
+                    frame.stack.clear();
+                    match frame.pending.last_mut() {
+                        Some(Pending::Leave { target, handlers }) => match handlers.pop() {
+                            Some(handler) => next = handler,
+                            None => {
+                                next = *target;
+                                frame.pending.pop();
+                            }
+                        },
+                        Some(Pending::Unwind { handlers }) => match handlers.pop() {
+                            Some(handler) => next = handler,
+                            None => {
+                                frame.pending.pop();
+                                return Ok(Stop::Unwound);
+                            }
+                        },
+                        None => {
+                            return Err(ExecError::Invalid(format!(
+                                "endfinally at IL_{:04x} outside a handler the interpreter entered",
+                                decoded.offset
+                            )))
+                        }
+                    }
+                }
+
                 // ---- value types: the copy, and what reaches into it
                 Instr::InitObj(token) => {
                     let ptr = self.pop()?;
@@ -1097,13 +1270,9 @@ impl Interpreter {
                         decoded.offset
                     )))
                 }
-                other => {
-                    return Err(ExecError::Unsupported(format!(
-                        "{} at IL_{:04x} is an opcode this interpreter does not implement",
-                        other.mnemonic(),
-                        decoded.offset
-                    )))
-                }
+                // No catch-all: since `leave` and `endfinally` every `Instr` the decoder
+                // names has an arm, so one added without an arm is a compile error rather
+                // than a refusal a user finds.
             }
 
             self.top().ip = next;
@@ -1502,7 +1671,27 @@ impl Interpreter {
         // A lambda reads its arguments as values, and the implementation cannot see our heap:
         // a boxed element goes over as what the box holds.
         let popped: Vec<Value> = popped.into_iter().map(|v| self.box_contents(&v).unwrap_or(v)).collect();
-        let value = memory.invoke_delegate(&delegate, &popped).map_err(ExecError::Memory)?;
+        // **A lambda that fails under a `catch` is refused.** The implementation evaluates the
+        // body and reports a throw in it as an error of its own, which this crate cannot tell
+        // from any other failure -- so were a live frame inside a `try` with a handler, the
+        // program might have caught what the lambda threw, and the failure is not the answer.
+        // Nothing in the corpus reaches this: `List<T>`'s and `Enumerable`'s loops call the
+        // delegate with no `catch` around it. It is here so that the day one does, the rule
+        // `run_top` keeps for IL holds for a lambda too.
+        let value = match memory.invoke_delegate(&delegate, &popped) {
+            Ok(value) => value,
+            Err(e) => {
+                return Err(match self.catching_frame() {
+                    Some((method, ip, handler)) => {
+                        let name = memory.describe(method);
+                        ExecError::Refused(format!(
+                            "the lambda failed inside a try block in '{name}' (IL_{ip:04x}) that has {handler}, so if it threw, the program would have handled it: {e}"
+                        ))
+                    }
+                    None => ExecError::Memory(e),
+                })
+            }
+        };
         // An `Action` returns nothing, and pushing its placeholder would leave the stack a
         // value deeper than the IL that follows expects.
         Ok(returns_value.then_some(value))

@@ -6,7 +6,7 @@
 //! would not say which. The real-assembly check is the other half of §4: the same getter
 //! run by the interpreter and by a func-eval, on the same stop, must agree.
 
-use cil::memory::{Body, FieldId, MethodId, Resolved, Token, TypeId};
+use cil::memory::{Body, ExceptionRegion, FieldId, HandlerKind, MethodId, Resolved, Token, TypeId};
 use cil::{Arena, Budget, ExecError, Interpreter, JitIntrinsic, Value};
 
 fn body(il: Vec<u8>, locals: usize) -> Body {
@@ -283,17 +283,17 @@ fn an_array_allocation_is_refused_as_an_allocation_not_as_unfinished_work() {
 
 #[test]
 fn an_opcode_that_decodes_but_is_not_interpreted_names_itself_too() {
-    // `leave.s`: it decodes (the offset is read) and the loop has no arm for it, because
-    // exception regions are carried but not unwound. The opcode this test used to use
-    // was `ldstr`, which is the one that actually leaked -- the first refusal a user saw
-    // for `Shapes.Person.Full` read `LdStr(Token(1879048261)) at IL_0006` -- and M3 gave
-    // `ldstr` an arm; then `box`, until M4 gave that one an arm too. The example moves,
-    // the rule does not.
-    let il = vec![0xDE, 0x00, 0x2A];
+    // `endfilter`: it decodes and is refused by name, because no filter ever runs. The
+    // opcode this test used to use was `ldstr`, which is the one that actually leaked --
+    // the first refusal a user saw for `Shapes.Person.Full` read `LdStr(Token(1879048261))
+    // at IL_0006` -- and M3 gave `ldstr` an arm; then `box`, until M4 gave that one an arm
+    // too; then `leave`, until exception clauses gave it one. The example moves, the rule
+    // does not.
+    let il = vec![0x16, 0xFE, 0x11, 0x2A];
     let mut arena = Arena::new();
     let err = run(&mut arena, body(il, 0), vec![]).unwrap_err();
-    assert!(err.contains("leave"), "{err}");
-    assert!(!err.contains("Leave("), "the Rust Debug form must not reach a user: {err}");
+    assert!(err.contains("endfilter"), "{err}");
+    assert!(!err.contains("Unsupported {"), "the Rust Debug form must not reach a user: {err}");
 }
 
 /// `ldstr` pushes the *characters*, never a reference.
@@ -1393,4 +1393,205 @@ fn as_on_a_box_hands_back_the_box_itself() {
     tok(&mut il, &[0x7B], 0x0400_0001);
     il.push(0x2A);
     assert_eq!(run(&mut arena, body(il, 1), vec![]), Ok(Some(Value::I32(0))));
+}
+
+// ------------------------------------------------------------------ exception clauses
+
+fn region(kind: HandlerKind, try_offset: u32, try_length: u32, handler_offset: u32, handler_length: u32) -> ExceptionRegion {
+    ExceptionRegion {
+        kind,
+        try_offset,
+        try_length,
+        handler_offset,
+        handler_length,
+        class_token: (kind == HandlerKind::Catch).then_some(Token(0x0100_0001)),
+        filter_offset: None,
+    }
+}
+
+/// `loc = loc * 10 + digit`, then `endfinally`: eight bytes, so a test can read the order
+/// handlers ran in off the digits of the answer.
+fn append_digit(il: &mut Vec<u8>, digit: u8) {
+    // ldloc.0; ldc.i4.s 10; mul; ldc.i4.<digit>; add; stloc.0; endfinally
+    il.extend_from_slice(&[0x06, 0x1F, 0x0A, 0x5A, 0x16 + digit, 0x58, 0x0A, 0xDC]);
+}
+
+#[test]
+fn leave_runs_the_finally_it_leaves_and_then_jumps() {
+    // 0: ldc.i4.1; stloc.0
+    // 2: try { leave.s 12 }
+    // 4: finally { loc = loc * 10 + 2 }
+    // 12: ldloc.0; ret
+    let mut il = vec![0x17, 0x0A, 0xDE, 0x08];
+    append_digit(&mut il, 2);
+    il.extend_from_slice(&[0x06, 0x2A]);
+    let mut b = body(il, 1);
+    b.exception_regions = vec![region(HandlerKind::Finally, 2, 2, 4, 8)];
+    let mut arena = Arena::new();
+    assert_eq!(run(&mut arena, b, vec![]), Ok(Some(Value::I32(12))));
+}
+
+/// Two blocks left at once run inner then outer, whatever order the table lists them in.
+#[test]
+fn a_leave_out_of_two_blocks_runs_the_inner_finally_first() {
+    // 0: ldc.i4.1; stloc.0
+    // 2: try { try { leave.s 20 } finally { *10 + 2 } } finally { *10 + 3 }
+    // 20: ldloc.0; ret
+    let mut il = vec![0x17, 0x0A, 0xDE, 0x10];
+    append_digit(&mut il, 2);
+    append_digit(&mut il, 3);
+    il.extend_from_slice(&[0x06, 0x2A]);
+    let mut b = body(il, 1);
+    b.exception_regions = vec![region(HandlerKind::Finally, 2, 10, 12, 8), region(HandlerKind::Finally, 2, 2, 4, 8)];
+    let mut arena = Arena::new();
+    assert_eq!(run(&mut arena, b, vec![]), Ok(Some(Value::I32(123))));
+}
+
+/// A `leave` whose target is still inside an outer block runs only the inner block's
+/// handler -- the shape of every `using` inside a `foreach`. Were the outer handler run by
+/// the first `leave` as well, it would run twice and the answer would be 1233.
+#[test]
+fn a_leave_that_stays_inside_the_outer_block_does_not_run_its_finally() {
+    // 0: ldc.i4.1; stloc.0
+    // 2: try { try { leave.s 12 } finally { *10 + 2 }  12: leave.s 22 } finally { *10 + 3 }
+    // 22: ldloc.0; ret
+    let mut il = vec![0x17, 0x0A, 0xDE, 0x08];
+    append_digit(&mut il, 2);
+    il.extend_from_slice(&[0xDE, 0x08]);
+    append_digit(&mut il, 3);
+    il.extend_from_slice(&[0x06, 0x2A]);
+    let mut b = body(il, 1);
+    b.exception_regions = vec![region(HandlerKind::Finally, 2, 2, 4, 8), region(HandlerKind::Finally, 2, 12, 14, 8)];
+    let mut arena = Arena::new();
+    assert_eq!(run(&mut arena, b, vec![]), Ok(Some(Value::I32(123))));
+}
+
+/// A `fault` handler runs only for an exception; a `leave` passes it by.
+#[test]
+fn a_leave_does_not_run_a_fault_handler() {
+    let mut il = vec![0x17, 0x0A, 0xDE, 0x08];
+    append_digit(&mut il, 2);
+    il.extend_from_slice(&[0x06, 0x2A]);
+    let mut b = body(il, 1);
+    b.exception_regions = vec![region(HandlerKind::Fault, 2, 2, 4, 8)];
+    let mut arena = Arena::new();
+    assert_eq!(run(&mut arena, b, vec![]), Ok(Some(Value::I32(1))));
+}
+
+/// `try { 1 / 0; } finally { *arg = 7; }`, with `arg` pointing at a pinned int: the
+/// exception is still the answer, and the handler ran on its way out.
+fn unwinding_body(kind: HandlerKind) -> Body {
+    // 0: ldc.i4.1; ldc.i4.0; div; pop; leave.s 10
+    // 6: ldarg.0; ldc.i4.7; stind.i4; endfinally
+    // 10: ldc.i4.0; ret
+    let il = vec![0x17, 0x16, 0x5B, 0x26, 0xDE, 0x04, 0x02, 0x1D, 0x54, 0xDC, 0x16, 0x2A];
+    let mut b = body(il, 0);
+    b.exception_regions = vec![region(kind, 0, 6, 6, 4)];
+    b.arguments = vec![TypeId(0)];
+    b
+}
+
+#[test]
+fn an_exception_runs_finally_and_fault_handlers_on_its_way_out() {
+    for kind in [HandlerKind::Finally, HandlerKind::Fault] {
+        let mut arena = Arena::new();
+        arena.define(MethodId(1), unwinding_body(kind));
+        let mut interp = Interpreter::new(Budget::default());
+        let cell = interp.pin(Value::I32(0));
+        let err = interp
+            .run(&mut arena, MethodId(1), Default::default(), vec![Value::ByRef(cell.clone())])
+            .map_err(|e: ExecError<_>| e.to_string())
+            .unwrap_err();
+        assert_eq!(err, "the evaluation threw System.DivideByZeroException", "{kind:?}");
+        assert_eq!(interp.pinned(&cell), Some(&Value::I32(7)), "{kind:?}: the handler did not run");
+    }
+}
+
+/// A handler that throws replaces the exception it was running for.
+#[test]
+fn a_finally_that_throws_replaces_the_exception() {
+    // 0: ldc.i4.1; ldc.i4.0; div; pop; leave.s 11
+    // 6: ldc.i4.m1; conv.ovf.u4; pop; endfinally
+    // 10: nop  11: ldc.i4.0; ret
+    let il = vec![0x17, 0x16, 0x5B, 0x26, 0xDE, 0x05, 0x15, 0xB8, 0x26, 0xDC, 0x00, 0x16, 0x2A];
+    let mut b = body(il, 0);
+    b.exception_regions = vec![region(HandlerKind::Finally, 0, 6, 6, 4)];
+    let mut arena = Arena::new();
+    assert_eq!(run(&mut arena, b, vec![]), Err("the evaluation threw System.OverflowException".to_string()));
+}
+
+/// **The safety rule.** A callee throws, and its caller called it inside a `try` with a
+/// `catch` (or a filter): the program would catch the exception and go on, so "the
+/// evaluation threw" is not the answer. It is refused, naming the frame whose handler did
+/// not run.
+#[test]
+fn an_exception_a_catch_would_see_is_refused_not_reported() {
+    let mut arena = Arena::new();
+    // M2: 1 / 0
+    arena.define(MethodId(2), body(vec![0x17, 0x16, 0x5B, 0x2A], 0));
+    arena.map_token(Token(0x0600_0002), Resolved::Method(MethodId(2)));
+    // 0: call M2; pop; leave.s 11      -- try 0..8
+    // 8: pop; leave.s 11               -- handler 8..11
+    // 11: ldc.i4.0; ret
+    let mut il = Vec::new();
+    tok(&mut il, &[0x28], 0x0600_0002);
+    il.extend_from_slice(&[0x26, 0xDE, 0x03, 0x26, 0xDE, 0x00, 0x16, 0x2A]);
+    for kind in [HandlerKind::Catch, HandlerKind::Filter] {
+        let mut b = body(il.clone(), 0);
+        b.exception_regions = vec![region(kind, 0, 8, 8, 3)];
+        let err = run(&mut arena, b, vec![]).unwrap_err();
+        assert!(err.contains("would have handled this"), "{kind:?}: {err}");
+        assert!(err.contains("System.DivideByZeroException"), "{kind:?}: {err}");
+        assert!(err.contains("method 0x00000001"), "{kind:?}: the frame with the handler is named: {err}");
+        assert!(!err.starts_with("the evaluation threw System"), "{kind:?}: {err}");
+    }
+}
+
+/// A `finally` between the throw and the `catch` does not run first: the CLR finds the
+/// handler before it unwinds anything, and so does the interpreter.
+#[test]
+fn a_catch_further_out_is_found_before_any_finally_runs() {
+    let mut arena = Arena::new();
+    arena.define(MethodId(2), unwinding_body(HandlerKind::Finally));
+    arena.map_token(Token(0x0600_0002), Resolved::Method(MethodId(2)));
+    // 0: ldarg.0; call M2; pop; leave.s 12   -- try 0..9
+    // 9: pop; leave.s 12                     -- catch 9..12
+    // 12: ldc.i4.0; ret
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], 0x0600_0002);
+    il.extend_from_slice(&[0x26, 0xDE, 0x03, 0x26, 0xDE, 0x00, 0x16, 0x2A]);
+    let mut b = body(il, 0);
+    b.exception_regions = vec![region(HandlerKind::Catch, 0, 9, 9, 3)];
+    b.arguments = vec![TypeId(0)];
+    arena.define(MethodId(1), b);
+    let mut interp = Interpreter::new(Budget::default());
+    let cell = interp.pin(Value::I32(0));
+    let err = interp
+        .run(&mut arena, MethodId(1), Default::default(), vec![Value::ByRef(cell.clone())])
+        .map_err(|e: ExecError<_>| e.to_string())
+        .unwrap_err();
+    assert!(err.contains("would have handled this"), "{err}");
+    assert_eq!(interp.pinned(&cell), Some(&Value::I32(0)), "the callee's finally ran before the catch was found");
+}
+
+/// A lambda's failure reaches the interpreter as the implementation's own error, which
+/// cannot be told from a throw; under a live `catch` it is refused, and the implementation's
+/// sentence is kept. With no `catch` anywhere it is passed on unchanged.
+#[test]
+fn a_lambda_that_fails_under_a_catch_is_refused_and_says_what_failed() {
+    let mut arena = Arena::new();
+    arena.map_token(Token(0x0A000001), Resolved::DelegateInvoke { arguments: 2, returns_value: true });
+    // Nothing staged, so the arena's `invoke_delegate` fails.
+    let plain = run(&mut arena, invoke_body(), vec![Value::Lambda(0), Value::I32(1)]).unwrap_err();
+    assert_eq!(plain, "no delegate result staged");
+
+    // 0: ldarg.0; ldarg.1; callvirt Invoke; pop; leave.s 13   -- try 0..10
+    // 10: pop; leave.s 13                                      -- catch 10..13
+    // 13: ldc.i4.0; ret
+    let il = vec![0x02, 0x03, 0x6F, 0x01, 0x00, 0x00, 0x0A, 0x26, 0xDE, 0x03, 0x26, 0xDE, 0x00, 0x16, 0x2A];
+    let mut b = Body { arguments: vec![TypeId(0); 2], ..body(il, 0) };
+    b.exception_regions = vec![region(HandlerKind::Catch, 0, 10, 10, 3)];
+    let err = run(&mut arena, b, vec![Value::Lambda(0), Value::I32(1)]).unwrap_err();
+    assert!(err.starts_with("the lambda failed inside a try block"), "{err}");
+    assert!(err.ends_with("no delegate result staged"), "{err}");
 }

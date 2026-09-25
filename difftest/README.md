@@ -11,6 +11,12 @@ harness never rules on its own: each divergence is either matched to a recorded 
 judgement or reported as untriaged. A run is green when nothing is *untriaged*, not when
 nothing differs.
 
+**What a green run does not prove: that an editor can drive hexdbg.** Every arm here is
+driven by `dapclient.py`, which sends the requests a scenario names and nothing else. VS Code
+sends others, in its own order, with its own arguments, and waits on answers this client
+never asks for. `../vscode-smoke/` (2026-09-24) runs the real VS Code client against the
+release build; run it too after any change to the DAP surface.
+
 ## Run it
 
 ```
@@ -3444,6 +3450,29 @@ exit from `MaxInteger`'s `using`; exception clauses are the next increment. 55 r
 classes (`tools/triage_classes_lambda_members.json`), including the four iterator rows
 re-recorded because their refusal sentence had eighteen stray spaces in it from a lost line
 continuation. 38 of 38 green, `cargo test` **218**.
+
+### Exception clauses: `leave`, `endfinally`, and the catch rule (2026-09-25, Windows)
+
+The interpreter now runs `finally` and `fault` handlers, on a `leave` and while an exception
+unwinds, and never a `catch` or filter. An exception thrown where one of those would see it,
+in any live frame, is **refused** by name rather than reported as thrown, because the program
+would have handled it and gone on. The clauses are not in what `ICorDebugCode::GetCode` returns,
+so they are read from the method's body in the image at its RVA (`cil::header`, `engine::pe`),
+and the header's code size is checked against the IL the debugger read.
+
+**One row moved, and the whole-suite re-dump says only one.** `words.Max(w => w.Length)`
+answers **7**, the value the program computed into `longestWord` and what sharpdbg answers, so
+the only divergence is against netcoredbg, which cannot evaluate a lambda: 4 rows in one class
+(`tools/triage_classes_exception_clauses.json`, coverage clean), `gap` on netcoredbg. The catch
+rule refused nothing in the corpus: no row throws under a `catch` today. That is a statement
+about the corpus, not about the rule, which the arena tests pin (`cil/tests/interpret.rs`, the
+exception-clause block). 38 of 38 green from the archive; negative controls pass;
+`cargo test` **232**. `difftest.stale captures-win-x64` says 422; the one entry this made stale
+is the old `leave` refusal, and none are pruned from this box.
+
+A first attempt at the dump was stopped and restarted because the interpreter was edited while
+it ran; a second was killed by the host for low memory, leaving the directory half on each
+engine. The archive is the third run, one engine, 04:42Z to 05:04Z.
 
 ## Reported upstream
 
