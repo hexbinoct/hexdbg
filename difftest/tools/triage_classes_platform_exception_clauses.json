@@ -1,0 +1,34 @@
+[
+ {
+  "id": "xd-dictis-win-answers-vs-osx-efail",
+  "scenarios": ["nc-evalarraysindexers"],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+  "globs": [
+   ".stops[0].evaluate.dictis[*].result",
+   ".stops[0].evaluate.dictis[*].success",
+   ".stops[0].evaluate.dictis[*].type"
+  ],
+  "verdict": "gap",
+  "note": "The platform half of the dictis[...] class, re-opened a fourth time, and for the first time one side ANSWERS. On win32-AMD64 (CoreLib 10.0.1) the 17 spellings whose key is present -- dictis[1], the eight dictis[4]/dictis[ 4 ]/dictis[i4]... spellings, the eight dictis[i1+i2]... spellings -- answer \"one\", \"four\", \"three\" as a string, since EVALUATOR.md section 8 admitted Unsafe.IsNullRef and Unsafe.As<T>(object) (2026-09-24, Windows, decided by the user): get_Item reads EqualityComparer<int>.<Default>k__BackingField, FindValue finds the entry, IsNullRef answers false and the value is read. On darwin-arm64 (10.0.11) nothing has moved since 2026-09-23: GetStaticFieldValue on that same static answers a bare E_FAIL (0x80004005) BEFORE the lookup runs, and the refusal names the field, its declaring type, its instantiation and the HRESULT, saying only what E_FAIL licenses. So on this axis the row is an answer against a refusal: result, success and type present on Windows, absent on the Mac (the .message rows of the same 17 spellings are the sibling class xd-dictis-win-answers-vs-osx-efail-message, split only because the tool keys a class on one left/right value shape). Finding 1 -- three platforms, three answers to one static read -- stands exactly as written on 2026-09-23, now with the consequence made visible: the Windows box evaluates a dictionary indexer and the Mac cannot. STILL GAP, NOT EXPECTED: this axis asks whether hexdbg answers the same on two boxes, on the Mac it cannot read a static the Windows runtime hands over, and whether the E_FAIL is the Unix ICorDebug's or the CoreLib patch's is still unmeasured (item 16: a Mac run on 10.0.1, or Windows on 10.0.11). Measured 2026-09-25 on the exception-clauses engine (8cae26f), both archives dumped the same day. Value-keyed, so it re-opens when either side changes."
+ },
+ {
+  "id": "xd-dictis-win-answers-vs-osx-efail-message",
+  "scenarios": ["nc-evalarraysindexers"],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+  "globs": [".stops[0].evaluate.dictis[*].message"],
+  "left": "<absent>",
+  "right": "*bare E_FAIL*",
+  "verdict": "gap",
+  "note": "The .message rows of xd-dictis-win-answers-vs-osx-efail: the same 17 present-key dictis[...] spellings, which answer a string on win32-AMD64 (CoreLib 10.0.1, no message at all) and refuse on darwin-arm64 (10.0.11) at the read of EqualityComparer<int>.<Default>k__BackingField with a bare E_FAIL, before the lookup runs. One cause, split from its sibling only because a class carries one left/right value shape and here the left is the absence of a message. Same verdict and the same reasoning: finding 1 (three platforms, three answers to one static read) stands; STILL GAP, NOT EXPECTED, until item 16 measures whether the E_FAIL belongs to the Unix ICorDebug or to the CoreLib patch. Measured 2026-09-25 on the exception-clauses engine (8cae26f). Value-keyed, so it re-opens when either side's sentence changes."
+ },
+ {
+  "id": "xd-dictis-missing-key-win-sr-static-vs-osx-efail",
+  "scenarios": ["nc-evalarraysindexers"],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+  "globs": [".stops[0].evaluate.dictis[*].message"],
+  "left": "*reading the static 'System.SR.s_usingResourceKeys'*CORDBG_E_CLASS_NOT_LOADED*",
+  "right": "*bare E_FAIL*",
+  "verdict": "gap",
+  "note": "The two dictis[...] spellings whose key is absent, dictis[5] and dictis[i7], on the platform axis. On win32-AMD64 (CoreLib 10.0.1) the lookup runs to its end and takes the KeyNotFoundException path (the arm-vs-arm class missing-key-takes-keynotfound-path-stops-at-sr-static, 2026-09-24): FindValue returns Unsafe.NullRef, IsNullRef answers true, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the runtime has not loaded, refused with CORDBG_E_CLASS_NOT_LOADED (section 8 question 3: read the storage, never run the initializer). On darwin-arm64 (10.0.11) the evaluation never gets there: the read of EqualityComparer<int>.<Default>k__BackingField, the first static get_Item touches, answers a bare E_FAIL and is refused by name. Both sides refuse, at different statics, for the same underlying reason as the 17 present-key spellings: the Mac's runtime does not hand over a static the Windows runtime reads without complaint (finding 1). Windows moved, the Mac did not. STILL GAP, NOT EXPECTED, for the reason the sibling classes give: what E_FAIL means here is unmeasured until item 16. Measured 2026-09-25 on the exception-clauses engine (8cae26f). Value-keyed on both sentences, so a third HRESULT on either side re-opens it."
+ }
+]
