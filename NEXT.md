@@ -49,10 +49,22 @@ negative controls pass; both Unix zips re-packed, the previous ones kept as
 `difftest.stale` over the three says 0, and this time it is a clean bill: all three archives
 are on one engine.
 
+**Item 16, measured the same evening, and the answer is the platform.** Runtime 10.0.1
+installed beside 10.0.11 in its own directory (`~/.dotnet-10.0.1`; `DOTNET_ROOT` points the
+hexdbg arm at it while the SDK stays on `PATH` for the corpus build; the debuggee's CoreLib
+path in the DAP log is 10.0.1's). `nc-evalarraysindexers`, `nc-evaluate` and
+`nc-exceptionbreakpoint` with the hexdbg arm on 10.0.1: **every static read still answers a
+bare `E_FAIL`**, the run is green against the 10.0.11 entries with nothing to triage, and
+hexdbg's captures on the two runtimes differ in no leaf but ten native handle addresses. So
+the Mac's `E_FAIL` is macOS's ICorDebug, not the CoreLib patch, and the 216 platform entries
+that cited item 16 are re-noted with the measurement, verdict unchanged. Item 16 in the list
+below records the open half: why `EqualityComparer<int>` is loaded at this stop on Windows
+and on neither Unix box.
+
 **Next**, in order: (b) from the Windows list — a call on a lambda parameter
-(`p.Name.StartsWith("B")`, the binder's receiver); (d) item 16, now the measurement that
-decides whether the dictionary indexer answers on Unix at all; a corpus row that throws under
-a CoreLib `catch`, to give the catch rule a live check; the smoke gaps. Windows, on pull:
+(`p.Name.StartsWith("B")`, the binder's receiver); item 16b, the *why* above, which decides
+whether the dictionary indexer can ever answer on Unix; a corpus row that throws under a
+CoreLib `catch`, to give the catch rule a live check; the smoke gaps. Windows, on pull:
 nothing to re-dump — its archive is on this engine and the axis is green across it.
 
 **Earlier: 2026-09-25 (Windows, morning): exception clauses — `leave`, `endfinally`, `finally`
@@ -2547,6 +2559,19 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     with the cause stated; if it is `E_FAIL` the difference is the patch's and the Mac's runtime
     is not at fault. Either way `runtime_pin.py` should say which CoreLib the engine's
     expectations were read against. Not code; a morning with a second runtime.
+    **Measured 2026-09-25 on the Mac, the mirror of the measurement above:** runtime 10.0.1
+    installed beside 10.0.11 in its own directory (`~/.dotnet-10.0.1`, `DOTNET_ROOT` for the
+    hexdbg arm; the debuggee's CoreLib path in the DAP log is 10.0.1's), the three scenarios
+    re-run with the hexdbg arm: **every static read still answers a bare `E_FAIL`**, and
+    hexdbg's captures on 10.0.1 and 10.0.11 differ in no leaf but ten native handle
+    addresses. The difference is the platform's, not the patch's; the 216 platform entries
+    that cited this item are re-noted (verdict unchanged, `gap`). What is still open is the
+    *why*: `CordbType::GetStaticFieldValue` → `Init` → the DAC's class lookup for the
+    instantiation throws `CORDBG_E_CLASS_NOT_LOADED` when it is not loaded (Linux's answer;
+    the Mac's bare `E_FAIL` is a less specific failure at the same stage), and why
+    `EqualityComparer<int>` is loaded at this stop on Windows and on neither Unix box is not
+    understood. That is the next measurement (16b), and it decides whether the dictionary
+    indexer can ever answer on Unix.
 
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals

@@ -57,6 +57,12 @@ SECOND_ARM_VERSION = "9.0"
 # ran the generator, which is precisely the drift pinning was introduced to stop. One pin
 # for what is GENERATED, an explicit `--version` for what is READ. Aligning the three boxes'
 # patches is the real fix and has never been done.
+# What the engine's expectations were read against (NEXT.md item 16 asked this file to say):
+# EVALUATOR.md's bodies were read from v10.0.1 on Windows and from v10.0.11 on the Mac
+# (`get_runtime_src.py --version 10.0.11`), and no body the interpreter runs has differed
+# between the two. Measured 2026-09-25 on the Mac with the 10.0.1 runtime installed beside
+# 10.0.11: the hexdbg arm answers identically on both, so the static-read E_FAIL that
+# separates the Mac from Windows is the platform's, not this patch gap's.
 PER_BOX_VERSIONS = {"win": "10.0.1", "osx": "10.0.11", "linux": "10.0.12"}
 
 REPO = "https://github.com/dotnet/runtime.git"

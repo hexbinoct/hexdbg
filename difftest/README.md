@@ -3520,6 +3520,19 @@ loaded for this document yet") because the live-test helper only built the corpu
 dll was missing, and the Mac's `Linq.dll` predated the six rows the source gained on
 2026-09-24. The helper now rebuilds when the source is newer than the dll.
 
+**Item 16, measured, and the answer is the platform.** Runtime 10.0.1 installed beside
+10.0.11 in its own directory, `DOTNET_ROOT` pointing the hexdbg arm at it (the debuggee's
+CoreLib path in the DAP log is 10.0.1's), and `nc-evalarraysindexers`, `nc-evaluate` and
+`nc-exceptionbreakpoint` re-run: every static read still answers a bare `E_FAIL`, the run is
+green against the 10.0.11 entries with nothing to triage, and hexdbg's captures on the two
+runtimes differ in no leaf but ten native handle addresses. The Mac's `E_FAIL` is macOS's
+ICorDebug, not the CoreLib patch; the 216 platform entries that cited item 16 are re-noted
+with the measurement and keep their `gap`, because a Mac or Linux user still cannot evaluate
+a dictionary indexer. The open half is why `EqualityComparer<int>` is loaded at this stop on
+Windows and on neither Unix box (`CordbType::GetStaticFieldValue` → `Init` → the DAC's class
+lookup, which throws `CORDBG_E_CLASS_NOT_LOADED` for an unloaded instantiation, Linux's
+answer).
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
