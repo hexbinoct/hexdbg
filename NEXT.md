@@ -59,13 +59,22 @@ hexdbg's captures on the two runtimes differ in no leaf but ten native handle ad
 the Mac's `E_FAIL` is macOS's ICorDebug, not the CoreLib patch, and the 216 platform entries
 that cited item 16 are re-noted with the measurement, verdict unchanged. Item 16 in the list
 below records the open half: why `EqualityComparer<int>` is loaded at this stop on Windows
-and on neither Unix box.
+and on neither Unix box. **One experiment towards it, same evening:** with
+`DOTNET_ReadyToRun=0` in the debuggee the Mac's read answers
+`CORDBG_E_STATIC_VAR_NOT_AVAILABLE` instead of `E_FAIL` — the instantiation found, its
+statics never allocated. So it is three states, not two: never loaded (Unix, precompiled
+code), loaded but uninitialised (Mac, JIT code), loaded and initialised (Windows). Item 16
+in the list has the reading and the hypothesis; the discriminating run belongs to the
+Windows box.
 
 **Next**, in order: (b) from the Windows list — a call on a lambda parameter
 (`p.Name.StartsWith("B")`, the binder's receiver); item 16b, the *why* above, which decides
 whether the dictionary indexer can ever answer on Unix; a corpus row that throws under a
-CoreLib `catch`, to give the catch rule a live check; the smoke gaps. Windows, on pull:
-nothing to re-dump — its archive is on this engine and the axis is green across it.
+CoreLib `catch`, to give the catch rule a live check; the smoke gaps. **Windows, on pull:**
+nothing to re-dump — its archive is on this engine and the axis is green across it — but
+one three-minute measurement: `nc-evalarraysindexers` with the hexdbg arm under
+`DOTNET_ReadyToRun=0`, dumped to a scratch directory, and the HRESULT the `dictis[4]`
+refusal names (or the answer, if it still answers). Item 16 says what each outcome means.
 
 **Earlier: 2026-09-25 (Windows, morning): exception clauses — `leave`, `endfinally`, `finally`
 and `fault` handlers, and the catch rule. `words.Max(w => w.Length)` answers 7.** Item (a) of
@@ -2572,6 +2581,25 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     `EqualityComparer<int>` is loaded at this stop on Windows and on neither Unix box is not
     understood. That is the next measurement (16b), and it decides whether the dictionary
     indexer can ever answer on Unix.
+    **16b, first experiment, the same evening:** the dictionary scenario re-run on the Mac
+    with `DOTNET_ReadyToRun=0` in the debuggee's environment (the engine's child inherits
+    ours). **The HRESULT changed: `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` on all 19 spellings,
+    no `E_FAIL` anywhere.** In `GetStaticFieldValue2` that code is the branch where the
+    instantiation *was* found by the DAC and its static address is null ("type probably
+    wasn't loaded yet" — the statics have no storage, so the class constructor has not run).
+    So on this Mac: with CoreLib's precompiled code, `EqualityComparer<int>` is never loaded
+    at the stop (`E_FAIL`, macOS's spelling of Linux's `CLASS_NOT_LOADED`); with everything
+    JIT-compiled it is loaded but never initialised; on Windows it is loaded *and*
+    initialised. A hypothesis, not measured: the code that runs `Dictionary<int,string>`'s
+    lookup on Windows executes `EqualityComparer<int>.get_Default` for real (tier-0 code, or
+    a precompiled body that does not devirtualise it), while the arm64 precompiled body
+    devirtualises the comparer and never touches the type. **The discriminating measurement
+    is the Windows box's, three minutes: run `nc-evalarraysindexers` with the hexdbg arm
+    under `DOTNET_ReadyToRun=0` and read the HRESULT.** If Windows then says
+    `STATIC_VAR_NOT_AVAILABLE` too, the whole difference is what each platform's CoreLib
+    R2R image contains, and the dictionary indexer can answer on Unix only when the program
+    itself has initialised the comparer — which the harness can then measure with a corpus
+    row that reads `EqualityComparer<int>.Default` before the stop.
 
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals

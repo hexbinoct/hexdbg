@@ -3533,6 +3533,16 @@ Windows and on neither Unix box (`CordbType::GetStaticFieldValue` → `Init` →
 lookup, which throws `CORDBG_E_CLASS_NOT_LOADED` for an unloaded instantiation, Linux's
 answer).
 
+**And one experiment towards that half.** The same scenario re-run on the Mac with
+`DOTNET_ReadyToRun=0` in the debuggee: the read answers `CORDBG_E_STATIC_VAR_NOT_AVAILABLE`
+on all 19 spellings, no `E_FAIL` anywhere. In `GetStaticFieldValue2` that is the branch where
+the DAC found the instantiation and its static address is null — loaded, never initialised.
+Three states, then, on one read: never loaded (the Unix boxes with precompiled CoreLib code),
+loaded but uninitialised (the Mac with everything JIT-compiled), loaded and initialised
+(Windows). The discriminating run is the Windows box's, under the same variable; NEXT.md
+item 16 says what each outcome means. Not recorded in any adjudication: a measurement,
+dumped to scratch.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
