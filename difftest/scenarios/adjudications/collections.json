@@ -408,14 +408,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "777416d7491f484d": {
-      "left": "'error: 0xADDR'",
-      "note": "span[3]. M4 runs Span<T>'s real get_Item, which reaches RuntimeHelpers.GetMethodTable -- a body whose IL calls itself with its own arguments, the placeholder shape the JIT replaces when it compiles the method. The engine detects that shape and refuses by name rather than interpreting a body that is not a program. netcoredbg answers 'error: 0xADDR' here, so hexdbg's refusal is the more useful of the two. Gap on hexdbg on the value, and worth reading as evidence that the placeholder detector earns its place.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.span[3].message",
-      "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "7776d5d4a93cc221": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "List<T>'s predicate methods with a lambda. sharpdbg answers all five (991, true, true, 991, Count = 1) and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg: a reader wants the value, and both other arms produce one. HOW SHARPDBG DOES IT IS WORTH KNOWING, because it is the opposite of this project's answer: DelegateMaterializerCompiler.cs Roslyn-compiles a helper assembly with a collectible AssemblyLoadContext and DebuggeeDelegateAssemblyLoader loads it INTO THE TARGET PROCESS, where the lambda then runs. That is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio, and it is a legitimate design; it is simply not one an engine that promises not to run code in the debuggee can take.",

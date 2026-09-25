@@ -1,0 +1,17 @@
+[
+ {
+  "id": "xd-await-continuation-inline-osx-vs-dispatched-linux",
+  "scenarios": [
+   "stepping"
+  ],
+  "pair": "*hexdbg/net10.0 on darwin-arm64 vs linux-aarch64*",
+  "globs": [
+   ".stops[4].frames*",
+   ".stops[5].frames*",
+   ".stops[4].steps[*].frames*",
+   ".stops[5].steps[*].frames*"
+  ],
+  "verdict": "flaky",
+  "note": "PLATFORM linux-aarch64 vs darwin-arm64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on the Mac at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens."
+ }
+]

@@ -160,14 +160,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "1fa3752cec5fcfb2": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "words.Max(w => w.Length) after the lambda-member increment (2026-09-24): w is bound to the live string element and w.Length read from it, so every element goes through the user's lambda (HEXDBG_EVAL_TRACE shows MaxInteger pulling all four through SZGenericArrayEnumerator and comparing 2,5,7,2), and the loop ends -- at MaxInteger's 'using (IEnumerator<TSource> e = ...)', whose try is exited with 'leave'. The interpreter implements neither leave nor endfinally, and the engine does not read a method's exception clauses (ICorDebug hands back the IL bytes only; the clauses are in the method header in the PE file). That is the next increment, and a safety one besides: today a throw inside a CoreLib try/catch would be reported as 'the evaluation threw' where the program catches it. Before this the row stopped at 'a member of one is not evaluated yet'. sharpdbg func-evals 7; netcoredbg cannot parse the lambda. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
-      "right": "\"'words.Max(w => w.Length)' is not evaluated: leave at IL_005f is an opcode this interpreter does not implement\"",
-      "verdict": "gap"
-    },
     "2035ede40bdbca83": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -312,14 +304,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "3e849ce9ba8be1a2": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "C# 12.6.3's second phase, output type inference, built 2026-09-23 (NEXT.md resume step 8): Select<TSource,TResult> and OrderBy<TSource,TKey> fix TSource from the source and their second type parameter only from the lambda's RETURN type, which the binder now computes by TYPING the lambda body under the parameter types already fixed -- literals, the lambda's parameters, the primitive operators under 12.4.7's promotion with 10.2.11's constant conversion, conditional, primitive cast, string.Length -- never by running it (a sample run throws on 10 / n and types a conditional by whichever branch ran). Anything outside that subset leaves the parameter unfixed and keeps CS0411. These two rows used to refuse with 'The type arguments for method ... cannot be inferred from the usage'; they now bind Select<int,int> and OrderBy<int,int>, build their iterator in the interpreter's own heap, and stop where nums.Where(...) and nums.Take(2) already stop: the Iterator<T> base constructor reads Environment.CurrentManagedThreadId, an FCall. All four LINQ iterator rows now share that one wall. netcoredbg cannot parse the lambda; sharpdbg func-evals an answer. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
-      "right": "\"'nums.Select(n => n * 2)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
-      "verdict": "gap"
-    },
     "41b1d442f0f7c569": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -334,14 +318,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "4318abb2d913833b": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "words.Max(w => w.Length) after EVALUATOR.md section 8 admitted Unsafe.As<T>(object) (2026-09-24, decided by the user): SZArrayHelper.GetEnumerator<string>'s first line, Unsafe.As<T[]>(this), is answered as the same reference (the JIT emits nothing for it; the CLR guarantees this is a T[]), the enumerator runs, Enumerable.MaxInteger pulls the first element and invokes the user's lambda -- and w.Length, a member access on a lambda parameter, is the next thing not built in the expression evaluator (lambda parameters are read as whole values only; every nums lambda uses n whole, which is why no earlier row met this). Before this the row stopped at the Unsafe.As placeholder. crates/engine/tests/linq.rs pins the new wall. netcoredbg cannot parse the lambda (SyntaxKindNotImplementedException); sharpdbg func-evals 7. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
-      "right": "\"'words.Max(w => w.Length)' is not evaluated: 'w' is this lambda's parameter, and a member of one is not evaluated yet: a lambda parameter is read as a whole value only\"",
       "verdict": "gap"
     },
     "4325f03db677ccd6": {
@@ -432,14 +408,6 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
-    "5cc0215596d25a40": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "The four LINQ iterator rows, after EVALUATOR.md section 8 admitted Environment.CurrentManagedThreadId (2026-09-24, decided by the user) as a named READ of debuggee state -- the stopped thread's Thread._managedThreadId through frame -> chain -> ICorDebugThread::GetObject -- not as an intrinsic. The read is built and it has nothing to read here: the linq corpus's main thread has no System.Threading.Thread object. The runtime creates one lazily, only when the program first asks for Thread.CurrentThread; the FCall itself reads the id from the runtime's native Thread, which ICorDebug does not expose (ICorDebugThread::GetID is the OS thread id). Measured: GetObject answers a null reference, and the first build leaked 'null interface pointer failed: E_POINTER' from peel's type read of that null -- now refused by name. The same silent failure is why the thread list's names fall back to 'Main Thread'/'<No name>' (session.rs swallows it). Guessing an id ('the main thread is 1') would usually be right and would not be a read; refused instead. Iterator<T>() stores the id only to compare it on GetEnumerator, so a real answer needs either a Thread object in the debuggee or a DAC-level read. netcoredbg cannot parse the lambdas (Take(2) has none, and its row is absent); sharpdbg func-evals. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
-      "right": "\"'nums.OrderBy(n => n)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for                  Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
-      "verdict": "gap"
-    },
     "600c93f8c0653e6b": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
@@ -447,14 +415,6 @@
       "path": ".stops[0].evaluate.nums.Any(n => n > 8).message",
       "right": "\"'nums.Any(n => n > 8)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
-    },
-    "60d203886c5b278f": {
-      "left": "59",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 54 -- the line it will stop on. netcoredbg answers verified:false 'pending' and echoes the requested line 59, which is where the `// BREAK: linq` comment sits at the end of a multi-line statement, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all three arms stop at line 54, so the scenario is comparing the same program state. Same class as the entry already recorded against asynciter; this is a second witness in a scenario whose marker makes the requested and resolved lines differ by five.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "54",
-      "verdict": "expected"
     },
     "63ff5a04aae768a4": {
       "left": "<absent>",
@@ -600,14 +560,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "7dce808039b4126b": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "The four LINQ iterator rows, after EVALUATOR.md section 8 admitted Environment.CurrentManagedThreadId (2026-09-24, decided by the user) as a named READ of debuggee state -- the stopped thread's Thread._managedThreadId through frame -> chain -> ICorDebugThread::GetObject -- not as an intrinsic. The read is built and it has nothing to read here: the linq corpus's main thread has no System.Threading.Thread object. The runtime creates one lazily, only when the program first asks for Thread.CurrentThread; the FCall itself reads the id from the runtime's native Thread, which ICorDebug does not expose (ICorDebugThread::GetID is the OS thread id). Measured: GetObject answers a null reference, and the first build leaked 'null interface pointer failed: E_POINTER' from peel's type read of that null -- now refused by name. The same silent failure is why the thread list's names fall back to 'Main Thread'/'<No name>' (session.rs swallows it). Guessing an id ('the main thread is 1') would usually be right and would not be a read; refused instead. Iterator<T>() stores the id only to compare it on GetEnumerator, so a real answer needs either a Thread object in the debuggee or a DAC-level read. netcoredbg cannot parse the lambdas (Take(2) has none, and its row is absent); sharpdbg func-evals. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
-      "right": "\"'nums.Where(n => n > 3)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for                  Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
-      "verdict": "gap"
-    },
     "7fd953db5fe3eda8": {
       "left": "<absent>",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -704,14 +656,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "9c2e1decdcfffd14": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "`words.Max(w => w.Length)` on a string[]. hexdbg answers \"No overload for method 'Max' takes 1 arguments\", which is wrong in a specific and diagnosable way: an SZ array implements IEnumerable<T>, IList<T> and the rest, but the RUNTIME provides those -- there are no InterfaceImpl rows on an array type to read -- so the receiver's assignable set does not contain IEnumerable<string> and every Enumerable.Max overload that takes one is filtered out before arity is considered. The message is then about the overloads that survived, which is a true statement about a candidate set that should not have been that small. Synthesising an array's interfaces is the fix and it is not written. gap on hexdbg; sharpdbg answers 7.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
-      "right": "\"No overload for method 'Max' takes 1 arguments\"",
-      "verdict": "gap"
-    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 54 -- the line it will stop on. netcoredbg answers verified:false 'pending' and echoes the requested line 59, which is where the `// BREAK: linq` comment sits at the end of a multi-line statement, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all three arms stop at line 54, so the scenario is comparing the same program state. Same class as the entry already recorded against asynciter; this is a second witness in a scenario whose marker makes the requested and resolved lines differ by five.",
@@ -766,22 +710,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n > 4).message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "a266b4ef73d1d231": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "Select<TSource,TResult> and OrderBy<TSource,TKey> can only settle their second type parameter from the LAMBDA'S RETURN TYPE, which is C#'s second inference phase (section 12.6.3): bind the lambda's body under the parameter types already fixed, read the type of what it produces, and use that as a bound. hexdbg's inference now descends into constructed parameter types -- which is what made Any, Last and the rest resolve at all -- but stops at output type inference, and refuses by name rather than guessing. `words.Count(w => w.Length < 3)` is here for a different reason: `words` is a string[], and an array gets its IEnumerable<T> from the runtime rather than from InterfaceImpl rows, so the receiver is never assignable to the parameter. Two causes, one verdict, and the note says which row is which because they will be fixed by different work. gap on hexdbg; netcoredbg cannot parse any of them either (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.).",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
-      "right": "\"'words.Count(w => w.Length < 3)' is not evaluated: The type arguments for method 'System.MemoryExtensions.Count' cannot be inferred from the usage. Try specifying the type arguments explicitly.\"",
-      "verdict": "gap"
-    },
-    "a3ffe43bbefc1e08": {
-      "left": "<absent>",
-      "note": "The four LINQ iterator rows, after EVALUATOR.md section 8 admitted Environment.CurrentManagedThreadId (2026-09-24, decided by the user) as a named READ of debuggee state -- the stopped thread's Thread._managedThreadId through frame -> chain -> ICorDebugThread::GetObject -- not as an intrinsic. The read is built and it has nothing to read here: the linq corpus's main thread has no System.Threading.Thread object. The runtime creates one lazily, only when the program first asks for Thread.CurrentThread; the FCall itself reads the id from the runtime's native Thread, which ICorDebug does not expose (ICorDebugThread::GetID is the OS thread id). Measured: GetObject answers a null reference, and the first build leaked 'null interface pointer failed: E_POINTER' from peel's type read of that null -- now refused by name. The same silent failure is why the thread list's names fall back to 'Main Thread'/'<No name>' (session.rs swallows it). Guessing an id ('the main thread is 1') would usually be right and would not be a read; refused instead. Iterator<T>() stores the id only to compare it on GetEnumerator, so a real answer needs either a Thread object in the debuggee or a DAC-level read. netcoredbg cannot parse the lambdas (Take(2) has none, and its row is absent); sharpdbg func-evals. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Take(2).Sum().message",
-      "right": "\"'nums.Take(2)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for                  Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
       "verdict": "gap"
     },
     "a42e85c7a43bb861": {
@@ -1112,14 +1040,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "e0650d87cb3ac0de": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "nums.Take(2) and nums.Where(...) now construct their iterator in the interpreter's own heap (stage 1 of the evaluator-owned heap) and stop in the iterator's base constructor: Iterator<T>() records _threadId = Environment.CurrentManagedThreadId, an FCall with no IL. The managed thread id of the stopped thread is program state, not a pure function of a value in hand, so it is not an intrinsic under eval::intrinsic's rule; reading it without a func-eval (Thread._managedThreadId through ICorDebugThread::GetObject) is possible and is a decision for later. Used to refuse on the allocation of the iterator. sharpdbg func-evals an answer. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().message",
-      "right": "\"'nums.Where(n => n > 3)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
-      "verdict": "gap"
-    },
     "e0a88d8ecbf5e1b4": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The four LINQ iterator rows, unchanged in substance from their 2026-09-24 morning entry and re-recorded because the SENTENCE was wrong: a line continuation lost when the source was written through a shell heredoc put eighteen spaces in the middle of it, and the fingerprints were taken on that text. The same slip was in three new sentences of the lambda-member work and was caught there; tests/linq.rs now rejects a doubled space. The substance: Environment.CurrentManagedThreadId is admitted (EVALUATOR.md section 8) as a named read of the stopped thread's Thread._managedThreadId, and the linq corpus's main thread has no System.Threading.Thread object -- the runtime creates one lazily, on the first Thread.CurrentThread, and the id the FCall returns lives in the runtime's native thread, which ICorDebug does not expose -- so it is refused by name rather than guessed. netcoredbg cannot parse the lambdas (Take(2) has none; its row is absent); sharpdbg func-evals. gap on hexdbg.",
@@ -1160,36 +1080,12 @@
       "right": "'\\'people.Exists(p => p.Name.StartsWith(\"B\"))\\' is not evaluated: \\'p\\' is this lambda\\'s parameter, and a call on one is not evaluated yet: its fields and properties are read, its methods are not'",
       "verdict": "gap"
     },
-    "e7712b3b9e0a5848": {
-      "left": "<absent>",
-      "note": "nums.Take(2) and nums.Where(...) now construct their iterator in the interpreter's own heap (stage 1 of the evaluator-owned heap) and stop in the iterator's base constructor: Iterator<T>() records _threadId = Environment.CurrentManagedThreadId, an FCall with no IL. The managed thread id of the stopped thread is program state, not a pure function of a value in hand, so it is not an intrinsic under eval::intrinsic's rule; reading it without a func-eval (Thread._managedThreadId through ICorDebugThread::GetObject) is possible and is a decision for later. Used to refuse on the allocation of the iterator. sharpdbg func-evals an answer. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Take(2).Sum().message",
-      "right": "\"'nums.Take(2)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
-      "verdict": "gap"
-    },
     "e800619e3491a3ee": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
       "right": "\"'nums.All(n => n > 0)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
-    "e9ac073fea8207ac": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "C# 12.6.3's second phase, output type inference, built 2026-09-23 (NEXT.md resume step 8): Select<TSource,TResult> and OrderBy<TSource,TKey> fix TSource from the source and their second type parameter only from the lambda's RETURN type, which the binder now computes by TYPING the lambda body under the parameter types already fixed -- literals, the lambda's parameters, the primitive operators under 12.4.7's promotion with 10.2.11's constant conversion, conditional, primitive cast, string.Length -- never by running it (a sample run throws on 10 / n and types a conditional by whichever branch ran). Anything outside that subset leaves the parameter unfixed and keeps CS0411. These two rows used to refuse with 'The type arguments for method ... cannot be inferred from the usage'; they now bind Select<int,int> and OrderBy<int,int>, build their iterator in the interpreter's own heap, and stop where nums.Where(...) and nums.Take(2) already stop: the Iterator<T> base constructor reads Environment.CurrentManagedThreadId, an FCall. All four LINQ iterator rows now share that one wall. netcoredbg cannot parse the lambda; sharpdbg func-evals an answer. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.OrderBy(n => n).First().message",
-      "right": "\"'nums.OrderBy(n => n)' is not evaluated: 'System.Environment.get_CurrentManagedThreadId' has no IL body to interpret, and running it would be a func-eval\"",
-      "verdict": "gap"
-    },
-    "eb3df2707cb6c409": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "The four LINQ iterator rows, after EVALUATOR.md section 8 admitted Environment.CurrentManagedThreadId (2026-09-24, decided by the user) as a named READ of debuggee state -- the stopped thread's Thread._managedThreadId through frame -> chain -> ICorDebugThread::GetObject -- not as an intrinsic. The read is built and it has nothing to read here: the linq corpus's main thread has no System.Threading.Thread object. The runtime creates one lazily, only when the program first asks for Thread.CurrentThread; the FCall itself reads the id from the runtime's native Thread, which ICorDebug does not expose (ICorDebugThread::GetID is the OS thread id). Measured: GetObject answers a null reference, and the first build leaked 'null interface pointer failed: E_POINTER' from peel's type read of that null -- now refused by name. The same silent failure is why the thread list's names fall back to 'Main Thread'/'<No name>' (session.rs swallows it). Guessing an id ('the main thread is 1') would usually be right and would not be a read; refused instead. Iterator<T>() stores the id only to compare it on GetEnumerator, so a real answer needs either a Thread object in the debuggee or a DAC-level read. netcoredbg cannot parse the lambdas (Take(2) has none, and its row is absent); sharpdbg func-evals. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
-      "right": "\"'nums.Select(n => n * 2)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for                  Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
       "verdict": "gap"
     },
     "ebee748b5c41b4a3": {
@@ -1238,14 +1134,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Sum().result",
       "right": "'25'",
-      "verdict": "gap"
-    },
-    "fbba7a3ebf27d870": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "words is a string[], and an array's interfaces are the runtime's, not metadata's: IEnumerable<T> and the rest of the IList<T> family are on no InterfaceImpl row (ECMA-335 I.8.7.1), so until 2026-09-23 (NEXT.md resume step 9, built on the Mac) the binder saw a receiver assignable to nothing and answered 'No overload for method Max takes 1 arguments' -- true of the candidate set, and the candidate set was wrong. The binder now knows the five generic interfaces a vector carries and System.Array's chain, so the receiver reaches Enumerable.Max<TSource>(IEnumerable<TSource>, Func<TSource, int>): the int one of the ten Max overloads taking a selector, chosen by C# 12.6.4.5's clause for a lambda (its return type inferred by TYPING the body, never by running it; identity to int beats int?, long and the rest) and, against Max<TSource, TResult> with TResult inferred as int, by 12.6.4.3's more-specific-parameter rule on the declared shapes. Dispatch then follows the CLR's own special case for an array receiver: IEnumerable<string>.GetEnumerator goes to System.SZArrayHelper.GetEnumerator<string> (Array.CoreCLR.cs; HEXDBG_EVAL_TRACE shows Enumerable.Max -> MaxInteger -> SZArrayHelper.GetEnumerator), whose first line is Unsafe.As<T[]>(this), a JIT placeholder refused by name per CLAUDE.md. The wall is the same one Delegate.Method's rows stop at, and whether Unsafe.As may be answered is the section 8 decision NEXT.md item (a) leaves to a person. netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException); sharpdbg func-evals 7. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.words.Max(w => w.Length).message",
-      "right": "\"'words.Max(w => w.Length)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "fc927d1b0843d534": {

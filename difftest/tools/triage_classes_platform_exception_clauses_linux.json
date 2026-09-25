@@ -1,0 +1,59 @@
+[
+ {
+  "id": "xd-dictis-win-answers-vs-linux-class-not-loaded",
+  "scenarios": [
+   "nc-evalarraysindexers"
+  ],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs linux-aarch64*",
+  "globs": [
+   ".stops[0].evaluate.dictis[*].result",
+   ".stops[0].evaluate.dictis[*].success",
+   ".stops[0].evaluate.dictis[*].type"
+  ],
+  "verdict": "gap",
+  "note": "The platform half of the dictis[...] class on this pairing, re-opened a fourth time, and for the first time one side ANSWERS: the 17 spellings whose key is present read \"one\", \"four\", \"three\" as a string on Windows, so result, success and type are present there and absent on Linux (the .message rows of the same 17 spellings are the sibling class xd-dictis-win-answers-vs-linux-class-not-loaded-message, split only because a class carries one left/right value shape). On win32-AMD64 (CoreLib 10.0.1) the lookup runs, since EVALUATOR.md section 8 admitted Unsafe.IsNullRef and Unsafe.As<T>(object) (2026-09-24, Windows, decided by the user): get_Item reads EqualityComparer<int>.<Default>k__BackingField, FindValue finds the entry and the value is read. On linux-aarch64 (10.0.12, container) nothing has moved since 2026-09-23: GetStaticFieldValue on that same static answers CORDBG_E_CLASS_NOT_LOADED BEFORE the lookup runs, and the refusal names the field, its declaring type, its instantiation and the HRESULT. Finding 1 -- three platforms, three answers to one static read (a value on Windows, a bare E_FAIL on the Mac, CLASS_NOT_LOADED here) -- stands exactly as written on 2026-09-23, now with the consequence visible: the Windows box evaluates a dictionary indexer and Linux cannot. STILL GAP, NOT EXPECTED: this axis asks whether hexdbg answers the same on two boxes, on Linux it refuses at a static the Windows runtime hands over, and why Windows has EqualityComparer<int> loaded at this stop and Linux not is not understood (item 16). Measured 2026-09-25 on the exception-clauses engine (8cae26f), both archives dumped the same day. Value-keyed, so it re-opens when either side changes."
+ },
+ {
+  "id": "xd-dictis-win-answers-vs-linux-class-not-loaded-message",
+  "scenarios": [
+   "nc-evalarraysindexers"
+  ],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs linux-aarch64*",
+  "globs": [
+   ".stops[0].evaluate.dictis[*].message"
+  ],
+  "left": "<absent>",
+  "right": "*EqualityComparer*CORDBG_E_CLASS_NOT_LOADED*",
+  "verdict": "gap",
+  "note": "The .message rows of xd-dictis-win-answers-vs-linux-class-not-loaded: the same 17 present-key dictis[...] spellings, which answer a string on Windows (no message at all) and refuse on Linux at the EqualityComparer<int> static. One cause, split from its sibling only because here the left value is the absence of a message. On win32-AMD64 (CoreLib 10.0.1) the lookup runs, since EVALUATOR.md section 8 admitted Unsafe.IsNullRef and Unsafe.As<T>(object) (2026-09-24, Windows, decided by the user): get_Item reads EqualityComparer<int>.<Default>k__BackingField, FindValue finds the entry and the value is read. On linux-aarch64 (10.0.12, container) nothing has moved since 2026-09-23: GetStaticFieldValue on that same static answers CORDBG_E_CLASS_NOT_LOADED BEFORE the lookup runs, and the refusal names the field, its declaring type, its instantiation and the HRESULT. Finding 1 -- three platforms, three answers to one static read (a value on Windows, a bare E_FAIL on the Mac, CLASS_NOT_LOADED here) -- stands exactly as written on 2026-09-23, now with the consequence visible: the Windows box evaluates a dictionary indexer and Linux cannot. STILL GAP, NOT EXPECTED: this axis asks whether hexdbg answers the same on two boxes, on Linux it refuses at a static the Windows runtime hands over, and why Windows has EqualityComparer<int> loaded at this stop and Linux not is not understood (item 16). Measured 2026-09-25 on the exception-clauses engine (8cae26f), both archives dumped the same day. Value-keyed, so it re-opens when either side changes."
+ },
+ {
+  "id": "xd-dictis-missing-key-win-sr-static-vs-linux-class-not-loaded",
+  "scenarios": [
+   "nc-evalarraysindexers"
+  ],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs linux-aarch64*",
+  "globs": [
+   ".stops[0].evaluate.dictis[*].message"
+  ],
+  "left": "*reading the static 'System.SR.s_usingResourceKeys'*CORDBG_E_CLASS_NOT_LOADED*",
+  "right": "*EqualityComparer*CORDBG_E_CLASS_NOT_LOADED*",
+  "verdict": "gap",
+  "note": "The two dictis[...] spellings whose key is absent, dictis[5] and dictis[i7], on this pairing: on Windows the lookup runs to its end and takes the KeyNotFoundException path (the arm-vs-arm class missing-key-takes-keynotfound-path-stops-at-sr-static, 2026-09-24) to a refusal at System.SR.s_usingResourceKeys, CORDBG_E_CLASS_NOT_LOADED; on Linux the evaluation never gets there, refused at the first static get_Item touches. Both sides refuse, at different statics, for the same reason as the 17 present-key spellings. On win32-AMD64 (CoreLib 10.0.1) the lookup runs, since EVALUATOR.md section 8 admitted Unsafe.IsNullRef and Unsafe.As<T>(object) (2026-09-24, Windows, decided by the user): get_Item reads EqualityComparer<int>.<Default>k__BackingField, FindValue finds the entry and the value is read. On linux-aarch64 (10.0.12, container) nothing has moved since 2026-09-23: GetStaticFieldValue on that same static answers CORDBG_E_CLASS_NOT_LOADED BEFORE the lookup runs, and the refusal names the field, its declaring type, its instantiation and the HRESULT. Finding 1 -- three platforms, three answers to one static read (a value on Windows, a bare E_FAIL on the Mac, CLASS_NOT_LOADED here) -- stands exactly as written on 2026-09-23, now with the consequence visible: the Windows box evaluates a dictionary indexer and Linux cannot. STILL GAP, NOT EXPECTED: this axis asks whether hexdbg answers the same on two boxes, on Linux it refuses at a static the Windows runtime hands over, and why Windows has EqualityComparer<int> loaded at this stop and Linux not is not understood (item 16). Measured 2026-09-25 on the exception-clauses engine (8cae26f), both archives dumped the same day. Value-keyed, so it re-opens when either side changes."
+ },
+ {
+  "id": "xd-await-continuation-inline-win-vs-dispatched-linux",
+  "scenarios": [
+   "stepping"
+  ],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs linux-aarch64*",
+  "globs": [
+   ".stops[4].frames*",
+   ".stops[5].frames*",
+   ".stops[4].steps[*].frames*",
+   ".stops[5].steps[*].frames*"
+  ],
+  "verdict": "flaky",
+  "note": "PLATFORM linux-aarch64 vs win32-AMD64, hexdbg against itself, and a race the arm-vs-arm file records as flaky on two pairings (netcoredbg net10-vs-net9 since 2026-09-09, netcoredbg-vs-hexdbg since this same container run): after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames on Windows at before_loop, foreach_header, lambda_body and call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (6 frames in this Linux run, 7 while stepped into the lambda). Both are complete, coherent stacks for the scheduling each run caught; the top frame is at the same line on both; and the same Linux box caught the inline shape on 2026-09-23. The 24 per-frame .name rows are the two lists lined up by index, not a naming difference. Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. flaky, as entries rather than a rule so a count neither shape produces re-opens."
+ }
+]

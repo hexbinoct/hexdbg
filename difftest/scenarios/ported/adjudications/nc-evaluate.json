@@ -424,14 +424,6 @@
       "right": "'nint'",
       "verdict": "expected"
     },
-    "0871e91fc09b382c": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
-    },
     "08fab63cd6039bf8": {
       "left": "'IntPtr'",
       "note": "System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. Re-opened at a new child index by M2b, which added property rows above these fields and shifted every later one; same cause, same verdict, and the note is the one already recorded on this class.",
@@ -1752,14 +1744,6 @@
       "right": "'nint'",
       "verdict": "expected"
     },
-    "28eb98bfda8cd7f4": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
-    },
     "2928663a22974246": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2142,14 +2126,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.array1[].success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "315fc12f6ce6bf3d": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
     "318dea292b89ace1": {
@@ -2734,14 +2710,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.B_class??A_class.success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "40974d78a01fb0c1": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
       "verdict": "gap"
     },
     "409a68009f339708": {
@@ -3936,14 +3904,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "634576d0f5fcbd47": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
-    },
     "634dccd56b8e0aa5": {
       "left": "[{\"name\": \"Static members\", \"namedVariables\": 1, \"type\": \"\", \"value\": \"\"}]",
       "note": "The synthetic 'Static members' child. netcoredbg gives a node whose type has static members an extra child holding them; sharpdbg does not, so the same object expands to a different number of children and a client walking the tree sees a different shape. Same cause as the null-InnerException judgement in the hand-written suite, reached here through an uninitialized local.",
@@ -3974,14 +3934,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.1 - testClass.result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "63c77bc0034cb5d9": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
     "64129f7fb84c2580": {
@@ -4166,14 +4118,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_struct1_t.not_declared.success",
       "right": "True",
-      "verdict": "gap"
-    },
-    "6922f834a8d9863f": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
     "6964baa06bd1afd4": {
@@ -4375,14 +4319,6 @@
       "path": ".stops[1].evaluate.1 << not_var.message",
       "right": "\"The name 'not_var' does not exist in the current context\"",
       "verdict": "expected"
-    },
-    "6cd2ed48d3da2b9b": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
     },
     "6d18ce58263763cd": {
       "left": "False",
@@ -4742,14 +4678,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1UL + 1.message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "76cc998c1b075f69": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
     "76ea801bc1afd432": {
@@ -5446,14 +5374,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[9].evaluate.object_with_array?.array[1].type",
       "right": "'int?'",
-      "verdict": "gap"
-    },
-    "85bb44b27fa00fe2": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
     "85dcbbe6e5261113": {
@@ -7328,14 +7248,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "b488a10008e8577c": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
-      "verdict": "gap"
-    },
     "b4a739f5a163698c": {
       "left": "'7'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7880,14 +7792,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "c071f614412f5cad": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
-    },
     "c075186f7ccd64a5": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field -- here the delegate internals _methodPtr, _methodPtrAux and _invocationCount. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible. Same judgement as the hand-written suite.",
@@ -8318,14 +8222,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[10].evaluate.methodCallTest1Null?.Calc2().type",
       "right": "'int?'",
-      "verdict": "gap"
-    },
-    "cd10ef811d71e424": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
       "verdict": "gap"
     },
     "cd7b5a1b8a4373c7": {
@@ -9000,14 +8896,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "dda276faf1d2cefd": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
-    },
     "deeca501e706d4e8": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field -- here the delegate internals _methodPtr, _methodPtrAux and _invocationCount. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible. Same judgement as the hand-written suite.",
@@ -9391,14 +9279,6 @@
       "path": ".stops[1].evaluate.1 / not_var.message",
       "right": "\"The name 'not_var' does not exist in the current context\"",
       "verdict": "expected"
-    },
-    "e72e00e025c21520": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
     },
     "e731274d33f71968": {
       "left": "'int'",
@@ -10120,14 +10000,6 @@
       "right": "''",
       "verdict": "gap"
     },
-    "f77cfa1df6be29c3": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
-      "verdict": "gap"
-    },
     "f7ca37daf6352e42": {
       "left": "'5'",
       "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is.",
@@ -10142,14 +10014,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.true >= false.message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "f7f2af651e5b2283": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
     "f801738a1b2d2408": {
@@ -10216,14 +10080,6 @@
       "right": "\"error: An object reference is required for the non-static field, method, or property 'Program.int_i'\"",
       "verdict": "gap"
     },
-    "fae62203aefb8dbf": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
-      "verdict": "gap"
-    },
     "fb0cec7bd7dba37e": {
       "left": "'20'",
       "note": "Two more sharpdbg evaluator gaps, in the reverse direction. (1) A method call on a string literal -- `\"string\".ToString()`, and the same inside a `??` -- fails with \"Value 'String' is not a primitive CIL value\": its IL interpreter has no boxed-literal receiver to call through. netcoredbg answers both. (2) `array1?[conditional_access?.member.index]` fails with \"Cannot implicitly convert type 'int?' to 'int'\". That one is arguable in sharpdbg's favour: the index expression really is int? and C# would reject it without a cast, so sharpdbg is applying the language rule and netcoredbg is being lenient. Recorded together because both are consequences of sharpdbg evaluating through a real IL interpreter, and the trade-off -- language fidelity against answering the question the user meant -- is one our engine has to make deliberately.",
@@ -10270,14 +10126,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[13].evaluate.str_null??B_class.message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "fc42433cc83b8339": {
-      "left": "'true'",
-      "note": "Refused at Unsafe.As, a JIT placeholder of the same family as Unsafe.AsPointer (its own class because it is a different method, and its own answer if section 8 ever admits one): [Intrinsic], IL body 'throw new PlatformNotSupportedException()'. Reached from Delegate.Method on lambda1/lambda2. Before stage 1 of the evaluator-owned heap these rows refused on the allocation of that exception; with a local heap the exception would be built and thrown, so the engine now recognises the placeholder shape and refuses by name before running it. Both oracles func-eval a RuntimeMethodInfo. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[8:HasSingleTarget (System.Delegate)].value",
-      "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.As' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
     "fc6c1a3de5206d2a": {
@@ -10447,14 +10295,6 @@
       "path": ".stops[1].evaluate.~1m.message",
       "right": "\"Operator '~' cannot be applied to operand of type 'decimal'\"",
       "verdict": "expected"
-    },
-    "ffe49987a3440eca": {
-      "left": "'bool'",
-      "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.\n\nM2b addendum: this row is System.Delegate's HasSingleTarget, qualified by its declaring type because System.MulticastDelegate re-declares the same name and two rows may not share one. Its getter refuses for a reason none of the System.Exception rows hit -- a MethodSpec token, which is a generic method instantiation the resolver does not build yet. That is unfinished work rather than a rule, and it is the same gap that stops a generic type's getter running at all.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[8:HasSingleTarget (System.Delegate)].type",
-      "right": "''",
-      "verdict": "gap"
     },
     "ffe5f4325beeb9a3": {
       "left": "<absent>",

@@ -240,14 +240,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "0b7915eb211e54c6": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1+i2].message",
-      "right": "\"'dictis[ i1+i2]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "0b7aa680cf10e0c6": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -342,14 +334,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[ i4 ].message",
       "right": "\"'dictis[ i4 ]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
-      "verdict": "gap"
-    },
-    "0f3eadc5b62bb5da": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1 + i2].message",
-      "right": "\"'dictis[ i1 + i2]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "0f6b22a874a452e3": {
@@ -832,14 +816,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "27145b29c87de20d": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i4].message",
-      "right": "\"'dictis[ i4]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "27346353d8cae5db": {
       "left": "'{System.Collections.Generic.Dictionary<VSCodeTestEvalArraysIndexers.MyString, VSCodeTestEvalArraysIndexers.MyInt>}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -912,14 +888,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "2acb9d5f7282e1a6": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1+i2 ].message",
-      "right": "\"'dictis[i1+i2 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "2ad3ca86df4a6b37": {
       "left": "'System.NullReferenceException'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -950,14 +918,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[str[2 + 2 ]].message",
       "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
-      "verdict": "gap"
-    },
-    "2c14c7bbc19d7ce2": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[5].message",
-      "right": "\"'dictis[5]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "2c72eb0fc7fe8c8a": {
@@ -1230,14 +1190,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmsmi[ myStrings[4]].i .message",
       "right": "\"'dictmsmi[ myStrings[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
-      "verdict": "gap"
-    },
-    "387f9c8c7ecf12bf": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ 4 ].message",
-      "right": "\"'dictis[ 4 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "389b7bb4197773e6": {
@@ -1782,22 +1734,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[10:listms].children",
       "right": "6 members; only here: Raw View, [0], [1], [2], [3], [4]",
-      "verdict": "gap"
-    },
-    "5831924bbe79ecac": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1+i2 ].message",
-      "right": "\"'dictis[ i1+i2 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
-    "58c23186d6d58aa6": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1 + i2].message",
-      "right": "\"'dictis[i1 + i2]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "58cf1d13cfcd09f1": {
@@ -2768,14 +2704,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "8be46299f9207918": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i1 + i2 ].message",
-      "right": "\"'dictis[ i1 + i2 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "8c089649ff1efeba": {
       "left": "<absent>",
       "note": "A string-keyed lookup where the key is a LITERAL, so the string exists only in this evaluation. M4 finds get_Item, binds it and interprets it; the real comparer then hashes the key by reading its characters through the address of _firstChar, and a string this evaluation built has characters but no object in the debuggee to take an address in. Refusing is right: the alternative is either allocating the string (the one thing this evaluator will not do) or reimplementing the runtime's string hash, which CLAUDE.md rules out. A LIVE string key gets further -- dictmsmi[myStrings[4]] reaches TryGetHashCode -- so this is about synthetic strings and not about string keys. Gap on hexdbg.",
@@ -3384,14 +3312,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "a88dc79b5bf5377e": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ 4].message",
-      "right": "\"'dictis[ 4]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "a9d6a28f91977d40": {
       "left": "<absent>",
       "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
@@ -3568,14 +3488,6 @@
       "right": "False",
       "verdict": "gap"
     },
-    "b8f47a4d8e2ff400": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[4].message",
-      "right": "\"'dictis[4]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "b91e014a54fc112c": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3640,28 +3552,12 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "bb11ab156f99d9ce": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i4].message",
-      "right": "\"'dictis[i4]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "bbac68adaca10476": {
       "left": "<absent>",
       "note": "hexdbg refuses dictis[...] -- 19 spellings of one expression -- where netcoredbg answers the element; the cause is the static read the 2026-09-18 Mac entry measured, and the Linux value is new because item 12 (2026-09-19) made the refusal name its HRESULT. THREE PLATFORMS, THREE ANSWERS TO ONE STATIC READ, established 2026-09-23 with all three archives on the M5 engine: interpreting Dictionary<int,string>.get_Item reaches a read of EqualityComparer<int>.<Default>k__BackingField, and GetStaticFieldValue on that one instantiation answers a value on win32-AMD64 (CoreLib 10.0.1; the interpretation continues and refuses later at newobj), a bare E_FAIL on darwin-arm64 (10.0.11), and CORDBG_E_CLASS_NOT_LOADED on linux-aarch64 (10.0.12). The 2026-09-18 entry said Linux produced the Mac's sentence byte for byte and left open whether it reached it through E_FAIL at all, since the old mapping folded three HRESULTs into one sentence; item 12 made the engine name the HRESULT, and the answer is that it does not -- the bare E_FAIL is the Mac's alone. Still gap on hexdbg: a reader wants the element both oracles print. CORDBG_E_CLASS_NOT_LOADED is the specific code and the sentence it earns is the confident one, so this row is honest as it stands; what is not understood is why the runtime has that instantiation loaded on Windows and not here, and this entry does not decide it. The six dictmims rows at the same stop read EqualityComparer<MyInt>, get CORDBG_E_STATIC_VAR_NOT_AVAILABLE, and did not re-open.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i1 + i2].message",
       "right": "\"'dictis[i1 + i2]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
-      "verdict": "gap"
-    },
-    "bbd4b2d34fc78a60": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[4 ].message",
-      "right": "\"'dictis[4 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "bc06d1d3668e7cb6": {
@@ -3710,14 +3606,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[11:slist].value",
       "right": "'Count = 5'",
-      "verdict": "gap"
-    },
-    "be59f6323cdadb3c": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[1].message",
-      "right": "\"'dictis[1]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "be5d968a5425027b": {
@@ -4152,28 +4040,12 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "d32bd6b53480b065": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1 + i2 ].message",
-      "right": "\"'dictis[i1 + i2 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
     "d353edaf58d8e34a": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmsmi[myStrings[4]].i .type",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "d3b28091068abb9f": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i7].message",
-      "right": "\"'dictis[i7]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "d3cbb75a402c4ca5": {
@@ -4262,22 +4134,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.slist[str[ 2 + 2 ]].message",
       "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
-      "verdict": "gap"
-    },
-    "d8d97e59eed5aaa3": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[ i4 ].message",
-      "right": "\"'dictis[ i4 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
-      "verdict": "gap"
-    },
-    "d918dc4d76409508": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i4 ].message",
-      "right": "\"'dictis[i4 ]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "d9910e980ef08cd0": {
@@ -4814,14 +4670,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictmsmi[\"a string\"].message",
       "right": "'\\'dictmsmi[\"a string\"]\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'VSCodeTestEvalArraysIndexers.MyString\\''",
-      "verdict": "gap"
-    },
-    "f7e073fb20398bb0": {
-      "left": "<absent>",
-      "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.dictis[i1+i2].message",
-      "right": "\"'dictis[i1+i2]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "f8732ec9f6618116": {

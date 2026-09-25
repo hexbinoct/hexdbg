@@ -1,0 +1,15 @@
+[
+ {
+  "id": "await-continuation-inline-vs-dispatched-netcoredbg-vs-hexdbg",
+  "scenarios": ["stepping"],
+  "pair": "*netcoredbg/net10.0 vs hexdbg/net10.0*",
+  "globs": [
+   ".stops[4].frames", ".stops[4].steps[*].frames",
+   ".stops[5].frames", ".stops[5].steps[*].frames"
+  ],
+  "left": "1* items",
+  "right": "* items",
+  "verdict": "flaky",
+  "note": "PLATFORM linux-arm64 (container, 2026-09-25, CoreLib 10.0.12), and the race this file already records as flaky on the netcoredbg net10-vs-net9 pairing, caught on the hexdbg pairing for the first time: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (netcoredbg's 13 frames at before_loop, at foreach_header, at lambda_body and at call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (hexdbg's 6 frames, 7 while stepped into the lambda). Each arm's list is a complete and coherent stack for the scheduling it caught, the top frame is at the same line on both (31, then 32; 38, then 37 and 38), and on the same day's win-x64 and osx-arm64 archives both arms caught the inline shape (12 vs 13, the recorded frame-naming-convention entries). Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. Value-keyed on the two counts, so this entry matches only when the two arms catch opposite shapes again."
+ }
+]
