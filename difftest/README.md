@@ -3474,6 +3474,52 @@ A first attempt at the dump was stopped and restarted because the interpreter wa
 it ran; a second was killed by the host for low memory, leaving the directory half on each
 engine. The archive is the third run, one engine, 04:42Z to 05:04Z.
 
+### The exception-clauses engine on all three platforms, and the platform axis a fourth time (2026-09-25, Mac)
+
+The Windows archive (`8cae26f`, 04:42Z–05:04Z) carried in and verified by content;
+`captures-osx-arm64` re-dumped on the same commit (15:42Z–15:59Z): **38 of 38 green with
+nothing to triage**, `words.Max(w => w.Length)` answering 7 on the Mac as on Windows. The
+container run for `captures-linux-arm64` (clean clone, 16:01Z–16:17Z, CoreLib 10.0.12):
+37 green, and `stepping` re-opened six rows on the netcoredbg-vs-hexdbg pairing. They are
+the await-continuation race this file already records as `flaky` on netcoredbg
+net10-vs-net9, caught on the hexdbg pairing for the first time: netcoredbg had Main's
+continuation running inline on the thread that completed `DelayedAsync` (13 frames) and
+hexdbg had it dispatched from the pool as its own work item (6 frames, 7 while stepped into
+the lambda), each a complete stack at the same top line. The debuggee chooses, in
+`RunOrScheduleAction`; a debugger only observes. `flaky`, as entries
+(`tools/triage_classes_linux_exception_clauses.json`).
+
+**The platform axis re-opened 200 rows in eight classes, every one recorded, all three
+crossdiffs green.** The 19 `dictis[...]` spellings re-open for a fourth time on win-vs-osx
+(70 rows) and win-vs-linux (70 rows), and for the first time one side *answers*: on Windows
+(10.0.1) the 17 present-key spellings read a string, since §8 admitted `Unsafe.IsNullRef`
+and `Unsafe.As<T>(object)` on 2026-09-24, and `dictis[5]`/`dictis[i7]` take the
+KeyNotFound path to a refusal at `System.SR`'s static; on the Mac (10.0.11) the read of
+`EqualityComparer<int>.<Default>k__BackingField` still answers a bare E_FAIL and on Linux
+(10.0.12) `CORDBG_E_CLASS_NOT_LOADED`, both before the lookup runs. Finding 1 — three
+platforms, three answers to one static read — stands unchanged; what changed is that its
+consequence is now a whole feature: **Windows evaluates a dictionary indexer and neither
+Unix box can**. `gap`, not `expected`, until item 16 measures whether the refusal belongs to
+the Unix ICorDebug or to the CoreLib patch. The continuation race also shows on the platform
+axis, hexdbg against itself, 30 rows on each Linux pairing (six counts and 24 per-frame
+names lined up by index), `flaky`. The Mac-vs-Linux `dictis` entries from 2026-09-23 still
+match, because neither Unix side moved. Tables:
+`tools/triage_classes_platform_exception_clauses.json`, `..._linux.json`,
+`..._osx_linux.json`; coverage clean on all three reports.
+
+**The prune: 54 stale over the three archives, 54 pruned, 0 left**, the same 16 stale rules
+left for a person. Every one was a hexdbg-pairing sentence a later engine superseded — the
+four generations of `words.Max`, the 19 `dictis` placeholder entries, `Unsafe.As`, M2b's
+refused property rows, the thread-id iterator rows, the output-inference pair, `Take`/`Where`,
+`span[3]`, one `setBreakpoints` line. All three archives 38 green from the dump afterwards,
+negative controls pass, both Unix zips re-packed with the previous ones kept by date.
+
+One false failure on the way in, recorded because it reads like an engine bug:
+`crates/engine/tests/linq.rs` panicked at an unverified breakpoint ("No symbols have been
+loaded for this document yet") because the live-test helper only built the corpus when the
+dll was missing, and the Mac's `Linq.dll` predated the six rows the source gained on
+2026-09-24. The helper now rebuilds when the source is newer than the dll.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

@@ -1,6 +1,61 @@
 # Resume here
 
-**Latest: 2026-09-25 (Windows, morning): exception clauses — `leave`, `endfinally`, `finally`
+**Latest: 2026-09-25 (Mac, evening): the exception-clauses zip landed, all three archives
+re-dumped on `8cae26f`, the platform axis triaged (200 rows, eight classes) and the
+three-platform prune done (54).** Item (c) of the Windows list below, done.
+
+**Done, the carry-in first.** `captures-win-x64.zip` verified by content (38 directories, 190
+files, every `taken` 2026-09-25 between 04:42Z and 05:04Z, runtime 10.0.1); the 09-23 directory
+moved aside as `captures-win-x64-2026-09-23-dir`. `cargo build --release`, `cargo test` **232**
+— after a false failure worth knowing: `tests/linq.rs` panicked at an *unverified breakpoint*
+("No symbols have been loaded for this document yet"), because `tests/common::built` only
+built the corpus when the dll was missing, and the Mac's `Linq.dll` was from 09-23 while
+`Program.cs` gained six rows on 09-24. Rebuilding the corpus fixed it, and `built` now
+rebuilds when the source is newer than the dll. `captures-osx-arm64` re-dumped whole
+(15:42Z–15:59Z, 17 minutes): **38 of 38 green with nothing to triage**, `words.Max` answers 7
+as predicted. The container run for `captures-linux-arm64` (16:01Z–16:17Z, CoreLib 10.0.12,
+.NET 9 at 9.0.20, image cached): 37 green and **`stepping` re-opened 6 rows on the
+netcoredbg-vs-hexdbg pairing** — the await-continuation race the file already records as
+`flaky` on netcoredbg net10-vs-net9, caught on the hexdbg pairing for the first time:
+netcoredbg had Main's continuation inline (13 frames) and hexdbg had it dispatched from the
+pool (6; 7 while in the lambda), each a coherent stack at the same top line. `flaky`,
+`tools/triage_classes_linux_exception_clauses.json`. Commits `c4a4d82` (win-vs-osx) and
+`af984d7` (both Linux crossdiffs, the prune).
+
+**The platform axis re-opened 200 rows in eight classes, all recorded, all three crossdiffs
+green.** win-vs-osx: the 19 `dictis[...]` spellings a fourth time (70 rows), now with
+**Windows answering** — the 17 present keys read a string since §8 admitted
+`Unsafe.IsNullRef`/`As` on 09-24, and `dictis[5]`/`dictis[i7]` take the KeyNotFound path to
+the `System.SR` static — while the Mac still refuses at the `EqualityComparer<int>` static
+with a bare E_FAIL before the lookup runs; three classes, `gap`
+(`tools/triage_classes_platform_exception_clauses.json`). win-vs-linux: the same 70 against
+Linux's `CORDBG_E_CLASS_NOT_LOADED`, plus the continuation race seen from this side (30 rows:
+6 counts and 24 per-frame names lined up by index), `flaky`
+(`..._exception_clauses_linux.json`). osx-vs-linux: only the race (30 rows,
+`..._osx_linux.json`); the 09-23 Mac-vs-Linux `dictis` entries still match because neither
+Unix side moved. Finding 1 — three platforms, three answers to one static read — stands
+unchanged, with its consequence now visible: **Windows evaluates a dictionary indexer and
+neither Unix box can.** Still `gap`, still item 16, which this box could measure (install
+10.0.1 beside 10.0.11 and run `nc-evalarraysindexers` with the hexdbg arm).
+
+**The prune: 54 stale, 54 pruned, 0 left**, the same 16 stale rules left for a person. Every
+one a hexdbg-pairing sentence a later engine superseded: the `words.Max` generations
+(no-overload, array interfaces, `Unsafe.As`, lambda-member), the 19 `dictis` placeholder
+entries, `Unsafe.As` (10), M2b's refused property rows in `nc-evaluate` (10), the four
+thread-id iterator rows, the output-inference pair, `Take`/`Where`, `span[3]`, and one
+`setBreakpoints` line in `collections`. All three archives 38 green from the dump afterwards;
+negative controls pass; both Unix zips re-packed, the previous ones kept as
+`captures-osx-arm64-2026-09-23.zip` and `captures-linux-arm64-2026-09-23.zip`.
+`difftest.stale` over the three says 0, and this time it is a clean bill: all three archives
+are on one engine.
+
+**Next**, in order: (b) from the Windows list — a call on a lambda parameter
+(`p.Name.StartsWith("B")`, the binder's receiver); (d) item 16, now the measurement that
+decides whether the dictionary indexer answers on Unix at all; a corpus row that throws under
+a CoreLib `catch`, to give the catch rule a live check; the smoke gaps. Windows, on pull:
+nothing to re-dump — its archive is on this engine and the axis is green across it.
+
+**Earlier: 2026-09-25 (Windows, morning): exception clauses — `leave`, `endfinally`, `finally`
 and `fault` handlers, and the catch rule. `words.Max(w => w.Length)` answers 7.** Item (a) of
 the lists below, done.
 

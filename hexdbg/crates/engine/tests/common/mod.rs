@@ -17,7 +17,15 @@ pub fn repo_root() -> PathBuf {
 pub fn built(project: &str) -> PathBuf {
     let dir = repo_root().join("difftest").join("corpus").join(project);
     let dll = dir.join("bin").join("Debug").join("net10.0").join(format!("{project}.dll"));
-    if !dll.is_file() {
+    // A dll older than its source is a stale build from before a pull, and a breakpoint
+    // set from the current source then lands on a line the old PDB does not have (the Mac,
+    // 2026-09-25: "No symbols have been loaded for this document yet" at `verified`).
+    let modified = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
+    let stale = match (modified(&dll), modified(&dir.join("Program.cs"))) {
+        (Some(built), Some(edited)) => edited > built,
+        _ => true,
+    };
+    if !dll.is_file() || stale {
         let status = Command::new("dotnet")
             .args(["build", "-f", "net10.0", "-c", "Debug", "-v", "q", "--nologo"])
             .arg(&dir)
