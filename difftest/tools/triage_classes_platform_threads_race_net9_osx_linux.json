@@ -1,0 +1,16 @@
+[
+ {
+  "id": "xd-thread-count-race-netcoredbg-net9-osx-four-vs-linux-three",
+  "scenarios": [
+   "threads"
+  ],
+  "pair": "*netcoredbg/net9.0 on darwin-arm64 vs linux-aarch64*",
+  "globs": [
+   ".stops[0].threads.count",
+   ".stops[0].threads.names",
+   ".stops[0].threads.names[*]"
+  ],
+  "verdict": "flaky",
+  "note": "The thread-count race this file already records as flaky on every pairing, in a shape this pairing had not caught before, and the twin of xd-thread-count-race-netcoredbg-net9-win-three-vs-osx-four recorded the same evening: at both_waiting netcoredbg/net9.0 listed four threads on the Mac's second archive of 2026-09-25 (17:3xZ: an extra unnamed runtime thread at index 1, shifting 'Main Thread' to 2 and 'worker-named' to 3) and three on the Linux container archive of the same evening (18:0xZ), where the Mac's first archive of the day, on the same commit's engine and corpus, had three. The fourth thread is there or not per run on every box (README 'The thread list'); the count rows and the by-index name rows are that one race seen through a list lined up by position, not a naming difference. flaky, as entries, so a fifth thread or a different order re-opens it."
+ }
+]

@@ -3,7 +3,8 @@
 **Latest: 2026-09-25 (Mac, evening): the exception-clauses zip landed, all three archives
 re-dumped on `8cae26f`, the platform axis triaged (200 rows, eight classes) and the
 three-platform prune done (54); then item 16 measured (the platform, not the patch), and
-item (b) built — a call on a lambda parameter, four rows answering.** Items (b), (c) and
+item (b) built — a call on a lambda parameter, four rows answering — and §4A's first three
+rows: logpoints, hit counts, `breakpointLocations`, 53 smoke checks.** Items (b), (c) and
 (d) of the Windows list below, done.
 
 **Done, the carry-in first.** `captures-win-x64.zip` verified by content (38 directories, 190
@@ -106,10 +107,58 @@ README's archive-skew lesson); it clears when Windows and Linux re-dump. Two `li
 entries are stale on this archive and current on the other two; not pruned for the same
 reason.
 
-**Next**, in order: the lambda body's next increment — a parameter inside a call or index
-argument (`p.M(p.X)`, a nested lambda reading an outer parameter), which needs
-`argument()`/`fold` to resolve leaves through `LambdaLeaves`; the `_firstChar` decision
-above; item 16b, the *why* above, which decides
+**And the first §4A protocol rows, built the same evening by a second worktree agent and
+integrated here: logpoints, hit-count breakpoints and `breakpointLocations`.** Three
+capabilities now advertised: `supportsHitConditionalBreakpoints`, `supportsLogPoints`,
+`supportsBreakpointLocationsRequest`. `engine::hitcount` parses `N`, `== N`, `>= N`, `> N`,
+`< N`, `<= N`, `% N`; a hit counts only when the condition passes (VS Code's rule); a
+`setBreakpoints` for the file resets the counts; function breakpoints honour a hit count too;
+an unreadable hit condition binds with a `message` and the first hit stops with the same
+message on a `breakpoint` event, never gated silently. `engine::logpoint` renders
+`{expr}` through the evaluator in the top frame, a refusal in place in braces, `{{`/`}}`
+literal, emits an `output` event (`console`, with `source`/`line`) and resumes.
+`breakpointLocations` answers the span each line would bind to, from the PDB before the
+module loads (one per line and method, since `setBreakpoints` binds by line). All of it sits
+in the stop path where a condition already gates (`session.rs`). `cargo test` **241**
+(three live tests in `tests/gates.rs` on the `Views` loop, serialised by a mutex: three
+engines launched concurrently from one test process crashed the test binary outright on
+this Mac, no panic, no verdict — worth knowing before a fourth live test joins a file).
+**vscode-smoke 53 checks, all passing, on this Mac** — its first run here: `extension.js`
+had `hexdbg.exe` hardcoded and `@vscode/test-electron` needed bumping for VS Code 1.110+'s
+renamed macOS executable (`vscode-smoke/README.md` records both). Session 2 now sets a
+conditional, a logpoint and a `% 2` hit count before launch and checks `breakpointLocations`
+on a line, a range and past EOF. The smoke-gap list loses hit counts. **The harness cannot
+send either new field yet**: `capture.py`'s `_breakpoint_request` passes `line` and
+`condition` only, so a scenario cannot ask; the engine's live tests and the smoke are the
+coverage until it does. `captures-osx-arm64` re-dumped whole on the merged engine
+(17:37Z–17:55Z): **38 green, nothing moved.** The container run for `captures-linux-arm64`
+on the merged commit (`ea71a5b`, 17:56Z–18:12Z): **38 green, nothing to triage.** Both
+Unix zips re-packed; the morning's generation kept as `captures-*-2026-09-25-8cae26f.zip`.
+`difftest.stale` over the three: 0. The platform axis re-opened one thing: the
+thread-count race caught netcoredbg/net9.0 on the four-thread side in the Mac's second
+archive, against three on both Windows and Linux — `flaky`, two entries files
+(`tools/triage_classes_platform_threads_race_net9*.json`). **What is left open on the
+axis is corpus skew, not divergence:** `linq` on both Windows pairings, two rows on every
+arm (the marker at 74 against 88), until Windows re-dumps on the new corpus; the Mac and
+Linux archives agree on `linq` already.
+
+**Where the three archives stand.** `captures-osx-arm64` and `captures-linux-arm64` are on
+`ea71a5b` (item (b) and the §4A rows); `captures-win-x64` is on `8cae26f`, two features
+behind. The arm-vs-arm axis is green on all three; the platform axis is green except the
+`linq` skew. **Windows, on pull:** `cargo build --release`, `cargo test` 241, `vscode-smoke`
+(53 checks; its first run on Windows since the Mac fixes — `extension.js` now picks the
+binary by platform), re-dump whole, expect `linq` to move exactly as on the Mac (four rows
+answering, `StartsWith("B")` at the built-string wall, the breakpoint line at 88/96) and
+nothing else, then the item 16b measurement under `DOTNET_ReadyToRun=0`. The two `linq`
+entries stale on the Unix archives prune once Windows is re-dumped.
+
+**Next**, in order: give the harness `hitCondition` and `logMessage` (pass them through
+`_breakpoint_request` as `condition` is, record `console` outputs with `source`/`line`, a
+scenario on the `Views` loop) so the two features are diffed rather than only tested; the
+lambda body's next increment — a parameter inside a call or index argument (`p.M(p.X)`, a
+nested lambda reading an outer parameter), which needs `argument()`/`fold` to resolve leaves
+through `LambdaLeaves`; the `_firstChar` decision above; item 16b, the *why* above, which
+decides
 whether the dictionary indexer can ever answer on Unix; a corpus row that throws under a
 CoreLib `catch`, to give the catch rule a live check; the smoke gaps. **Windows, on pull:**
 nothing to re-dump — its archive is on this engine and the axis is green across it — but

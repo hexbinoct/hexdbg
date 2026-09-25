@@ -3561,6 +3561,25 @@ platform axis on `linq` is skewed by the corpus (the marker moved eight lines, a
 Mac's archive is on the new corpus) rather than divergent; it is left for the Windows and
 Linux re-dumps, as the archive-skew lesson above says.
 
+### Logpoints, hit counts and `breakpointLocations`, and the day's second pair of dumps (2026-09-25, Mac)
+
+The three cheapest rows of ROADMAP §4A, built by a worktree agent and integrated the same
+evening: `hitCondition` (`N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a hit counts only
+when the condition passes; an unreadable one binds with a message and the first hit stops
+with it), `logMessage` (`{expr}` through the evaluator in the top frame, a refusal rendered
+in place in braces, an `output` event and no stop) and `breakpointLocations` (the span each
+line would bind to, from the PDB before the module loads). **The harness cannot send either
+breakpoint field yet** — `capture.py` passes `line` and `condition` only — so the coverage is
+the engine's live tests (`crates/engine/tests/gates.rs`, three tests on the `Views` loop) and
+vscode-smoke, now 53 checks and passing on the Mac for the first time (two portability
+fixes, recorded in its README). Giving the harness the two fields is the next harness item.
+
+Both Unix archives re-dumped whole on the merged commit: **38 green on each, nothing moved
+arm-vs-arm**, `cargo test` 241. The platform axis re-opened only the thread-count race, on
+netcoredbg/net9.0 this time (four threads in the Mac's second archive against three on
+Windows and Linux; `flaky`, two entries files), and left the `linq` corpus skew on the two
+Windows pairings for the Windows re-dump. `difftest.stale` over the three says 0.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
