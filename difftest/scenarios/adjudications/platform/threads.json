@@ -8,6 +8,14 @@
       "right": "'worker-named'",
       "verdict": "flaky"
     },
+    "09c43289fb676409": {
+      "left": "3 items",
+      "note": "The thread-count race this file already records as flaky on every pairing, in a shape this pairing had not caught before: at both_waiting netcoredbg/net9.0 listed three threads on the Windows archive (2026-09-25, 04:4xZ: '<No name>', 'Main Thread', 'worker-named') and four on the Mac's second archive of the day (17:3xZ: an extra unnamed runtime thread at index 1, which shifts 'Main Thread' to index 2 and 'worker-named' to index 3), where the Mac's first archive of the day, on the same commit's engine and corpus, had three. The fourth thread is there or not per run on every box (README 'The thread list'); the count rows and the by-index name rows are that one race seen through a list lined up by position, not a naming difference. flaky, as entries, so a fifth thread or a different order re-opens it.",
+      "pair": "threads netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.names",
+      "right": "4 items",
+      "verdict": "flaky"
+    },
     "09e1df62101c8898": {
       "left": "'<No Name>'",
       "note": "Not a platform difference: the thread list at both_waiting is not stable on the Mac, the class this file already records as flaky on this pairing for hexdbg and netcoredbg (three consecutive runs of scenarios/threads.json on this macOS box gave 3, 4, 3 threads). The 2026-09-22 macOS archive caught the 4-thread shape and the 2026-09-23 Linux archive the 3-thread one, so on this pairing sharpdbg's count, list length and the two shifted names diverge exactly as the other two arms' did when their archives fell on opposite sides of the race; sharpdbg on the two Unix boxes names Main 'Main Thread' on both, so none of the naming gap recorded against Windows is in these rows. flaky, as entries, so that a count neither shape produces re-opens.",
@@ -88,6 +96,14 @@
       "right": "3 items",
       "verdict": "gap"
     },
+    "44574cc071689531": {
+      "left": "'Main Thread'",
+      "note": "The thread-count race this file already records as flaky on every pairing, in a shape this pairing had not caught before: at both_waiting netcoredbg/net9.0 listed three threads on the Windows archive (2026-09-25, 04:4xZ: '<No name>', 'Main Thread', 'worker-named') and four on the Mac's second archive of the day (17:3xZ: an extra unnamed runtime thread at index 1, which shifts 'Main Thread' to index 2 and 'worker-named' to index 3), where the Mac's first archive of the day, on the same commit's engine and corpus, had three. The fourth thread is there or not per run on every box (README 'The thread list'); the count rows and the by-index name rows are that one race seen through a list lined up by position, not a naming difference. flaky, as entries, so a fifth thread or a different order re-opens it.",
+      "pair": "threads netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.names[1]",
+      "right": "'<No name>'",
+      "verdict": "flaky"
+    },
     "461ea051578a8cff": {
       "left": "'<No Name>'",
       "note": "sharpdbg's thread-naming class, at a new index because of the recorded thread-count race. On Windows sharpdbg lists a runtime thread with no managed frames and no CreateThread callback, that thread holds managed id 1 there, and sharpdbg names 'Main Thread' by managed id 1, so the thread running Main is '<No Name>' on Windows and 'Main Thread' on macOS -- the difference this file already records at .stops[0].threads.names[1] and .stops[0].threads.stopped. This row is the same difference at names[2]. The index moved because the 2026-09-22 macOS archive caught the 4-thread shape at both_waiting that this file records as flaky for hexdbg and netcoredbg on this very box (three consecutive runs gave 3, 4, 3): with four threads on both sides the count and the list length no longer diverge, and the naming difference shows at whichever index Main sits at. Same cause, same sentence, same verdict: gap on sharpdbg, the Windows side being the worse one (README 'The thread list'; upstream report drafted). Value-keyed and index-keyed, so the next 3-thread Mac archive re-opens the names[1] entry and leaves this one for the stale report, which is the fingerprint design working as intended rather than a rule that would match too much.",
@@ -119,6 +135,14 @@
       "path": ".stops[0].threads.names[2]",
       "right": "'worker-named'",
       "verdict": "gap"
+    },
+    "7976b6815bcd7de6": {
+      "left": "'worker-named'",
+      "note": "The thread-count race this file already records as flaky on every pairing, in a shape this pairing had not caught before: at both_waiting netcoredbg/net9.0 listed three threads on the Windows archive (2026-09-25, 04:4xZ: '<No name>', 'Main Thread', 'worker-named') and four on the Mac's second archive of the day (17:3xZ: an extra unnamed runtime thread at index 1, which shifts 'Main Thread' to index 2 and 'worker-named' to index 3), where the Mac's first archive of the day, on the same commit's engine and corpus, had three. The fourth thread is there or not per run on every box (README 'The thread list'); the count rows and the by-index name rows are that one race seen through a list lined up by position, not a naming difference. flaky, as entries, so a fifth thread or a different order re-opens it.",
+      "pair": "threads netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.names[2]",
+      "right": "'Main Thread'",
+      "verdict": "flaky"
     },
     "805978338fc089f9": {
       "left": "4",
@@ -207,6 +231,14 @@
       "path": ".stops[0].threads.names[1]",
       "right": "'Main Thread'",
       "verdict": "gap"
+    },
+    "d49d45671a5d6720": {
+      "left": "3",
+      "note": "The thread-count race this file already records as flaky on every pairing, in a shape this pairing had not caught before: at both_waiting netcoredbg/net9.0 listed three threads on the Windows archive (2026-09-25, 04:4xZ: '<No name>', 'Main Thread', 'worker-named') and four on the Mac's second archive of the day (17:3xZ: an extra unnamed runtime thread at index 1, which shifts 'Main Thread' to index 2 and 'worker-named' to index 3), where the Mac's first archive of the day, on the same commit's engine and corpus, had three. The fourth thread is there or not per run on every box (README 'The thread list'); the count rows and the by-index name rows are that one race seen through a list lined up by position, not a naming difference. flaky, as entries, so a fifth thread or a different order re-opens it.",
+      "pair": "threads netcoredbg/net9.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].threads.count",
+      "right": "4",
+      "verdict": "flaky"
     },
     "db91064e8d4486b8": {
       "left": "'Main Thread'",
