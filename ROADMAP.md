@@ -130,12 +130,12 @@ Scoped against vsdbg, with current netcoredbg / sharpdbg state noted where known
 
 | Gap | DAP surface | Notes |
 |---|---|---|
-| Logpoints | `logMessage` on `SourceBreakpoint` | Absent in netcoredbg. High value, low cost. **Also the primitive trace-collect (§5) is built on.** |
-| Hit-count breakpoints | `hitCondition` | Absent. Matters far more for agents than humans — they cannot watch. |
+| Logpoints | `logMessage` on `SourceBreakpoint` | **Done 2026-09-25** (`engine::logpoint`; `{expr}` through the evaluator, a refusal rendered in place). Absent in netcoredbg. **Also the primitive trace-collect (§5) is built on.** |
+| Hit-count breakpoints | `hitCondition` | **Done 2026-09-25** (`engine::hitcount`; `N`, `== N`, `>= N`, `> N`, `< N`, `<= N`, `% N`; a condition-passing hit is what counts; on function breakpoints too). Absent in netcoredbg. Matters far more for agents than humans — they cannot watch. |
 | Exception options | `supportsExceptionOptions` | Per-type break-on-throw |
 | Source request | `source` | Serve embedded-PDB / decompiled source |
 | Module list | `modules`, `loadedSources` | "Are symbols loaded?" UX |
-| Breakpoint resolution | `breakpointLocations` | Stops silently-misplaced breakpoints |
+| Breakpoint resolution | `breakpointLocations` | **Done 2026-09-25**: answers the span each line would bind to, from the PDB before the module loads. Stops silently-misplaced breakpoints |
 | Autocomplete | `completions` | Watch window + REPL |
 | Step-in targets | `stepInTargets` | Choosing which call in `a(b(c()))` |
 | Stepping granularity | `statement` / `line` / `instruction` | Pairs with disassembly |

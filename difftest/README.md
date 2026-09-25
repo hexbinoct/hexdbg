@@ -1595,7 +1595,8 @@ What the two scenarios found, 60 divergences in four classes, one new:
 Not done here, and worth saying: conditions are honoured on function breakpoints only.
 `setBreakpoints` still sends no `condition` from the harness and hexdbg still advertises
 `supportsConditionalBreakpoints: false`; the gate is one call away from a line breakpoint
-once a scenario asks for it. `hitCondition` is accepted and ignored.
+once a scenario asks for it. `hitCondition` is accepted and ignored (until 2026-09-25, when
+hit counts and logpoints were built; the harness still sends neither).
 
 ### The thread list (2026-09-04, Windows)
 
@@ -3767,8 +3768,12 @@ because the survey reads `.evaluate` paths and they are property rows on an expa
   flags a `success: false` with no `message`, and nothing checks a stop's `evaluate`
   against its variables tree.
 - Conditions are covered on function and line breakpoints (`nc-funcbreak`,
-  `nc-breakpoint`); `hitCondition`, logpoints, `stepInTargets`, multi-thread and
-  multi-process are not covered at all.
+  `nc-breakpoint`). `hitCondition` and logpoints exist in hexdbg since 2026-09-25 but the
+  scenario format cannot express them yet: `capture.py`'s `_breakpoint_request` passes
+  `line` and `condition` only, so both fields are dropped, and a logpoint's `console`
+  output with `source`/`line` is not recorded. Covered by the engine's live tests
+  (`crates/engine/tests/gates.rs`) and by vscode-smoke instead, until a scenario asks.
+  `stepInTargets`, multi-thread and multi-process are not covered at all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is
   observed at the boundary rather than exhaustively.
 - The end-to-end path (capture → normalise → diff → triage → exit code) is proven on real
