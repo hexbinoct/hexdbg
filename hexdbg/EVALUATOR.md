@@ -1226,6 +1226,21 @@ netcoredbg#239.
    check. Every other opcode the decoder names now has an arm, so the interpreter's catch-all
    is gone and an opcode added without one is a compile error.
 
+9. **`String._firstChar` from the text in hand?** Raised 2026-09-25 (Mac) by the call on a
+   lambda parameter. `memory.rs` answers a live string's `_stringLength` as a pure function of
+   the text the engine already holds, because ICorDebug will not read a string's internals
+   (`GetFieldValue` on `_firstChar` answers `E_INVALIDARG`). `String.StartsWith(char)` is
+   plain IL — `Length != 0 && _firstChar == value` — and stops exactly there, so
+   `p.Name.StartsWith('B')` is refused today. Answering `_firstChar` the same way (the first
+   UTF-16 unit of the text, `'\0'` when empty) is the same rule as `_stringLength`, one
+   field, no allocation and no write. **Not taken**, because it is a rule about what the
+   engine may synthesise from a value it holds, which is this section's question, not the
+   increment's. What it would *not* buy, measured the same day: `StartsWith(string)`,
+   `Contains`, `Equals`, `IndexOf` and `EndsWith(char)` stop at the address of a field of a
+   *built* string (`ldflda` on a `Value::Str`, an interpreter limit) or at an `Unsafe`
+   placeholder, and `ToUpper` at a field store into the live `CultureInfo`; each is its own
+   question.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

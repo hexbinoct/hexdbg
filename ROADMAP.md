@@ -665,7 +665,7 @@ being released yet.
 
 **Phase 1 — Engine core + protocol surface.** Launch / attach, breakpoints, stepping,
 stacks, scopes. Then §4A cheapest-first: logpoints → `hitCondition` →
-`breakpointLocations` → `modules` / `loadedSources` → `source` → exception options →
+`breakpointLocations` (**these three done 2026-09-25**) → `modules` / `loadedSources` → `source` → exception options →
 `completions` → `stepInTargets`. **Started 2026-09-01 — `hexdbg/`, design in
 `hexdbg/DESIGN.md`. Milestone 1 delivered the same day: launch, `stopAtEntry`, source
 breakpoints, stacks, scopes, values, stepping and a member-access evaluator, as a DAP
