@@ -35,7 +35,20 @@
     "people.FindIndex(p => p.IsOlderThan(30))",
     "people.FindIndex(p => p.Age.ToString() == \"27\")",
     "people.Exists(p => p.Name.ToString() == \"Bo\")",
-    "nums.Last(n => n.ToString() == \"7\")"
+    "nums.Last(n => n.ToString() == \"7\")",
+    "people.FindIndex(p => p.Name.StartsWith('C'))",
+    "people.TrueForAll(p => p.IsOlderThan(p.Age - 1))",
+    "people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10))",
+    "people.FindIndex(p => ReferenceEquals(p, youngest))",
+    "people.FindIndex(p => words[p.Name.Length - 2].Length > 2)",
+    "people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age))",
+    "people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10))",
+    "people.Exists(p => p.Name.StartsWith(p.Home.City))",
+    "youngest.AgePer(9)",
+    "youngest.AgePer(0)",
+    "youngest.Apply(p => p.Age / 9)",
+    "youngest.Apply(p => p.Age / (p.Age - 27))",
+    "toSort.Sort((a, b) => a.Length / (b.Length - b.Length))"
   ],
   "arms": [
     {

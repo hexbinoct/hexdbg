@@ -1846,6 +1846,12 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
         });
     }
 
+    // Inside a lambda body, an argument that names one of its parameters is the scope's
+    // before it is the frame's: the frame has never heard of `p`.
+    if let Some(scoped) = scoped_argument(expr, source, frame, modules) {
+        return scoped;
+    }
+
     // A chain, exactly as Phase 1 walks one: a live value, which keeps a reference
     // argument a reference rather than a rendering of one.
     if let Ok(value) = super::evaluate_chain_public(expr, text, frame, modules) {
@@ -1863,6 +1869,71 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
         Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
         Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
     }
+}
+
+/// An argument that names a parameter of a lambda whose body is being evaluated
+/// ([`super::LambdaScope`], 2026-09-28): `p.Home.City` in `p.Name.StartsWith(p.Home.City)`,
+/// `p.Age - 1` in `p.IsOlderThan(p.Age - 1)`. `None` when no lambda is being evaluated or
+/// the argument names none of its parameters, and the frame answers as it always has.
+///
+/// Three shapes, tried in the order that keeps the most: the parameter itself, then a chain
+/// rooted at it -- both hand back the live value where there is one, so a reference argument
+/// stays a reference and overload resolution sees its real type -- and only then the fold,
+/// for an operator over it, which computes a primitive.
+fn scoped_argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> Option<Result<Arg>> {
+    let visible = super::LambdaScope::visible(source);
+    let names: Vec<&str> = visible.iter().map(|a| a.name.as_str()).collect();
+    super::mentions(expr, &names)?;
+    let text = expr.span.slice(source).unwrap_or_default();
+    let root = super::chain_root(expr).and_then(|root| visible.iter().find(|a| a.name == root));
+    if let Some(arg) = root {
+        if let ExprKind::Ident { type_args, .. } = &expr.kind {
+            if type_args.is_empty() {
+                return Some(match (&arg.live, &arg.value) {
+                    (Some(live), _) => argument_of_value(live.clone(), false, frame, modules),
+                    (None, Some(value)) => Ok(computed_argument(value.clone(), false, modules)),
+                    (None, None) => Err(Error::Message(format!(
+                        "'{}' is this lambda's parameter and holds a '{}' the evaluation has neither as a C# primitive nor as a value in the program, so it is not passed on",
+                        arg.name, arg.type_name
+                    ))),
+                });
+            }
+        }
+        // Members and literal indexes only: the member walk from the bound value, as
+        // `LambdaLeaves` walks one, but kept live rather than read as a primitive.
+        if let (Some(live), Ok(_)) = (&arg.live, super::phase1_chain(expr, source)) {
+            return Some(match super::evaluate_chain_from(live, expr, source, frame, modules) {
+                Ok(value) => argument_of_value(value, false, frame, modules),
+                Err(Error::Synthetic { value, type_name }) => match super::parse_primitive(&value, &type_name) {
+                    Some(cs) => Ok(computed_argument(cs, false, modules)),
+                    None => Err(Error::Synthetic { value, type_name }),
+                },
+                Err(e) => Err(e),
+            });
+        }
+        if let Some(chain) = chain_of(expr) {
+            if rooted_at(&chain, &arg.name) {
+                let start = match (&arg.live, &arg.value) {
+                    (Some(live), _) => Carried::Live(live.clone()),
+                    (None, Some(value)) => Carried::Computed(value.clone()),
+                    (None, None) => return None,
+                };
+                return Some(match continue_chain(start, chain.links, None, source, frame, modules) {
+                    Ok(Carried::Live(value)) => argument_of_value(value, false, frame, modules),
+                    Ok(Carried::Computed(value)) => Ok(computed_argument(value, false, modules)),
+                    Ok(Carried::Void) => Err(Error::Message(format!(
+                        "'{text}' returns no value, so it cannot be an argument"
+                    ))),
+                    Ok(Carried::Lambda(_)) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+                    Err(e) => Err(e),
+                });
+            }
+        }
+    }
+    Some(
+        super::fold_under_scope(expr, source, &visible, frame, modules)
+            .map(|operand| computed_argument(operand.value, operand.constant, modules)),
+    )
 }
 
 /// A live value as an argument: its described type, its bases, and its exact type.
@@ -1936,8 +2007,25 @@ fn base_type_names(value: &ComPtr<ICorDebugValue>, modules: &Modules) -> Vec<Str
         // `List<T>`'s `IEnumerable<!0>` row into `IEnumerable<int>`.
         out.extend(interface_names(t, *module_idx, *td, modules));
     }
+    // **And `object`, for a reference.** `hierarchy` stops short of `System.Object` (it
+    // exists to list fields, and `object` declares none), so without this a `Person` did
+    // not reach `ReferenceEquals(object, object)` and the comment in `conversion` promising
+    // that `object` takes any reference was not true. A value type reaches `object` only by
+    // boxing, which is an allocation, so it is deliberately not listed.
+    if is_reference(&peeled.ty) {
+        out.push("object".to_string());
+    }
     out.dedup();
     out
+}
+
+/// Whether a value of this type is a reference: a class, a string, an array, `object`.
+fn is_reference(ty: &ComPtr<ICorDebugType>) -> bool {
+    let mut et = 0u32;
+    if com_call!(ty, GetType, &mut et).is_err() {
+        return false;
+    }
+    matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY | ELEMENT_TYPE_OBJECT)
 }
 
 /// The interfaces a type declares, rendered with the type's own arguments substituted in.

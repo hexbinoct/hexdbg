@@ -48,6 +48,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "05ff67a2cbf3072c": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "07718f91ee0292e1": {
       "left": "4",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
@@ -72,6 +80,30 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "09564d0e78895f0c": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "people.Exists(p => p.Name.StartsWith(p.Home.City)), the row NEXT.md named for the lambda-argument increment (2026-09-28): the parameter inside StartsWith's argument now resolves through the lambda scope, and because the argument is a LIVE string its first character now has an address (memory.rs first_char_address: the object's address plus the offset ICorDebugProcess5::GetArrayLayout gives for a string's first element; before this, address_of asked GetFieldValue for _firstChar and surfaced a bare E_INVALIDARG). The ordinal compare then stops at RuntimeHelpers.IsReferenceOrContainsReferences<T>, a JIT placeholder, refused by name; answering it would be a section 8 intrinsic decision, not taken. sharpdbg answers false, the program's nameStartsWithCity; netcoredbg cannot parse the lambda. gap on hexdbg; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).message",
+      "right": "\"'people.Exists(p => p.Name.StartsWith(p.Home.City))' is not evaluated: 'p.Name.StartsWith(p.Home.City)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "0a067df47bc352c6": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
+    "0a93dcb0ced9e153": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "0bd42d94280674a8": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -88,12 +120,36 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "0cb93f8b16d62d45": {
+      "left": "'{System.Collections.Generic.List<Linq.Person>}'",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:people].value",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "0df1425dbfc47eaa": {
+      "left": "False",
+      "note": "youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / (p.Age - 27)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "0e87f5b24c09a9bf": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "10cf30b6b6bb5a2c": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).success",
+      "right": "True",
       "verdict": "gap"
     },
     "10e8c46cbd127365": {
@@ -144,6 +200,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "176aeaa3a5727ed1": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
     "177b7ec296cbe55d": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -160,12 +224,36 @@
       "right": "5",
       "verdict": "gap"
     },
+    "189bdb2332cbaffd": {
+      "left": "<absent>",
+      "note": "youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.AgePer(0).message",
+      "right": "\"'youngest.AgePer(0)' is not evaluated: the program would have handled this: System.DivideByZeroException was thrown inside a try block in 'Linq.Person.AgePer' (IL_0009) that has a catch handler, and the interpreter does not run catch handlers\"",
+      "verdict": "gap"
+    },
+    "18c2f8667b7177ee": {
+      "left": "13",
+      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:people].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "1924495dbdaf9cae": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Any(n => n > 8).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "1a9c774bf1fea5c3": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "1b827b237fa46f05": {
@@ -184,11 +272,27 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "1e4c5da36adea9ea": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "1e8d2f474a1ff6a7": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n > 4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1eaf3ee98093f356": {
+      "left": "'-1'",
+      "note": "youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.AgePer(0).result",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -224,6 +328,22 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "22f76a80beaa7771": {
+      "left": "<absent>",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:nums].indexedVariables",
+      "right": "5",
+      "verdict": "gap"
+    },
+    "24401765da097908": {
+      "left": "False",
+      "note": "toSort.Sort((a, b) => a.Length / (b.Length - b.Length)), added 2026-09-28 to reach a lambda that throws under a CoreLib catch (ArraySortHelper wraps a comparison's exception in InvalidOperationException). sharpdbg func-evals it: the comparison divides by zero on its first call, before any element moves, and it reports 'error: Evaluation threw System.InvalidOperationException' -- the right exception, though as a successful result whose value is an error text (success: true). hexdbg does not reach the catch: List<T>.Sort builds a Span over _items and stops at RuntimeHelpers.GetMethodTable, a JIT placeholder, refused by name, so the lambda-under-CoreLib-catch path still has no live check (the user method Person.Apply gives the lambda half one). netcoredbg cannot parse the lambda. gap on hexdbg and on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "2472505cb79c9692": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -256,6 +376,14 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "2c1560fca9052d13": {
+      "left": "127",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 113 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 127, where the '// BREAK: linq' comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and the bound line agrees: every arm stops at 113. The same class as the 81/74 entry before it, re-opened only because the 2026-09-28 rows moved and lengthened the statement.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].line",
+      "right": "113",
+      "verdict": "expected"
+    },
     "2c9a400245268a2d": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -280,12 +408,44 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2e0ca1aa1d516a36": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "30912a1f04f8b847": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "31a60444af94ee86": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "people.Exists(p => p.Name.StartsWith(p.Home.City)), the row NEXT.md named for the lambda-argument increment (2026-09-28): the parameter inside StartsWith's argument now resolves through the lambda scope, and because the argument is a LIVE string its first character now has an address (memory.rs first_char_address: the object's address plus the offset ICorDebugProcess5::GetArrayLayout gives for a string's first element; before this, address_of asked GetFieldValue for _firstChar and surfaced a bare E_INVALIDARG). The ordinal compare then stops at RuntimeHelpers.IsReferenceOrContainsReferences<T>, a JIT placeholder, refused by name; answering it would be a section 8 intrinsic decision, not taken. sharpdbg answers false, the program's nameStartsWithCity; netcoredbg cannot parse the lambda. gap on hexdbg; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "31bfa068ca03cc79": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "32327839ad0a5739": {
+      "left": "13",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "324c65cd646ccb53": {
@@ -336,6 +496,14 @@
       "right": "74",
       "verdict": "expected"
     },
+    "3b0f41ff77c8fba4": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "3b630562a6b35579": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -350,6 +518,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.All(n => n > 0).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "3c8026877258dfbe": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].value",
+      "right": "'Count = 3'",
       "verdict": "gap"
     },
     "3cc3b6cdaf733bbb": {
@@ -384,6 +560,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "42e3b8c5767346d6": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "4325f03db677ccd6": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
@@ -400,12 +584,36 @@
       "right": "'7'",
       "verdict": "gap"
     },
+    "44a9ad89c8b2f1b6": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "45dcde70c8c82b2a": {
+      "left": "False",
+      "note": "people.Exists(p => p.Name.StartsWith(p.Home.City)), the row NEXT.md named for the lambda-argument increment (2026-09-28): the parameter inside StartsWith's argument now resolves through the lambda scope, and because the argument is a LIVE string its first character now has an address (memory.rs first_char_address: the object's address plus the offset ICorDebugProcess5::GetArrayLayout gives for a string's first element; before this, address_of asked GetFieldValue for _firstChar and surfaced a bare E_INVALIDARG). The ordinal compare then stops at RuntimeHelpers.IsReferenceOrContainsReferences<T>, a JIT placeholder, refused by name; answering it would be a section 8 intrinsic decision, not taken. sharpdbg answers false, the program's nameStartsWithCity; netcoredbg cannot parse the lambda. gap on hexdbg; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "468826f37f34f27b": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindLastIndex(p => p.Home.City == \"Oslo\").result",
       "right": "'2'",
+      "verdict": "gap"
+    },
+    "48231b5fc24f32e4": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).success",
+      "right": "True",
       "verdict": "gap"
     },
     "495df1c8250423af": {
@@ -416,6 +624,30 @@
       "right": "True",
       "verdict": "gap"
     },
+    "4a14d29c9e18f4a8": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4be4c09b5954af50": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
+    "4d8e758662bbb80f": {
+      "left": "<absent>",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].indexedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
     "4d9f3f8cda30ec91": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
@@ -424,12 +656,28 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "504efcd2997e8165": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "5056fe2f1c96ed68": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5333149260835022": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:nums].value",
+      "right": "'Count = 5'",
       "verdict": "gap"
     },
     "5410222751f1edf1": {
@@ -454,6 +702,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.ToString() == \"Bo\").type",
       "right": "'bool'",
+      "verdict": "gap"
+    },
+    "55882db178e22c60": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).success",
+      "right": "True",
       "verdict": "gap"
     },
     "55f414167717d515": {
@@ -488,12 +744,44 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "5b2120695b6e7ba8": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "5c7b9f09cdf4ac0b": {
       "left": "'{System.Collections.Generic.List<Linq.Person>}'",
       "note": "Two long-recorded sharpdbg classes reaching the locals added 2026-09-24. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does (people, and the Person in youngest), so a client that pages a large collection gets different behaviour. And sharpdbg presents the List<Person> by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[19:people].value",
       "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "5cb0c9968ff872ec": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "toSort.Sort((a, b) => a.Length / (b.Length - b.Length)), added 2026-09-28 to reach a lambda that throws under a CoreLib catch (ArraySortHelper wraps a comparison's exception in InvalidOperationException). sharpdbg func-evals it: the comparison divides by zero on its first call, before any element moves, and it reports 'error: Evaluation threw System.InvalidOperationException' -- the right exception, though as a successful result whose value is an error text (success: true). hexdbg does not reach the catch: List<T>.Sort builds a Span over _items and stops at RuntimeHelpers.GetMethodTable, a JIT placeholder, refused by name, so the lambda-under-CoreLib-catch path still has no live check (the user method Person.Apply gives the lambda half one). netcoredbg cannot parse the lambda. gap on hexdbg and on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).message",
+      "right": "\"'toSort.Sort((a, b) => a.Length / (b.Length - b.Length))' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "5d42a9714ba5869c": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "5e1db1279b24b27b": {
+      "left": "True",
+      "note": "youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.AgePer(0).success",
+      "right": "False",
       "verdict": "gap"
     },
     "600c93f8c0653e6b": {
@@ -504,12 +792,52 @@
       "right": "\"'nums.Any(n => n > 8)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
+    "60fc6025309e7073": {
+      "left": "13",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:nums].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "631fa8d00b0cf73d": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
     "63ff5a04aae768a4": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Where(n => n > 3).Count().type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "640769709a7e1175": {
+      "left": "<absent>",
+      "note": "people.Exists(p => p.Name.StartsWith(p.Home.City)), the row NEXT.md named for the lambda-argument increment (2026-09-28): the parameter inside StartsWith's argument now resolves through the lambda scope, and because the argument is a LIVE string its first character now has an address (memory.rs first_char_address: the object's address plus the offset ICorDebugProcess5::GetArrayLayout gives for a string's first element; before this, address_of asked GetFieldValue for _firstChar and surfaced a bare E_INVALIDARG). The ordinal compare then stops at RuntimeHelpers.IsReferenceOrContainsReferences<T>, a JIT placeholder, refused by name; answering it would be a section 8 intrinsic decision, not taken. sharpdbg answers false, the program's nameStartsWithCity; netcoredbg cannot parse the lambda. gap on hexdbg; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "64fc0b8a0be3c2a2": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
+    "65b3e79c198d8a57": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).result",
+      "right": "'3'",
       "verdict": "gap"
     },
     "68f27d1219413fc7": {
@@ -560,11 +888,27 @@
       "right": "True",
       "verdict": "gap"
     },
+    "6dd71c9401332090": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "6eeed02d0442eb3c": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6ef0a70b257eb27b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -608,6 +952,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "766626602bcc5b03": {
+      "left": "4",
+      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:youngest].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "76b672bb21dd57ea": {
       "left": "<absent>",
       "note": "nums.Contains(9) on a List<int>: List<T>.Contains -> IndexOf -> Array.IndexOf, which asks RuntimeHelpers.IsBitwiseEquatable<T>() to pick a vectorised path. That method is [Intrinsic] with the IL body 'throw new InvalidOperationException()' -- a JIT placeholder, so the refusal is by name, the same rule as Unsafe.AsPointer. Before stage 1 this refused on allocating that exception; the first stage-1 dump showed it built and on its way to answering 'threw InvalidOperationException', stopped only by a System.SR read. The shape check is deliberately not specific to PlatformNotSupportedException: an [Intrinsic] method whose whole body unconditionally throws can only be a placeholder. sharpdbg answers true by func-eval; netcoredbg does not parse this. gap on hexdbg.",
@@ -616,11 +968,27 @@
       "right": "\"'nums.Contains(9)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsBitwiseEquatable' is a placeholder the runtime replaces when it compiles the method (it only throws System.InvalidOperationException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
+    "77184ec30c97146b": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "7725545b88da69ce": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "77bea20a7e3cb3fc": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "toSort.Sort((a, b) => a.Length / (b.Length - b.Length)), added 2026-09-28 to reach a lambda that throws under a CoreLib catch (ArraySortHelper wraps a comparison's exception in InvalidOperationException). sharpdbg func-evals it: the comparison divides by zero on its first call, before any element moves, and it reports 'error: Evaluation threw System.InvalidOperationException' -- the right exception, though as a successful result whose value is an error text (success: true). hexdbg does not reach the catch: List<T>.Sort builds a Span over _items and stops at RuntimeHelpers.GetMethodTable, a JIT placeholder, refused by name, so the lambda-under-CoreLib-catch path still has no live check (the user method Person.Apply gives the lambda half one). netcoredbg cannot parse the lambda. gap on hexdbg and on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -646,6 +1014,30 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Any(n => n > 8).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7af1c25629ebc932": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "7b9e8dd07c4b69f9": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "7c568f859f6107b2": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "7c982036d5796a6f": {
@@ -696,6 +1088,38 @@
       "right": "'7'",
       "verdict": "gap"
     },
+    "82aa2fcdc147da10": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "83846b629b5e6b76": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "85d79d92e2fbec58": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
+    "85d8124f63af9ce7": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "85dbe455b93caf0b": {
       "left": "<absent>",
       "note": "A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
@@ -710,6 +1134,30 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(30)).result",
       "right": "'0'",
+      "verdict": "gap"
+    },
+    "86fcb0832c814a5a": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "87f93f583b30f3c7": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
+    "88a36248158e536b": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "89ca369d51de9c17": {
@@ -744,6 +1192,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8b0c8171c0d9bcfd": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "8b307be35c7252e8": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -754,7 +1210,7 @@
     },
     "8d1199970a0b313f": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "people.Exists(p => p.Name.StartsWith(\"B\")) after the call-on-a-parameter increment (2026-09-25): the call is now bound and run -- it gets further than the old refusal said it could: CultureInfo.CurrentCulture is read from the live object, CompareInfo.IsPrefix is reached, MemoryExtensions.AsSpan on the LIVE string takes &_firstChar -- and stops at AsSpan(\"B\") on the literal ARGUMENT: String.GetRawStringData is an ldflda on a string the evaluation holds as text (cil's Value::Str), and taking the address of a field of a built string is not implemented. Not a placeholder; an interpreter limit, refused by name. Measured on the Mac with HEXDBG_EVAL_TRACE: no string method with an argument answers on a live string today, and each stops where the same call on a local would (StartsWith(char) at String._firstChar, which ICorDebug will not hand over -- E_INVALIDARG -- and which memory.rs could answer as it answers _stringLength, a decision not taken; EndsWith(char), Contains, Equals, IndexOf at an Unsafe placeholder; ToUpper at a field store into the live CultureInfo). sharpdbg answers true, the program's anyStartsWithB. gap on hexdbg: a reader wants true. The old entry on this row (the by-name refusal of any call on a parameter) is stale on this archive and still current on the Windows and Linux ones until they re-dump.",
+      "note": "people.Exists(p => p.Name.StartsWith(\"B\")) after the call-on-a-parameter increment (2026-09-25): the call is now bound and run -- it gets further than the old refusal said it could: CultureInfo.CurrentCulture is read from the live object, CompareInfo.IsPrefix is reached, MemoryExtensions.AsSpan on the LIVE string takes &_firstChar -- and stops at AsSpan(\"B\") on the literal ARGUMENT: String.GetRawStringData is an ldflda on a string the evaluation holds as text (cil's Value::Str), and taking the address of a field of a built string is not implemented. Not a placeholder; an interpreter limit, refused by name. Measured on the Mac with HEXDBG_EVAL_TRACE: no string method with an argument answers on a live string today, and each stops where the same call on a local would (StartsWith(char) at String._firstChar, which ICorDebug will not hand over -- E_INVALIDARG -- and which memory.rs could answer as it answers _stringLength -- a decision taken 2026-09-28, and StartsWith(char) now answers; EndsWith(char), Contains, Equals, IndexOf at an Unsafe placeholder; ToUpper at a field store into the live CultureInfo). sharpdbg answers true, the program's anyStartsWithB. gap on hexdbg: a reader wants true. The old entry on this row (the by-name refusal of any call on a parameter) is stale on this archive and still current on the Windows and Linux ones until they re-dump.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message",
       "right": "'\\'people.Exists(p => p.Name.StartsWith(\"B\"))\\' is not evaluated: \\'p.Name.StartsWith(\"B\")\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented'",
@@ -800,12 +1256,68 @@
       "right": "'2'",
       "verdict": "gap"
     },
+    "94b4d5cd95294175": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).result",
+      "right": "'3'",
+      "verdict": "gap"
+    },
+    "963fa46e8c87387b": {
+      "left": "<absent>",
+      "note": "people.Exists(p => p.Name.StartsWith(p.Home.City)), the row NEXT.md named for the lambda-argument increment (2026-09-28): the parameter inside StartsWith's argument now resolves through the lambda scope, and because the argument is a LIVE string its first character now has an address (memory.rs first_char_address: the object's address plus the offset ICorDebugProcess5::GetArrayLayout gives for a string's first element; before this, address_of asked GetFieldValue for _firstChar and surfaced a bare E_INVALIDARG). The ordinal compare then stops at RuntimeHelpers.IsReferenceOrContainsReferences<T>, a JIT placeholder, refused by name; answering it would be a section 8 intrinsic decision, not taken. sharpdbg answers false, the program's nameStartsWithCity; netcoredbg cannot parse the lambda. gap on hexdbg; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(p.Home.City)).result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
+    "96537e313ec3a415": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "980c555d40a4d232": {
+      "left": "13",
+      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].namedVariables",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "985a3ac35a0d6f1b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "987fbe297080e828": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "98f7e3a40f79e42f": {
       "left": "4",
       "note": "Two long-recorded sharpdbg classes reaching the locals added 2026-09-24. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does (people, and the Person in youngest), so a client that pages a large collection gets different behaviour. And sharpdbg presents the List<Person> by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[24:youngest].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9ad47cd2b30498e7": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).success",
+      "right": "True",
       "verdict": "gap"
     },
     "9bafe4768166c713": {
@@ -816,6 +1328,22 @@
       "right": "True",
       "verdict": "gap"
     },
+    "9c703f8d6afa4800": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / (p.Age - 27)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9d8c77fe38add8f3": {
+      "left": "<absent>",
+      "note": "youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / (p.Age - 27)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 54 -- the line it will stop on. netcoredbg answers verified:false 'pending' and echoes the requested line 59, which is where the `// BREAK: linq` comment sits at the end of a multi-line statement, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all three arms stop at line 54, so the scenario is comparing the same program state. Same class as the entry already recorded against asynciter; this is a second witness in a scenario whose marker makes the requested and resolved lines differ by five.",
@@ -823,6 +1351,22 @@
       "path": ".breakpoints[0].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "9e3bc40bd2d5f1c1": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "9f1ca9d732b64b6f": {
+      "left": "<absent>",
+      "note": "youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / (p.Age - 27)).result",
+      "right": "'-1'",
+      "verdict": "gap"
     },
     "a00782abb98a0de3": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
@@ -838,6 +1382,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Sum().success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "a048e7dc195db9b7": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "a0a490cc83bac26b": {
@@ -862,6 +1414,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.All(n => n > 0).result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "a1548f2e0b4ad3ed": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).success",
+      "right": "True",
       "verdict": "gap"
     },
     "a19382f0332cbdeb": {
@@ -902,6 +1462,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Max().result",
       "right": "'9'",
+      "verdict": "gap"
+    },
+    "a4cc5eed2128666c": {
+      "left": "'{System.Collections.Generic.List<Linq.Person>}'",
+      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:people].value",
+      "right": "'Count = 3'",
       "verdict": "gap"
     },
     "a57115ae30a5cd5a": {
@@ -952,6 +1520,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ac10e7936b5d9953": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:nums].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
     "ad86bf6809ff38ee": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse.",
@@ -1000,6 +1576,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "b58e1dd78cf158cd": {
+      "left": "'int'",
+      "note": "youngest.AgePer(0), added 2026-09-28 as the catch rule's first live check: Person.AgePer divides inside its own try and answers -1 from a catch (DivideByZeroException). netcoredbg func-evals the method in the debuggee, the catch runs, and it answers -1, the program's agePerZero; sharpdbg answers -1 the same way. hexdbg's interpreter does not run catch handlers, so when the division throws inside a try that has one it refuses by name ('the program would have handled this: System.DivideByZeroException was thrown inside a try block in Linq.Person.AgePer (IL_0009) that has a catch handler') rather than report the exception as the answer, which would be confidently wrong. The rule working as designed; gap on hexdbg, the answer is -1. AgePer(9), which does not throw, answers 3 on all arms.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.AgePer(0).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "b60dcb7998b3f775": {
       "left": "'System.Reflection.TargetParameterCountException'",
       "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
@@ -1013,6 +1597,14 @@
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "b73bb5c7234a8535": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).type",
       "right": "'int'",
       "verdict": "gap"
     },
@@ -1048,12 +1640,44 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "ba1d82a3db388eba": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bad57c58a6d3bfb5": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[42:toSort].value",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
     "bafc1992180096ce": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "bbc4ac4feb352084": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "bc07d1a758f0a4d4": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).success",
+      "right": "True",
       "verdict": "gap"
     },
     "bd7a5a54e84085f9": {
@@ -1080,12 +1704,28 @@
       "right": "\"'nums.Max()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
+    "bf108f83dd3b9146": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "bf84a01af66280a3": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Count(n => n > 3).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "c0b18e438a00f0ec": {
+      "left": "13",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:people].namedVariables",
+      "right": "1",
       "verdict": "gap"
     },
     "c16e40221c1d8e7b": {
@@ -1112,12 +1752,36 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "c2298328d435942e": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "c25176a15cabfdf1": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The same array-interface change (NEXT.md resume step 9, 2026-09-23), seen on Count. With string[] assignable to nothing, the only candidate the binder could bind was MemoryExtensions.Count<T>(ReadOnlySpan<T>, T) and it failed to infer T from a lambda (CS0411, 'The type arguments for method System.MemoryExtensions.Count cannot be inferred from the usage'). With IEnumerable<string> visible it binds Enumerable.Count<TSource>(IEnumerable<TSource>, Func<TSource, bool>) -- the MemoryExtensions overloads are not applicable, a lambda converts to no ReadOnlySpan<T> -- and stops exactly where nums.Count(n => n > 3) stops: Count opens with TryGetSpan, which asks source.GetType() and reaches RuntimeHelpers.GetMethodTable, an [Intrinsic] whose IL body calls itself, a JIT placeholder. Refusing is the correct answer under CLAUDE.md. netcoredbg cannot parse the lambda; sharpdbg func-evals 2. gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
       "right": "\"'words.Count(w => w.Length < 3)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "c2d0d1f6ee7826f8": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
+    "c2d8742edcd3dc6e": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "c5b5b6ad87b4d150": {
@@ -1142,6 +1806,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindLastIndex(p => p.Home.City == \"Oslo\").success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "cc3227de7f38786f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "cd5e62010151cf19": {
@@ -1208,6 +1880,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "da3aeb6c5132d5be": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "da59f85d425f7b60": {
       "left": "False",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -1248,6 +1928,14 @@
       "right": "'5'",
       "verdict": "gap"
     },
+    "deaa2a77138d7ed2": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "e01328f88c41e773": {
       "left": "13",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
@@ -1278,6 +1966,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Take(2).Sum().type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "e2729c8e8804b119": {
+      "left": "13",
+      "note": "Two long-recorded sharpdbg classes on the Linq corpus's locals, at the paths the 2026-09-28 rows moved them to (the new program lambdas capture youngest, words, people and nums, so the compiler hoists them into a closure and the locals list reorders; toSort is new). sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:nums].namedVariables",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "e31edaa0fd9e5062": {
@@ -1328,6 +2024,22 @@
       "right": "\"'nums.All(n => n > 0)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
+    "e946602477d7e821": {
+      "left": "<absent>",
+      "note": "toSort.Sort((a, b) => a.Length / (b.Length - b.Length)), added 2026-09-28 to reach a lambda that throws under a CoreLib catch (ArraySortHelper wraps a comparison's exception in InvalidOperationException). sharpdbg func-evals it: the comparison divides by zero on its first call, before any element moves, and it reports 'error: Evaluation threw System.InvalidOperationException' -- the right exception, though as a successful result whose value is an error text (success: true). hexdbg does not reach the catch: List<T>.Sort builds a Span over _items and stops at RuntimeHelpers.GetMethodTable, a JIT placeholder, refused by name, so the lambda-under-CoreLib-catch path still has no live check (the user method Person.Apply gives the lambda half one). netcoredbg cannot parse the lambda. gap on hexdbg and on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.toSort.Sort((a, b) => a.Length / (b.Length - b.Length)).result",
+      "right": "'error: Evaluation threw System.InvalidOperationException'",
+      "verdict": "gap"
+    },
+    "e9dc4b2a5b7cfc25": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "ebee748b5c41b4a3": {
       "left": "True",
       "note": "`nums.Contains(9)` binds to List<int>.Contains rather than to Enumerable.Contains, which is correct -- C# prefers an applicable instance method to an extension method (section 12.8.10.3) -- and List<T>.Contains reaches EqualityComparer<int>.Default, whose creation is an allocation. Same door as item 12's dictis[...] and as list.IndexOf(500) in the collections scenario, arriving through a third caller. Not a LINQ question and not a lambda question; recorded here because this is where the suite asks it. gap on hexdbg: both oracles answer true.",
@@ -1336,12 +2048,52 @@
       "right": "False",
       "verdict": "gap"
     },
+    "ec44c19f471266e8": {
+      "left": "<absent>",
+      "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:people].indexedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
     "ed2a19d6f25fe4d1": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.ToString() == \"Bo\").message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "edd82fcb17b596e3": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.TrueForAll(p => p.IsOlderThan(p.Age - 1)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ee000664d117cf74": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ee51e2f6ec27fa6b": {
+      "left": "False",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "efdc186dec329b1b": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "youngest.Apply(p => p.Age / (p.Age - 27)), added 2026-09-28: the other half of the catch rule, a LAMBDA that throws where the user's own Person.Apply calls it inside a try with a catch (DivideByZeroException -> -1). sharpdbg func-evals it and answers -1, the program's applyPerZero. hexdbg refuses by name ('the lambda failed inside a try block in Linq.Person.Apply (IL_0004) that has a catch handler, so if it threw, the program would have handled it'), because it cannot run the catch; netcoredbg cannot parse the lambda at all (SyntaxKindNotImplementedException). gap on hexdbg against the answer sharpdbg gives; gap on netcoredbg for the parse.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / (p.Age - 27)).message",
+      "right": "\"'youngest.Apply(p => p.Age / (p.Age - 27))' is not evaluated: the lambda failed inside a try block in 'Linq.Person.Apply' (IL_0004) that has a catch handler, so if it threw, the program would have handled it: Attempted to divide by zero\"",
       "verdict": "gap"
     },
     "f0593715957218fa": {
@@ -1360,6 +2112,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f0e60b26b2495dbf": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "f167ca5e91f7b40c": {
       "left": "<absent>",
       "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse.",
@@ -1376,12 +2136,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "f29f59c4fc1d054f": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "f3a69485538c5fbe": {
       "left": "False",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "f7596847a3559a75": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "f923b6c56f3c3240": {
@@ -1408,6 +2184,14 @@
       "right": "'25'",
       "verdict": "gap"
     },
+    "fc08309e061033b9": {
+      "left": "<absent>",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => p.Name.StartsWith('C')).result",
+      "right": "'2'",
+      "verdict": "gap"
+    },
     "fc927d1b0843d534": {
       "left": "'true'",
       "note": "`nums.Contains(9)` binds to List<int>.Contains rather than to Enumerable.Contains, which is correct -- C# prefers an applicable instance method to an extension method (section 12.8.10.3) -- and List<T>.Contains reaches EqualityComparer<int>.Default, whose creation is an allocation. Same door as item 12's dictis[...] and as list.IndexOf(500) in the collections scenario, arriving through a third caller. Not a LINQ question and not a lambda question; recorded here because this is where the suite asks it. gap on hexdbg: both oracles answer true.",
@@ -1430,6 +2214,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "fe02550165ac88e6": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "ff989ee8ad119a1c": {

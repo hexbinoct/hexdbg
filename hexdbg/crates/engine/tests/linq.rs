@@ -36,6 +36,9 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
         panic!()
     };
     assert!(statuses[0].verified, "{statuses:?}");
+    // The debuggee is terminated however the test ends: a stopped debuggee left behind
+    // holds the corpus dll open and was found thirteen at a time after a day of runs.
+    let _terminate = Terminate(&engine);
     engine.request(Request::ConfigurationDone).unwrap();
     let (reason, thread_id) = wait_stopped(&events, Duration::from_secs(60));
     assert_eq!(reason, StopReason::Breakpoint(vec![statuses[0].id]));
@@ -139,23 +142,65 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     assert!(err.contains("'p.Name.StartsWith(\"B\")' is not evaluated"), "{err}");
     assert!(err.contains("a string this evaluation built"), "{err}");
     assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
-    // `StartsWith(char)` is `Length != 0 && _firstChar == value`, plain IL -- and
-    // `_firstChar` is a field ICorDebug will not read out of a string (E_INVALIDARG; only
-    // `_stringLength` is answered, as a pure function of the text in hand). Not a
-    // placeholder: the refusal names the field.
-    let err = eval("people.Exists(p => p.Name.StartsWith('B'))").unwrap_err().to_string();
-    assert!(err.contains("'System.String._firstChar'"), "{err}");
+    // `StartsWith(char)` is `Length != 0 && _firstChar == value`, plain IL. `_firstChar`
+    // is a field ICorDebug will not read out of a string (E_INVALIDARG), so it is answered
+    // from the text in hand, as `_stringLength` is (EVALUATOR.md §8 question 9, taken
+    // 2026-09-28).
+    assert_eq!(answer("people.Exists(p => p.Name.StartsWith('B'))"), "true");
+    assert_eq!(answer("people.FindIndex(p => p.Name.StartsWith('C'))"), "2");
+    assert_eq!(answer("people.Exists(p => p.Name.StartsWith('Z'))"), "false");
     // `EndsWith(char)` indexes `this[lastPos]`: `get_Chars`, `Unsafe.Add`, a placeholder.
     let err = eval("people.FindIndex(p => p.Name.EndsWith('d'))").unwrap_err().to_string();
     assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder"), "{err}");
 
-    // Refused by name, each: the parameter inside a call's ARGUMENT (arguments are
-    // evaluated against the frame, which has never heard of `p`), and a shape neither walk
-    // takes (a named argument). Neither may leak "The name 'p' does not exist".
+    // The parameter inside an ARGUMENT (2026-09-28): the binder asks the lambda scope
+    // before the frame, which has never heard of `p`. An operator over it, a chain from it,
+    // the parameter itself (a reference, compared by identity), an index by it, and a
+    // nested lambda that reads the outer parameter -- each the local the program computed.
+    for (expression, local) in [
+        ("people.TrueForAll(p => p.IsOlderThan(p.Age - 1))", "allOlderThanSelfLess1"),
+        ("people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10))", "olderThanCityTimes10"),
+        ("people.FindIndex(p => ReferenceEquals(p, youngest))", "indexOfYoungest"),
+        ("people.FindIndex(p => words[p.Name.Length - 2].Length > 2)", "wordByNameLength"),
+        ("people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age))", "indexOfOldest"),
+        ("people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10))", "someoneTenOlder"),
+    ] {
+        assert_eq!(answer(expression), answer(local), "{expression}");
+    }
+    assert_eq!(answer("people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age))"), "2");
+    // The inner lambda's parameters are gone once its body is done, and the outer one's
+    // once the whole evaluation is: a later expression cannot see a stale `p`.
+    let err = eval("p.Age").unwrap_err().to_string();
+    assert!(err.contains("'p'"), "{err}");
+    // An exception a catch would see is refused, never reported as thrown (the catch
+    // rule's first live check, 2026-09-28): the user's own catch around a division, and
+    // around a lambda that divides. The same calls that do not throw answer.
+    assert_eq!(answer("youngest.AgePer(9)"), answer("agePerNine"));
+    let err = eval("youngest.AgePer(0)").unwrap_err().to_string();
+    assert!(err.contains("the program would have handled this: System.DivideByZeroException was thrown inside a try block in 'Linq.Person.AgePer'"), "{err}");
+    assert_eq!(answer("youngest.Apply(p => p.Age / 9)"), answer("applyPerNine"));
+    let err = eval("youngest.Apply(p => p.Age / (p.Age - 27))").unwrap_err().to_string();
+    assert!(err.contains("the lambda failed inside a try block in 'Linq.Person.Apply'"), "{err}");
+    // A parameter as the argument that throws, through the same rule.
+    let err = eval("people.FindIndex(p => p.AgePer(p.Age - 27) == -1)").unwrap_err().to_string();
+    assert!(err.contains("the program would have handled this"), "{err}");
+    // A LIVE string as the argument of `StartsWith(string)` now has an address for its
+    // first character (the runtime's `GetArrayLayout`), and the ordinal compare stops at
+    // the next wall, a JIT placeholder, named -- not at a bare E_INVALIDARG.
     let err = eval("people.Exists(p => p.Name.StartsWith(p.Home.City))").unwrap_err().to_string();
-    assert!(err.contains("'p.Home.City' uses it inside an argument"), "{err}");
-    assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
+    assert!(err.contains("'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences'"), "{err}");
+    // Refused by name: a shape neither walk takes (a named argument), which may not leak
+    // "The name 'p' does not exist".
     let err = eval("people.Exists(p => p.IsOlderThan(age: 30))").unwrap_err().to_string();
     assert!(err.contains("in a shape neither the member walk nor the binder takes"), "{err}");
     assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
+}
+
+/// Terminates the debuggee when dropped, including while a failed assertion unwinds.
+struct Terminate<'a>(&'a Engine);
+
+impl Drop for Terminate<'_> {
+    fn drop(&mut self) {
+        let _ = self.0.request(Request::Disconnect { terminate: true });
+    }
 }

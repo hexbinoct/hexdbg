@@ -617,22 +617,14 @@ impl<'a> DebuggeeMemory<'a> {
         }
     }
 
-    /// The value of `System.String._stringLength`, read from the string itself, or `None`
-    /// when this is some other field of some other type.
-    ///
-    /// **In UTF-16 code units**, because that is what the CLR's `Length` counts and it is
-    /// not what a Rust `String`'s `len()` returns. A corpus that asks about non-English
-    /// strings (`nc-evalnotenglish`) is exactly where the difference shows.
-    fn string_length(&mut self, peeled: &values::Peeled, class: &ComPtr<ICorDebugClass>, token: u32) -> R<Option<i32>> {
-        let Ok((module, td)) = self.modules.for_class(class) else { return Ok(None) };
+    /// Which of `System.String`'s two instance fields this is, or `None` when it is some
+    /// other field of some other type.
+    fn string_internal(&self, class: &ComPtr<ICorDebugClass>, token: u32) -> Option<StringField> {
+        let (module, td) = self.modules.for_class(class).ok()?;
         if module.metadata.type_def_full_name(td).ok().as_deref() != Some("System.String") {
-            return Ok(None);
+            return None;
         }
-        if module.metadata.field_props(token).map(|f| f.name).as_deref() != Ok("_stringLength") {
-            return Ok(None);
-        }
-        let Some(text) = values::string_text(&peeled.value)? else { return Ok(None) };
-        Ok(Some(text.encode_utf16().count() as i32))
+        StringField::named(&module.metadata.field_props(token).ok()?.name)
     }
 
     /// "reading 'Ns.Type.field' (declared by 'Ns.Type') on a 'Ns.Other'" -- what a failed
@@ -771,6 +763,37 @@ impl<'a> DebuggeeMemory<'a> {
     }
 }
 
+/// `System.String`'s instance fields, each answered from the text in hand rather than read,
+/// because ICorDebug refuses to read either out of a string (EVALUATOR.md §8 question 9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StringField {
+    /// `_stringLength`: **in UTF-16 code units**, because that is what the CLR's `Length`
+    /// counts and it is not what a Rust `String`'s `len()` returns. A corpus that asks about
+    /// non-English strings (`nc-evalnotenglish`) is exactly where the difference shows.
+    Length,
+    /// `_firstChar`: the first UTF-16 code unit, and `'\0'` for the empty string, whose
+    /// first character is the terminator every CLR string carries.
+    FirstChar,
+}
+
+impl StringField {
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            "_stringLength" => Some(Self::Length),
+            "_firstChar" => Some(Self::FirstChar),
+            _ => None,
+        }
+    }
+
+    /// The field's value as the evaluation stack holds it: a `char` widens to `int32`.
+    fn of(self, text: &str) -> Value {
+        match self {
+            Self::Length => Value::I32(text.encode_utf16().count() as i32),
+            Self::FirstChar => Value::I32(i32::from(text.encode_utf16().next().unwrap_or(0))),
+        }
+    }
+}
+
 impl Memory for DebuggeeMemory<'_> {
     type Error = MemoryError;
 
@@ -782,14 +805,17 @@ impl Memory for DebuggeeMemory<'_> {
         if peeled.is_null {
             return err(values::NULL_REFERENCE);
         }
-        // `System.String._stringLength` is not a field ICorDebug will read. A string is an
+        // A string's two fields are not fields ICorDebug will read. A string is an
         // `ICorDebugStringValue`, and `GetFieldValue` answers E_INVALIDARG for its
         // internals, so a body that reads `this.Length` on a real debuggee string stops
-        // dead. The length is a pure function of a value already in hand -- the rule
-        // `eval::intrinsic` is admitted under -- and it is the first thing
-        // `String.CompareTo` reads, which is every `SortedList<string, V>` lookup.
-        if let Some(length) = self.string_length(&peeled, &class, token)? {
-            return Ok(Value::I32(length));
+        // dead. Both are pure functions of the text already in hand -- the rule
+        // `eval::intrinsic` is admitted under. The length is the first thing
+        // `String.CompareTo` reads, which is every `SortedList<string, V>` lookup; the first
+        // character is what `StartsWith(char)` compares (EVALUATOR.md §8 question 9).
+        if let Some(field) = self.string_internal(&class, token) {
+            if let Some(text) = values::string_text(&peeled.value)? {
+                return Ok(field.of(&text));
+            }
         }
         let object = peeled.value.cast::<ICorDebugObjectValue>()?;
         // A failure here is nearly always a field read against a class that does not
@@ -1495,18 +1521,12 @@ impl Memory for DebuggeeMemory<'_> {
         Ok(Some(out))
     }
 
-    /// `System.String._stringLength` of a string this evaluation built, in UTF-16 code units
-    /// -- `read_field`'s answer for a debuggee string, from the characters we hold instead.
+    /// `System.String._stringLength` or `_firstChar` of a string this evaluation built --
+    /// `read_field`'s answer for a debuggee string, from the characters we hold instead.
     fn string_field(&mut self, text: &str, field: FieldId) -> R<Option<Value>> {
         let slot = self.field_at(field)?;
         let (class, token) = (slot.class.clone(), slot.token);
-        let Ok((module, td)) = self.modules.for_class(&class) else { return Ok(None) };
-        if module.metadata.type_def_full_name(td).ok().as_deref() != Some("System.String")
-            || module.metadata.field_props(token).map(|f| f.name).as_deref() != Ok("_stringLength")
-        {
-            return Ok(None);
-        }
-        Ok(Some(Value::I32(text.encode_utf16().count() as i32)))
+        Ok(self.string_internal(&class, token).map(|f| f.of(text)))
     }
 
     fn describe_field(&mut self, field: FieldId) -> String {
@@ -1554,8 +1574,20 @@ impl Memory for DebuggeeMemory<'_> {
                 if peeled.is_null {
                     return Ok(None);
                 }
+                // A string's characters are not a field ICorDebug will hand over, but
+                // where they start is the runtime's to say: `GetArrayLayout` answers a
+                // string as an array of `char` and gives the offset of its first element
+                // (dacdbiimpl.cpp). Every span over a live string -- `AsSpan`,
+                // `GetRawStringData`, the ordinal compare under `StartsWith(string)` --
+                // starts from this address.
+                if self.string_internal(&class, token) == Some(StringField::FirstChar) {
+                    return self.first_char_address(&object);
+                }
                 let object = peeled.value.cast::<ICorDebugObjectValue>()?;
-                com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), token)?
+                match com_get!(object, GetFieldValue => ICorDebugValue, class.as_raw(), token) {
+                    Ok(read) => read,
+                    Err(e) => return Err(MemoryError(format!("taking the address: {}: {e}", self.describe_field_read(&class, token, &peeled.ty)))),
+                }
             }
             ManagedPtr::Element { array, index } => {
                 let value = self.handle(*array)?;
@@ -1596,6 +1628,31 @@ impl DebuggeeMemory<'_> {
         let Ok((module, token)) = self.modules.for_class(&class) else { return Ok(false) };
         let Ok(props) = module.metadata.type_def_props(token) else { return Ok(false) };
         Ok(props.flags & tdInterface != 0)
+    }
+
+    /// The address of a live string's first character: the object's address and the
+    /// offset the runtime gives for a string's first element. `None` where either is not
+    /// to be had, which the interpreter refuses by name.
+    fn first_char_address(&mut self, string: &ComPtr<ICorDebugValue>) -> R<Option<u64>> {
+        let Some(object) = reference_address(string) else { return Ok(None) };
+        let process = self.process()?.cast::<ICorDebugProcess5>()?;
+        let mut id = COR_TYPEID { token1: 0, token2: 0 };
+        com_call!(process, GetTypeID, object, &mut id)?;
+        let mut layout = COR_ARRAY_LAYOUT {
+            componentID: COR_TYPEID { token1: 0, token2: 0 },
+            componentType: 0,
+            firstElementOffset: 0,
+            elementSize: 0,
+            countOffset: 0,
+            rankSize: 0,
+            numRanks: 0,
+            rankOffset: 0,
+        };
+        com_call!(process, GetArrayLayout, id, &mut layout)?;
+        if layout.componentType != ELEMENT_TYPE_CHAR || layout.elementSize != 2 {
+            return Ok(None);
+        }
+        Ok(Some(object + u64::from(layout.firstElementOffset)))
     }
 
     /// The debuggee process, from any loaded module.
@@ -2374,4 +2431,24 @@ fn parameterized_type(class: &ComPtr<ICorDebugClass>) -> Option<ComPtr<ICorDebug
     com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_CLASS, 0, std::ptr::null_mut())
         .or_else(|_| com_get!(class2, GetParameterizedType => ICorDebugType, ELEMENT_TYPE_VALUETYPE, 0, std::ptr::null_mut()))
         .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn string_fields_come_from_the_text_in_utf16_units() {
+        assert_eq!(StringField::named("_stringLength"), Some(StringField::Length));
+        assert_eq!(StringField::named("_firstChar"), Some(StringField::FirstChar));
+        assert_eq!(StringField::named("m_value"), None);
+        assert_eq!(StringField::Length.of("Bo"), Value::I32(2));
+        assert_eq!(StringField::FirstChar.of("Bo"), Value::I32('B' as i32));
+        // The empty string's first character is its terminator.
+        assert_eq!(StringField::FirstChar.of(""), Value::I32(0));
+        assert_eq!(StringField::Length.of(""), Value::I32(0));
+        // Outside the BMP: two code units, and the first is the high surrogate.
+        assert_eq!(StringField::Length.of("😀"), Value::I32(2));
+        assert_eq!(StringField::FirstChar.of("😀"), Value::I32(0xD83D));
+    }
 }

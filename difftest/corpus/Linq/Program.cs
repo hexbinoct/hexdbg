@@ -84,6 +84,31 @@ public static class Program
         var indexAge27 = people.FindIndex(p => p.Age.ToString() == "27");
         var anyNameIsBo = people.Exists(p => p.Name.ToString() == "Bo");
         var lastSpelt7 = nums.Last(n => n.ToString() == "7");
+        // StartsWith(char) reads String._firstChar, answered from the text in hand as
+        // _stringLength is (EVALUATOR.md section 8 question 9, taken 2026-09-28).
+        var indexStartsC = people.FindIndex(p => p.Name.StartsWith('C'));
+        // The parameter INSIDE an argument (2026-09-28): an operator over it, a chain from
+        // it, the parameter itself, an index by it, and a nested lambda reading the outer
+        // one. The binder evaluates an argument against the frame, which has never heard of
+        // p; the lambda scope is what it asks first.
+        var allOlderThanSelfLess1 = people.TrueForAll(p => p.IsOlderThan(p.Age - 1));
+        var olderThanCityTimes10 = people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10));
+        var indexOfYoungest = people.FindIndex(p => ReferenceEquals(p, youngest));
+        var wordByNameLength = people.FindIndex(p => words[p.Name.Length - 2].Length > 2);
+        var indexOfOldest = people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age));
+        var someoneTenOlder = people.FindIndex(p => people.Exists(q => q.Age > p.Age + 10));
+        var nameStartsWithCity = people.Exists(p => p.Name.StartsWith(p.Home.City));
+        // Throws under a catch (2026-09-28), the interpreter's catch rule checked live: the
+        // user's own catch around a division, and around a lambda that divides (the -1s are
+        // what the program's catch made of it); and a lambda that throws where CoreLib's
+        // sort catches the comparison's exception to wrap it, which today stops at a JIT
+        // placeholder before any comparison runs. toSort is sorted by nothing but the
+        // debugger.
+        var agePerNine = youngest.AgePer(9);
+        var agePerZero = youngest.AgePer(0);
+        var applyPerNine = youngest.Apply(p => p.Age / 9);
+        var applyPerZero = youngest.Apply(p => p.Age / (p.Age - 27));
+        var toSort = new List<string> { "ccc", "a", "bb" };
 
         Console.WriteLine($"[linq] any={anyOver8} all={allOver0} count={countOver3} " +
                           $"first={firstOver4} last={lastOver4} sum={sumAll} max={maxAll} " +
@@ -93,7 +118,13 @@ public static class Program
                           $"take={takenSum} over40={indexOver40} twoLetter={anyTwoLetterName} " +
                           $"lastOslo={lastInOslo} initialC={indexInitialC} youngest={youngest.Name} " +
                           $"startsB={anyStartsWithB} over30={firstOver30} age27={indexAge27} " +
-                          $"nameBo={anyNameIsBo} spelt7={lastSpelt7}"); // BREAK: linq
+                          $"nameBo={anyNameIsBo} spelt7={lastSpelt7} startsC={indexStartsC} " +
+                          $"selfLess1={allOlderThanSelfLess1} city10={olderThanCityTimes10} " +
+                          $"youngestAt={indexOfYoungest} wordAt={wordByNameLength} " +
+                          $"oldestAt={indexOfOldest} tenOlder={someoneTenOlder} " +
+                          $"startsCity={nameStartsWithCity} per9={agePerNine} per0={agePerZero} " +
+                          $"apply9={applyPerNine} apply0={applyPerZero} " +
+                          $"toSort={toSort.Count}"); // BREAK: linq
     }
 }
 
@@ -112,4 +143,31 @@ public sealed class Person(string name, int age, Address home)
     /// <summary>A method with a parameter, for a call on a lambda parameter that binds an
     /// overload the way a call on a local does and runs the user's own IL.</summary>
     public bool IsOlderThan(int age) => Age > age;
+    /// <summary>A method that handles its own exception: dividing by zero is caught and
+    /// answered -1. A debugger that reports the division as thrown is wrong; one that
+    /// cannot run catch handlers has to refuse (the interpreter's catch rule).</summary>
+    public int AgePer(int years)
+    {
+        try
+        {
+            return Age / years;
+        }
+        catch (DivideByZeroException)
+        {
+            return -1;
+        }
+    }
+    /// <summary>Calls the function it is handed inside its own try, answering -1 for a
+    /// division by zero: a LAMBDA that throws under a catch, the rule's other half.</summary>
+    public int Apply(Func<Person, int> f)
+    {
+        try
+        {
+            return f(this);
+        }
+        catch (DivideByZeroException)
+        {
+            return -1;
+        }
+    }
 }

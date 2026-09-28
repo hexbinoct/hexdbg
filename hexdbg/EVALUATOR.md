@@ -1241,6 +1241,22 @@ netcoredbg#239.
    placeholder, and `ToUpper` at a field store into the live `CultureInfo`; each is its own
    question.
 
+   **Taken 2026-09-28 (Mac), by the user: yes.** `_firstChar` is answered from the text in
+   hand under the same rule as `_stringLength` (`memory.rs`, `StringField`): the first UTF-16
+   code unit, `'\0'` for the empty string, one field, no allocation, no write, and for a
+   string the evaluation built as well as a live one. `p.Name.StartsWith('B')` answers
+   `true` and `people.FindIndex(p => p.Name.StartsWith('C'))` answers 2, the program's own
+   local. **What came with it, same day:** the *address* of a live string's first character
+   (`ldflda _firstChar` then `conv.u`, which every span over a string starts from) is no
+   longer asked of `GetFieldValue` -- which refuses a string's internals and surfaced as a
+   bare `E_INVALIDARG` -- but computed as the object's address plus the offset
+   `ICorDebugProcess5::GetArrayLayout` gives for a string's first element (the runtime
+   answers a string as an array of `char`, `dacdbiimpl.cpp`). So `StartsWith(string)` with a
+   *live* argument now reaches the ordinal compare and stops at
+   `RuntimeHelpers.IsReferenceOrContainsReferences<T>`, a JIT placeholder, refused by name;
+   answering that one would be a new intrinsic and a question for this section, not asked
+   yet. With a *literal* argument it still stops at the built-string address, unchanged.
+
 ## 9. Kick-off checklist, 2026-09-11
 
 1. ~~Break the 2,517 down by expression kind; pick M2–M4's order from the counts and write

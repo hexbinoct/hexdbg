@@ -58,7 +58,7 @@ enum Step {
 /// access, a generic name — is refused here rather than half-evaluated, with the message
 /// Phase 1 has always given. The parser understands all of it; the *evaluator* is what has
 /// not caught up, and saying which is the difference between a refusal and a bug.
-fn phase1_chain(expr: &Expr, text: &str) -> Result<(String, Vec<Step>)> {
+pub(super) fn phase1_chain(expr: &Expr, text: &str) -> Result<(String, Vec<Step>)> {
     let mut steps = Vec::new();
     let root = walk(expr, text, &mut steps)?;
     steps.reverse();
@@ -454,6 +454,7 @@ pub(super) fn grown(e: Error, note: &Option<UninitialisedStatic>) -> Error {
 /// the chain walk can start from, the way it starts from a local. An element of a
 /// `List<int>` has only the first (the interpreter holds it as an int32, not as a debuggee
 /// value); a `Person` has only the second; a string element has both.
+#[derive(Clone)]
 pub(super) struct LambdaArg {
     pub(super) name: String,
     pub(super) value: Option<CsValue>,
@@ -482,11 +483,15 @@ pub(super) struct LambdaArg {
 /// value, the call binds its overload against the receiver that walk reached, and the
 /// interpreter runs it, exactly as `name.StartsWith('B')` on a local. A parameter held only
 /// as a primitive (`n` over a `List<int>`) roots the same walk as a computed receiver, which
-/// answers `n.ToString()` and names anything else. **What is still refused, each by name:**
-/// the parameter *inside an argument* of a call or an index (`p.Name.StartsWith(p.Home.City)`,
-/// and a nested lambda that reads it), because arguments are evaluated against the frame; a
-/// member of a parameter with no live value, and a call on one with neither reading; and a
-/// chain that ends at an object, which the fold cannot hold.
+/// answers `n.ToString()` and names anything else.
+///
+/// **A parameter inside an argument** -- `p.Name.StartsWith(p.Home.City)`, `p.IsOlderThan(p.Age
+/// - 1)`, and a nested lambda that reads an outer parameter, `people.FindIndex(p =>
+/// people.TrueForAll(q => q.Age <= p.Age))` -- resolves through the [lambda scope](LambdaScope)
+/// (2026-09-28): the binder evaluates an argument against the frame, and before it does it
+/// asks the scope whether the argument names a parameter of a lambda being evaluated. **What
+/// is still refused, each by name:** a member of a parameter with no live value, a call on
+/// one with neither reading, and a chain that ends at an object, which the fold cannot hold.
 struct LambdaLeaves<'a> {
     inner: DebuggeeLeaves<'a>,
     bindings: &'a [LambdaArg],
@@ -517,17 +522,10 @@ impl Leaves for LambdaLeaves<'_> {
         let frame = self.inner.frame;
         let modules = self.inner.modules;
         // Not a plain chain of members and literal indexes: a call somewhere in it, an
-        // index by an expression, a `?.`. The binder's shape, walked from the bound value.
+        // index by an expression, a `?.`. The binder's shape, walked from the bound value;
+        // an argument that names a parameter is the scope's (`LambdaScope`), which the
+        // binder asks before the frame.
         if phase1_chain(expr, self.inner.text).is_err() {
-            // The parameter inside an argument first, because it is the more specific
-            // reason and the binder would otherwise report it as a name the frame lacks.
-            // The names of *every* binding, not only the root's: `(a, b) => a.M(b)` uses
-            // `b` as an argument just the same.
-            if let Some((name, inside)) = argument_mentioning(expr, self.bindings, self.inner.text) {
-                return Err(FoldError::Leaf(format!(
-                    "'{name}' is this lambda's parameter, and '{inside}' uses it inside an argument, which is not evaluated yet: a parameter is bound as the receiver of a call, not as an argument of one"
-                )));
-            }
             // A parameter with neither reading -- a struct element, an object the
             // evaluation built -- has nothing a call could be bound on.
             if arg.live.is_none() && arg.value.is_none() {
@@ -567,7 +565,7 @@ impl Leaves for LambdaLeaves<'_> {
 
 /// The identifier a chain of members, indices and calls is rooted at, if it is rooted at
 /// one at all. `p.Name.Length` and `p[0].X` and `p.Get()` all answer `p`.
-fn chain_root(expr: &Expr) -> Option<&str> {
+pub(super) fn chain_root(expr: &Expr) -> Option<&str> {
     match &expr.kind {
         ExprKind::Ident { name, .. } => Some(name),
         ExprKind::Member { receiver, .. } | ExprKind::Index { receiver, .. } => chain_root(receiver),
@@ -587,38 +585,10 @@ pub(super) fn not_a_primitive(text: &str, value: &ComPtr<ICorDebugValue>, frame:
     format!("'{text}' is a '{what}', and a lambda's body is evaluated only when it comes to a C# primitive")
 }
 
-/// Along the chain `expr` is, the first call or index argument that mentions one of the
-/// lambda's parameters: the parameter's name and the argument's text. The binder evaluates
-/// arguments against the frame, which has never heard of the parameter, so such a call is
-/// refused by name before the binder can report "The name 'p' does not exist".
-///
-/// Only the arguments *along the chain* are looked into -- `p.Name.StartsWith(p.Home.City)`
-/// is caught at `StartsWith`'s argument -- and every node under an argument is, so a nested
-/// lambda that reads an outer parameter (`p.Tags.Any(t => t == p.Name)`) is caught too.
-fn argument_mentioning<'a>(expr: &'a Expr, bindings: &[LambdaArg], text: &'a str) -> Option<(String, &'a str)> {
-    let names: Vec<&str> = bindings.iter().map(|b| b.name.as_str()).collect();
-    let mut current = expr;
-    loop {
-        let (args, next): (Vec<&Expr>, &Expr) = match &current.kind {
-            ExprKind::Invoke { callee, args } => (args.iter().map(|a| &a.value).collect(), callee),
-            ExprKind::Index { receiver, args, .. } => (args.iter().collect(), receiver),
-            ExprKind::Member { receiver, .. } => (Vec::new(), receiver),
-            ExprKind::Paren(inner) => (Vec::new(), inner),
-            _ => return None,
-        };
-        for arg in args {
-            if let Some(name) = mentions(arg, &names) {
-                return Some((name.to_string(), arg.span.slice(text).unwrap_or_default()));
-            }
-        }
-        current = next;
-    }
-}
-
 /// The first of `names` that `expr` mentions as a bare identifier, anywhere in it. Every
 /// node kind is listed rather than defaulted, so a node added to the grammar with children
 /// is a compile error here rather than a silent miss.
-fn mentions<'n>(expr: &Expr, names: &[&'n str]) -> Option<&'n str> {
+pub(super) fn mentions<'n>(expr: &Expr, names: &[&'n str]) -> Option<&'n str> {
     use csharp_expr::ast::InterpolationPart;
     fn any<'a, 'n>(exprs: impl Iterator<Item = &'a Expr>, names: &[&'n str]) -> Option<&'n str> {
         let mut exprs = exprs;
@@ -669,6 +639,76 @@ fn mentions<'n>(expr: &Expr, names: &[&'n str]) -> Option<&'n str> {
     }
 }
 
+/// The parameters of every lambda body being evaluated, innermost last: the scope a lambda
+/// the user wrote closes over.
+///
+/// **Why a scope and not an argument.** A lambda's body is not evaluated by the code that
+/// bound it. `people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age))` binds `p` in
+/// [`evaluate_lambda_body`]; the body calls `TrueForAll`, the binder builds a *new*
+/// interpreter run for it, `TrueForAll`'s IL calls the inner delegate, and
+/// `DebuggeeMemory::invoke_delegate` evaluates `q.Age <= p.Age` with `q` bound -- three
+/// layers down, through CoreLib's IL, which carries no word of ours. The binder's
+/// `argument()` is in the same position for `p.Name.StartsWith(p.Home.City)`. What they
+/// share is this thread: an evaluation runs start to finish on the controller thread, so
+/// the bindings live here for exactly as long as the body that bound them runs, and a
+/// guard takes them off again however it ends.
+///
+/// **Keyed by the expression's text.** A frame of the scope is visible only to an
+/// evaluation of the same text -- the one the user typed, which is what every span in a
+/// lambda's body indexes into. Anything else evaluated meanwhile (a `DebuggerDisplay`
+/// fragment reached by a getter) has its own text and cannot see a `p` it never declared.
+pub(super) struct LambdaScope;
+
+thread_local! {
+    static LAMBDA_SCOPE: std::cell::RefCell<Vec<(String, Vec<LambdaArg>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Takes one lambda's bindings off the scope when the body that pushed them is done.
+pub(super) struct ScopeGuard;
+
+impl Drop for ScopeGuard {
+    fn drop(&mut self) {
+        LAMBDA_SCOPE.with(|scope| {
+            scope.borrow_mut().pop();
+        });
+    }
+}
+
+impl LambdaScope {
+    fn enter(text: &str, bindings: &[LambdaArg]) -> ScopeGuard {
+        LAMBDA_SCOPE.with(|scope| scope.borrow_mut().push((text.to_string(), bindings.to_vec())));
+        ScopeGuard
+    }
+
+    /// Every binding an evaluation of `text` can see, innermost first, so a nested
+    /// lambda's parameter hides an outer one of the same name as C# scoping does.
+    pub(super) fn visible(text: &str) -> Vec<LambdaArg> {
+        LAMBDA_SCOPE.with(|scope| {
+            scope
+                .borrow()
+                .iter()
+                .rev()
+                .filter(|(source, _)| source == text)
+                .flat_map(|(_, bindings)| bindings.iter().cloned())
+                .collect()
+        })
+    }
+}
+
+/// An argument of a call or an index inside a lambda body, when it names one of the
+/// scope's parameters, as the fold sees it: `p.Age - 1`. `None` when it names none, and
+/// the caller evaluates it against the frame as before. The binder tries a chain rooted
+/// at a parameter first, because that keeps a live value live; this is the rest.
+pub(super) fn fold_under_scope(expr: &Expr, text: &str, visible: &[LambdaArg], frame: &FrameInfo, modules: &Modules) -> Result<Operand> {
+    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: visible };
+    match fold::fold(expr, &mut leaves) {
+        Ok(operand) => Ok(operand),
+        Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
+        Err(fold::FoldError::Leaf(m)) => Err(Error::Message(m)),
+        Err(fold::FoldError::NotPrimitive) => Err(Error::Unsupported(String::new())),
+    }
+}
+
 /// Evaluate a lambda's body under its parameter bindings, for [`cil::Memory::invoke_delegate`].
 pub(super) fn evaluate_lambda_body(
     body: &Expr,
@@ -677,7 +717,9 @@ pub(super) fn evaluate_lambda_body(
     frame: &FrameInfo,
     modules: &Modules,
 ) -> Result<CsValue> {
-    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings };
+    let _scope = LambdaScope::enter(text, bindings);
+    let visible = LambdaScope::visible(text);
+    let mut leaves = LambdaLeaves { inner: DebuggeeLeaves { text, frame, modules }, bindings: &visible };
     match fold::fold(body, &mut leaves) {
         Ok(operand) => Ok(operand.value),
         Err(fold::FoldError::Prim(e)) => Err(Error::Message(e.message())),
@@ -1060,34 +1102,59 @@ mod tests {
         }
     }
 
-    /// A lambda parameter that turns up inside a call's or an index's argument is refused
-    /// by name (2026-09-25): the binder evaluates arguments against the frame, and letting
-    /// it would report a name the frame lacks. Only the arguments along the chain count --
-    /// the receiver chain itself is what the increment binds -- and a nested lambda's body
-    /// is looked into, because it is evaluated against the frame too.
+    /// Which parameter an argument names, the question the binder asks the scope before it
+    /// evaluates an argument against the frame. Every node is looked into, a nested
+    /// lambda's body included, and only a whole identifier counts.
     #[test]
-    fn a_parameter_inside_a_call_argument_is_found_and_named() {
-        let found = |text: &str, params: &[&str]| {
-            let bindings: Vec<LambdaArg> = params
-                .iter()
-                .map(|p| LambdaArg { name: p.to_string(), value: None, live: None, type_name: String::new() })
-                .collect();
+    fn an_argument_names_a_parameter_only_as_a_whole_identifier() {
+        let names = |text: &str, params: &[&str]| {
             let parsed = parse(text);
-            argument_mentioning(parsed.expr.as_ref().unwrap(), &bindings, text).map(|(n, a)| (n, a.to_string()))
+            mentions(parsed.expr.as_ref().unwrap(), params).map(str::to_string)
         };
-        assert_eq!(found("p.Name.StartsWith('B')", &["p"]), None);
-        assert_eq!(found("p.IsOlderThan(30)", &["p"]), None);
-        assert_eq!(found("p.Name.StartsWith(p.Home.City)", &["p"]), Some(("p".into(), "p.Home.City".into())));
-        assert_eq!(found("p.Name.StartsWith(other, p.Age)", &["p"]), Some(("p".into(), "p.Age".into())));
-        assert_eq!(found("p.Items[p.Age].Name", &["p"]), Some(("p".into(), "p.Age".into())));
-        assert_eq!(found("p.Tags.Any(t => t == p.Name)", &["p"]), Some(("p".into(), "t => t == p.Name".into())));
-        assert_eq!(found("a.M(b)", &["a", "b"]), Some(("b".into(), "b".into())));
-        assert_eq!(found("a.M(1 + (b * 2))", &["a", "b"]), Some(("b".into(), "1 + (b * 2)".into())));
-        assert_eq!(found("a.M($\"{b}\")", &["a", "b"]), Some(("b".into(), "$\"{b}\"".into())));
+        assert_eq!(names("p.Home.City", &["p"]), Some("p".into()));
+        assert_eq!(names("1 + (b * 2)", &["a", "b"]), Some("b".into()));
+        assert_eq!(names("$\"{b}\"", &["b"]), Some("b".into()));
+        assert_eq!(names("t => t == p.Name", &["p"]), Some("p".into()));
+        assert_eq!(names("people.TrueForAll(q => q.Age <= p.Age)", &["p"]), Some("p".into()));
         // A name that merely contains the parameter's spelling is not the parameter.
-        assert_eq!(found("p.M(pp, p2, x.p)", &["p"]), None);
-        // The receiver chain is the increment's business, not this check's.
-        assert_eq!(found("p.Name.Length", &["p"]), None);
+        assert_eq!(names("pp + p2 + x.p", &["p"]), None);
+        assert_eq!(names("30", &["p"]), None);
+    }
+
+    /// The scope a nested lambda closes over: bindings pushed by an outer body are visible
+    /// to an inner one, innermost first, only to an evaluation of the same text, and gone
+    /// when the body that pushed them is done -- however it ends.
+    #[test]
+    fn the_lambda_scope_nests_by_text_and_unwinds() {
+        let arg = |name: &str, n: i32| LambdaArg {
+            name: name.to_string(),
+            value: Some(CsValue::Int(n)),
+            live: None,
+            type_name: "int".into(),
+        };
+        let seen = |text: &str| -> Vec<(String, Option<CsValue>)> {
+            LambdaScope::visible(text).into_iter().map(|a| (a.name, a.value)).collect()
+        };
+        assert!(seen("expr").is_empty());
+        {
+            let _outer = LambdaScope::enter("expr", &[arg("p", 1)]);
+            {
+                let _inner = LambdaScope::enter("expr", &[arg("q", 2), arg("p", 3)]);
+                assert_eq!(
+                    seen("expr"),
+                    vec![("q".into(), Some(CsValue::Int(2))), ("p".into(), Some(CsValue::Int(3))), ("p".into(), Some(CsValue::Int(1)))]
+                );
+                assert!(seen("other text").is_empty());
+            }
+            assert_eq!(seen("expr"), vec![("p".into(), Some(CsValue::Int(1)))]);
+            let unwound = std::panic::catch_unwind(|| {
+                let _failing = LambdaScope::enter("expr", &[arg("r", 4)]);
+                panic!("a body that fails");
+            });
+            assert!(unwound.is_err());
+            assert_eq!(seen("expr").len(), 1);
+        }
+        assert!(seen("expr").is_empty());
     }
 
     #[test]
