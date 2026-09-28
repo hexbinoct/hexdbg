@@ -33,7 +33,7 @@ renamed the macOS executable from `Contents/MacOS/Electron` to `Code`, and 2.x s
 spawns the old name (`spawn .../Electron ENOENT`, measured 2026-09-25 on the first Mac
 run). 3.x wants Node 22.
 
-The result is the exit code, one line on the console (`[hexdbg smoke] 43/43 checks
+The result is the exit code, one line on the console (`[hexdbg smoke] 76/76 checks
 passed`), and three files in `out/`:
 
 - `report.json`: every check with its evidence, every response with `success: false`, any
@@ -66,9 +66,36 @@ catches and `exceptionInfo` names it; `pause` stops a thread spinning in a loop,
 frame is on the stack, `setVariable` writes its local, and the program exits with code 0
 having printed what proves the write took.
 
+**Session 3, `debuggee/` run with `more`** (2026-09-28): a function breakpoint set as a
+`vscode.FunctionBreakpoint` (VS Code sends `setFunctionBreakpoints`) stops in `Describe`, on
+the method's first sequence point -- its `{` in a Debug build; `setExpression` there moves the
+parameter from 7 to 8, the read-back says 8 and the program prints `n=8`; two threads released
+by one `Barrier` onto one breakpoint stop **twice, once per thread**, each with its own `k`,
+and the thread list names both workers; `next` over an `await` lands on the line after it in
+`More`; and a restart through `workbench.action.debug.restart` -- which VS Code emulates, as
+hexdbg does not advertise `supportsRestartRequest`: `terminate` with `restart: true`, then a
+fresh `initialize` and `launch` on the same `DebugSession` object -- stops in `Describe` again
+and runs to exit code 0 printing `n=7`.
+
+**Session 4, `debuggee/` run with `attach`**: the test starts the program itself (with
+`DOTNET_ROOT`'s `dotnet`), attaches by `processId`, stops on a breakpoint the program reaches
+once `Debugger.IsAttached` turns true, continues, and sees it exit 0 having printed
+`attached True`.
+
+**What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
+one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
+stop while the runtime said callbacks were queued -- meant for a step and a breakpoint on the
+*same* thread -- but asked about every thread, and merged the two workers' hits by rank, a
+tie, so the second was lost. Fixed in `session.rs` (per-thread `HasQueuedCallbacks`, and a
+different thread's stop deferred to the next `continue`); measured before and after with a
+DAP script and `HEXDBG_TRACE`, which now logs every held, deferred and reported stop.
+
 **Not checked yet**: how things *look* (hover and variables rendering are only read back as
-strings), function breakpoints, `setExpression`, restart, attach, multiple threads stopping
-at once, and anything async.
+strings), attach by process name, and a step through an `async` method that the runtime
+resumes on another thread. `stackTrace` for the thread that has just continued from a
+breakpoint, asked by VS Code at the moment another thread's queued stop is delivered, answers
+`EnumerateChains failed: 0x8013132D` (the runtime will not walk a thread mid-continue); the UI
+copes, and no check depends on it.
 
 ## Adding a check
 

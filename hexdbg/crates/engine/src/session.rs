@@ -40,9 +40,17 @@ pub enum StopReason {
 }
 
 impl StopReason {
-    /// When two callbacks describe one stop, the reason a client would rather hear: a
-    /// breakpoint it set, or the entry it asked for, over the step that happened to end
-    /// on the same line.
+    /// When two callbacks on one thread describe one stop, the reason the client hears:
+    /// an exception, or the entry it asked for, over anything; a breakpoint over a
+    /// `Debugger.Break()`; either over a plain step --
+    ///
+    /// **except a step that ends on a line with a breakpoint, which is reported as the
+    /// step** (decided 2026-09-28): the event was triggered by the step the user asked for,
+    /// which is what DAP's `step` means, and both oracles report it so. Until that day the
+    /// rank put the breakpoint first, and a bug in the merge (the held stop was `take()`n
+    /// by an `if let` whose pattern then failed) discarded it before it could win, so
+    /// hexdbg said `step` by accident. The breakpoint's hit still counted, and its gates
+    /// still ran; only the reported reason is the step's.
     fn outranks(&self, other: &StopReason) -> bool {
         fn rank(r: &StopReason) -> u8 {
             match r {
@@ -53,7 +61,11 @@ impl StopReason {
                 StopReason::Step => 0,
             }
         }
-        rank(self) > rank(other)
+        match (self, other) {
+            (StopReason::Step, StopReason::Breakpoint(_)) => true,
+            (StopReason::Breakpoint(_), StopReason::Step) => false,
+            _ => rank(self) > rank(other),
+        }
     }
 }
 
@@ -318,9 +330,16 @@ struct Process {
     /// disconnect that does not terminate detaches instead.
     by_pid: bool,
     /// A stop the runtime reported while it still had callbacks queued for the same
-    /// synchronisation point (a step that completes on a breakpoint's line arrives as
-    /// two callbacks). Held until the queue drains, then reported once.
+    /// thread at the same synchronisation point (a step that completes on a breakpoint's
+    /// line arrives as two callbacks). Held until that thread's queue drains, then
+    /// reported once.
     pending_stop: Option<(ComPtr<ICorDebugThread>, StopReason)>,
+    /// Stops on *other* threads that arrived while one was being reported: two threads
+    /// released onto one breakpoint hit it at one synchronisation point, and each hit is
+    /// its own stop. Reported one per `continue`, without resuming the process -- the
+    /// callback that stopped it has not been continued yet, so the thread is still where
+    /// it hit. A step resumes the process, and they are dropped there (`step`).
+    deferred_stops: Vec<(ComPtr<ICorDebugThread>, StopReason)>,
     /// The step the client asked for, kept across the runtime's intermediate
     /// `StepComplete`s until one lands somewhere worth reporting.
     step_plan: Option<StepPlan>,
@@ -410,6 +429,27 @@ struct Span {
     end_line: u32,
     end_column: u16,
 }
+/// Whether the runtime still has callbacks queued for this thread at the current
+/// synchronisation point.
+fn queued_for(process: &Process, thread: &ComPtr<ICorDebugThread>) -> bool {
+    let mut queued = 0i32;
+    let _ = com_call!(process.attached.process, base.HasQueuedCallbacks, thread.as_raw(), &mut queued);
+    queued != 0
+}
+
+/// The runtime's id for a thread, 0 when it cannot say.
+fn thread_id_of(thread: &ComPtr<ICorDebugThread>) -> u32 {
+    let mut id = 0u32;
+    let _ = com_call!(thread, GetID, &mut id);
+    id
+}
+
+/// Two thread handles for the same thread, compared by the runtime's id.
+fn same_thread(a: &ComPtr<ICorDebugThread>, b: &ComPtr<ICorDebugThread>) -> bool {
+    let (mut x, mut y) = (0u32, 1u32);
+    com_call!(a, GetID, &mut x).is_ok() && com_call!(b, GetID, &mut y).is_ok() && x == y
+}
+
 
 fn span_at(frame: &FrameInfo, modules: &Modules) -> Option<Span> {
     let module = modules.get(frame.module?)?;
@@ -724,31 +764,42 @@ impl Controller {
         // Continue: a step that completes on a line with a breakpoint is a Breakpoint
         // callback and a StepComplete. Reporting the first and continuing for the second
         // would hand the client two stops for one, and eat its next step. So while the
-        // runtime says more are queued, remember the stop and let the queue drain; a
-        // breakpoint outranks a step in the merged reason.
+        // runtime says more are queued **for the stopping thread**, remember the stop and
+        // let that queue drain; the step outranks a breakpoint in the merged reason
+        // (`StopReason::outranks`).
+        //
+        // Per thread, not for the process: two threads released onto one breakpoint hit
+        // it at one synchronisation point too, and asking about every thread merged their
+        // two hits into one stop by rank -- a tie, so the second thread's hit was simply
+        // gone (vscode-smoke's `more` session, 2026-09-28: worker-1 ran through the line
+        // worker-0 stopped on). Another thread's callback stays queued in the runtime and
+        // the next Continue delivers it, as its own stop.
         if let Ok(Some((thread, reason))) = &stop {
-            let mut queued = 0i32;
-            let _ = com_call!(process.attached.process, base.HasQueuedCallbacks, std::ptr::null_mut(), &mut queued);
-            if queued != 0 {
-                let merged = match process.pending_stop.take() {
-                    Some((t, held)) if held.outranks(reason) => (t, held),
-                    _ => (thread.clone(), reason.clone()),
-                };
-                process.pending_stop = Some(merged);
-                stop = Ok(None);
+            let mut current = (thread.clone(), reason.clone());
+            if let Some((held_thread, held)) = process.pending_stop.take() {
+                if same_thread(&held_thread, &current.0) {
+                    if held.outranks(&current.1) {
+                        current = (held_thread, held);
+                    }
+                } else {
+                    // The runtime's queue interleaved another thread's callback into
+                    // this thread's drain. Both are real hits; the held one waits.
+                    trace(|| format!("Deferred {held:?} on thread {}", thread_id_of(&held_thread)));
+                    process.deferred_stops.push((held_thread, held));
+                }
             }
-        }
-        if let (Ok(None), Some((thread, held))) = (&stop, process.pending_stop.take()) {
-            let mut queued = 0i32;
-            let _ = com_call!(process.attached.process, base.HasQueuedCallbacks, std::ptr::null_mut(), &mut queued);
-            if queued != 0 {
+            if queued_for(&process, &current.0) {
+                trace(|| format!("Held {:?} on thread {}: callbacks still queued for it", current.1, thread_id_of(&current.0)));
+                process.pending_stop = Some(current);
+                stop = Ok(None);
+            } else {
+                stop = Ok(Some(current));
+            }
+        } else if let (Ok(None), Some((thread, held))) = (&stop, process.pending_stop.take()) {
+            if queued_for(&process, &thread) {
                 process.pending_stop = Some((thread, held));
             } else {
                 stop = Ok(Some((thread, held)));
-            }
-        } else if let (Ok(Some((_, reason))), Some((t, held))) = (&stop, process.pending_stop.take()) {
-            if held.outranks(reason) {
-                stop = Ok(Some((t, held)));
             }
         }
         match stop {
@@ -757,26 +808,7 @@ impl Controller {
                     self.state = State::Running(process);
                     return;
                 };
-                for s in process.steppers.drain(..) {
-                    let _ = com_call!(s, Deactivate);
-                }
-                process.async_step = None;
-                let mut thread_id = 0u32;
-                let _ = com_call!(thread, GetID, &mut thread_id);
-                self.generation += 1;
-                let stopped = Stopped {
-                    process,
-                    thread,
-                    thread_id,
-                    controller,
-                    reason: reason.clone(),
-                    generation: self.generation,
-                    frames: Vec::new(),
-                    walked: HashMap::new(),
-                    values: ValueTable::new(self.generation),
-                };
-                self.state = State::Stopped(stopped);
-                self.emit(DebugEvent::Stopped { reason, thread_id });
+                self.stop_on(process, thread, controller, reason);
             }
             Ok(None) => {
                 let hold = matches!(kind, EventKind::CreateProcess { .. }) && !self.config_done;
@@ -794,6 +826,32 @@ impl Controller {
                 self.continue_event(controller);
             }
         }
+    }
+
+    /// Enter the stopped state on `thread`, holding `controller` -- the callback's, which
+    /// is not continued until the client resumes -- and tell the client.
+    fn stop_on(&mut self, mut process: Process, thread: ComPtr<ICorDebugThread>, controller: ComPtr<ICorDebugController>, reason: StopReason) {
+        for s in process.steppers.drain(..) {
+            let _ = com_call!(s, Deactivate);
+        }
+        process.async_step = None;
+        let mut thread_id = 0u32;
+        let _ = com_call!(thread, GetID, &mut thread_id);
+        self.generation += 1;
+        let stopped = Stopped {
+            process,
+            thread,
+            thread_id,
+            controller,
+            reason: reason.clone(),
+            generation: self.generation,
+            frames: Vec::new(),
+            walked: HashMap::new(),
+            values: ValueTable::new(self.generation),
+        };
+        self.state = State::Stopped(stopped);
+        trace(|| format!("Stopped {reason:?} on thread {thread_id}"));
+        self.emit(DebugEvent::Stopped { reason, thread_id });
     }
 
     /// Update durable state for an event; `Some` means the process should stay stopped
@@ -1180,7 +1238,15 @@ impl Controller {
             Request::Continue => {
                 let s = self.take_stopped()?;
                 let thread_id = s.thread_id;
-                let (process, controller) = s.resume();
+                let (mut process, controller) = s.resume();
+                // Another thread's hit from the same synchronisation point: report it
+                // without resuming, since the process has not run since.
+                if !process.deferred_stops.is_empty() {
+                    let (thread, reason) = process.deferred_stops.remove(0);
+                    self.emit(DebugEvent::Continued { thread_id });
+                    self.stop_on(process, thread, controller, reason);
+                    return Ok(Reply::Done);
+                }
                 self.state = State::Running(process);
                 self.continue_on(&controller)?;
                 self.emit(DebugEvent::Continued { thread_id });
@@ -1434,6 +1500,7 @@ impl Controller {
             exceptions: HashMap::new(),
             exception_info: HashMap::new(),
             pending_stop: None,
+            deferred_stops: Vec::new(),
             step_plan: None,
             async_step: None,
         });
@@ -1479,6 +1546,7 @@ impl Controller {
             exceptions: HashMap::new(),
             exception_info: HashMap::new(),
             pending_stop: None,
+            deferred_stops: Vec::new(),
             step_plan: None,
             async_step: None,
         });
@@ -1487,6 +1555,10 @@ impl Controller {
 
     fn step(&mut self, kind: StepKind, thread_id: u32) -> Result<Reply> {
         let mut s = self.take_stopped()?;
+        // A step resumes the process, so another thread's hit held from the stop being
+        // stepped from is no longer where it hit; reporting it after the step would name
+        // a stop that has moved on. Dropped, as a client stepping one thread expects.
+        s.process.deferred_stops.clear();
         let result = (|| -> Result<(Option<ComPtr<ICorDebugStepper>>, Option<AsyncStep>, StepPlan)> {
             let thread = if thread_id == s.thread_id || thread_id == 0 {
                 s.thread.clone()
@@ -2066,6 +2138,20 @@ fn guard_not_in_callback() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The merged reason for one thread's callbacks at one stop (2026-09-28): the step over
+    /// a breakpoint on the line it ended on, in either order; otherwise the rank.
+    #[test]
+    fn a_step_ending_on_a_breakpoint_is_reported_as_the_step() {
+        let bp = StopReason::Breakpoint(vec![1]);
+        assert!(StopReason::Step.outranks(&bp));
+        assert!(!bp.outranks(&StopReason::Step));
+        assert!(bp.outranks(&StopReason::Pause));
+        assert!(StopReason::Pause.outranks(&StopReason::Step));
+        let ex = StopReason::Exception { description: String::new() };
+        assert!(ex.outranks(&StopReason::Step) && ex.outranks(&bp));
+        assert!(StopReason::Entry.outranks(&StopReason::Step));
+    }
 
     #[test]
     fn continue_is_refused_inside_a_callback() {

@@ -985,6 +985,12 @@ hexdbg's stepper, each visible as the chain shifting, each fixed the same day:
   the client two stops for one and ate its next step. netcoredbg drains with
   `ICorDebugProcess::HasQueuedCallbacks` before acting; hexdbg now holds the stop while
   the runtime says more are queued and reports it once, a breakpoint outranking a step.
+  *(Corrected 2026-09-28: the merge never did what this says -- the held stop was dropped by
+  a `take()` inside an `if let` whose pattern failed, so the step's reason won by accident,
+  and asking about every thread merged two threads' hits into one stop. It now asks per
+  thread, and a step that ends on a breakpointed line is reported as the step, as both
+  oracles report it. See "A lambda parameter inside an argument, `_firstChar`, and the catch
+  rule live" and vscode-smoke's README.)*
 - **`stepIn` entered `[DebuggerStepThrough]`, `[DebuggerNonUserCode]` and
   `[DebuggerHidden]` methods.** Just-my-code was set per module only; the attributes are
   now applied per type (`ICorDebugClass2::SetJMCStatus`) and per method, as `jmc.cpp`
@@ -3613,6 +3619,35 @@ with hexdbg. Recorded as `gap` on both oracles, one `.stops` entry per pairing; 
 wording and hexdbg's verified-at-set answer as `expected`, the known collection-view class
 as `gap` on netcoredbg. 29 divergences, all adjudicated, green live and from the dump.
 The two sharpdbg defects are worth filing upstream; not filed yet.
+
+### A lambda parameter inside an argument, `_firstChar`, and the catch rule live (2026-09-28, Mac)
+
+Three increments on the `linq` corpus, one re-dump. **`_firstChar`** (EVALUATOR.md §8 question 9,
+taken): `people.FindIndex(p => p.Name.StartsWith('C'))` answers 2. **A parameter inside an
+argument**: the binder asks the lambda scope (`eval::LambdaScope`, a stack of the bindings of
+every lambda body being evaluated, keyed by the expression's text) before the frame, so
+`p.IsOlderThan(p.Age - 1)`, `p.IsOlderThan(p.Home.City.Length * 10)`,
+`ReferenceEquals(p, youngest)`, `words[p.Name.Length - 2]` and a nested lambda reading the
+outer parameter (`people.TrueForAll(q => q.Age <= p.Age)`, `people.Exists(q => q.Age > p.Age
++ 10)`) all answer, each the program's own local and sharpdbg's answer. `ReferenceEquals` also
+needed a reference to reach an `object` parameter, which `base_type_names` never listed
+(`hierarchy` stops short of `System.Object`); the whole suite re-dumped green on it.
+**The catch rule, live for the first time**: `Person.AgePer(0)` divides inside its own
+`try`/`catch` and `Person.Apply(p => p.Age / (p.Age - 27))` calls a lambda there; hexdbg refuses
+both by name ("the program would have handled this", "the lambda failed inside a try block"),
+where the oracles run the handler and answer -1 -- `gap` on hexdbg, and the rule doing what it
+is for. A lambda under a *CoreLib* catch (`toSort.Sort(...)`, `ArraySortHelper`'s) is still not
+reached: `List<T>.Sort` stops at `RuntimeHelpers.GetMethodTable` first.
+
+`linq`: 142 divergences on the sharpdbg pairing and 123 on hexdbg's, in nine classes, all
+recorded; 39 of 39 green from the archive. The locals list reordered (the new program lambdas
+capture `youngest`, `words`, `people` and `nums`, so the compiler hoists them into a closure),
+which re-opened the collection-view and paging-hint classes at new paths under their old notes.
+Found on the way and left as they are: **a static call on a BCL type name** (`string.X`,
+`object.X`, `System.Array.Sort`) is not bound at all ("The name 'string' does not exist"), which
+is why the identity row is spelt `ReferenceEquals(...)` unqualified; and
+`StartsWith(p.Home.City)`, with a live argument, now stops at
+`RuntimeHelpers.IsReferenceOrContainsReferences<T>` rather than at a bare `E_INVALIDARG`.
 
 ## Reported upstream
 

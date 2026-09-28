@@ -10,9 +10,13 @@
 //            breakpoint, breakpointLocations, breakpoints changed while running, step in /
 //            step out, a first-chance exception with exceptionInfo, pause in a spinning
 //            loop, setVariable to end it, and the exit code.
+//   more  -- the same debuggee with `more`: a function breakpoint, setExpression, two
+//            threads stopping at one breakpoint, a step over an await, and a restart.
+//   attach -- the same debuggee with `attach`, started by the test and attached by pid.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
+const childProcess = require("child_process");
 const ext = require("../extension.js");
 
 const REPO = path.resolve(__dirname, "..", "..");
@@ -78,12 +82,13 @@ function clearBreakpoints() {
   vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
 }
 
-async function launch(name, program) {
+async function launch(name, program, args) {
   return vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
     type: "hexdbg",
     request: "launch",
     name,
     program,
+    args: args || [],
     cwd: path.dirname(program),
     justMyCode: true,
   });
@@ -311,12 +316,156 @@ async function smokeSession(check) {
   check("the program saw its loop run", /\[smoke\] spun True/.test(outputAfter(from)), outputAfter(from));
 }
 
+// ---- session 3: the smoke target's second road --------------------------------------------
+
+async function moreSession(check) {
+  const source = path.join(SMOKE_DIR, "Program.cs");
+  const program = path.join(SMOKE_DIR, "bin", "Debug", "net10.0", "Smoke.dll");
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+
+  // A function breakpoint (VS Code sends setFunctionBreakpoints), the worker line both
+  // threads reach together, and the await line.
+  const workerLine = lineOf(source, "SMOKE: worker");
+  const awaitLine = lineOf(source, "SMOKE: await");
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([
+    new vscode.FunctionBreakpoint("Describe"),
+    breakpointAt(source, workerLine),
+    breakpointAt(source, awaitLine),
+  ]);
+  const from = ext.traffic.length;
+  check("startDebugging accepted", await launch("hexdbg smoke: more", program, ["more"]));
+  let s = (await until("the function breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  const session = vscode.debug.activeDebugSession;
+  let threadId = s.threadId;
+  let frame = (await topFrame(session, threadId))[0];
+  // A function breakpoint binds to the method's first sequence point, which in a Debug
+  // build is its opening brace: between the declaration and the first statement.
+  const declared = lineOf(source, "static string Describe") + 1;
+  check("the function breakpoint stops in Describe", s.reason === "breakpoint" && /Describe/.test(frame.name) && frame.line > declared && frame.line <= lineOf(source, "SMOKE: describe") + 1, { stop: s, frame: frame.name, line: frame.line });
+  const sent = ext.traffic.slice(from).find((t) => t.dir === "->" && t.m.command === "setFunctionBreakpoints" && t.m.arguments.breakpoints.length);
+  check("VS Code sent the function breakpoint", sent && sent.m.arguments.breakpoints.some((b) => b.name === "Describe"), sent && sent.m.arguments);
+
+  // setExpression, as the Watch view's "Set Value" sends it.
+  let got = await evaluate(session, frame.id, "n", "watch");
+  check("n = 7 before the set", got.ok && got.result === "7", got);
+  try {
+    const set = await session.customRequest("setExpression", { expression: "n", value: "8", frameId: frame.id });
+    check("setExpression n = 8 answers the new value", set.value === "8", set);
+  } catch (e) {
+    check("setExpression n = 8 answers the new value", false, String(e && e.message));
+  }
+  got = await evaluate(session, frame.id, "n", "watch");
+  check("n reads back 8", got.ok && got.result === "8", got);
+
+  // Two threads released by one barrier onto one breakpoint: two stops, one per thread,
+  // each with its own k, and the thread list naming both workers at the first.
+  const ks = [];
+  const tids = [];
+  for (const which of ["first", "second"]) {
+    s = await andStop(session, "continue", { threadId }, `the ${which} worker stop`);
+    threadId = s.threadId;
+    frame = (await topFrame(session, threadId))[0];
+    const k = await evaluate(session, frame.id, "k", "watch");
+    ks.push(k.ok ? k.result : `(${k.error})`);
+    tids.push(threadId);
+    check(`the ${which} worker stops on the worker line`, s.reason === "breakpoint" && /Worker/.test(frame.name) && frame.line === workerLine + 1, { stop: s, frame: frame.name, line: frame.line });
+    if (which === "first") {
+      const threads = await session.customRequest("threads");
+      const names = threads.threads.map((t) => t.name);
+      check("the thread list names both workers", names.includes("worker-0") && names.includes("worker-1"), names);
+    }
+  }
+  check("the two worker stops are two threads, k 0 and 1", tids[0] !== tids[1] && [...ks].sort().join(",") === "0,1", { tids, ks });
+
+  // A step over an await lands on the next line of More, on whichever thread resumes it.
+  s = await andStop(session, "continue", { threadId }, "the await line");
+  threadId = s.threadId;
+  frame = (await topFrame(session, threadId))[0];
+  check("stopped on the await line", s.reason === "breakpoint" && frame.line === awaitLine + 1, { stop: s, line: frame.line });
+  s = await andStop(session, "next", { threadId }, "the step over the await");
+  threadId = s.threadId;
+  frame = (await topFrame(session, threadId))[0];
+  check("next over the await lands on the line after it, in More", s.reason === "step" && /More/.test(frame.name) && frame.line === lineOf(source, "SMOKE: after-await") + 1, { stop: s, frame: frame.name, line: frame.line });
+  check("the setExpression took: the program printed n=8", /\[smoke\] n=8/.test(outputAfter(from)), outputAfter(from));
+
+  // Restart. hexdbg does not advertise supportsRestartRequest, so VS Code emulates it:
+  // terminate, then a new adapter and a new launch with the same configuration, which
+  // must stop at the function breakpoint again.
+  const beforeRestart = ext.traffic.length;
+  await vscode.commands.executeCommand("workbench.action.debug.restart");
+  s = (await until("the stop after restart", () => eventAfter("stopped", beforeRestart), 90000)).body;
+  const restarted = vscode.debug.activeDebugSession;
+  check("restart ended the first session", !!eventAfter("terminated", beforeRestart), eventAfter("terminated", beforeRestart));
+  // VS Code keeps the same DebugSession object across an emulated restart; what is new is
+  // the adapter conversation: a fresh initialize and launch after the terminate.
+  const relaunched = ext.traffic.slice(beforeRestart).filter((t) => t.dir === "->" && ["initialize", "launch"].includes(t.m.command)).map((t) => t.m.command);
+  check("restart launched the program again", restarted && relaunched.join(",") === "initialize,launch", relaunched);
+  frame = (await topFrame(restarted, s.threadId))[0];
+  check("the restarted program stops in Describe again", s.reason === "breakpoint" && /Describe/.test(frame.name), { stop: s, frame: frame.name });
+
+  clearBreakpoints();
+  await sleep(500);
+  const end = ext.traffic.length;
+  await restarted.customRequest("continue", { threadId: s.threadId });
+  await waitForEnd(end);
+  const exited = eventAfter("exited", end);
+  check("the restarted program runs to exit code 0", exited && exited.body.exitCode === 0, exited);
+  check("and was untouched by the first run's set: n=7", /\[smoke\] n=7/.test(outputAfter(end)), outputAfter(end));
+}
+
+// ---- session 4: attach -----------------------------------------------------------------
+
+async function attachSession(check) {
+  const source = path.join(SMOKE_DIR, "Program.cs");
+  const program = path.join(SMOKE_DIR, "bin", "Debug", "net10.0", "Smoke.dll");
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+  const attachedLine = lineOf(source, "SMOKE: attached");
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, attachedLine)]);
+
+  // The program is started by the test, outside any debugger, and waits for one. The same
+  // dotnet the adapter's launches use: DOTNET_ROOT's, where the environment names one.
+  const dotnet = process.env.DOTNET_ROOT ? path.join(process.env.DOTNET_ROOT, process.platform === "win32" ? "dotnet.exe" : "dotnet") : "dotnet";
+  const child = childProcess.spawn(dotnet, [program, "attach"], { cwd: path.dirname(program), stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
+  child.stdout.on("data", (d) => (stdout += d));
+  let exitCode = null;
+  child.on("exit", (code) => (exitCode = code));
+  try {
+    await until("the program to start", () => /\[smoke\] pid/.test(stdout), 30000);
+    const from = ext.traffic.length;
+    const ok = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+      type: "hexdbg",
+      request: "attach",
+      name: "hexdbg smoke: attach",
+      processId: child.pid,
+      justMyCode: true,
+    });
+    check("attach accepted", ok);
+    const s = (await until("the stop after attach", () => eventAfter("stopped", from), 60000)).body;
+    const session = vscode.debug.activeDebugSession;
+    const frame = (await topFrame(session, s.threadId))[0];
+    check("the attached program stops on its breakpoint", s.reason === "breakpoint" && /Attached/.test(frame.name) && frame.line === attachedLine + 1, { stop: s, frame: frame.name, line: frame.line });
+    const waited = await evaluate(session, frame.id, "waited < 600", "watch");
+    check("it did not time out waiting for the debugger", waited.ok && waited.result === "true", { pid: child.pid, waited });
+    const end = ext.traffic.length;
+    await session.customRequest("continue", { threadId: s.threadId });
+    await until("the attached program to exit", () => exitCode !== null, 30000);
+    await until("no active session", () => !vscode.debug.activeDebugSession, 15000);
+    check("the attached program saw the debugger and exited 0", exitCode === 0 && /\[smoke\] attached True/.test(stdout), { exitCode, stdout });
+    check("the session ended when the program did", !!eventAfter("terminated", end) || !!eventAfter("exited", end));
+  } finally {
+    if (exitCode === null) child.kill();
+  }
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);

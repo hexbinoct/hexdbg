@@ -1,0 +1,16 @@
+[
+ {
+  "id": "xd-thread-count-race-hexdbg-win-three-vs-osx-four",
+  "scenarios": [
+   "threads"
+  ],
+  "pair": "*hexdbg/net10.0 on win32-AMD64 vs darwin-arm64*",
+  "globs": [
+   ".stops[0].threads.count",
+   ".stops[0].threads.names",
+   ".stops[0].threads.names[*]"
+  ],
+  "verdict": "flaky",
+  "note": "The thread-count race this file already records as flaky on every pairing, caught on the hexdbg arm on win-vs-osx for the first time (2026-09-28): at both_waiting hexdbg listed three threads on the Windows archive (2026-09-25: '<No name>', 'Main Thread', 'worker-named') and four on the Mac's third archive of 2026-09-28 (17:1xZ: an extra unnamed runtime thread at index 1, which shifts 'Main Thread' to index 2 and 'worker-named' to index 3). The same shape as xd-thread-count-race-netcoredbg-net9-win-three-vs-osx-four: the fourth thread is there or not per run on every box (README 'The thread list'), and the thread list is the runtime's CreateThread announcements, which the 2026-09-28 stop-merging change does not touch. flaky, as entries, so a fifth thread or a different order re-opens it."
+ }
+]
