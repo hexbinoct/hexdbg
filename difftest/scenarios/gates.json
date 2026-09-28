@@ -1,0 +1,67 @@
+{
+  "name": "gates",
+  "project": "../corpus/Views",
+  "source": "Program.cs",
+  "variables_depth": 1,
+  "stops": "until_exit",
+  "breakpoints": [
+    {
+      "marker": "bigadd",
+      "condition": "i % 100 == 0",
+      "hitCondition": "3",
+      "evaluate": ["i"]
+    },
+    {
+      "marker": "enqueue",
+      "hitCondition": "2",
+      "evaluate": ["i"]
+    },
+    {
+      "marker": "wrapped5",
+      "logMessage": "count={wrapped.Count} first={wrapped.Peek()} missing={nosuch} {{literal}}"
+    },
+    {
+      "marker": "push1",
+      "hitCondition": "every other"
+    }
+  ],
+  "breakpoint_changes": [
+    {
+      "at": "enqueue",
+      "hit": 1,
+      "breakpoints": [
+        {
+          "marker": "enqueue",
+          "hitCondition": "2",
+          "evaluate": ["i"]
+        },
+        {
+          "marker": "wrapped5",
+          "logMessage": "count={wrapped.Count} first={wrapped.Peek()} missing={nosuch} {{literal}}"
+        },
+        {
+          "marker": "push1",
+          "hitCondition": "every other"
+        }
+      ]
+    }
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

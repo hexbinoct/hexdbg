@@ -1596,7 +1596,7 @@ Not done here, and worth saying: conditions are honoured on function breakpoints
 `setBreakpoints` still sends no `condition` from the harness and hexdbg still advertises
 `supportsConditionalBreakpoints: false`; the gate is one call away from a line breakpoint
 once a scenario asks for it. `hitCondition` is accepted and ignored (until 2026-09-25, when
-hit counts and logpoints were built; the harness still sends neither).
+hit counts and logpoints were built; the harness sends both since 2026-09-28, `gates`).
 
 ### The thread list (2026-09-04, Windows)
 
@@ -3580,6 +3580,40 @@ netcoredbg/net9.0 this time (four threads in the Mac's second archive against th
 Windows and Linux; `flaky`, two entries files), and left the `linq` corpus skew on the two
 Windows pairings for the Windows re-dump. `difftest.stale` over the three says 0.
 
+### Hit counts and logpoints in the harness (2026-09-28, Mac)
+
+The two fields go out now. A breakpoint entry in a scenario (initial set, `breakpoint_changes`,
+`while_running`) may carry `hitCondition` and `logMessage` under their DAP names, sent only
+where given; a function breakpoint may carry `hitCondition`. A scenario that sends a logpoint
+anywhere records `console`: every `output` event in the `console` category (or with none,
+which DAP says a client treats as `console`), in arrival order, each with `source` and
+`line` when the adapter gives them. The program's own `stdout`/`stderr` are never recorded
+there. Six negative controls.
+
+**`gates`** is the scenario, on `corpus/Views` with four new markers (comments only, no line
+moved): `bigadd` with `condition: i % 100 == 0` and `hitCondition: 3`, `enqueue` with
+`hitCondition: 2` and the set re-sent at its first stop (a reset), a logpoint at `wrapped5`
+(`{wrapped.Count}`, `{wrapped.Peek()}`, an unknown name, a `{{`/`}}` literal), and `push1` with
+the unreadable `hitCondition: every other`. What each arm did:
+
+| | bigadd | enqueue | wrapped5 | push1 |
+|---|---|---|---|---|
+| hexdbg | stops once, i=200 | i=2, then i=4 after the reset | writes `count=1 first=4 missing={The name 'nosuch' does not exist in the current context} {literal}`, no stop | stops, the message on the breakpoint since the set |
+| sharpdbg | **never stops** | i=2, i=4 | stops (no logpoints) | **never stops, nothing said** |
+| netcoredbg | ten stops, i=0 to 900 | four stops | stops | stops |
+
+netcoredbg advertises neither capability and ignores both fields: `gap`. sharpdbg supports
+`hitCondition`, and two defects fall out of it, both read in its source before being
+recorded: it increments the count on *every* hit before the condition is evaluated
+(`ManagedDebugger_EventHandlers.cs`: `HitCount++`, then the hit condition, then the
+condition), so "the third hit with `i % 100 == 0`" becomes "the third hit, and only if
+`i % 100 == 0` there" and never stops; and a hit condition it cannot parse is an
+`int.TryParse` false, a breakpoint that silently never fires. Its reset on a re-send agrees
+with hexdbg. Recorded as `gap` on both oracles, one `.stops` entry per pairing; the pending
+wording and hexdbg's verified-at-set answer as `expected`, the known collection-view class
+as `gap` on netcoredbg. 29 divergences, all adjudicated, green live and from the dump.
+The two sharpdbg defects are worth filing upstream; not filed yet.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
@@ -3787,12 +3821,11 @@ because the survey reads `.evaluate` paths and they are property rows on an expa
   flags a `success: false` with no `message`, and nothing checks a stop's `evaluate`
   against its variables tree.
 - Conditions are covered on function and line breakpoints (`nc-funcbreak`,
-  `nc-breakpoint`). `hitCondition` and logpoints exist in hexdbg since 2026-09-25 but the
-  scenario format cannot express them yet: `capture.py`'s `_breakpoint_request` passes
-  `line` and `condition` only, so both fields are dropped, and a logpoint's `console`
-  output with `source`/`line` is not recorded. Covered by the engine's live tests
-  (`crates/engine/tests/gates.rs`) and by vscode-smoke instead, until a scenario asks.
-  `stepInTargets`, multi-thread and multi-process are not covered at all.
+  `nc-breakpoint`); `hitCondition` and logpoints by `gates` since 2026-09-28 ("Hit counts
+  and logpoints in the harness" above). A logpoint's line is recorded once the run is over,
+  as one `console` list, so *which stop* it was written between is not captured, only the
+  order of the lines. `stepInTargets`, multi-thread and multi-process are not covered at
+  all.
 - Expansion is capped at 50 children and the scenario's `variables_depth`, so paging is
   observed at the boundary rather than exhaustively.
 - The end-to-end path (capture → normalise → diff → triage → exit code) is proven on real

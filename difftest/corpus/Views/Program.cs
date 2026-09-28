@@ -54,7 +54,7 @@ public static class Program
         var big = new List<int>();
         for (var i = 0; i < 1000; i++)
         {
-            big.Add(i);
+            big.Add(i); // BREAK: bigadd
         }
 
         // A free slot in the middle of the entry array: "b" is entry 1, and removing it
@@ -73,17 +73,17 @@ public static class Program
         var wrapped = new Queue<int>();
         for (var i = 1; i <= 4; i++)
         {
-            wrapped.Enqueue(i);
+            wrapped.Enqueue(i); // BREAK: enqueue
         }
         wrapped.Dequeue();
         wrapped.Dequeue();
         wrapped.Dequeue();
-        wrapped.Enqueue(5);
+        wrapped.Enqueue(5); // BREAK: wrapped5
         wrapped.Enqueue(6);
 
         // Enumerates 3, 2, 1 — the reverse of its backing array.
         var stack = new Stack<int>();
-        stack.Push(1);
+        stack.Push(1); // BREAK: push1
         stack.Push(2);
         stack.Push(3);
 

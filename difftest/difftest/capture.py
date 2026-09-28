@@ -212,17 +212,60 @@ def _exception_info(client: DapClient, thread_id: int) -> dict:
     return out
 
 
+# The optional fields of a `SourceBreakpoint` a scenario may give, sent under their DAP
+# names. `hitCondition` gates a stop on how many times the line was reached; `logMessage`
+# turns the breakpoint into a logpoint, which writes a line to the console and does not
+# stop. Neither oracle writes a logpoint (both stop instead), and netcoredbg ignores a hit
+# condition, so a scenario that sends them diffs a feature against its absence -- which is
+# the finding, not noise.
+BREAKPOINT_FIELDS = ("condition", "hitCondition", "logMessage")
+
+
 def _breakpoint_request(breakpoints: list[dict]) -> list[dict]:
-    """The `breakpoints` array of a `setBreakpoints`: a line each, and a `condition`
-    only where the scenario gives one, so a capture taken before conditions existed is
-    unchanged and an adapter's handling of an absent condition is not confused with its
-    handling of an empty one."""
+    """The `breakpoints` array of a `setBreakpoints`: a line each, and a `condition`,
+    `hitCondition` or `logMessage` only where the scenario gives one, so a capture taken
+    before those existed is unchanged and an adapter's handling of an absent field is not
+    confused with its handling of an empty one."""
     out = []
     for bp in breakpoints:
         item: dict[str, Any] = {"line": bp["line"]}
-        if bp.get("condition") is not None:
-            item["condition"] = bp["condition"]
+        for key in BREAKPOINT_FIELDS:
+            if bp.get(key) is not None:
+                item[key] = bp[key]
         out.append(item)
+    return out
+
+
+def _logs_anything(scenario: dict) -> bool:
+    """Whether any breakpoint the scenario ever sends is a logpoint: the initial set, a
+    mid-run re-send, or a set sent into the running process."""
+    declared = list(scenario.get("breakpoints", []) or [])
+    for change in scenario.get("breakpoint_changes", []) or []:
+        declared += change.get("breakpoints", []) or []
+    declared += (scenario.get("while_running") or {}).get("breakpoints") or []
+    return any(bp.get("logMessage") is not None for bp in declared)
+
+
+def _console_output(client: DapClient, cwd: str | None) -> list[dict]:
+    """The `output` events a debugger wrote in its own voice, in arrival order.
+
+    That is the `console` category, and an event with no category, which the
+    specification says a client treats as `console`. The program's own `stdout` and
+    `stderr` are not recorded: their interleaving with the debugger's lines is the
+    scheduler's, not the adapter's. A logpoint's line carries where it was written from
+    when the adapter says, and that is kept, named the way a frame's source is.
+    """
+    out = []
+    for event in client.take_events("output"):
+        body = event.get("body") or {}
+        if body.get("category", "console") != "console":
+            continue
+        line: dict[str, Any] = {"output": body.get("output")}
+        if body.get("source"):
+            line["source"] = _relative_source(body["source"], cwd)
+        if body.get("line") is not None:
+            line["line"] = body.get("line")
+        out.append(line)
     return out
 
 
@@ -490,8 +533,9 @@ def _set_function_breakpoints(client: DapClient, entry: dict) -> dict:
     breakpoints = []
     for bp in entry.get("breakpoints", []) or []:
         item: dict[str, Any] = {"name": bp.get("name")}
-        if bp.get("condition") is not None:
-            item["condition"] = bp["condition"]
+        for key in ("condition", "hitCondition"):
+            if bp.get(key) is not None:
+                item[key] = bp[key]
         breakpoints.append(item)
     arguments = {"breakpoints": breakpoints}
     record: dict[str, Any] = {"request": arguments}
@@ -931,6 +975,12 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                 client.wait_event(PROGRAM_ENDED, timeout=30)
             except DapError:
                 pass  # an adapter that says neither is not worth failing a capture over
+
+        # A logpoint's whole answer is a line in the console, written while nothing is
+        # stopped, so it is collected once the run is over rather than at a stop. Only
+        # where the scenario sends one: a capture without logpoints is unchanged.
+        if _logs_anything(scenario):
+            capture.data["console"] = _console_output(client, cwd)
     except Exception as exc:
         capture.error("run", exc)
     finally:

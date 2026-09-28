@@ -1,0 +1,237 @@
+{
+  "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "04154239a0bc91b1": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "16e68a8cdfee4e92": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "1829f9fb3ee644ff": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "netcoredbg ignores hitCondition (it does not advertise supportsHitConditionalBreakpoints), so the line takes its setBreakpoints answer as a plain pending breakpoint; hexdbg cannot read 'every other' as a hit condition, binds the breakpoint anyway, and says so on the breakpoint, in the set answer and again on the stop -- never gating silently. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "\"The hit condition 'every other' could not be read: 'every other' is not a hit condition this debugger supports: expected N, == N, >= N, > N, < N, <= N or % N, with N a whole number\"",
+      "verdict": "gap"
+    },
+    "1d73f741a76758b8": {
+      "left": "0 items",
+      "note": "netcoredbg has neither hit counts nor logpoints: it advertises neither supportsHitConditionalBreakpoints nor supportsLogPoints and ignores both fields, so every hitCondition breakpoint stops on every hit whose condition passes (bigadd at i=0,100,...,900 against hexdbg's third passing hit, i=200; enqueue at all four i) and the logpoint at wrapped5 stops instead of writing its line. Gap on netcoredbg, ROADMAP 4A's first two rows. hexdbg counts only hits whose condition passed, resets the count when the document's set is re-sent (enqueue hit==2 stops at i=2 and again at i=4), writes the logpoint with each {expression} rendered or refused in place, and stops on an unreadable hit condition with the message it gave at set time.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".console",
+      "right": "1 items",
+      "verdict": "gap"
+    },
+    "1dc6afc419dc7d34": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:few].value",
+      "right": "'Count = 3'",
+      "verdict": "gap"
+    },
+    "2609cf6636580124": {
+      "left": "16 members; only here: wrapped5",
+      "note": "netcoredbg has neither hit counts nor logpoints: it advertises neither supportsHitConditionalBreakpoints nor supportsLogPoints and ignores both fields, so every hitCondition breakpoint stops on every hit whose condition passes (bigadd at i=0,100,...,900 against hexdbg's third passing hit, i=200; enqueue at all four i) and the logpoint at wrapped5 stops instead of writing its line. Gap on netcoredbg, ROADMAP 4A's first two rows. hexdbg counts only hits whose condition passed, resets the count when the document's set is re-sent (enqueue hit==2 stops at i=2 and again at i=4), writes the logpoint with each {expression} rendered or refused in place, and stops on an unreadable hit condition with the message it gave at set time.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops",
+      "right": "4 members; bigadd, enqueue, enqueue, push1",
+      "verdict": "gap"
+    },
+    "2658a9894375a00b": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[3].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "368dc1388a8ebab6": {
+      "left": "'0'",
+      "note": "netcoredbg has neither hit counts nor logpoints: it advertises neither supportsHitConditionalBreakpoints nor supportsLogPoints and ignores both fields, so every hitCondition breakpoint stops on every hit whose condition passes (bigadd at i=0,100,...,900 against hexdbg's third passing hit, i=200; enqueue at all four i) and the logpoint at wrapped5 stops instead of writing its line. Gap on netcoredbg, ROADMAP 4A's first two rows. hexdbg counts only hits whose condition passed, resets the count when the document's set is re-sent (enqueue hit==2 stops at i=2 and again at i=4), writes the logpoint with each {expression} rendered or refused in place, and stops on an unreadable hit condition with the message it gave at set time.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[18:i].value",
+      "right": "'200'",
+      "verdict": "gap"
+    },
+    "3907eaee4b1e4dd5": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:empty].indexedVariables",
+      "right": "0",
+      "verdict": "gap"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "4c38c0b97d67d2a1": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:empty].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "5f53d521092c7a09": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[3].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "693c43d00d8fd4d0": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:big].indexedVariables",
+      "right": "200",
+      "verdict": "gap"
+    },
+    "6cd2266574148ad1": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[2:empty].value",
+      "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "763e9b81a8adb54f": {
+      "left": "'{System.Collections.Generic.List<string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].value",
+      "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "807ce123d5f7ac72": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].indexedVariables",
+      "right": "2",
+      "verdict": "gap"
+    },
+    "8d69515174ff7189": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[2].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "bb2cbbbe6c1cf354": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:few].indexedVariables",
+      "right": "3",
+      "verdict": "gap"
+    },
+    "cf3f5568a3b0a444": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "d250d3ede8ffd479": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:big].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "d68dee9f4f2252d9": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:words].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "db66833e2a864355": {
+      "left": "13",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:few].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "e2b2fe8e714e7557": {
+      "left": "'0'",
+      "note": "netcoredbg has neither hit counts nor logpoints: it advertises neither supportsHitConditionalBreakpoints nor supportsLogPoints and ignores both fields, so every hitCondition breakpoint stops on every hit whose condition passes (bigadd at i=0,100,...,900 against hexdbg's third passing hit, i=200; enqueue at all four i) and the logpoint at wrapped5 stops instead of writing its line. Gap on netcoredbg, ROADMAP 4A's first two rows. hexdbg counts only hits whose condition passed, resets the count when the document's set is re-sent (enqueue hit==2 stops at i=2 and again at i=4), writes the logpoint with each {expression} rendered or refused in place, and stops on an unreadable hit condition with the message it gave at set time.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.i.result",
+      "right": "'200'",
+      "verdict": "gap"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and both stop in the same place.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "ea57bc47d3952dd0": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "The wording of the pending-breakpoint message. Both say the breakpoint is not bound yet; neither wording is more correct.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".breakpoints[2].message",
+      "right": "'Breakpoint has not been processed by the debugger.'",
+      "verdict": "expected"
+    },
+    "eef74a3ec3f0cf71": {
+      "left": "16 members; only here: bigadd, push1",
+      "note": "Hit counts and logpoints, on both arms of this pairing. netcoredbg supports neither (it advertises neither capability and ignores both fields): bigadd stops ten times, enqueue four, wrapped5 stops instead of logging, push1 stops. sharpdbg supports hitCondition and not logMessage, and its hit count has two defects visible here: it increments the count on every hit before the condition is evaluated (ManagedDebugger_EventHandlers.cs: HitCount++ then EvaluateHitCondition then the condition), so bigadd's 'third hit with i % 100 == 0' becomes 'the third hit, i=2, and only if i % 100 == 0' and never stops, where hexdbg stops at i=200; and a hit condition it cannot parse is int.TryParse false, so push1 ('every other') never stops and nothing tells the user. Its reset on a re-send matches hexdbg (enqueue at i=2 and i=4). Gap on both.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops",
+      "right": "3 members; enqueue, enqueue, wrapped5",
+      "verdict": "gap"
+    },
+    "f4b69d6d73c94353": {
+      "left": "'{System.Collections.Generic.List<int>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:big].value",
+      "right": "'Count = 200'",
+      "verdict": "gap"
+    }
+  },
+  "rules": []
+}

@@ -53,8 +53,10 @@ FRAME = {"id": 1, "name": "Ns.Program.Main()", "line": 10, "column": 5,
 class _FakeClient:
     """Answers exactly the requests run_scenario makes, from a script of stop stacks."""
 
-    def __init__(self, stacks, ends=False, dies_on=None):
+    def __init__(self, stacks, ends=False, dies_on=None, outputs=None):
         self._stacks = list(stacks)
+        # `output` events the adapter wrote over the run, handed out once when taken.
+        self._outputs = list(outputs or [])
         self._pending = []
         # `dies_on=(command, value)`: the adapter process exits on that request, the way
         # sharpdbg does on setVariable, and answers nothing ever again.
@@ -165,6 +167,9 @@ class _FakeClient:
     def take_events(self, name):
         # A stop scripted with `breakpoint_events` had those arrive before it. Nothing is
         # ever early: the scripted stops arrive only when waited for.
+        if name == "output":
+            taken, self._outputs = self._outputs, []
+            return [{"event": "output", "body": body} for body in taken]
         if name != "breakpoint":
             return []
         events = self._current.get("breakpoint_events", [])
@@ -207,7 +212,7 @@ LAST_CLIENT = None
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
                        sets=None, dies_on=None, filters_at=None, initial_filters=None,
                        function_sets=None, threads=False, condition=None, changes=None,
-                       while_running=None, attach=False, path=None):
+                       while_running=None, attach=False, path=None, fields=None, outputs=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
@@ -215,13 +220,16 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
     `sets` is a set script for the first breakpoint; `filters_at` is that breakpoint's
     `exception_breakpoints` list and `initial_filters` the scenario-wide set;
     `function_sets` is the scenario's `function_breakpoints` script. The fake client is
-    left in LAST_CLIENT so a control can read the requests it received."""
+    left in LAST_CLIENT so a control can read the requests it received. `fields` is
+    merged into the first breakpoint (`hitCondition`, `logMessage`); `outputs` are the
+    `output` event bodies the fake adapter writes over the run."""
     global LAST_CLIENT
     breakpoint = {"line": 10, "marker": "BREAK1"}
     if condition is not None:
         breakpoint["condition"] = condition
     if path is not None:
         breakpoint["path"] = path
+    breakpoint.update(fields or {})
     if steps:
         breakpoint["steps"] = steps
     if sets:
@@ -265,7 +273,7 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
 
     def make(argv, cwd=None, log=None):
         global LAST_CLIENT
-        LAST_CLIENT = _FakeClient(stacks, ends=ends, dies_on=dies_on)
+        LAST_CLIENT = _FakeClient(stacks, ends=ends, dies_on=dies_on, outputs=outputs)
         return LAST_CLIENT
 
     capture.DapClient = make
@@ -1153,6 +1161,46 @@ def main() -> int:
                 run.data.get("attach") == {"success": True} and run.data["stops"][0]["marker"] == "BREAK1")
     ok &= check("a launch scenario starts nothing itself",
                 _run_fake_scenario([[frame_at(10)]]).spawned == [])
+
+    # --- hit counts and logpoints. `hitCondition` and `logMessage` go out under their DAP
+    #     names, only where given; a function breakpoint's `hitCondition` likewise. A
+    #     scenario that sends a logpoint records the debugger's console lines once the
+    #     run is over -- `console` and uncategorised, never the program's stdout/stderr --
+    #     and a scenario that sends none records no `console` at all.
+    outputs = [
+        {"category": "stdout", "output": "program text\n"},
+        {"category": "console", "output": "i=2\n", "line": 10,
+         "source": {"name": "Program.cs", "path": "Program.cs"}},
+        {"output": "no category\n"},
+        {"category": "stderr", "output": "oops\n"},
+    ]
+    run = _run_fake_scenario([[frame_at(10)]], ends=True, fields={"hitCondition": "% 2", "logMessage": "i={i}"},
+                             function_sets=[{"breakpoints": [{"name": "F1", "hitCondition": "3"}, {"name": "F2"}]}],
+                             outputs=outputs)
+    sent = [a for c, a in LAST_CLIENT.requests if c == "setBreakpoints"]
+    functions = [a for c, a in LAST_CLIENT.requests if c == "setFunctionBreakpoints"]
+    ok &= check("hitCondition and logMessage go out under their DAP names",
+                sent[0]["breakpoints"] == [{"line": 10, "hitCondition": "% 2", "logMessage": "i={i}"}])
+    ok &= check("a function breakpoint's hitCondition goes out, and only where given",
+                functions[0]["breakpoints"] == [{"name": "F1", "hitCondition": "3"}, {"name": "F2"}])
+    ok &= check("a logpoint scenario records the console lines, not the program's output",
+                run.data.get("console") == [
+                    {"output": "i=2\n", "source": "Program.cs", "line": 10},
+                    {"output": "no category\n"}])
+    run = _run_fake_scenario([[frame_at(10)]], ends=True, outputs=outputs)
+    ok &= check("a scenario without a logpoint records no console",
+                "console" not in run.data
+                and [a for c, a in LAST_CLIENT.requests if c == "setBreakpoints"][0]["breakpoints"] == [{"line": 10}])
+    run = _run_fake_scenario([[frame_at(10)]], ends=True, outputs=outputs, changes=[
+        {"at": "BREAK1", "breakpoints": [{"line": 20, "marker": "INSIDE", "logMessage": "late"}]}])
+    ok &= check("a logpoint sent only in a mid-run re-send still records the console",
+                len(run.data.get("console") or []) == 2)
+    a = {"console": [{"output": "i=2\n", "source": "Program.cs", "line": 10}], "stops": []}
+    b = {"console": [], "stops": [{"marker": "BREAK1"}]}
+    found = diffing.diff(normalize.normalize(a), normalize.normalize(b))
+    ok &= check("an arm that stops where another logs diverges at both the console and the stops",
+                any(f["path"].startswith(".console") for f in found)
+                and any(f["path"].startswith(".stops") for f in found))
 
     print("\nRESULT:", "all negative controls pass" if ok else "SOME CONTROLS FAILED")
     return 0 if ok else 1
