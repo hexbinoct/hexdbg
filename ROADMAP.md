@@ -741,7 +741,9 @@ VSCodium install from), AUR / nixpkgs / Scoop, docs site. **launch.json
 compatibility:** match `dotnet/vscode-csharp`'s schema closely enough that migration
 is changing one `"type"` field. *(2026-09-24: not started, but the engine is already driven
 by the real VS Code client in `vscode-smoke/`, an integration test with a throwaway
-extension: 43 checks across two sessions pass on VS Code 1.138. The extension proper can
+extension: 43 checks across two sessions pass on VS Code 1.138; 76 across four since
+2026-09-28, adding function breakpoints, `setExpression`, two threads on one breakpoint, a
+step over an `await`, restart and attach. The extension proper can
 start from its debug-type contribution and adapter-descriptor factory.)*
 
 Rationale for the order: Phases 1–2 are what a user notices in the first ten minutes.

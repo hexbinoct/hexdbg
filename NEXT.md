@@ -1,6 +1,114 @@
 # Resume here
 
-**Latest: 2026-09-25 (Mac, evening): the exception-clauses zip landed, all three archives
+**Latest: 2026-09-28 (Mac): items 1, 2, 3, 5 and 6 of the 09-25 list done, and a lost-stop
+bug found by item 6 and fixed.** The harness sends `hitCondition` and `logMessage` (`gates`);
+a lambda parameter inside a call or index argument evaluates, nested lambdas included;
+`String._firstChar` is answered (question 9, taken); the catch rule has its first live
+checks; vscode-smoke covers function breakpoints, `setExpression`, two threads on one
+breakpoint, a step over an `await`, restart and attach (76 checks). Item 4 (16b) is still
+Windows-only. Commits `e8a7af2`, `7f9bde2`, `55baee1`.
+
+**Done, in the order it was done.**
+
+1. **Hit counts and logpoints in the harness** (`e8a7af2`). A breakpoint entry (initial, a
+   `breakpoint_changes` re-send, `while_running`) may carry `hitCondition` and `logMessage`
+   under their DAP names; a function breakpoint `hitCondition`; a scenario that sends a
+   logpoint records `console`, the debugger's own output lines with `source`/`line`, never
+   the program's stdout. Six controls. **`gates`**, on `corpus/Views` with four new markers
+   (comments only): hexdbg honours every gate (`bigadd` once at i=200, `enqueue` hit==2 at
+   i=2 and again at i=4 after a re-send resets it, the `wrapped5` logpoint written with a
+   refusal in braces, `push1`'s unreadable hit condition stopping with its message).
+   netcoredbg supports neither field (`gap`). **sharpdbg has two hit-count defects, read in
+   its source**: it counts every hit *before* the condition runs (so `bigadd` never stops),
+   and an unparsable hit condition silently never fires. Both worth filing upstream; **not
+   filed** -- that is outward-facing and waits for a yes.
+2. **A lambda parameter inside an argument** (`7f9bde2`). `eval::LambdaScope` is a
+   thread-local stack of the bindings of every lambda body being evaluated, keyed by the
+   expression's text; the binder's `argument()` asks it before the frame, and `LambdaLeaves`
+   reads every visible binding, innermost first, so a nested lambda sees its outer
+   parameter. Six new corpus rows answer (`p.IsOlderThan(p.Age - 1)`,
+   `p.IsOlderThan(p.Home.City.Length * 10)`, `ReferenceEquals(p, youngest)`,
+   `words[p.Name.Length - 2]`, `people.TrueForAll(q => q.Age <= p.Age)`,
+   `people.Exists(q => q.Age > p.Age + 10)`), each the program's local and sharpdbg's answer.
+   `ReferenceEquals` also needed **a reference to reach an `object` parameter**:
+   `base_type_names` never listed `object` (`hierarchy` stops short of `System.Object`);
+   the whole suite re-dumped green on the change.
+3. **`_firstChar`**, decided by the user: answered from the text as `_stringLength` is.
+   `StartsWith('C')` answers 2. With it, **a live string's first-character address** is
+   the object's address plus `ICorDebugProcess5::GetArrayLayout`'s first-element offset
+   (the runtime answers a string as a `char` array), not a `GetFieldValue` that answered a
+   bare `E_INVALIDARG`; `StartsWith(p.Home.City)` now stops at
+   `RuntimeHelpers.IsReferenceOrContainsReferences<T>`, a named placeholder.
+5. **The catch rule, live**: `Person.AgePer(0)` (a division under the user's own catch) and
+   `Person.Apply(p => p.Age / (p.Age - 27))` (a lambda under it) are refused by name where
+   the oracles run the handler and answer -1 (`gap` on hexdbg, the rule doing its job). A
+   lambda under a *CoreLib* catch is still unreached: `toSort.Sort(...)` stops at
+   `RuntimeHelpers.GetMethodTable` before any comparison.
+6. **vscode-smoke sessions 3 and 4** (`55baee1`): function breakpoint (binds to the
+   method's `{`), `setExpression`, two workers released by a `Barrier` onto one breakpoint,
+   `next` over an `await`, restart (VS Code emulates it: `terminate` with `restart: true`,
+   then `initialize` and `launch` on the same `DebugSession`), and attach by pid to a
+   program the test started. **76/76.**
+
+**The bug item 6 found: two threads hitting one breakpoint at one synchronisation point
+were reported as one stop.** The engine held a stop while `HasQueuedCallbacks` said
+anything was queued *anywhere in the process* and merged by rank, a tie, so worker-1's hit
+vanished. Now it asks per thread (the runtime's `ManagedEventQueue::HasQueuedCallbacks`
+walks the queue for that thread's id) and a different thread's stop is deferred to the next
+`continue`, reported without resuming. Measured with a DAP script and `HEXDBG_TRACE`
+(which now logs `Held`, `Deferred` and `Stopped`): the pre-fix binary traced `Held
+Breakpoint: callbacks queued somewhere in the process` and lost a stop; the fixed one lost
+none in 40 runs. **And the merge had never done what DESIGN.md said**: the held stop was
+`take()`n by an `if let` whose pattern then failed, so a step ending on a breakpointed line
+reported `step` by accident. Fixing the merge made it report `breakpoint` on three step
+landings (`nc-stepping`, `nc-break`); **the user decided `step`**, as both oracles report
+it, and `StopReason::outranks` now says so pairwise (the rank is otherwise unchanged:
+`Pause` still outranks `Step`, `Breakpoint` still outranks `Pause`).
+
+**Measured.** `cargo test` **244**. `captures-osx-arm64` re-dumped three times; the last,
+on the final engine (17:15Z–17:32Z), **39 of 39 green with nothing to triage**; negative
+controls pass; `difftest.stale` over the three archives: 0 entries. Packed; the 09-25
+generation kept as `captures-osx-arm64-2026-09-25-ea71a5b.zip`. **Platform axis**:
+osx-vs-linux and win-vs-osx show only the `linq` corpus skew (marker at 113 against the
+old 88) and `gates` exists only here; plus the thread-count race caught on the hexdbg arm
+on win-vs-osx, `flaky` (`tools/triage_classes_platform_threads_race_hexdbg.json`).
+
+**Two harness facts worth knowing, both cost time today.** `crossdiff` must be given the
+pair in the order its adjudications were recorded -- **osx first against linux**, win first
+against osx -- or every recorded platform entry misses and a green axis reads as dozens of
+divergences. And `run.py --baseline` fingerprints differently from `crossdiff`: record a
+platform judgement with `crossdiff --accept`, or it lands where `crossdiff` never looks.
+
+**Where the three archives stand.** osx on `55baee1`'s engine and corpus; linux on
+`ea71a5b`; windows on `8cae26f`.
+
+**Next**, in order:
+
+1. **Windows, on pull**: `cargo build --release`, `cargo test` (244), vscode-smoke (76; its
+   first run of sessions 3 and 4 on Windows -- the attach session spawns `dotnet` from
+   `DOTNET_ROOT` or `PATH`), re-dump whole. Expect `linq` to move exactly as here (the
+   2026-09-28 classes in `adjudications/linq.json` should cover it; the paths hang on the
+   locals' order, which is the compiler's, so check) and `gates` to be new and green. Then
+   **item 16b**, unchanged: `nc-evalarraysindexers` with the hexdbg arm under
+   `DOTNET_ReadyToRun=0`, dumped to a scratch directory, and the HRESULT `dictis[4]` names.
+2. **Linux re-dump** (`--docker`; commit first, it is a clean clone), so all three archives
+   are on one engine; then triage the platform axis and prune the `linq` entries that are
+   stale only on the older archives.
+3. **Static calls on a BCL type name are not bound**: `string.IsNullOrEmpty(x)`,
+   `object.ReferenceEquals(a, b)`, `System.Array.Sort(...)` all answer "The name 'string'
+   does not exist". Found today; the identity row is spelt unqualified because of it.
+4. **A §8 question for the user**: `RuntimeHelpers.IsReferenceOrContainsReferences<T>` (a
+   pure function of the type) as an intrinsic, which is the next wall for every span-based
+   string method with a live argument; `GetMethodTable` is the one in front of
+   `List<T>.Sort`. Not asked yet.
+5. `stackTrace` for a thread mid-continue -- VS Code asks for the thread that has just
+   continued from its breakpoint at the moment another thread's queued stop is delivered --
+   answers `EnumerateChains failed: 0x8013132D`; seen once in three smoke runs. An empty
+   stack, or the one it had, would be the better answer.
+6. §4A's next rows: `modules`/`loadedSources`, then `source`, exception options,
+   `completions`, `stepInTargets`.
+
+**Earlier: 2026-09-25 (Mac, evening): the exception-clauses zip landed, all three archives
 re-dumped on `8cae26f`, the platform axis triaged (200 rows, eight classes) and the
 three-platform prune done (54); then item 16 measured (the platform, not the patch), and
 item (b) built — a call on a lambda parameter, four rows answering — and §4A's first three

@@ -94,8 +94,8 @@ DAP script and `HEXDBG_TRACE`, which now logs every held, deferred and reported 
 strings), attach by process name, and a step through an `async` method that the runtime
 resumes on another thread. `stackTrace` for the thread that has just continued from a
 breakpoint, asked by VS Code at the moment another thread's queued stop is delivered, answers
-`EnumerateChains failed: 0x8013132D` (the runtime will not walk a thread mid-continue); the UI
-copes, and no check depends on it.
+`EnumerateChains failed: 0x8013132D` (the runtime will not walk a thread mid-continue; seen
+in one run of three, so it is timing); the UI copes, and no check depends on it.
 
 ## Adding a check
 
