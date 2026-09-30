@@ -1,6 +1,53 @@
 # Resume here
 
-**Latest: 2026-09-28 (Mac): items 1, 2, 3, 5 and 6 of the 09-25 list done, and a lost-stop
+**Latest: 2026-09-30 (Windows): item 1 of the 09-28 list done, item 16b measured, and
+vscode-smoke's first Windows run of sessions 3 and 4 found an adapter bug, fixed.**
+
+**Done.** The Mac's `captures-osx-arm64.zip` verified by content (39 directories, every
+`taken` 2026-09-28 17:15Z–17:32Z); the 09-09 directory moved aside as
+`captures-osx-arm64-2026-09-09-dir`. `cargo build --release`, `cargo test` **244**.
+`captures-win-x64` re-dumped whole: **39 of 39 green with nothing to triage**, `gates` green
+on its first Windows run and `linq` moved exactly as predicted. win-vs-osx `crossdiff`
+**green**, the `linq` skew gone; `difftest.stale` over the three: 33 stale entries (14
+`linq`, 19 `nc-evalarraysindexers`), **not pruned** — Linux is still on `ea71a5b`, so the
+prune waits for its re-dump (item 2 below). The previous Windows zip kept as
+`captures-win-x64-2026-09-25-8cae26f.zip`.
+
+**vscode-smoke on Windows: 75/76, then 76/76 after a fix.** The failing check was the
+logpoint's `source`: right file, right line, `F:\...` against VS Code's `f:\...`. The PDB
+records whatever drive-letter case the build ran under (the smoke debuggee built from `F:`,
+`corpus/Linq` from the extension host's `f:`), and the adapter reported the PDB's spelling.
+Its `sources` map, documented as spelling a frame's path "the way the client knows it", was
+declared and **never filled**, so the top-frame check had been passing by the accident of
+which shell built `Linq`. Now `setBreakpoints` records each *absolute* client path under
+`path_key` (case- and separator-insensitive on Windows, exact elsewhere) and `stackTrace` and
+the logpoint `output` event answer in the client's spelling. `breakpoint` events and the
+`setBreakpoints` response keep the PDB's name, deliberately: that is the resolve answer
+`nc-srcbreakpointresolve` records, and a relative spelling never replaces it. Suite re-run on
+the fix: 39 green; the archive above is re-packed from that run.
+
+**Item 16b, measured, and the hypothesis did not survive it.** `nc-evalarraysindexers` with
+every debuggee under `DOTNET_ReadyToRun=0` (scratch dump, not recorded): **Windows still
+answers all 17 present-key `dictis[...]` spellings** ("one", "four", "three"). The setting
+reached the debuggee — `dictis[5]`'s refusal moved from `System.SR`'s
+`CORDBG_E_CLASS_NOT_LOADED` to `CORDBG_E_STATIC_VAR_NOT_AVAILABLE`, the same move the Mac
+showed. So with the same all-JIT code, `EqualityComparer<int>.Default` is initialised at this
+stop on Windows and not on the Mac: **the difference is not what each platform's CoreLib R2R
+image contains**; something on the Windows side runs `get_Default` before the stop and
+nothing on macOS does. What, is not measured. The practical question is still the corpus row
+item 16 names — read `EqualityComparer<int>.Default` before the stop and see whether both Unix
+boxes then answer — which decides whether a Unix user gets a dictionary indexer once the
+program has touched the comparer itself.
+
+**Next**, in order: the 09-28 list below from item 2 (Linux re-dump, then the three-platform
+prune of the 33), with the `EqualityComparer<int>.Default` corpus row added before it so
+the Linux run measures it too; then features. Proposed on 09-30, not yet chosen by the user:
+`$returnValue` on step-out (`ICorDebugILFrame3::GetReturnValueForILOffset`, already in
+`bindings.rs`), static calls on a keyword type (item 3), trace-collect (§5.3; logpoints, hit
+counts and the evaluator are its parts), set next statement (`gotoTargets` is refused today),
+and the func-eval fallback as a §8 question.
+
+**Earlier: 2026-09-28 (Mac): items 1, 2, 3, 5 and 6 of the 09-25 list done, and a lost-stop
 bug found by item 6 and fixed.** The harness sends `hitCondition` and `logMessage` (`gates`);
 a lambda parameter inside a call or index argument evaluates, nested lambdas included;
 `String._firstChar` is answered (question 9, taken); the catch rule has its first live
@@ -2798,6 +2845,9 @@ the lexer's tokens rather than a character scan that had to know about quotes.
     R2R image contains, and the dictionary indexer can answer on Unix only when the program
     itself has initialised the comparer — which the harness can then measure with a corpus
     row that reads `EqualityComparer<int>.Default` before the stop.
+    **Measured 2026-09-30 on Windows: it did not.** Under `DOTNET_ReadyToRun=0` Windows still
+    answers all 17 present-key spellings, so the R2R image is not the difference; something on
+    the Windows side initialises the comparer before the stop. The top of this file has it.
 
 **Deliberately deferred, with the reason.** The Phase 1 refusal sentence still says
 "properties, method calls, operators and literals are Phase 3", and operators and literals

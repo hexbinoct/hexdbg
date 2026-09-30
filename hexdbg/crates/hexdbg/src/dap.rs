@@ -195,12 +195,29 @@ struct Adapter {
     writer: Arc<Writer>,
     /// Whether this session began with `attach`, for the disconnect default.
     attached_by_pid: std::sync::atomic::AtomicBool,
-    /// DAP source paths as the client sent them, keyed on the path the engine reports, so
-    /// a frame's `source.path` is spelled the way the client knows it.
+    /// Absolute source paths as the client sent them, keyed by [`path_key`], so a frame's or
+    /// a logpoint's `source.path` is spelled the way the client knows it. The PDB records
+    /// whatever spelling the build ran under (`f:\` from one shell, `F:\` from another), and
+    /// a client that compares paths as strings would not recognise its own file.
     sources: Mutex<HashMap<String, String>>,
 }
 
+/// One file, one key: Windows paths compare without case and with either separator;
+/// elsewhere a path is its own key.
+fn path_key(path: &str) -> String {
+    if cfg!(windows) {
+        path.replace('/', "\\").to_lowercase()
+    } else {
+        path.to_string()
+    }
+}
+
 impl Adapter {
+    /// `path` as the client spelled it, when it sent the same file; otherwise unchanged.
+    fn client_spelling(&self, path: &str) -> String {
+        self.sources.lock().unwrap().get(&path_key(path)).cloned().unwrap_or_else(|| path.to_string())
+    }
+
     /// Returns true when the session is over and the loop should exit.
     fn handle(&self, request: &Value) -> bool {
         let command = request["command"].as_str().unwrap_or("");
@@ -299,6 +316,11 @@ impl Adapter {
                         .map(|a| a.iter().filter_map(|v| v.as_u64().map(|l| LineBreakpoint { line: l as u32, ..Default::default() })).collect())
                         .unwrap_or_default(),
                 };
+                // Only an absolute spelling names one file; `../Program.cs` is left to the
+                // engine's resolve and never replaces the PDB's name in an answer.
+                if std::path::Path::new(&path).is_absolute() {
+                    self.sources.lock().unwrap().insert(path_key(&path), path.clone());
+                }
                 self.reply(request, self.engine.request(Request::SetBreakpoints { path, breakpoints }), breakpoints_body);
                 false
             }
@@ -383,7 +405,6 @@ impl Adapter {
                 let thread_id = args["threadId"].as_u64().unwrap_or(0) as u32;
                 let start = args["startFrame"].as_u64().unwrap_or(0) as usize;
                 let levels = args["levels"].as_u64().unwrap_or(0) as usize;
-                let sources = &self.sources;
                 self.reply(request, self.engine.request(Request::StackTrace { thread_id, start, levels }), |r| match r {
                     Reply::StackTrace { frames, total } => Some(json!({
                         "stackFrames": frames.iter().map(|f| {
@@ -393,7 +414,7 @@ impl Adapter {
                                 frame["endColumn"] = json!(f.end_column);
                             }
                             if let Some(path) = &f.source {
-                                let client_path = sources.lock().unwrap().get(path).cloned().unwrap_or_else(|| path.clone());
+                                let client_path = self.client_spelling(path);
                                 let name = std::path::Path::new(&client_path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                                 frame["source"] = json!({ "name": name, "path": client_path });
                             }
@@ -554,6 +575,7 @@ impl Adapter {
                 // written from, which is what the specification lets an `output` carry.
                 let mut body = json!({ "category": "console", "output": text });
                 if let Some(path) = source {
+                    let path = self.client_spelling(&path);
                     let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
                     body["source"] = json!({ "name": name, "path": path });
                 }
