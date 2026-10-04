@@ -1,0 +1,37 @@
+{
+  "entries": {
+    "51e24cbbdd56d5c5": {
+      "left": "'31/12/9999 11:59:59 PM'",
+      "note": "The DateTime local 'touched' as sharpdbg renders it, the value's ToString in each box's culture: win-x64 '31/12/9999 11:59:59 PM' with an ordinary space, linux-arm64 (the container's invariant culture) '12/31/9999 23:59:59'. Culture and ICU, not the debugger. expected.",
+      "pair": "usings sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'12/31/9999 23:59:59'",
+      "verdict": "expected"
+    },
+    "5e4f55f0e7cde4b9": {
+      "left": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "note": "TimeSpan.MaxValue.Ticks, win-x64 against darwin-arm64: nothing in the program touches TimeSpan's statics, and the three platforms answer the static read with three HRESULTs -- Windows CORDBG_E_STATIC_VAR_NOT_AVAILABLE (the type is loaded, CoreLib's ReadyToRun image on this platform loads it early, but its initializer has not run so the statics have no storage), Linux CORDBG_E_CLASS_NOT_LOADED, the Mac a bare E_FAIL -- and hexdbg says what each licenses and refuses to run the initializer to find out (EVALUATOR.md section 8 question 3). One rule, three sentences; the result/success/type rows agree. expected.",
+      "pair": "usings hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
+      "right": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "expected"
+    },
+    "c7196603547188ec": {
+      "left": "'31/12/9999 11:59:59 PM'",
+      "note": "The DateTime local 'touched' as sharpdbg renders it, the value's ToString in each box's culture: win-x64 '31/12/9999 11:59:59 PM' with an ordinary space, darwin-arm64 the same digits with ICU's narrow no-break space (U+202F) before PM. Culture and ICU, not the debugger. expected.",
+      "pair": "usings sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'31/12/9999 11:59:59\\u202fPM'",
+      "verdict": "expected"
+    },
+    "e3497f111815557d": {
+      "left": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "note": "TimeSpan.MaxValue.Ticks, win-x64 against linux-arm64: nothing in the program touches TimeSpan's statics, and the three platforms answer the static read with three HRESULTs -- Windows CORDBG_E_STATIC_VAR_NOT_AVAILABLE (the type is loaded, CoreLib's ReadyToRun image on this platform loads it early, but its initializer has not run so the statics have no storage), Linux CORDBG_E_CLASS_NOT_LOADED, the Mac a bare E_FAIL -- and hexdbg says what each licenses and refuses to run the initializer to find out (EVALUATOR.md section 8 question 3). One rule, three sentences; the result/success/type rows agree. expected.",
+      "pair": "usings hexdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
+      "right": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "expected"
+    }
+  },
+  "rules": []
+}

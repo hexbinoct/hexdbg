@@ -440,6 +440,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "99047b43cec84c66": {
+      "left": "'{System.DateTime}'",
+      "note": "Value summary rendering (ROADMAP 4C), the win-x64 shape of the entry recorded on osx-arm64: netcoredbg renders every non-primitive as its type in braces -- here the DateTime local 'touched' as '{System.DateTime}' -- and sharpdbg renders a summary, the value's ToString, which on this box is '31/12/9999 11:59:59 PM' with an ordinary space before PM where macOS's ICU writes a narrow no-break space (U+202F) and the Linux container's invariant culture writes '12/31/9999 23:59:59'. Same cause as the two sibling entries, three cultures. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'31/12/9999 11:59:59 PM'",
+      "verdict": "gap"
+    },
     "9a3ae74dab43f4f1": {
       "left": "False",
       "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
@@ -686,6 +694,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Max(3, 7).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "e2c1df531ba41503": {
+      "left": "\"error: The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04), the TimeSpan.MaxValue.Ticks row in its win-x64 shape, and not the one NEXT.md predicted: nothing in the program touches TimeSpan's statics, and on Windows the runtime answers the static read with CORDBG_E_STATIC_VAR_NOT_AVAILABLE -- the type IS loaded here (CoreLib's ReadyToRun image on this platform loads it early, the same Windows-only pre-loading item 16b measured for the comparer) but its statics have no storage because its initializer has not run -- where Linux answers CORDBG_E_CLASS_NOT_LOADED and the Mac a bare E_FAIL. Three HRESULTs, one refusal: hexdbg will not run a type initializer to find out (EVALUATOR.md section 8 question 3), and says what was asked and which static failed. It also answers the optional question in NEXT.md's Windows box: TimeSpan.MaxValue is not pre-initialised on Windows, only pre-loaded. sharpdbg answers 9223372036854775807 by running the initializer; netcoredbg reads the dotted chain as one name. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
+      "right": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered CORDBG_E_STATIC_VAR_NOT_AVAILABLE: it has no storage for this static, which is not the same as the type not being loaded. The type initializer may not have run yet, or this may be a field the runtime never allocates storage for, and the HRESULT does not say which. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "e7cb44d068adb1bc": {

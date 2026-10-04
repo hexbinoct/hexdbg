@@ -232,14 +232,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "10e8c46cbd127365": {
-      "left": "'{System.Collections.Generic.List<Linq.Person>}'",
-      "note": "Collection views, on the List<Person> added 2026-09-24. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{System.Collections.Generic.List<Linq.Person>}'. hexdbg presents the elements, values the collection 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); the same cause reaching a new local. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[19:people].value",
-      "right": "'Count = 3'",
-      "verdict": "gap"
-    },
     "1113466d60e9a825": {
       "left": "False",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
@@ -262,14 +254,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.int.MaxValue.message",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "133b2e769b47ca32": {
-      "left": "'{System.Collections.Generic.List<int>}'",
-      "note": "Two long-recorded sharpdbg classes reaching a new corpus, kept together because every row here carries both and neither can be read without the other. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 5', 'string[4]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[0:nums].value",
-      "right": "'Count = 5'",
       "verdict": "gap"
     },
     "135c2fb7b68de1be": {
@@ -296,22 +280,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "145b33d48f3e6892": {
-      "left": "<absent>",
-      "note": "Collection views, on the List<Person> added 2026-09-24. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{System.Collections.Generic.List<Linq.Person>}'. hexdbg presents the elements, values the collection 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); the same cause reaching a new local. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[19:people].indexedVariables",
-      "right": "3",
-      "verdict": "gap"
-    },
-    "1632d78e5e04d933": {
-      "left": "13",
-      "note": "Two long-recorded sharpdbg classes reaching the locals added 2026-09-24. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does (people, and the Person in youngest), so a client that pages a large collection gets different behaviour. And sharpdbg presents the List<Person> by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[19:people].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "176aeaa3a5727ed1": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -326,14 +294,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Age > 40).type",
       "right": "'int'",
-      "verdict": "gap"
-    },
-    "17cf55f89c235668": {
-      "left": "<absent>",
-      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[0:nums].indexedVariables",
-      "right": "5",
       "verdict": "gap"
     },
     "189bdb2332cbaffd": {
@@ -656,14 +616,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "328c2cf89df94797": {
-      "left": "13",
-      "note": "Collection views, on the List<Person> added 2026-09-24. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{System.Collections.Generic.List<Linq.Person>}'. hexdbg presents the elements, values the collection 'Count = 3' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); the same cause reaching a new local. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[19:people].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "33341f394dad179e": {
       "left": "False",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
@@ -703,14 +655,6 @@
       "path": ".stops[0].evaluate.nums.Last(n => n.ToString() == \"7\").result",
       "right": "'7'",
       "verdict": "gap"
-    },
-    "3791ee91eb92d4dc": {
-      "left": "81",
-      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 74 -- the line it will stop on, the first line of the multi-line Console.WriteLine. netcoredbg answers verified:false 'pending' and echoes the requested line 81, where the `// BREAK: linq` comment sits at the statement's end, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone, and THE BOUND LINE AGREES: all four arms stop at line 74 (checked in the 2026-09-24 captures), so the scenario compares one program state. The same class as the 59/54 entry recorded before, re-opened only because the object-predicate rows added to the corpus (2026-09-24) moved and lengthened the statement.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "74",
-      "verdict": "expected"
     },
     "3811b10e7700a8c3": {
       "left": "'error: 0xADDR'",
@@ -944,14 +888,6 @@
       "right": "'30'",
       "verdict": "gap"
     },
-    "4d9f3f8cda30ec91": {
-      "left": "'{System.Collections.Generic.List<int>}'",
-      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[0:nums].value",
-      "right": "'Count = 5'",
-      "verdict": "gap"
-    },
     "50137234e1578950": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
@@ -1086,14 +1022,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.string.Empty.type",
       "right": "'string'",
-      "verdict": "gap"
-    },
-    "5c7b9f09cdf4ac0b": {
-      "left": "'{System.Collections.Generic.List<Linq.Person>}'",
-      "note": "Two long-recorded sharpdbg classes reaching the locals added 2026-09-24. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does (people, and the Person in youngest), so a client that pages a large collection gets different behaviour. And sharpdbg presents the List<Person> by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[19:people].value",
-      "right": "'Count = 3'",
       "verdict": "gap"
     },
     "5cb0c9968ff872ec": {
@@ -1816,14 +1744,6 @@
       "right": "'int'",
       "verdict": "gap"
     },
-    "98f7e3a40f79e42f": {
-      "left": "4",
-      "note": "Two long-recorded sharpdbg classes reaching the locals added 2026-09-24. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does (people, and the Person in youngest), so a client that pages a large collection gets different behaviour. And sharpdbg presents the List<Person> by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[24:youngest].namedVariables",
-      "right": "<absent>",
-      "verdict": "gap"
-    },
     "9a0cc0756b550bbb": {
       "left": "<absent>",
       "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
@@ -2000,14 +1920,6 @@
       "right": "'2'",
       "verdict": "gap"
     },
-    "a45d4005fb9ea560": {
-      "left": "96",
-      "note": "The corpus gained four rows on 2026-09-25 and the multi-line Console.WriteLine that carries the marker moved down eight lines: the same two answers as before, at 96 and 88 instead of 81 and 74. hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with line 88 -- the line it will stop on, the first line of the statement. netcoredbg answers verified:false 'pending' and echoes the requested line 96, where the `// BREAK: linq` comment sits at the statement's end, and binds later. Both are legitimate DAP; the earlier entry says why. expected, value-keyed on the two lines.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".breakpoints[0].line",
-      "right": "88",
-      "verdict": "expected"
-    },
     "a4c0db27285ef726": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
       "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
@@ -2022,14 +1934,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[2:people].value",
       "right": "'Count = 3'",
-      "verdict": "gap"
-    },
-    "a57115ae30a5cd5a": {
-      "left": "13",
-      "note": "Two long-recorded sharpdbg classes reaching a new corpus, kept together because every row here carries both and neither can be read without the other. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does, so a client that pages a large collection gets different behaviour. And sharpdbg presents a collection by a summary value ('Count = 5', 'string[4]') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[0:nums].namedVariables",
-      "right": "<absent>",
       "verdict": "gap"
     },
     "a64bdcda9041f4fb": {
@@ -2656,14 +2560,6 @@
       "right": "<absent>",
       "verdict": "gap"
     },
-    "e01328f88c41e773": {
-      "left": "13",
-      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].scopes[0:Locals].variables[0:nums].namedVariables",
-      "right": "1",
-      "verdict": "gap"
-    },
     "e01e00b9ef71928d": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -2726,14 +2622,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").type",
       "right": "'string'",
-      "verdict": "gap"
-    },
-    "e6cd5e50cf3fc9e1": {
-      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
-      "note": "The boundary of the lambda-member increment (2026-09-24), recorded as a refusal on purpose: a lambda parameter's fields and properties are read from the bound value, but a CALL on one (p.Name.StartsWith(\"B\")) is the binder's, and the binder resolves a receiver against the frame, which has never heard of p. Left alone it would say \"The name 'p' does not exist in the current context\" -- true of the frame, false about the user's expression -- so it is refused by what it is. Carrying the binding into the binder's receiver resolution is the next increment for this row. sharpdbg answers true (the program's anyStartsWithB); netcoredbg cannot parse the lambda. gap on hexdbg.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message",
-      "right": "'\\'people.Exists(p => p.Name.StartsWith(\"B\"))\\' is not evaluated: \\'p\\' is this lambda\\'s parameter, and a call on one is not evaluated yet: its fields and properties are read, its methods are not'",
       "verdict": "gap"
     },
     "e7450cb4a03573bb": {

@@ -8,14 +8,6 @@
       "right": "<absent>",
       "verdict": "expected"
     },
-    "05443b5d9f4db1db": {
-      "left": "13 items",
-      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[5].steps[1].frames",
-      "right": "14 items",
-      "verdict": "gap"
-    },
     "065978829dd87e0f": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -38,14 +30,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'Stepping.dll!Stepping.Program.Main()'",
-      "verdict": "gap"
-    },
-    "0cf97b551121165f": {
-      "left": "14 items",
-      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[5].steps[0].frames",
-      "right": "15 items",
       "verdict": "gap"
     },
     "0d118184e8f4c89e": {
@@ -175,22 +159,6 @@
       "path": ".stops[4].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
-    },
-    "2fad582de0f8b3ab": {
-      "left": "13 items",
-      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[4].frames",
-      "right": "14 items",
-      "verdict": "gap"
-    },
-    "3125e126e3987899": {
-      "left": "13 items",
-      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[4].steps[0].frames",
-      "right": "14 items",
-      "verdict": "gap"
     },
     "334e760b4873b41c": {
       "left": "12 items",
@@ -375,14 +343,6 @@
       "path": ".stops[5].frames",
       "right": "6 items",
       "verdict": "flaky"
-    },
-    "7d91edd0be4a23a2": {
-      "left": "13 items",
-      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[5].frames",
-      "right": "14 items",
-      "verdict": "gap"
     },
     "7dae7fcdcf784687": {
       "left": "12 items",
@@ -687,14 +647,6 @@
       "path": ".stops[4].steps[0].frames",
       "right": "7 items",
       "verdict": "flaky"
-    },
-    "ddd706f8e0cd4b0b": {
-      "left": "13 items",
-      "note": "Stack composition below an async method, the same class the hand-written and ported corpora already record, in its linux-arm64 shape: at the two stops after 'await DelayedAsync' sharpdbg lists one frame more than netcoredbg and hexdbg, a '[Native to Managed Transition]' entry under Thread.StartCallback() at the bottom of the pool thread's stack, which the other two arms do not render as a frame (netcoredbg omitted Dispatch here on 2026-09-02 and listed it on 2026-09-09, so its own count moves too; hexdbg's 13 has been the same on every platform and run). Whether a transition marker is a frame is a design decision, not a defect on either side, so this is an open question for our engine rather than a judgement against an arm; recorded gap with the rest of the class.",
-      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
-      "path": ".stops[4].steps[1].frames",
-      "right": "14 items",
-      "verdict": "gap"
     },
     "e16d62e92989a76d": {
       "left": "12 items",

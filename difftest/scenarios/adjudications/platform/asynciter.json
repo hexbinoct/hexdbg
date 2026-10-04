@@ -16,6 +16,22 @@
       "right": "7 items",
       "verdict": "gap"
     },
+    "4d1decd918386ab4": {
+      "left": "7 items",
+      "note": "sharpdbg's synthetic async-caller frame at the after_await stop on a pool thread: present (8 frames) on linux-arm64 this dump and absent (7) on win-x64, where the 2026-09-30 Windows dump had 8. sharpdbg reconstructs AsyncIter.Program.Main() below [Native to Managed Transition] from the awaiting continuation (SyntheticAsyncCallerFrames), and whether that continuation is registered when the pool thread stops is the debuggee's timing. The same race the arm-vs-arm file records flaky; flaky here too, value-keyed on the count, so a third count re-opens.",
+      "pair": "asynciter sharpdbg/net10.0 on win32-AMD64 vs linux-aarch64",
+      "path": ".stops[3].frames",
+      "right": "8 items",
+      "verdict": "flaky"
+    },
+    "56e57ba080233d62": {
+      "left": "7 items",
+      "note": "sharpdbg's synthetic async-caller frame at the after_await stop on a pool thread: present (8 frames) on darwin-arm64 this dump and absent (7) on win-x64, where the 2026-09-30 Windows dump had 8. sharpdbg reconstructs AsyncIter.Program.Main() below [Native to Managed Transition] from the awaiting continuation (SyntheticAsyncCallerFrames), and whether that continuation is registered when the pool thread stops is the debuggee's timing. The same race the arm-vs-arm file records flaky; flaky here too, value-keyed on the count, so a third count re-opens.",
+      "pair": "asynciter sharpdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[3].frames",
+      "right": "8 items",
+      "verdict": "flaky"
+    },
     "71b1f9593f90aa66": {
       "left": "5 items",
       "note": "Linux stacks carry one extra frame at the bottom of a thread-pool worker: System.Threading.Thread.StartCallback(), the managed entry point of the thread, which the macOS stack walk does not surface. Every frame above it is identical, so this is one extra outermost frame and not a different stack. Attributed to the platform rather than to the CoreLib patch on the evidence that Windows (10.0.1) and macOS (10.0.11) are ten patch releases apart and show no frame-count divergence at all in these scenarios, while Linux (10.0.12, one patch from macOS) shows this frame in every one of them.",

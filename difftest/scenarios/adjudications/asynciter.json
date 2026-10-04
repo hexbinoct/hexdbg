@@ -264,6 +264,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "6e14fa9a836606b1": {
+      "left": "5 items",
+      "note": "win-x64 2026-10-04: sharpdbg's synthetic async-caller frame absent (7 frames, not 8) at the after_await stop on a pool thread, against netcoredbg's usual 5 -- the Windows sibling of the Linux 6-vs-7 entry on this path. sharpdbg reconstructs AsyncIter.Program.Main() below [Native to Managed Transition] from the awaiting continuation (SyntheticAsyncCallerFrames), and whether that continuation is registered by the time the pool thread stops is the debuggee's timing, not either debugger's. The real frames above agree. flaky, value-keyed (5 vs 7), so a count neither shape produces re-opens.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[3].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "6ecbd06b436186dc": {
       "left": "\"error: The name 'after' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG. Both arms fail to evaluate these names (locals of an iterator/async state machine, which neither resolves). netcoredbg answers success:false with the reason in 'message'. sharpdbg answers success:TRUE and puts the error text in 'result', so a failed lookup is indistinguishable from a value whose contents happen to be that string. This is precisely the failure ROADMAP 5 is about: a client - an agent especially - reads a lookup failure as data. Our engine must answer success:false.",

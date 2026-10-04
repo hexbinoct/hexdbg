@@ -288,6 +288,14 @@
       "right": "\"'dict[7]' is not evaluated: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
+    "c7e2bb4529ab7fa3": {
+      "left": "<absent>",
+      "note": "The comparer scenario's 'before' stop on win-x64 (2026-10-04): item 16b's Windows shape, now on a corpus row. On this platform EqualityComparer<int>.Default is initialised before the program has touched it, so at 'before' every lookup gets past the comparer static -- dict[2], dict[4], ContainsKey(3) and ContainsKey(9) answer and agree with both oracles (no divergence; on osx-arm64 and linux-arm64 all five refuse at the comparer here) -- and the missing key dict[7] stops where it stops at 'after' on every platform: FindValue misses, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the program has not loaded, which Windows reports as CORDBG_E_CLASS_NOT_LOADED (EVALUATOR.md section 8 question 3: read the storage, never run the initializer). Both oracles say the evaluation throws KeyNotFoundException; hexdbg stops before it can name the exception. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "c7f17413305af93b": {
       "left": "<absent>",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",

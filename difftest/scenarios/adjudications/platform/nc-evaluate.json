@@ -1,5 +1,13 @@
 {
   "entries": {
+    "3778baea65e4ccc8": {
+      "left": "\"'test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "note": "The same refusal on both boxes, spelled by what each runtime's HRESULT licenses: test_nested_3 is a nested type the program never touches, so it is unloaded at this stop everywhere and hexdbg refuses to read its static everywhere (section 8 question 3). win32-AMD64 gets CORDBG_E_CLASS_NOT_LOADED and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL and hedges. Re-opened on 2026-10-04 because 8da90f7 made the refusal lead with what was asked and which static failed, on both sides, so the two earlier entries on this path went stale (pruned by difftest.stale). expected.",
+      "pair": "nc-evaluate hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.message",
+      "right": "\"'test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "expected"
+    },
     "68d8ccc581430e8a": {
       "left": "'the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.'",
       "note": "The same refusal on both Unix boxes, spelled by what each runtime's HRESULT licenses: test_nested_3 is a nested type the program never touches, so it is unloaded at this stop everywhere, and hexdbg refuses to read its static everywhere (section 8 question 3). linux-aarch64 gets CORDBG_E_CLASS_NOT_LOADED, as win32-AMD64 does, and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL for the same call and hedges, because item 12 made the engine say only what the HRESULT licenses. With Linux answering the Windows code, the bare E_FAIL on a genuinely-unloaded type is the Mac's alone. Same refusal point, same design, same arm-vs-arm verdict on all three (gap on hexdbg; both oracles answer 353 by forcing the initializer); only the runtime's answer to one call differs and the engine reports it as it is. expected, value-keyed on both sentences.",
@@ -22,6 +30,14 @@
       "pair": "nc-evaluate hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
       "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.message",
       "right": "'the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.'",
+      "verdict": "expected"
+    },
+    "c2c7736f1679d7b5": {
+      "left": "\"'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "note": "The same refusal on both boxes, spelled by what each runtime's HRESULT licenses: test_nested_3 is a nested type the program never touches, so it is unloaded at this stop everywhere and hexdbg refuses to read its static everywhere (section 8 question 3). win32-AMD64 gets CORDBG_E_CLASS_NOT_LOADED and says the type has not been loaded; darwin-arm64 gets a bare E_FAIL and hedges. Re-opened on 2026-10-04 because 8da90f7 made the refusal lead with what was asked and which static failed, on both sides, so the two earlier entries on this path went stale (pruned by difftest.stale). expected.",
+      "pair": "nc-evaluate hexdbg/net10.0 on win32-AMD64 vs darwin-arm64",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.message",
+      "right": "\"'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "expected"
     },
     "f3beb627eae248b5": {

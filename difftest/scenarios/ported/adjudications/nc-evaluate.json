@@ -1184,14 +1184,6 @@
       "right": "True",
       "verdict": "gap"
     },
-    "1a1b4034321846ef": {
-      "left": "<absent>",
-      "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12).",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.message",
-      "right": "'the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3'",
-      "verdict": "gap"
-    },
     "1a601f22821597fa": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -1702,14 +1694,6 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.!testClass.result",
       "right": "<absent>",
-      "verdict": "gap"
-    },
-    "27789483f64833d2": {
-      "left": "<absent>",
-      "note": "A static of a nested type the runtime has not loaded at this stop (test_nested_3; the program never touches it). The verdict and the design are the 17-entry class already recorded on the sibling rows: hexdbg reads storage and never forces a type initializer, both oracles force it by allocating an instance without a constructor (a func-eval that runs the .cctor) and answer 353; gap on hexdbg because a reader expects the number. Re-recorded for the message row only, because item 12 (2026-09-19) made the refusal name its HRESULT and on this platform the HRESULT is different from Windows for the same genuinely-unloaded type: win-x64 gets CORDBG_E_CLASS_NOT_LOADED and keeps the confident sentence 'the type has not been loaded', osx-arm64 gets a bare E_FAIL and takes the hedge -- 'may not have been loaded ... the same E_FAIL comes back for types the program is demonstrably using'. This is the one row where the pre-item-12 mapping of E_FAIL to 'not loaded' was right in substance on the Mac, and the hedge is still the correct sentence, because the engine cannot know that from the HRESULT; the previous sitting's own measurement of dictis[...] is the proof that E_FAIL also comes back for a loaded type. Recorded with the HRESULT difference stated so that the platform axis has it in writing: the same ICorDebug call on the same unloaded type answers CORDBG_E_CLASS_NOT_LOADED on Windows and E_FAIL on macOS.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.message",
-      "right": "'the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.'",
       "verdict": "gap"
     },
     "2780e2e2d5b39ba7": {
@@ -6800,14 +6784,6 @@
       "right": "\"error: 'test_class1_t' does not contain a definition for 'not_declared' and no accessible extension method 'not_declared' accepting a first argument of type 'test_class1_t' could be found (are you missing a using directive or an assembly reference?)\"",
       "verdict": "gap"
     },
-    "a9783dc5d814eb41": {
-      "left": "<absent>",
-      "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is. MEASURED ON WINDOWS 2026-09-19: the HRESULT here is CORDBG_E_CLASS_NOT_LOADED, and the refusal now names it. Of the three HRESULTs this path maps, that is the one that does license the sentence, which is why these rows keep it where the IntPtr.Zero and EqualityComparer<MyInt> classes lost it (item 12).",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.message",
-      "right": "'the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3'",
-      "verdict": "gap"
-    },
     "a9a7e4e9bb2dd813": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -9446,14 +9422,6 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.true * 2.result",
       "right": "\"error: Operator '*' cannot be applied to operands of type 'bool' and 'int'\"",
-      "verdict": "gap"
-    },
-    "eadbab508790440e": {
-      "left": "<absent>",
-      "note": "A static of a nested type the runtime has not loaded at this stop (test_nested_3; the program never touches it). The verdict and the design are the 17-entry class already recorded on the sibling rows: hexdbg reads storage and never forces a type initializer, both oracles force it by allocating an instance without a constructor (a func-eval that runs the .cctor) and answer 353; gap on hexdbg because a reader expects the number. Re-recorded for the message row only, because item 12 (2026-09-19) made the refusal name its HRESULT and on this platform the HRESULT is different from Windows for the same genuinely-unloaded type: win-x64 gets CORDBG_E_CLASS_NOT_LOADED and keeps the confident sentence 'the type has not been loaded', osx-arm64 gets a bare E_FAIL and takes the hedge -- 'may not have been loaded ... the same E_FAIL comes back for types the program is demonstrably using'. This is the one row where the pre-item-12 mapping of E_FAIL to 'not loaded' was right in substance on the Mac, and the hedge is still the correct sentence, because the engine cannot know that from the HRESULT; the previous sitting's own measurement of dictis[...] is the proof that E_FAIL also comes back for a loaded type. Recorded with the HRESULT difference stated so that the platform axis has it in writing: the same ICorDebug call on the same unloaded type answers CORDBG_E_CLASS_NOT_LOADED on Windows and E_FAIL on macOS.",
-      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
-      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.message",
-      "right": "'the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.'",
       "verdict": "gap"
     },
     "eadc04c9b82d9ac9": {
