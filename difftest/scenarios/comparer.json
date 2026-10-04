@@ -1,0 +1,43 @@
+{
+  "name": "comparer",
+  "project": "../corpus/Comparer",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "before"
+    },
+    {
+      "marker": "after",
+      "evaluate": [
+        "same"
+      ]
+    }
+  ],
+  "variables_depth": 1,
+  "evaluate": [
+    "dict.Count",
+    "dict[2]",
+    "dict[4]",
+    "dict[7]",
+    "dict.ContainsKey(3)",
+    "dict.ContainsKey(9)"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

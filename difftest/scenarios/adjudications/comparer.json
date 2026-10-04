@@ -1,0 +1,344 @@
+{
+  "entries": {
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "118bd1ce4b1da7b9": {
+      "left": "'{System.Collections.Generic.Dictionary<int, string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:dict].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "13b895e6d96895f7": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by dict[7], a key the dictionary does not hold, at both stops. netcoredbg answers success:true with the exception object as the value (result '{System.Collections.Generic.KeyNotFoundException}', type 'System.Collections.Generic.KeyNotFoundException'); sharpdbg answers 'error: Evaluation threw System.Collections.Generic.KeyNotFoundException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a lookup that raised is reported as a successful evaluation, so an agent reads the exception as the value. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.dict[7].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "1523082228ae9b32": {
+      "left": "28",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:dict].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "24f81f9976a1c0e1": {
+      "left": "<absent>",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[4].message",
+      "right": "\"'dict[4]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "2d4c3d1d116e8e80": {
+      "left": "True",
+      "note": "dict[7] at 'after', once the comparer is live: FindValue misses, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the program has not loaded -- the same refusal nc-evalarraysindexers records for dictis[5] and dictis[i7] (EVALUATOR.md section 8 question 3: read the storage, never run the initializer). Both oracles say the evaluation throws KeyNotFoundException; hexdbg is on that road and stops before it can name the exception. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.dict[7].success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "3d1f9b34deb0905d": {
+      "left": "<absent>",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "462dfe8ec11516f1": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by dict[7], a key the dictionary does not hold, at both stops. netcoredbg answers success:true with the exception object as the value (result '{System.Collections.Generic.KeyNotFoundException}', type 'System.Collections.Generic.KeyNotFoundException'); sharpdbg answers 'error: Evaluation threw System.Collections.Generic.KeyNotFoundException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a lookup that raised is reported as a successful evaluation, so an agent reads the exception as the value. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "49173231b094f4c4": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "4c84d972a8b43ee7": {
+      "left": "'string'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[2].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "55eba19cda5829df": {
+      "left": "<absent>",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(9).message",
+      "right": "\"'dict.ContainsKey(9)' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "59dd76d49c416ffe": {
+      "left": "'string'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[4].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "67f39dd6986c77d6": {
+      "left": "'\"four\"'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[4].result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6a5de744b8758c4d": {
+      "left": "'{System.Collections.Generic.Dictionary<int, string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:dict].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "7016fdac46b11cba": {
+      "left": "True",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(3).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "73dbee00b68f2539": {
+      "left": "<absent>",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[2].message",
+      "right": "\"'dict[2]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "779656b43ad64b36": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by dict[7], a key the dictionary does not hold, at both stops. netcoredbg answers success:true with the exception object as the value (result '{System.Collections.Generic.KeyNotFoundException}', type 'System.Collections.Generic.KeyNotFoundException'); sharpdbg answers 'error: Evaluation threw System.Collections.Generic.KeyNotFoundException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a lookup that raised is reported as a successful evaluation, so an agent reads the exception as the value. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].result",
+      "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
+      "verdict": "gap"
+    },
+    "7844c6ec15c5f6e1": {
+      "left": "True",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(9).success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "80abf945c421a8cb": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8a5d1c44071b39df": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8f63110a7169e58f": {
+      "left": "'bool'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(9).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9075d7588079bc7a": {
+      "left": "'{System.Collections.Generic.Dictionary<int, string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:dict].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "90abbfee8bd8cb9e": {
+      "left": "'false'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(9).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9486ef0eea3c77ec": {
+      "left": "'true'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(3).result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "978af6d6b8109186": {
+      "left": "'{System.Collections.Generic.KeyNotFoundException}'",
+      "note": "dict[7] at 'after', once the comparer is live: FindValue misses, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the program has not loaded -- the same refusal nc-evalarraysindexers records for dictis[5] and dictis[i7] (EVALUATOR.md section 8 question 3: read the storage, never run the initializer). Both oracles say the evaluation throws KeyNotFoundException; hexdbg is on that road and stops before it can name the exception. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.dict[7].result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "a7e23489590662e9": {
+      "left": "<absent>",
+      "note": "dict[7] at 'after', once the comparer is live: FindValue misses, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the program has not loaded -- the same refusal nc-evalarraysindexers records for dictis[5] and dictis[i7] (EVALUATOR.md section 8 question 3: read the storage, never run the initializer). Both oracles say the evaluation throws KeyNotFoundException; hexdbg is on that road and stops before it can name the exception. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "ac9856204f60dd7c": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "dict[7] at 'after', once the comparer is live: FindValue misses, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the program has not loaded -- the same refusal nc-evalarraysindexers records for dictis[5] and dictis[i7] (EVALUATOR.md section 8 question 3: read the storage, never run the initializer). Both oracles say the evaluation throws KeyNotFoundException; hexdbg is on that road and stops before it can name the exception. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.dict[7].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b18542fd7cab256a": {
+      "left": "'\"two\"'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[2].result",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b3c8afb23fce5e3e": {
+      "left": "'{System.Collections.Generic.Dictionary<int, string>}'",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:dict].value",
+      "right": "'Count = 5'",
+      "verdict": "gap"
+    },
+    "b76c681f6149d7dc": {
+      "left": "True",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[4].success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "c7f17413305af93b": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:dict].indexedVariables",
+      "right": "5",
+      "verdict": "gap"
+    },
+    "c7f31f61df643c3c": {
+      "left": "<absent>",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:dict].indexedVariables",
+      "right": "5",
+      "verdict": "gap"
+    },
+    "cd6f6b5692e4b3e8": {
+      "left": "'bool'",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(3).type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e646ea5036bf7c6a": {
+      "left": "'System.Collections.Generic.KeyNotFoundException'",
+      "note": "AN EXPRESSION THAT THROWS: neither oracle's contract is usable, and they are wrong in opposite directions -- the recorded 52-entry class in nc-evaluate, reached here by dict[7], a key the dictionary does not hold, at both stops. netcoredbg answers success:true with the exception object as the value (result '{System.Collections.Generic.KeyNotFoundException}', type 'System.Collections.Generic.KeyNotFoundException'); sharpdbg answers 'error: Evaluation threw System.Collections.Generic.KeyNotFoundException' and no type field. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: a lookup that raised is reported as a successful evaluation, so an agent reads the exception as the value. gap on netcoredbg, value-keyed, so a corrected shape on either side re-opens it.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].evaluate.dict[7].type",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e960bc66e9236c61": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[1].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "eab4e701f8450617": {
+      "left": "True",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[2].success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "eaf70361739e671d": {
+      "left": "28",
+      "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. hexdbg's table covers the array-backed BCL containers (engine/src/collections.rs); elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:dict].namedVariables",
+      "right": "1",
+      "verdict": "gap"
+    },
+    "f23a9387fc95ec69": {
+      "left": "True",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].success",
+      "right": "False",
+      "verdict": "gap"
+    },
+    "fb3ade1783e52c9d": {
+      "left": "<absent>",
+      "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(3).message",
+      "right": "\"'dict.ContainsKey(3)' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    }
+  ]
+}
