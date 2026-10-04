@@ -1,5 +1,32 @@
 # Resume here
 
+> **ON THE WINDOWS BOX, DO THIS FIRST (written 2026-10-04 on the Mac; delete this box when
+> done).** The user carries `captures-osx-arm64.zip` and `captures-linux-arm64.zip` from the
+> Mac's `difftest/`; ask for them if they are not in `difftest/` yet, and verify by content
+> (205 files each = 41 scenarios x 5, includes `usings/`; every `_meta.json` `taken`
+> 2026-10-04 11:14Z-11:47Z, engine `8da90f7`, triage `0519341`). Both are green there.
+>
+> 1. `git pull` (expect `0519341` or later), then `cd hexdbg && cargo build --release`.
+> 2. Keep the old Windows archive: rename `difftest/captures-win-x64` to
+>    `captures-win-x64-2026-09-30-dir` and copy `captures-win-x64.zip` to
+>    `captures-win-x64-2026-09-30.zip` (`--pack` overwrites with no backup).
+> 3. `cd difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump
+>    captures-win-x64` (whole suite, 41 scenarios; detach it, 20-40 min). Triage per class,
+>    one note each, never bulk. Expect new Windows rows on `comparer` (`before` may answer on
+>    Windows), `linq` (14 new rows) and `usings` (new; the `TimeSpan` refusal should say
+>    `CORDBG_E_CLASS_NOT_LOADED` as on Linux, and the `DateTime` summary takes this box's
+>    culture). Optional: does `TimeSpan.MaxValue` answer here, i.e. is it pre-initialised?
+> 4. Unzip both Unix zips into `difftest/` (replacing the old directories), then
+>    `python -m difftest.crossdiff captures-win-x64 captures-osx-arm64` and
+>    `python -m difftest.crossdiff captures-win-x64 captures-linux-arm64` (win first, always),
+>    recording judgements with `crossdiff --accept`, one class per note.
+> 5. The prune, all three archives now on one engine: `python -m difftest.stale
+>    captures-win-x64 captures-osx-arm64 captures-linux-arm64`, read the report (33 were
+>    expected on 09-30; the number may differ), then the same with `--prune`; re-run the
+>    suite from the dumps to confirm green.
+> 6. `python tools/ci_local.py --pack captures-win-x64` from the repo root, commit, push, and
+>    update this file; the user carries the Windows zip back to the Mac.
+
 **Latest: 2026-10-04 (Mac): item 16 answered for both Unix boxes by a new `comparer`
 scenario, both Unix archives re-dumped on one engine, the osx-vs-linux axis green; then
 static calls and reads on `string`/`object`/`System.*` types (item 3 of the 09-28 list),
@@ -45,9 +72,12 @@ initializer privately / run it, perhaps only on request). The refusal itself now
 was asked and which static failed; two `nc-evaluate` message rows re-recorded for it.
 **Found, not fixed:** a computed `double` renders with Rust's `{}`, so `double.MaxValue`
 and the literal `4.9E-324` print hundreds of digits where C# writes `1.7976931348623157E+308`
-and `5E-324` (`values::float_text`). **The archives**: both Unix zips are on `3ec22f1`'s
-engine; `linq` gains fourteen rows and `usings` is new, so every platform re-dumps `linq` before a crossdiff reads
-it as skew.
+and `5E-324` (`values::float_text`). **The archives**: both Unix boxes re-dumped whole on
+`8da90f7` the same afternoon (Mac 41/41 green; Linux by `--docker`, four Linux shapes
+recorded in `0519341`: the await-continuation race on the sharpdbg pairing, the container's
+invariant-culture `DateTime` summary, and the two static-read refusals with Linux's
+`CORDBG_E_CLASS_NOT_LOADED`), packed at 205 files each; the morning's zips kept as
+`captures-*-2026-10-04-3ec22f1.zip`. Windows is the one left; see the box at the top.
 
 **Item 16's practical question, answered: once the program has used
 `EqualityComparer<int>.Default` itself, hexdbg evaluates a `Dictionary<int,…>` indexer on
