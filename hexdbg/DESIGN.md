@@ -26,6 +26,13 @@
 > **Phase 3, the expression evaluator, is decided (2026-09-10) and planned in
 > `EVALUATOR.md`**: Rust, two new crates with a `Memory` trait between them, Roslyn as an
 > offline oracle only. The `evaluate` row in §7 describes Phase 1 and is superseded by it.
+>
+> **The debugger's own variables (2026-10-04).** `FrameInfo::pseudo` carries them per frame
+> and `frames::locals` lists them ahead of the program's, so `Locals`, `Scopes`' count and
+> an expression all see the same list: `$exception` on every frame of a thread that is
+> throwing or handling one, `$returnValue` on the frame a step just returned to
+> (`session::return_value_after_step_out`, read at the `StepComplete` with `STEP_RETURN`
+> and dropped with the stop). They are read-only: `setVariable` on a `$` name is refused.
 
 Phase 1 of `../ROADMAP.md` §7, written 2026-09-01 before the first line of engine code, as
 `NEXT.md` asked. This is the record of the decisions the spike did *not* make: crate layout,

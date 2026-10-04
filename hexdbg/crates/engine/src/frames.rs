@@ -27,6 +27,11 @@ pub struct FrameInfo {
     pub end_line: u32,
     pub end_column: u32,
     pub user_code: bool,
+    /// The debugger's own variables for this frame, listed ahead of the program's in
+    /// `Locals` and resolvable by name in an expression: `$exception` on every frame of a
+    /// thread that is throwing or handling one, `$returnValue` on the frame a step just
+    /// returned to. Filled by the session, which knows the stop; `walk` leaves it empty.
+    pub pseudo: Vec<(String, ComPtr<ICorDebugValue>)>,
 }
 
 /// Walk every managed chain of a thread, top of stack first.
@@ -75,6 +80,7 @@ fn describe(frame: ComPtr<ICorDebugFrame>, modules: &Modules) -> FrameInfo {
         end_line: 0,
         end_column: 0,
         user_code: false,
+        pseudo: Vec::new(),
     };
     let Some(function) = function else { return info };
     let Ok((module_idx, module, token)) = modules.for_function(&function) else {
@@ -136,9 +142,17 @@ pub fn method_display_name(metadata: &Metadata, token: u32, instantiation: &[Str
     Ok(format!("{class_name}.{}{generic_suffix}({})", props.name, params.join(", ")))
 }
 
-/// The named values of a frame's `Locals` scope: `this`, arguments, then the locals the PDB
-/// says are in scope at the frame's IP.
+/// The named values of a frame's `Locals` scope: the debugger's own (`$exception`,
+/// `$returnValue`), then `this`, arguments, then the locals the PDB says are in scope at
+/// the frame's IP.
 pub fn locals(frame: &FrameInfo, modules: &Modules) -> Result<Vec<(String, ComPtr<ICorDebugValue>)>> {
+    let mut out = frame.pseudo.clone();
+    out.extend(program_locals(frame, modules)?);
+    Ok(out)
+}
+
+/// The program's own named values in a frame: `this`, arguments, then the locals in scope.
+fn program_locals(frame: &FrameInfo, modules: &Modules) -> Result<Vec<(String, ComPtr<ICorDebugValue>)>> {
     let mut out = Vec::new();
     let (Some(il), Some(module_idx)) = (&frame.il_frame, frame.module) else { return Ok(out) };
     let module = modules.get(module_idx).unwrap();

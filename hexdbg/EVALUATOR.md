@@ -1082,6 +1082,23 @@ netcoredbg#239.
    when the session has one recorded, the session machinery is a separate roadmap item, and
    the scenario comes first.
 
+   **Built 2026-10-04 (Windows), smaller than predicted.** The stepper machinery above was
+   not needed: a step that completes with `STEP_RETURN` is already stopped at the call's
+   return address, which is the native offset `GetReturnValueLiveOffset` would have named,
+   so `session::return_value_after_step_out` only has to say *which* call -- and the runtime
+   answers that itself, refusing every call whose return address is not the current one
+   (`CordbJITILFrame::GetReturnValueForILOffsetImpl`). The caller's IL is decoded with
+   `cil::opcode::decode`, every `call`/`callvirt` is tried nearest the frame's IP first, and
+   the first the runtime confirms is the value. `void` and non-primitive struct returns are
+   the runtime's own refusal (`EnsureReturnValueAllowed`) and produce no row. The evaluator's
+   share was three one-line arms: `ExprKind::PseudoVar` is a name wherever `Ident` is one,
+   because the session lists the debugger's variables (`$exception`, `$returnValue`) in
+   `FrameInfo::pseudo` and `frames::locals` puts them ahead of the program's, so the tree and
+   an expression cannot disagree about them. The scenario is `stepping.json`'s four
+   step-outs (`$returnValue` rows on `call_add`, `read_property`, `call_local`,
+   `call_lambda`); the values the source fixes -- 5, 8, 8, 12 -- are asserted in
+   `crates/engine/tests/stepping.rs`, since neither oracle reports a return value.
+
 8. **An evaluator-owned heap: may the interpreter allocate objects in *our* process?
    Answered 2026-09-19 (Windows), and the answer is yes in two stages, split at "intermediate
    or result".** This is the largest change to the value model since M0, so it is answered

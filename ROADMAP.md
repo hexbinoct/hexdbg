@@ -238,9 +238,17 @@ moving.
   (an accessor lookup stopping at a generic base class) came out of it.
 - Static members node **done**; non-public members node
 - Hex / decimal formatting
-- **Return value on step-out** — `ICorDebugILFrame3::GetReturnValueForILOffset`;
-  expose as `$returnValue`
-- `$exception` pseudo-variable
+- **Return value on step-out** — **Done 2026-10-04** (`session::return_value_after_step_out`):
+  a step that completes by returning reads the callee's return value through
+  `ICorDebugILFrame3::GetReturnValueForILOffset` and lists it as `$returnValue`, first in
+  `Locals` on the frame the step landed on, and resolvable in `evaluate` like a local
+  (`$returnValue * 2`, `$returnValue.ToString()`). No stepper machinery was needed: a
+  `STEP_RETURN` already stops at the call's return address, the one native offset the
+  runtime reads the register at; the call is found by asking the runtime about each
+  `call`/`callvirt` in the caller's IL, nearest the IP first. `void` and struct returns
+  are the runtime's own refusal and show nothing. Neither oracle has it.
+- `$exception` pseudo-variable — **done 2026-09-05** in `Locals`; **in `evaluate` since
+  2026-10-04**, through the same `FrameInfo::pseudo` list as `$returnValue`.
 
 ### D. Symbols
 
@@ -698,8 +706,8 @@ node has no trigger in hexdbg until the proxy does (`difftest/README.md` "The `R
 that was not the fix"). **`SortedList<K,V>` landed 2026-09-10** (`Layout::Parallel`, two
 arrays in key order; the slot past `_size` measured stale and left unread). Next on this
 phase, all small next to the evaluator's 2,517 recorded gaps: hex and decimal formatting,
-`$returnValue`, `$exception` in `evaluate`, and a `Static members` node — that last one
-entangled with the property gaps at the same paths. A key-based `dict["c"]` wants the real
+`$returnValue` and `$exception` in `evaluate` (**both done 2026-10-04**, §4C), and a
+`Static members` node — that last one entangled with the property gaps at the same paths. A key-based `dict["c"]` wants the real
 evaluator or a deliberate comparer check, not a rendered-key match.
 
 **Phase 3 — Expression evaluator (B3, decided 2026-09-10, in Rust).** A Rust expression

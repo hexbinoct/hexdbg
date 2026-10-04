@@ -346,6 +346,9 @@ struct Process {
     /// The breakpoint half of a step through an async method, alive until the step is
     /// reported or something else stops the process.
     async_step: Option<AsyncStep>,
+    /// The value the method a step just returned from handed back, read at the
+    /// `StepComplete` that is about to be reported and moved into the `Stopped` it becomes.
+    return_value: Option<ComPtr<ICorDebugValue>>,
     /// Exceptions between their first-chance callback and their handler, by thread id.
     exceptions: HashMap<u32, ExceptionInFlight>,
     /// The last exception stop reported on each thread, what `exceptionInfo` answers.
@@ -469,6 +472,9 @@ struct Stopped {
     frames: Vec<(u32, FrameInfo)>,
     walked: HashMap<u32, Vec<usize>>,
     values: ValueTable,
+    /// What the method a step just returned from returned, read at the `StepComplete`
+    /// (`return_value_after_step_out`); `$returnValue` on the stopping thread's top frame.
+    return_value: Option<ComPtr<ICorDebugValue>>,
 }
 
 impl Stopped {
@@ -476,15 +482,29 @@ impl Stopped {
         ((self.generation & 0x7FF) << 20) | (index as u32 + 1)
     }
 
-    /// The exception the frame's thread is throwing or handling, if any: what `$exception`
-    /// names. The runtime keeps it set from the throw through the catch handler, so a
-    /// breakpoint inside a `catch` sees it too. Only the stopping thread is asked; a
-    /// frame walked on another thread has no `$exception` here.
-    fn current_exception(&self, frame: usize) -> Option<ComPtr<ICorDebugValue>> {
-        if self.frames.get(frame)?.0 != self.thread_id {
-            return None;
+    /// The debugger's own variables for the frames of `thread_id`, in the order `Locals`
+    /// lists them: `$exception` first, as netcoredbg lists it, then `$returnValue`.
+    ///
+    /// `$exception` is the exception the thread is throwing or handling. The runtime keeps
+    /// it set from the throw through the catch handler, so a breakpoint inside a `catch`
+    /// sees it too, on every frame of that thread. `$returnValue` is on the top frame only:
+    /// it is what the method the step returned from handed back, and it belongs to the
+    /// call site the step landed on. Only the stopping thread has either; a frame walked on
+    /// another thread has neither.
+    fn pseudo_variables(&self, thread_id: u32, top: bool) -> Vec<(String, ComPtr<ICorDebugValue>)> {
+        if thread_id != self.thread_id {
+            return Vec::new();
         }
-        com_get!(self.thread, GetCurrentException => ICorDebugValue).ok().filter(|v| !values::is_null_reference(v))
+        let mut out = Vec::new();
+        if let Some(exception) = com_get!(self.thread, GetCurrentException => ICorDebugValue).ok().filter(|v| !values::is_null_reference(v)) {
+            out.push(("$exception".to_string(), exception));
+        }
+        if top {
+            if let Some(returned) = &self.return_value {
+                out.push(("$returnValue".to_string(), returned.clone()));
+            }
+        }
+        out
     }
 
     fn frame_index(&self, id: u32) -> Option<usize> {
@@ -513,7 +533,8 @@ impl Stopped {
             .ok_or_else(|| Error::State(format!("no thread with id {thread_id}")))?;
         let infos = frames::walk(&thread, &self.process.modules)?;
         let mut indices = Vec::with_capacity(infos.len());
-        for info in infos {
+        for (i, mut info) in infos.into_iter().enumerate() {
+            info.pseudo = self.pseudo_variables(thread_id, i == 0);
             indices.push(self.frames.len());
             self.frames.push((thread_id, info));
         }
@@ -533,7 +554,6 @@ impl Stopped {
                     .ok_or_else(|| Error::Message(format!("no local named '{name}'")))
             }
             Source::Expression { frame, expression } => eval::evaluate(expression, &self.frames[*frame].1, &self.process.modules),
-            Source::Exception { frame } => self.current_exception(*frame).ok_or_else(|| Error::Message("no exception on this thread".into())),
             Source::Member { parent, name } => {
                 let raw_frame = self.frames[parent.frame()].1.frame.clone();
                 let value = self.resolve(parent)?;
@@ -610,6 +630,12 @@ impl Stopped {
     fn child_source(&mut self, reference: u32, name: &str) -> Result<Source> {
         match self.values.get(reference).cloned() {
             None => Err(Error::State("unknown or stale variablesReference".into())),
+            // The debugger's own rows are read-only: `$returnValue` is a register the
+            // runtime read for us, and writing it would change the value the program is
+            // about to use without any line of it saying so.
+            Some(Node::Locals { .. }) if name.starts_with('$') => {
+                Err(Error::Message(format!("'{name}' is the debugger's own variable and cannot be set")))
+            }
             Some(Node::Locals { frame }) => Ok(Source::Local { frame, name: name.to_string() }),
             Some(Node::Object { source, .. }) => {
                 // If this node is presented as a collection view, its children are not its
@@ -838,6 +864,7 @@ impl Controller {
         let mut thread_id = 0u32;
         let _ = com_call!(thread, GetID, &mut thread_id);
         self.generation += 1;
+        let return_value = process.return_value.take();
         let stopped = Stopped {
             process,
             thread,
@@ -848,6 +875,7 @@ impl Controller {
             frames: Vec::new(),
             walked: HashMap::new(),
             values: ValueTable::new(self.generation),
+            return_value,
         };
         self.state = State::Stopped(stopped);
         trace(|| format!("Stopped {reason:?} on thread {thread_id}"));
@@ -933,6 +961,11 @@ impl Controller {
                 // Nothing to stop for: every id was gated off, logged, or no longer ours.
             }
             EventKind::StepComplete { thread, reason, .. } => {
+                // A step that completed by returning (a step out, or a step over the last
+                // line of a method) has stopped at the call's return address, the one place
+                // the runtime will read what the callee returned (`$returnValue`). Read it
+                // only for the stop that is reported: a follow-up step moves off it.
+                process.return_value = None;
                 if let Some(plan) = process.step_plan.take() {
                     let follow_up = step_follow_up(process, thread, *reason, &plan);
                     trace(|| {
@@ -950,6 +983,10 @@ impl Controller {
                         Ok(None) => {}
                         Err(e) => eprintln!("hexdbg: step follow-up failed, stopping here: {e}"),
                     }
+                }
+                if *reason == STEP_RETURN {
+                    process.return_value = return_value_after_step_out(thread, &process.modules);
+                    trace(|| format!("StepComplete returned; $returnValue {}", if process.return_value.is_some() { "read" } else { "not available" }));
                 }
                 return Ok(Some((thread.clone(), StopReason::Step)));
             }
@@ -1133,8 +1170,7 @@ impl Controller {
             Request::Scopes { frame_id } => {
                 let s = self.stopped_mut()?;
                 let idx = s.frame_index(frame_id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?;
-                let count = frames::locals(&s.frames[idx].1, &s.process.modules).map(|l| l.len()).unwrap_or(0) as u32
-                    + u32::from(s.current_exception(idx).is_some());
+                let count = frames::locals(&s.frames[idx].1, &s.process.modules).map(|l| l.len()).unwrap_or(0) as u32;
                 let reference = s.values.add(Node::Locals { frame: idx });
                 Ok(Reply::Scopes(vec![Scope { name: "Locals".into(), reference, expensive: false, named: count }]))
             }
@@ -1146,12 +1182,10 @@ impl Controller {
                         let frame = *frame;
                         let locals = frames::locals(&s.frames[frame].1, &s.process.modules)?;
                         let raw_frame = s.frames[frame].1.frame.clone();
-                        let mut out = Vec::with_capacity(locals.len() + 1);
-                        // `$exception` first, as netcoredbg lists it (Phase 2, ROADMAP 4C).
-                        if let Some(exception) = s.current_exception(frame) {
-                            let source = Source::Exception { frame };
-                            out.push(values::variable("$exception".into(), &exception, source, &s.process.modules, &mut s.values, Some(&raw_frame)));
-                        }
+                        let mut out = Vec::with_capacity(locals.len());
+                        // `$exception` and `$returnValue` come first, in `locals` itself
+                        // (`FrameInfo::pseudo`), so an expression resolves them by name
+                        // exactly as the tree lists them.
                         for (name, v) in locals {
                             let source = Source::Local { frame, name: name.clone() };
                             out.push(values::variable(name, &v, source, &s.process.modules, &mut s.values, Some(&raw_frame)));
@@ -1277,6 +1311,7 @@ impl Controller {
                     frames: Vec::new(),
                     walked: HashMap::new(),
                     values: ValueTable::new(self.generation),
+                    return_value: None,
                 });
                 self.emit(DebugEvent::Stopped { reason: StopReason::Pause, thread_id });
                 Ok(Reply::Done)
@@ -1503,6 +1538,7 @@ impl Controller {
             deferred_stops: Vec::new(),
             step_plan: None,
             async_step: None,
+            return_value: None,
         });
         Ok(Reply::Done)
     }
@@ -1549,6 +1585,7 @@ impl Controller {
             deferred_stops: Vec::new(),
             step_plan: None,
             async_step: None,
+            return_value: None,
         });
         Ok(Reply::Done)
     }
@@ -1719,6 +1756,47 @@ fn all_methods(module: &Module) -> Result<Vec<u32>> {
         }
     }
     Ok(out)
+}
+
+/// What the method a step just returned from returned: `$returnValue`.
+///
+/// After a `StepComplete` with `STEP_RETURN` the thread is stopped at the return address
+/// of a call in its top frame, and `ICorDebugILFrame3::GetReturnValueForILOffset` answers
+/// the value that call returned, in the return register, given the IL offset of the
+/// `call` or `callvirt` instruction. The runtime checks the frame's native offset against
+/// that call's own return address (`CordbJITILFrame::GetReturnValueForILOffsetImpl`) and
+/// refuses any other call with `E_UNEXPECTED`, so the right call is found by asking: every
+/// `call` and `callvirt` in the method's IL is tried, nearest the frame's IP first (the IP
+/// maps to the statement that contains the call, not to the call itself). Nothing is
+/// guessed: a call the runtime does not confirm is not the one that returned.
+///
+/// `None` when there is nothing to show: the callee returned `void`, or a struct the
+/// runtime will not read from registers (`EnsureReturnValueAllowed` refuses value types
+/// other than the primitives), or a tail call, or the caller has no IL frame. Exactly
+/// vsdbg's limits, because they are the runtime's.
+fn return_value_after_step_out(thread: &ComPtr<ICorDebugThread>, modules: &Modules) -> Option<ComPtr<ICorDebugValue>> {
+    let top = frames::walk(thread, modules).ok()?.into_iter().next()?;
+    let il_frame3 = top.il_frame.as_ref()?.cast::<ICorDebugILFrame3>().ok()?;
+    let function = top.function.as_ref()?;
+    let code = com_get!(function, GetILCode => ICorDebugCode).ok()?;
+    let mut size = 0u32;
+    com_call!(code, GetSize, &mut size).ok()?;
+    let mut il = vec![0u8; size as usize];
+    let mut read = 0u32;
+    com_call!(code, GetCode, 0, size, size, il.as_mut_ptr(), &mut read).ok()?;
+    il.truncate(read as usize);
+
+    let mut calls = Vec::new();
+    let mut offset = 0u32;
+    while (offset as usize) < il.len() {
+        let Ok(decoded) = cil::opcode::decode(&il, offset) else { break };
+        if matches!(decoded.instr, cil::opcode::Instr::Call(_) | cil::opcode::Instr::CallVirt(_)) {
+            calls.push(decoded.offset);
+        }
+        offset = decoded.next;
+    }
+    calls.sort_by_key(|call| call.abs_diff(top.ip));
+    calls.into_iter().find_map(|call| com_get!(il_frame3, GetReturnValueForILOffset => ICorDebugValue, call).ok())
 }
 
 /// The IL range of the statement the frame is on, for a range step.

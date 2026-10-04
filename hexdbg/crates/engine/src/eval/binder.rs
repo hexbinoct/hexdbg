@@ -137,6 +137,9 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
     match &expr.kind {
         ExprKind::Ident { name, type_args } => Some(Root::Name { name: name.clone(), type_args: type_args.clone() }),
         ExprKind::This => Some(Root::Name { name: "this".to_string(), type_args: Vec::new() }),
+        // The debugger's own variables are locals by name (`FrameInfo::pseudo`), so a call
+        // on one -- `$exception.GetType()`, `$returnValue.ToString()` -- binds as on a local.
+        ExprKind::PseudoVar(name) => Some(Root::Name { name: name.clone(), type_args: Vec::new() }),
         ExprKind::PredefinedType(k) => Some(Root::Keyword(k.text().to_string())),
         ExprKind::Literal(lit) => Some(Root::Literal(lit.clone())),
         ExprKind::Paren(inner) => walk(inner, links),

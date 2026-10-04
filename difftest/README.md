@@ -3649,6 +3649,65 @@ is why the identity row is spelt `ReferenceEquals(...)` unqualified; and
 `StartsWith(p.Home.City)`, with a live argument, now stops at
 `RuntimeHelpers.IsReferenceOrContainsReferences<T>` rather than at a bare `E_INVALIDARG`.
 
+### Three HRESULTs for one refusal, the pre-initialised comparer, and `$returnValue` (2026-10-04, Windows)
+
+The Windows half of the day: `captures-win-x64` re-dumped whole on the engine the Mac left
+(`465b3a6`), both Unix zips unpacked, the platform axis run twice, the prune done, then two
+features and a second re-dump.
+
+**What the Windows run measured.** Four new rows, three scenarios, four classes, two of them
+not what `NEXT.md`'s box predicted. (1) `comparer` at `before`: on Windows
+`EqualityComparer<int>.Default` is initialised before the program has touched it (item 16b's
+finding, now on a corpus row), so `dict[2]`, `dict[4]`, `ContainsKey(3)` and `ContainsKey(9)`
+answer and agree with both oracles where the Mac and Linux refuse at the comparer static, and
+the missing key `dict[7]` stops at `System.SR.s_usingResourceKeys` as it does at `after` on every
+platform; `gap` on hexdbg, the dictis precedent. (2) `usings`' `TimeSpan.MaxValue.Ticks` refuses
+with **`CORDBG_E_STATIC_VAR_NOT_AVAILABLE`**, not the predicted `CLASS_NOT_LOADED`: the type is
+loaded on Windows before anything touches it (CoreLib's ReadyToRun image) but its initializer
+has not run, so the statics have no storage. That is three HRESULTs for one refusal -- Windows
+*loaded, uninitialised*; Linux *not loaded*; the Mac a bare `E_FAIL` -- and the sentence says
+what each licenses (EVALUATOR.md §8 question 3). It also answers the box's optional question:
+`TimeSpan.MaxValue` is pre-loaded here, not pre-initialised. (3) sharpdbg's `DateTime` summary
+in this box's culture, an ordinary space before `PM` where macOS's ICU writes a narrow no-break
+space (U+202F) and the Linux container's invariant culture writes `12/31/9999 23:59:59`. (4)
+sharpdbg's synthetic async-caller frame absent once at `asynciter`'s pool-thread stop (7 frames
+against netcoredbg's 5), the Windows sibling of the Linux 6-vs-7 entry, `flaky`.
+
+**The platform axis**, win first: 23 rows against the Mac, 56 against Linux, five classes each
+-- the three above, the two `nc-evaluate` nested-static rows re-opened because `8da90f7`
+reworded the refusal on both sides (recorded again, the old pair pruned), and on the Linux axis
+the async continuation race on the sharpdbg arm in `stepping` (Windows caught the inline
+branch, 14 frames; Linux the dispatched one, 7; 36 rows, `flaky`, value-keyed). Both green.
+Then `difftest.stale` over the three archives on one engine for the first time since 09-25:
+**24 stale** (14 `linq` from the 09-28 corpus move, 6 `stepping` of a superseded Linux shape,
+4 `nc-evaluate` of the old refusal wording), pruned; the three archives re-diffed green from
+their dumps, 41 of 41 each. Stale *rules* are reported and left for a person, as designed.
+
+**Double and float layout.** The Mac found `double.MaxValue` rendering as 309 digits.
+`values::float_text` now lays the shortest round-trip digits out as CoreLib's
+`Number.FormatGeneral` does (scientific when the point would sit past `max(digits, 17)`
+places for a double, 9 for a float, or more than three zeros after it; the exponent signed
+and at least two digits). Measured against the runtime itself -- a `dotnet run` probe of 42
+values on .NET 10 -- and against Roslyn's text for every float and double constant in
+`crates/engine/tests/corpus/primitives-roslyn.jsonl`: that test compared floats as numbers
+until today ("Roslyn writes 1E+300 where Rust writes the digits") and compares them as text
+since, which is the test that failed before and passes after. No recorded scenario row moved,
+because no corpus value crosses the thresholds; the usings `area` row (netcoredbg's fifteen
+digits) stands.
+
+**`$returnValue`.** On a `StepComplete` with `STEP_RETURN` the engine decodes the caller's IL,
+tries every `call`/`callvirt` nearest the IP first through
+`ICorDebugILFrame3::GetReturnValueForILOffset`, and keeps the first the runtime confirms --
+the runtime refuses any call whose return address is not the current native offset, so nothing
+is guessed. The value is listed first in `Locals` on the frame the step landed on and resolves
+in `evaluate` like a local (`FrameInfo::pseudo`, shared with `$exception`, which therefore
+evaluates too). `void` and struct returns are the runtime's refusal and show nothing.
+`crates/engine/tests/stepping.rs` asserts the source's values on four step-outs (5, 8, 8, 12);
+`stepping.json` asks `$returnValue` on the same four breakpoints. **Neither oracle reports a
+return value** -- netcoredbg and sharpdbg have no code path for it -- so the harness can only
+record hexdbg's rows as a gap on the oracles and the engine test is where the values are
+checked. The re-dump on the new engine: 40 green, `stepping` re-opened its 20 new evaluate rows in two classes (netcoredbg `CS1056: Unexpected character '$'`; sharpdbg's error-as-result), both `gap`; 41 of 41 green from the dump. **A harness limit, found by this feature:** `capture.py` evaluates at breakpoint stops only, never at a step landing, so a value that exists only after a step cannot reach the archive. Evaluating at step landings is the next harness item.
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus

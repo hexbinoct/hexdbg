@@ -73,6 +73,10 @@ fn walk(expr: &Expr, text: &str, steps: &mut Vec<Step>) -> Result<String> {
         // presents it by name, which is what makes `this.field` work here. The corpus asks
         // for `this` and `this.int_i`, so this arm is load-bearing rather than tidy.
         ExprKind::This => Ok("this".to_string()),
+        // `$exception`, `$returnValue`: the debugger's own variables, which `frames::locals`
+        // lists by name ahead of the program's (`FrameInfo::pseudo`), so they resolve and
+        // walk (`$exception.Message`, `$returnValue.Length`) exactly as a local does.
+        ExprKind::PseudoVar(name) => Ok(name.clone()),
         // `int.MaxValue`, `string.Empty`: a predefined type keyword names a framework type,
         // which this walk cannot reach -- it resolves a dotted static in the frame's own
         // module only. The binder resolves it (`Root::Keyword`), the same way it resolves
@@ -582,7 +586,7 @@ impl Leaves for LambdaLeaves<'_> {
 /// one at all. `p.Name.Length` and `p[0].X` and `p.Get()` all answer `p`.
 pub(super) fn chain_root(expr: &Expr) -> Option<&str> {
     match &expr.kind {
-        ExprKind::Ident { name, .. } => Some(name),
+        ExprKind::Ident { name, .. } | ExprKind::PseudoVar(name) => Some(name),
         ExprKind::Member { receiver, .. } | ExprKind::Index { receiver, .. } => chain_root(receiver),
         ExprKind::Invoke { callee, .. } => chain_root(callee),
         ExprKind::Paren(inner) => chain_root(inner),

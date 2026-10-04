@@ -36,6 +36,9 @@ use csharp_expr::token::{IntSuffix, Keyword, RealKind};
 
 use super::decimal::{Decimal, DecimalError};
 use crate::Error;
+/// The engine's one rendering of a `float` or `double`, reachable from the integration
+/// tests so `tests/primitives.rs` can hold it against Roslyn's text.
+pub use crate::values::float_text;
 
 /// The primitive types C# has built-in operators for, plus the two that are not numeric
 /// but take part in the same expressions.

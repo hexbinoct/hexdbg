@@ -329,26 +329,12 @@ fn values_match(expected: &(String, String), ours: &CsValue) -> bool {
     if *kind != our_kind {
         return false;
     }
-    match kind.as_str() {
-        // Compared as numbers, not as text: Roslyn writes 1E+300 where Rust writes the
-        // digits, and the disagreement would be about formatting rather than about value.
-        "double" => parse_double(text) == parse_double(&our_text),
-        "float" => parse_double(text).map(|v| v as f32) == parse_double(&our_text).map(|v| v as f32),
-        // Everything else is compared as text, decimal above all: its trailing zeros are
-        // part of the value and a numeric comparison would drop them.
-        _ => *text == our_text,
-    }
-}
-
-fn parse_double(text: &str) -> Option<u64> {
-    let v: f64 = match text {
-        "NaN" => f64::NAN,
-        "Infinity" => f64::INFINITY,
-        "-Infinity" => f64::NEG_INFINITY,
-        other => other.parse().ok()?,
-    };
-    // Bit-compared, so two NaNs match and +0.0 does not match -0.0 by accident.
-    Some(if v.is_nan() { f64::NAN.to_bits() } else { v.to_bits() })
+    // Compared as text, floating point included: Roslyn's text is the runtime's own
+    // `ToString()`, so this is the oracle for `float_text`'s layout as well as its value
+    // (until 2026-10-04 floats were compared as numbers, which let `double.MaxValue`
+    // render as 309 digits unnoticed). Decimal above all: its trailing zeros are part of
+    // the value and a numeric comparison would drop them.
+    *text == our_text
 }
 
 /// Our value in the oracle's own rendering, so the two can be compared directly.
@@ -367,8 +353,8 @@ fn render(value: &CsValue) -> (String, String) {
         CsValue::UInt(v) => v.to_string(),
         CsValue::Long(v) => v.to_string(),
         CsValue::ULong(v) => v.to_string(),
-        CsValue::Float(v) => render_float(f64::from(*v)),
-        CsValue::Double(v) => render_float(*v),
+        CsValue::Float(v) => render_float(f64::from(*v), true),
+        CsValue::Double(v) => render_float(*v, false),
         CsValue::Decimal(d) => d.to_string(),
         CsValue::String(s) => s.clone(),
         CsValue::Null => "null".to_string(),
@@ -376,15 +362,15 @@ fn render(value: &CsValue) -> (String, String) {
     (kind, text)
 }
 
-fn render_float(v: f64) -> String {
-    if v.is_nan() {
-        "NaN".into()
-    } else if v == f64::INFINITY {
-        "Infinity".into()
-    } else if v == f64::NEG_INFINITY {
-        "-Infinity".into()
-    } else {
-        v.to_string()
+/// The engine's own rendering, so the comparison covers the layout and not only the
+/// value. The one spelling that differs is infinity: the oracle wrote its constants under
+/// the invariant culture, whose symbol is `Infinity`, and the value column follows the
+/// debuggee's culture, which spells it `∞` on every box the suite has run on.
+fn render_float(v: f64, single: bool) -> String {
+    match engine::eval::primitive::float_text(v, single).as_str() {
+        "∞" => "Infinity".into(),
+        "-∞" => "-Infinity".into(),
+        other => other.into(),
     }
 }
 

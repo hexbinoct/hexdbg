@@ -1,33 +1,89 @@
 # Resume here
 
-> **ON THE WINDOWS BOX, DO THIS FIRST (written 2026-10-04 on the Mac; delete this box when
-> done).** The user carries `captures-osx-arm64.zip` and `captures-linux-arm64.zip` from the
-> Mac's `difftest/`; ask for them if they are not in `difftest/` yet, and verify by content
-> (205 files each = 41 scenarios x 5, includes `usings/`; every `_meta.json` `taken`
-> 2026-10-04 11:14Z-11:47Z, engine `8da90f7`, triage `0519341`). Both are green there.
->
-> 1. `git pull` (expect `0519341` or later), then `cd hexdbg && cargo build --release`.
-> 2. Keep the old Windows archive: rename `difftest/captures-win-x64` to
->    `captures-win-x64-2026-09-30-dir` and copy `captures-win-x64.zip` to
->    `captures-win-x64-2026-09-30.zip` (`--pack` overwrites with no backup).
-> 3. `cd difftest && python -m difftest.run scenarios/*.json scenarios/ported/*.json --dump
->    captures-win-x64` (whole suite, 41 scenarios; detach it, 20-40 min). Triage per class,
->    one note each, never bulk. Expect new Windows rows on `comparer` (`before` may answer on
->    Windows), `linq` (14 new rows) and `usings` (new; the `TimeSpan` refusal should say
->    `CORDBG_E_CLASS_NOT_LOADED` as on Linux, and the `DateTime` summary takes this box's
->    culture). Optional: does `TimeSpan.MaxValue` answer here, i.e. is it pre-initialised?
-> 4. Unzip both Unix zips into `difftest/` (replacing the old directories), then
->    `python -m difftest.crossdiff captures-win-x64 captures-osx-arm64` and
->    `python -m difftest.crossdiff captures-win-x64 captures-linux-arm64` (win first, always),
->    recording judgements with `crossdiff --accept`, one class per note.
-> 5. The prune, all three archives now on one engine: `python -m difftest.stale
->    captures-win-x64 captures-osx-arm64 captures-linux-arm64`, read the report (33 were
->    expected on 09-30; the number may differ), then the same with `--prune`; re-run the
->    suite from the dumps to confirm green.
-> 6. `python tools/ci_local.py --pack captures-win-x64` from the repo root, commit, push, and
->    update this file; the user carries the Windows zip back to the Mac.
+**Latest: 2026-10-04 (Windows): the Windows half of the day's steps done -- re-dump, the
+platform axis on three archives, the prune (24) -- then two features: C#'s double and float
+layout, and `$returnValue` on step-out (with `$exception` in `evaluate` for free).**
 
-**Latest: 2026-10-04 (Mac): item 16 answered for both Unix boxes by a new `comparer`
+**The chores (commit `253ac52`).** Both Unix zips verified by content (205 files each, taken
+11:14Z-11:47Z) and unpacked, the old directories kept aside as `captures-osx-arm64-2026-09-28-dir`
+and `captures-linux-arm64-2026-09-25-dir`, the 09-30 Windows generation as
+`captures-win-x64-2026-09-30.zip` / `-dir`. `captures-win-x64` re-dumped whole on the committed
+engine (41 scenarios, 40 minutes): 38 green, four new rows in three scenarios, each its own
+class. **Two of the box's predictions held and one did not.** `comparer` at `before`: the
+comparer *is* pre-initialised on Windows (item 16b), so `dict[2]`, `dict[4]` and both
+`ContainsKey` rows answer and agree with the oracles, and `dict[7]` stops at `System.SR` as it
+does at `after` everywhere (gap, hexdbg pairing). `usings`: the `DateTime` summary is this box's
+culture with an ordinary space before `PM` where the Mac's ICU writes U+202F (sharpdbg pairing),
+and **`TimeSpan.MaxValue.Ticks` refuses with `CORDBG_E_STATIC_VAR_NOT_AVAILABLE`, not the
+predicted `CLASS_NOT_LOADED`**: on Windows the type is loaded before the program touches it
+(CoreLib's R2R image) but its statics have no storage, so the optional question is answered --
+pre-loaded, not pre-initialised -- and the three platforms give three HRESULTs for one refusal.
+`asynciter`: sharpdbg's synthetic async-caller frame absent once (7 frames, flaky). Then
+win-vs-osx and win-vs-linux `crossdiff`: 23 and 56 rows, five and five classes -- the same
+three above, the two `nc-evaluate` nested-static rows re-opened by `8da90f7`'s rewording, and
+the async continuation race on the sharpdbg arm in `stepping` (Windows took the inline branch,
+Linux the dispatched one, 36 rows, flaky). Both axes green. `difftest.stale` over the three
+archives on one engine: **24 stale** (14 `linq`, 6 `stepping`, 4 `nc-evaluate`), pruned; all
+three archives re-diffed green from their dumps (41/41 each).
+
+**Then the double rendering, found on the Mac and fixed here.** `values::float_text` now lays
+the shortest round-trip digits out as CoreLib's `Number.FormatGeneral` does: scientific when
+the point would sit past `max(digits, 17)` places for a double (9 for a float) or more than
+three zeros after it, exponent signed and two digits wide. `double.MaxValue` is
+`1.7976931348623157E+308`, `4.9E-324` is `5E-324`, `1e16` stays positional and `1e17` is
+`1E+17`; measured against the runtime itself (a `dotnet run` probe of 42 values) and against
+Roslyn's text for every float and double constant in the primitives corpus, whose test
+compared floats numerically until now and compares them as text since (`tests/primitives.rs`:
+that is the test that failed before and passes after). Nine unit cases in `values.rs`.
+
+**Then `$returnValue`**, the first of the 09-30 proposals and the one EVALUATOR.md section 8
+question 7 had answered "its own item". Smaller than predicted: a `StepComplete` with
+`STEP_RETURN` is already stopped at the call's return address, the one native offset the
+runtime will read the return register at, so `session::return_value_after_step_out` only has
+to say which call -- and the runtime decides that itself, refusing every call whose return
+address is not the current one. The caller's IL is decoded, every `call`/`callvirt` tried
+nearest the IP first, the first the runtime confirms is the value. `void` and struct returns
+are the runtime's own refusal and show nothing. The value rides in `FrameInfo::pseudo` with
+`$exception`, and `frames::locals` lists both ahead of the program's locals, so the tree,
+the scope's count and an expression see one list: `$returnValue * 2`, `$returnValue.ToString()`
+and `$exception.Message` all evaluate now; `setVariable` on a `$` name is refused.
+`tests/stepping.rs` steps out of `Add(2, 3)`, `box.Value`, `Local(4)` and `twice(6)` and
+asserts 5, 8, 8, 12 from the source -- neither oracle reports return values, so the harness
+can only record the rows as a gap on the oracles; `stepping.json` carries `$returnValue` rows
+on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
+
+**Measured, on the new engine:** the whole suite re-dumped into `captures-win-x64` (41 scenarios, 15:02Z-15:25Z); **40 green, `stepping` re-opened only its new evaluate rows** -- 20, two classes: netcoredbg cannot lex `$` at all (`CS1056`), sharpdbg reports the unknown name as a successful evaluation (its error transport), both `gap`. **A harness limit found on the way:** `capture.py` evaluates at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8, 12 after the step out are not captured; the scenario rows measure the refusal before the step, and the engine test is where the values are checked. Evaluating the breakpoint's list at each step landing too would put them on the harness (item 3 below). 41/41 green from the dump, zip re-packed (205 files); no recorded row moved for the double layout, since no corpus value crosses its thresholds.
+
+**Next**, in order:
+
+1. **Mac, on pull**: `cargo build --release`, `cargo test` (250), re-dump whole (the `stepping`
+   rows and Locals move: `$returnValue` after each step out), crossdiff osx-vs-win from the
+   Windows zip the user carries (`captures-win-x64.zip`, re-packed from the new engine), then
+   Linux by `--docker`, then `difftest.stale` over the three.
+2. **The func-eval question for the user** (unchanged): refuse / simulate the initializer
+   privately / run it, perhaps only on request. It decides `TimeSpan.MaxValue` and every static
+   of an untouched type, now with three HRESULTs recorded for one rule.
+3. **Harness: evaluate at step landings** (`capture.py`'s `_run_steps`), so `$returnValue`'s values
+   reach the archive and the platform axis; every stepping scenario with an `evaluate` list gains
+   rows, a per-class triage. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the
+   live-offset breakpoint the step-out did not), the `EnumerateChains` mid-continue bug (item 5
+   of 09-25), trace-collect (§5.3), set next statement (`gotoTargets` is refused today), the §4A
+   rows (`modules`/`loadedSources`, `source`, exception options, `completions`,
+   `stepInTargets`), hex formatting, the two §8 questions.
+4. Housekeeping: the six dead-code warnings `cargo build` prints (`shim.rs`, `launch.rs`,
+   `types.rs`, `values.rs`, `dap.rs`) and the `phase1_chain` visibility lint; the stale *rules*
+   `difftest.stale` lists for a person (the `*.namedVariables` rule under eleven ported
+   scenarios, asynciter's `*.children[*:Item]*`, shapes' one) -- read before deleting, a rule
+   that matches nothing is either dead or a typo. Splitting this file (proposed, deferred by the
+   user on 2026-10-04).
+
+**A note on method.** Engine sources were edited while the first re-dump ran, so the adapter's
+"binary OLDER than sources" warning fired from `nc-asyncstepping` on; the binary itself was
+the one built from `465b3a6` at the session's start and was not rebuilt until the run ended,
+so the archive is that engine's. Do not repeat it: edit after the run, or dump to a scratch
+directory.
+
+**Earlier: 2026-10-04 (Mac): item 16 answered for both Unix boxes by a new `comparer`
 scenario, both Unix archives re-dumped on one engine, the osx-vs-linux axis green; then
 static calls and reads on `string`/`object`/`System.*` types (item 3 of the 09-28 list),
 types through the file's `using` directives, aliases and `using static`; and the user's

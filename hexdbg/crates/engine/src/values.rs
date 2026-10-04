@@ -87,17 +87,13 @@ pub enum Source {
     Expression { frame: usize, expression: String },
     Member { parent: Box<Source>, name: String },
     Element { parent: Box<Source>, indices: Vec<u32> },
-    /// The `$exception` pseudo-variable: the exception the frame's thread is throwing or
-    /// handling (`ICorDebugThread::GetCurrentException`), listed first in `Locals` at an
-    /// exception stop and inside a catch, as netcoredbg lists it.
-    Exception { frame: usize },
 }
 
 impl Source {
     /// The frame the path starts from.
     pub fn frame(&self) -> usize {
         match self {
-            Source::Local { frame, .. } | Source::Expression { frame, .. } | Source::Exception { frame } => *frame,
+            Source::Local { frame, .. } | Source::Expression { frame, .. } => *frame,
             Source::Member { parent, .. } | Source::Element { parent, .. } => parent.frame(),
         }
     }
@@ -1188,21 +1184,71 @@ pub(crate) fn char_text(code: u16) -> String {
     format!("{code} '{}'", escape_char(ch, '\''))
 }
 
-/// C#'s default `ToString()` since .NET Core 3.0: the shortest string that round-trips.
-/// Rust's `{}` is that for both widths; the float is formatted at its own width so `9.9f`
-/// prints `9.9`, not the double expansion `9.899999618530273`.
-pub(crate) fn float_text(x: f64, single: bool) -> String {
+/// C#'s default `ToString()` since .NET Core 3.0: the shortest digits that round-trip,
+/// laid out as CoreLib's `Number.FormatGeneral` lays them out. The float is formatted at
+/// its own width so `9.9f` prints `9.9`, not the double expansion `9.899999618530273`.
+///
+/// Rust's `{:e}` produces the same shortest digits (both are Grisu with a Dragon fallback),
+/// but Rust's `{}` never switches to an exponent, so `double.MaxValue` came out as 309
+/// digits where C# writes `1.7976931348623157E+308`. The switch is CoreLib's
+/// (`Number.Formatting.cs`, the `precision == -1` branch): with the decimal point at
+/// `digPos` digits from the left, scientific notation when `digPos > max(digits,
+/// MaxRoundTripDigits)` -- 17 for a double, 9 for a float -- or `digPos < -3`; the
+/// exponent is signed and at least two digits (`1E-05`, `5E-324`). So `1e16` is
+/// `10000000000000000` and `1e17` is `1E+17`; the Roslyn corpus in `tests/primitives.rs`
+/// is the oracle for every case.
+pub fn float_text(x: f64, single: bool) -> String {
     if x.is_nan() {
         return "NaN".into();
     }
     if x.is_infinite() {
         return if x > 0.0 { "∞".into() } else { "-∞".into() };
     }
-    if single {
-        format!("{}", x as f32)
-    } else {
-        format!("{x}")
+    let (shortest, max_round_trip) = if single { (format!("{:e}", x as f32), 9) } else { (format!("{x:e}"), 17) };
+    let (mantissa, exponent) = shortest.split_once('e').expect("Rust's {:e} always writes an exponent");
+    let exponent: i32 = exponent.parse().expect("a decimal exponent");
+    let (negative, mantissa) = match mantissa.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, mantissa),
+    };
+    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let mut out = String::with_capacity(digits.len() + 8);
+    if negative {
+        out.push('-');
     }
+    if digits == "0" {
+        // `0` and `-0`; the latter has printed its sign since .NET Core 3.0.
+        out.push('0');
+        return out;
+    }
+    // CoreLib's `number.Scale`: how many of the digits sit before the decimal point.
+    let dig_pos = exponent + 1;
+    let max_digits = (digits.len() as i32).max(max_round_trip);
+    if dig_pos > max_digits || dig_pos < -3 {
+        out.push_str(&digits[..1]);
+        if digits.len() > 1 {
+            out.push('.');
+            out.push_str(&digits[1..]);
+        }
+        out.push('E');
+        out.push(if exponent < 0 { '-' } else { '+' });
+        out.push_str(&format!("{:02}", exponent.abs()));
+    } else if dig_pos <= 0 {
+        out.push_str("0.");
+        out.extend(std::iter::repeat_n('0', (-dig_pos) as usize));
+        out.push_str(&digits);
+    } else {
+        let point = dig_pos as usize;
+        if digits.len() <= point {
+            out.push_str(&digits);
+            out.extend(std::iter::repeat_n('0', point - digits.len()));
+        } else {
+            out.push_str(&digits[..point]);
+            out.push('.');
+            out.push_str(&digits[point..]);
+        }
+    }
+    out
 }
 
 fn escape_char(c: char, quote: char) -> String {
@@ -2448,6 +2494,52 @@ fn integral_value(raw: &[u8], et: u32) -> i128 {
 
 #[cfg(test)]
 mod tests {
+    /// The layout rule, case by case; `tests/primitives.rs` checks the same function
+    /// against Roslyn's text for every float and double constant in its corpus.
+    #[test]
+    fn float_text_lays_digits_out_as_corelib_does() {
+        let d = |x: f64| super::float_text(x, false);
+        let f = |x: f32| super::float_text(f64::from(x), true);
+        // The two that were found wrong: hundreds of digits where C# writes an exponent.
+        assert_eq!(d(f64::MAX), "1.7976931348623157E+308");
+        assert_eq!(d(f64::MIN), "-1.7976931348623157E+308");
+        assert_eq!(d(4.9E-324), "5E-324");
+        assert_eq!(d(1e300), "1E+300");
+        // The switch is at 17 digits before the point for a double, not 15 as in .NET
+        // Framework: `Math.Max(number.DigitsCount, MaxRoundTripDigits)`.
+        assert_eq!(d(1e15), "1000000000000000");
+        assert_eq!(d(1e16), "10000000000000000");
+        assert_eq!(d(1e17), "1E+17");
+        assert_eq!(d(12345678901234567.0), "12345678901234568");
+        assert_eq!(d(123456789012345678.0), "1.2345678901234568E+17");
+        assert_eq!(d(9223372036854775807.0), "9.223372036854776E+18");
+        // Small: three leading zeros after the point are written, four are not.
+        assert_eq!(d(1e-4), "0.0001");
+        assert_eq!(d(0.00012345), "0.00012345");
+        assert_eq!(d(1e-5), "1E-05");
+        assert_eq!(d(0.000012345), "1.2345E-05");
+        // Ordinary values are unchanged.
+        assert_eq!(d(1.5), "1.5");
+        assert_eq!(d(100.0), "100");
+        assert_eq!(d(-60.0), "-60");
+        assert_eq!(d(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(d(0.0), "0");
+        assert_eq!(d(-0.0), "-0");
+        assert_eq!(d(f64::NAN), "NaN");
+        assert_eq!(d(f64::INFINITY), "∞");
+        assert_eq!(d(f64::NEG_INFINITY), "-∞");
+        // A float switches at 9 digits and keeps its own shortest digits.
+        assert_eq!(f(1e8), "100000000");
+        assert_eq!(f(1e9), "1E+09");
+        assert_eq!(f(2147483647.0), "2.1474836E+09");
+        assert_eq!(f(4000000000.0), "4E+09");
+        assert_eq!(f(f32::MAX), "3.4028235E+38");
+        assert_eq!(f(f32::EPSILON), "1.1920929E-07");
+        assert_eq!(f(9.9), "9.9");
+        assert_eq!(f(310.1), "310.1");
+        assert_eq!(f(1e-5), "1E-05");
+    }
+
     #[test]
     fn flags_text_orders_by_value_and_prefers_combined_members() {
         let n = |v: u64, s: &str| (v, s.to_string());
