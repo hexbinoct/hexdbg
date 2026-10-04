@@ -1560,6 +1560,14 @@
       "right": "\"Operator '^' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "verdict": "expected"
     },
+    "22926fc5b900866d": {
+      "left": "<absent>",
+      "note": "A static of a nested type the runtime has not loaded at this stop (test_nested_3; the program never touches it), in its linux-arm64 shape after 2026-10-04 made a static-read refusal lead with the expression and the static it names. The class is the one recorded on the sibling rows: hexdbg reads storage and never forces a type initializer (EVALUATOR.md section 8 question 3), both oracles force it with a func-eval that runs the .cctor and answer 353; gap on hexdbg because a reader expects the number. On Linux the runtime answers CORDBG_E_CLASS_NOT_LOADED, as on Windows, so the refusal says 'the type has not been loaded'; osx-arm64 gets a bare E_FAIL and the hedge.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.message",
+      "right": "\"'test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "2365308f754459de": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
@@ -6918,6 +6926,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct - 1.type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "acd3cac29495e4fd": {
+      "left": "<absent>",
+      "note": "A static of a nested type the runtime has not loaded at this stop (test_nested_3; the program never touches it), in its linux-arm64 shape after 2026-10-04 made a static-read refusal lead with the expression and the static it names. The class is the one recorded on the sibling rows: hexdbg reads storage and never forces a type initializer (EVALUATOR.md section 8 question 3), both oracles force it with a func-eval that runs the .cctor and answer 353; gap on hexdbg because a reader expects the number. On Linux the runtime answers CORDBG_E_CLASS_NOT_LOADED, as on Windows, so the refusal says 'the type has not been loaded'; osx-arm64 gets a bare E_FAIL and the hedge.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.message",
+      "right": "\"'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
     "ace874d49808bfed": {

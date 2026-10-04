@@ -248,6 +248,14 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "47f99d5ef0c445c9": {
+      "left": "13 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape on the sharpdbg pairing (container, 2026-10-04, CoreLib 10.0.12): after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (13 frames: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames; 14 at the step into it) and sharpdbg the dispatched one (7: Main's MoveNext from RunFromThreadPoolDispatchLoop, plus its '[Native to Managed Transition]' marker; 8 at the step). The scenario is unchanged since this morning's green container run; which shape the continuation takes is the debuggee's scheduling, not the debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "49173231b094f4c4": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
@@ -398,6 +406,14 @@
       "pair": "netcoredbg/net10.0 vs netcoredbg/net9.0",
       "path": ".stops[4].steps[0].frames",
       "right": "5 items",
+      "verdict": "flaky"
+    },
+    "82b2c66f145b56c1": {
+      "left": "13 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape on the sharpdbg pairing (container, 2026-10-04, CoreLib 10.0.12): after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (13 frames: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames; 14 at the step into it) and sharpdbg the dispatched one (7: Main's MoveNext from RunFromThreadPoolDispatchLoop, plus its '[Native to Managed Transition]' marker; 8 at the step). The scenario is unchanged since this morning's green container run; which shape the continuation takes is the debuggee's scheduling, not the debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "7 items",
       "verdict": "flaky"
     },
     "89f8ef0eaf2909f3": {
@@ -584,6 +600,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "bc7f43b93e297c29": {
+      "left": "14 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape on the sharpdbg pairing (container, 2026-10-04, CoreLib 10.0.12): after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (13 frames: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames; 14 at the step into it) and sharpdbg the dispatched one (7: Main's MoveNext from RunFromThreadPoolDispatchLoop, plus its '[Native to Managed Transition]' marker; 8 at the step). The scenario is unchanged since this morning's green container run; which shape the continuation takes is the debuggee's scheduling, not the debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "8 items",
+      "verdict": "flaky"
+    },
     "c031855f477fd8fc": {
       "left": "13 items",
       "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
@@ -640,6 +664,14 @@
       "right": "14 items",
       "verdict": "expected"
     },
+    "d5648d35c21f11ba": {
+      "left": "13 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape on the sharpdbg pairing (container, 2026-10-04, CoreLib 10.0.12): after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (13 frames: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames; 14 at the step into it) and sharpdbg the dispatched one (7: Main's MoveNext from RunFromThreadPoolDispatchLoop, plus its '[Native to Managed Transition]' marker; 8 at the step). The scenario is unchanged since this morning's green container run; which shape the continuation takes is the debuggee's scheduling, not the debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "d6d0d1565d893f12": {
       "left": "'Program.cs'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -672,6 +704,14 @@
       "right": "14 items",
       "verdict": "gap"
     },
+    "e2f3653336ee90ff": {
+      "left": "13 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape on the sharpdbg pairing (container, 2026-10-04, CoreLib 10.0.12): after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (13 frames: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames; 14 at the step into it) and sharpdbg the dispatched one (7: Main's MoveNext from RunFromThreadPoolDispatchLoop, plus its '[Native to Managed Transition]' marker; 8 at the step). The scenario is unchanged since this morning's green container run; which shape the continuation takes is the debuggee's scheduling, not the debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
     "e36a488ac28e2853": {
       "left": "12 items",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -701,6 +741,14 @@
       "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].frames",
+      "right": "7 items",
+      "verdict": "flaky"
+    },
+    "e8e06fc4712894f2": {
+      "left": "13 items",
+      "note": "The await-continuation race this file records as flaky on every pairing, in its linux-arm64 shape on the sharpdbg pairing (container, 2026-10-04, CoreLib 10.0.12): after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (13 frames: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames; 14 at the step into it) and sharpdbg the dispatched one (7: Main's MoveNext from RunFromThreadPoolDispatchLoop, plus its '[Native to Managed Transition]' marker; 8 at the step). The scenario is unchanged since this morning's green container run; which shape the continuation takes is the debuggee's scheduling, not the debugger's.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
       "right": "7 items",
       "verdict": "flaky"
     },

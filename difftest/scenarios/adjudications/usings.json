@@ -672,6 +672,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "e12aa98f5d2faa89": {
+      "left": "\"error: The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04), the TimeSpan.MaxValue.Ticks row in its linux-arm64 shape: nothing in the program touches TimeSpan's statics, and on Linux the runtime answers the static read with CORDBG_E_CLASS_NOT_LOADED (on darwin-arm64 a bare E_FAIL), so hexdbg refuses with the confident sentence 'the type has not been loaded' by EVALUATOR.md section 8 question 3 (read the storage, never run the initializer), leading with what was asked and which static failed. sharpdbg answers 9223372036854775807 by forcing the initializer, as Visual Studio 2022 does (measured by the user on .NET 9); netcoredbg cannot resolve the name at all. gap on hexdbg: a reader expects the value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
+      "right": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "e1d11f809e9d4208": {
       "left": "<absent>",
       "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
@@ -710,6 +718,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.M.Max(4, 9).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "edd5e5ff44777471": {
+      "left": "'{System.DateTime}'",
+      "note": "Value summary rendering (ROADMAP 4C), the linux-arm64 shape of the entry recorded on osx-arm64: netcoredbg renders every non-primitive as its type in braces -- here the DateTime local 'touched' as '{System.DateTime}' -- and sharpdbg renders a summary, the value's ToString, which in the container's invariant culture is '12/31/9999 23:59:59' (the Mac's culture gives '31/12/9999 11:59:59 PM'). Same cause, culture-dependent value, so an entry rather than a rule. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'12/31/9999 23:59:59'",
       "verdict": "gap"
     },
     "eece4410e866de83": {
