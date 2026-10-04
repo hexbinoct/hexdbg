@@ -8,6 +8,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "1153e1b3d480c298": {
+      "left": "<absent>",
+      "note": "The comparer scenario's 'before' stop on linux-aarch64 (container, 2026-10-04): the same refusal the darwin-arm64 entry for these rows records, with Linux's HRESULT -- CORDBG_E_CLASS_NOT_LOADED where the Mac answers a bare E_FAIL, the same split nc-evalarraysindexers' dictis entries record for the same static. Linux's 'after' stop answers dict[2], dict[4], ContainsKey(3) and ContainsKey(9) and agrees with both oracles (no divergence; only the message rows re-opened here, every result/success/type row matched the Mac's entries), so on Linux too the static read of EqualityComparer<int>.<Default>k__BackingField is the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer. The specific code earns the confident sentence ('the type has not been loaded'), and it is true here: the program has not touched the type. Still gap on hexdbg: a reader wants the element both oracles print (NEXT.md item 16).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(9).message",
+      "right": "\"'dict.ContainsKey(9)' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "118bd1ce4b1da7b9": {
       "left": "'{System.Collections.Generic.Dictionary<int, string>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. The other arm presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types), and keeps the fields under a 'Raw View' child. Gap on netcoredbg -- this is ROADMAP 4C's collection & dictionary summaries, and the view is what a user of any other debugger sees. sharpdbg views the tree- and node-backed ones too (LinkedList, SortedDictionary, SortedSet), which it can because its IL interpreter runs their [DebuggerTypeProxy]; that is the Phase 3 mechanism.",
@@ -78,6 +86,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dict[2].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4e5c1ac5426bd834": {
+      "left": "<absent>",
+      "note": "The comparer scenario's 'before' stop on linux-aarch64 (container, 2026-10-04): the same refusal the darwin-arm64 entry for these rows records, with Linux's HRESULT -- CORDBG_E_CLASS_NOT_LOADED where the Mac answers a bare E_FAIL, the same split nc-evalarraysindexers' dictis entries record for the same static. Linux's 'after' stop answers dict[2], dict[4], ContainsKey(3) and ContainsKey(9) and agrees with both oracles (no divergence; only the message rows re-opened here, every result/success/type row matched the Mac's entries), so on Linux too the static read of EqualityComparer<int>.<Default>k__BackingField is the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer. The specific code earns the confident sentence ('the type has not been loaded'), and it is true here: the program has not touched the type. Still gap on hexdbg: a reader wants the element both oracles print (NEXT.md item 16).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict.ContainsKey(3).message",
+      "right": "\"'dict.ContainsKey(3)' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
     "55eba19cda5829df": {
@@ -152,6 +168,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "890ec2a46133d9db": {
+      "left": "<absent>",
+      "note": "The comparer scenario's 'before' stop on linux-aarch64 (container, 2026-10-04): the same refusal the darwin-arm64 entry for these rows records, with Linux's HRESULT -- CORDBG_E_CLASS_NOT_LOADED where the Mac answers a bare E_FAIL, the same split nc-evalarraysindexers' dictis entries record for the same static. Linux's 'after' stop answers dict[2], dict[4], ContainsKey(3) and ContainsKey(9) and agrees with both oracles (no divergence; only the message rows re-opened here, every result/success/type row matched the Mac's entries), so on Linux too the static read of EqualityComparer<int>.<Default>k__BackingField is the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer. The specific code earns the confident sentence ('the type has not been loaded'), and it is true here: the program has not touched the type. Still gap on hexdbg: a reader wants the element both oracles print (NEXT.md item 16).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[2].message",
+      "right": "\"'dict[2]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "8a5d1c44071b39df": {
       "left": "'{System.Collections.Generic.KeyNotFoundException}'",
       "note": "NEXT.md item 16, asked directly (2026-10-04, Mac). The comparer corpus reads one Dictionary<int,string> at two stops: 'before', where only Add has run, and 'after', where the program's own TouchComparer has read EqualityComparer<int>.Default (out of line, so nothing in Main names the type and the JIT does not load it early). At 'before' hexdbg refuses every lookup -- dict[2], dict[4], dict[7], ContainsKey(3), ContainsKey(9) -- at the read of EqualityComparer<int>.<Default>k__BackingField, with the HRESULT this platform gives for that static before the program has touched it (darwin-arm64: a bare E_FAIL, the same answer nc-evalarraysindexers' dictis entries record here). At 'after' the same rows answer and agree with both oracles, so they diverge nowhere and only dict[7] is recorded there. The static read is therefore the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer on this platform. Both oracles answer at 'before' because they func-eval, which runs the type initializer; hexdbg reads static storage as it is (EVALUATOR.md section 8 question 3). Still gap on hexdbg: a reader wants the element. Value-keyed, so each platform's HRESULT earns its own entry.",
@@ -200,6 +224,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "9bb8713fa60eb87a": {
+      "left": "<absent>",
+      "note": "The comparer scenario's 'before' stop on linux-aarch64 (container, 2026-10-04): the same refusal the darwin-arm64 entry for these rows records, with Linux's HRESULT -- CORDBG_E_CLASS_NOT_LOADED where the Mac answers a bare E_FAIL, the same split nc-evalarraysindexers' dictis entries record for the same static. Linux's 'after' stop answers dict[2], dict[4], ContainsKey(3) and ContainsKey(9) and agrees with both oracles (no divergence; only the message rows re-opened here, every result/success/type row matched the Mac's entries), so on Linux too the static read of EqualityComparer<int>.<Default>k__BackingField is the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer. The specific code earns the confident sentence ('the type has not been loaded'), and it is true here: the program has not touched the type. Still gap on hexdbg: a reader wants the element both oracles print (NEXT.md item 16).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[4].message",
+      "right": "\"'dict[4]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
@@ -246,6 +278,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dict[4].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "c32c5192b8d53613": {
+      "left": "<absent>",
+      "note": "dict[7] at 'after' on linux-aarch64 (container, 2026-10-04): the System.SR.s_usingResourceKeys refusal the darwin-arm64 entry records, with Linux's HRESULT, CORDBG_E_CLASS_NOT_LOADED, where the Mac answers a bare E_FAIL. FindValue misses, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches a static of a type the program has not loaded (EVALUATOR.md section 8 question 3: read the storage, never run the initializer). Both oracles say the evaluation throws KeyNotFoundException; hexdbg stops before it can name the exception. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: reading the static 'System.SR.s_usingResourceKeys' declared by 'System.SR' on 'System.SR' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
     "c7f17413305af93b": {
@@ -302,6 +342,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[0:dict].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "f17ad8cbceaf0014": {
+      "left": "<absent>",
+      "note": "The comparer scenario's 'before' stop on linux-aarch64 (container, 2026-10-04): the same refusal the darwin-arm64 entry for these rows records, with Linux's HRESULT -- CORDBG_E_CLASS_NOT_LOADED where the Mac answers a bare E_FAIL, the same split nc-evalarraysindexers' dictis entries record for the same static. Linux's 'after' stop answers dict[2], dict[4], ContainsKey(3) and ContainsKey(9) and agrees with both oracles (no divergence; only the message rows re-opened here, every result/success/type row matched the Mac's entries), so on Linux too the static read of EqualityComparer<int>.<Default>k__BackingField is the whole cause: once the program has used the comparer itself, hexdbg evaluates the indexer. The specific code earns the confident sentence ('the type has not been loaded'), and it is true here: the program has not touched the type. Still gap on hexdbg: a reader wants the element both oracles print (NEXT.md item 16).",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
     "f23a9387fc95ec69": {

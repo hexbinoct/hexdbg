@@ -1,6 +1,49 @@
 # Resume here
 
-**Latest: 2026-09-30 (Windows): item 1 of the 09-28 list done, item 16b measured, and
+**Latest: 2026-10-04 (Mac): item 16 answered for both Unix boxes by a new `comparer`
+scenario, both Unix archives re-dumped on one engine, and the osx-vs-linux axis green.**
+
+**Item 16's practical question, answered: once the program has used
+`EqualityComparer<int>.Default` itself, hexdbg evaluates a `Dictionary<int,…>` indexer on
+the Mac and on Linux.** `corpus/Comparer` (`349145f`) reads one dictionary at two stops:
+`before`, where only `Add` has run, and `after`, where an out-of-line helper has read the
+comparer. At `before` every lookup refuses at the comparer static, with each platform's
+HRESULT (Mac bare `E_FAIL`, Linux `CORDBG_E_CLASS_NOT_LOADED`, as `dictis` records); at
+`after`, `dict[2]`, `dict[4]` and both `ContainsKey` rows answer and agree with both oracles
+on both boxes. `dict[7]` still stops at `System.SR` (the `dictis[i7]` class). **The helper
+must stay out of line**: with `EqualityComparer<int>.Default` written in `Main` the JIT loads
+the type when it compiles `Main`, and `before` read `CORDBG_E_STATIC_VAR_NOT_AVAILABLE` (loaded,
+uninitialised) instead of the ported test's never-loaded state -- measured, then moved. What
+initialises the comparer on Windows before the stop (16b) is still not measured; it no
+longer decides what a Unix user gets.
+
+**Measured.** No engine change (`cargo build --release` current). `captures-osx-arm64`
+re-dumped whole (02:40Z–02:57Z): **40 of 40 green**, 160 arms ok. `captures-linux-arm64`
+by `--docker` from `349145f` (03:02Z–03:18Z; image cached, the whole job 30 minutes, not
+the hour-plus the memory warned of): 39 green and `comparer` re-opened its 6 refusal
+messages for Linux's HRESULT, recorded as Linux entries; **40 of 40 green from the dump**.
+osx-vs-linux `crossdiff`: **only those 6 rows** (Mac `E_FAIL` vs Linux `CLASS_NOT_LOADED`),
+recorded `expected` beside the `dictis` class; green. The 09-28 `linq` skew and thread race
+are gone from this pairing. Both zips re-packed (200 files each = 40 x 5); the previous ones
+kept as `captures-osx-arm64-2026-09-28-55baee1.zip` and
+`captures-linux-arm64-2026-09-25-ea71a5b.zip`.
+
+**Not done: the three-platform prune.** The Windows archive here is still 09-25's, so
+`difftest.stale` would read old refusals as live. **Windows, on pull:** `cargo build
+--release`, re-dump whole (or at least `comparer`; Windows probably answers at `before`
+too, which is a divergence on the hexdbg arm against neither oracle and a new platform row
+against both Unix boxes), crossdiff win-vs-osx and win-vs-linux, then carry
+`captures-win-x64.zip` here (or both Unix zips there) and prune the 33 with all three on
+one engine.
+
+**Next**, in order: the Windows step above and the prune; then features. Still not chosen
+by the user: static calls on a keyword type (item 3 of the 09-28 list; `string.IsNullOrEmpty`,
+`object.ReferenceEquals`), `$returnValue` on step-out, the `EnumerateChains` mid-continue
+bug (item 5), trace-collect, set next statement, the §4A rows, and the two §8 questions.
+Also proposed: splitting this file (a short resume page, a dated journal, a findings file,
+per-machine setup) -- deferred by the user on 2026-10-04.
+
+**Earlier: 2026-09-30 (Windows): item 1 of the 09-28 list done, item 16b measured, and
 vscode-smoke's first Windows run of sessions 3 and 4 found an adapter bug, fixed.**
 
 **Done.** The Mac's `captures-osx-arm64.zip` verified by content (39 directories, every
