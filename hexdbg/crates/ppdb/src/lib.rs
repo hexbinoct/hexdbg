@@ -23,7 +23,7 @@ mod tables;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-pub use tables::{AsyncInfo, Await, Document, Local, PortablePdb, SequencePoint};
+pub use tables::{AsyncInfo, Await, Document, Import, Local, PortablePdb, SequencePoint};
 
 #[derive(Debug)]
 pub enum Error {

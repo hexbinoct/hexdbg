@@ -57,7 +57,12 @@
     "string.Concat(\"a\", \"b\")",
     "string.Empty",
     "int.MaxValue",
-    "System.Array.IndexOf(words, words[1])"
+    "System.Array.IndexOf(words, words[1])",
+    "Math.Max(youngest.Age, 30)",
+    "String.IsNullOrEmpty(youngest.Name)",
+    "Math.PI",
+    "String.Empty",
+    "people.FindIndex(p => Object.ReferenceEquals(p, youngest))"
   ],
   "arms": [
     {

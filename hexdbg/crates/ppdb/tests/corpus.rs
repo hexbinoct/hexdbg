@@ -282,3 +282,31 @@ fn an_async_method_records_where_each_await_yields_and_resumes() {
         assert!(pdb.async_info(pdb.kickoff_method(hit.method_token).unwrap()).is_none());
     }
 }
+
+/// The `using` directives Roslyn records, read from `corpus/Linq`: a file-scoped namespace
+/// and no `using` of its own, so the chain is the file's (empty) scope, then the project's
+/// implicit global usings, then the root. Every method with code has them, including one
+/// whose local scope has a nil import scope (line 138) -- it borrows its file's.
+#[test]
+fn the_implicit_global_usings_are_in_every_methods_import_chain() {
+    let dll = built("Linq", "net10.0");
+    let (_, pdb) = ppdb::find_for_assembly(&dll).unwrap();
+    let mut with_code = 0;
+    for token in 0x0600_0001u32..0x0600_0100 {
+        if pdb.sequence_points(token).is_empty() {
+            continue;
+        }
+        with_code += 1;
+        let imports: Vec<&ppdb::Import> = pdb.imports(token).into_iter().flatten().collect();
+        for ns in ["System", "System.Collections.Generic", "System.Linq"] {
+            assert!(
+                imports.contains(&&ppdb::Import::Namespace(ns.to_string())),
+                "{token:08x} lacks `using {ns};`: {imports:?}"
+            );
+        }
+    }
+    assert!(with_code > 20, "only {with_code} methods with code");
+    // A method that does not exist has no imports, rather than someone else's.
+    assert!(pdb.imports(0x0600_ffff).is_empty());
+}
+

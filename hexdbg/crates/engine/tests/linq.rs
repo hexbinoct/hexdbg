@@ -238,11 +238,33 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     assert!(err.contains("'string' does not contain a definition for 'Nope'"), "{err}");
     let err = eval("System.Nope.Max(1)").unwrap_err().to_string();
     assert!(err.contains("The name 'System' does not exist in the current context"), "{err}");
-    // Not yet: a type named through the file's `using` directives (implicit usings put
-    // `System` in scope, so C# reads `Math` as `System.Math`). The PDB's ImportScope rows
-    // carry them and `ppdb` skips the table.
-    let err = eval("Math.Max(3, 7)").unwrap_err().to_string();
-    assert!(err.contains("The name 'Math' does not exist in the current context"), "{err}");
+    // A type named through the file's `using` directives (2026-10-04): the PDB's import
+    // scopes, here the seven implicit global usings (`System`, `System.Linq`, ...). C#
+    // reads `Math` as `System.Math` because of them, and so does the evaluator now.
+    for (expression, expected) in [
+        ("Math.Max(3, 7)", "7"),
+        ("Math.Max(youngest.Age, 30)", "30"),
+        ("String.IsNullOrEmpty(youngest.Name)", "false"),
+        ("String.Empty", "\"\""),
+        ("Int32.MaxValue", "2147483647"),
+        // A `const` again, through the Phase 1 walk this time: `Math.PI` has no storage.
+        ("Math.PI", "3.141592653589793"),
+        ("Math.PI * 2", "6.283185307179586"),
+        ("Enumerable.Count(nums)", "5"),
+        ("(Int32)3", "3"),
+        ("Environment.ProcessorCount > 0", "true"),
+    ] {
+        assert_eq!(answer(expression), expected, "{expression}");
+    }
+    assert_eq!(answer("people.FindIndex(p => Object.ReferenceEquals(p, youngest))"), answer("indexOfYoungest"));
+    // A constant ends a chain or refuses one, and a missing member is the type's.
+    let err = eval("Math.Nope").unwrap_err().to_string();
+    assert!(err.contains("'System.Math' does not contain a definition for 'Nope'"), "{err}");
+    let err = eval("Nope.Max(1)").unwrap_err().to_string();
+    assert!(err.contains("The name 'Nope' does not exist in the current context"), "{err}");
+    // A `using` brings in a namespace's types, never its nested namespaces.
+    let err = eval("Collections.Generic.List<int>.Equals(1, 1)").unwrap_err().to_string();
+    assert!(err.contains("The name 'Collections' does not exist in the current context"), "{err}");
 }
 
 /// Terminates the debuggee when dropped, including while a failed assertion unwinds.

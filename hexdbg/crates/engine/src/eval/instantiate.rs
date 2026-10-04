@@ -205,15 +205,16 @@ pub fn type_from_ast(ty: &TypeRef, frame: &FrameInfo, modules: &Modules) -> Resu
 /// The TypeDef a dotted name resolves to, in C#'s lookup order (see `eval::type_prefix`),
 /// requiring the *whole* name to be a type. Segments carry their arity suffix already.
 pub fn resolve_type_name(names: &[String], frame: &FrameInfo, modules: &Modules) -> Result<(usize, u32)> {
-    let Some(module_idx) = frame.module else {
+    if frame.module.is_none() {
         return Err(Error::State("the frame has no module".into()));
-    };
+    }
     // `type_prefix` leaves the last segment for a member, so a name is offered to it with
     // a placeholder member appended and accepted only when every real segment was used.
     let mut chain: Vec<String> = names.to_vec();
     chain.push(String::new());
     match super::type_prefix(&chain, frame, modules)? {
-        super::TypePrefix::Found { td, next } if next == names.len() => return Ok((module_idx, td)),
+        super::TypePrefix::Found { module, td, next } if next == names.len() => return Ok((module, td)),
+        super::TypePrefix::Ambiguous(sentence) => return Err(Error::Message(sentence)),
         super::TypePrefix::Found { .. } | super::TypePrefix::None | super::TypePrefix::WholeChainIsAType(_) => {}
     }
     // Fully qualified, in any loaded module: `System.Collections.Generic.List`1`.

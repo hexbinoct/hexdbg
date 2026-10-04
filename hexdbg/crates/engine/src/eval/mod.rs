@@ -341,12 +341,24 @@ fn evaluate_chain_reporting(
                     return Err(not_found);
                 }
                 match type_static(&chain, frame, modules)? {
-                    Some((read, used)) => {
+                    Some((StaticRead::Live(read), used)) => {
                         // `used` chain segments were the type and its member; the rest are
                         // ordinary member accesses and are walked below.
                         skip = used - 1;
                         uninitialised = read.may_be_uninitialised;
                         read.value
+                    }
+                    // A constant is a value this process holds, not one in the debuggee:
+                    // it is the answer when it ends the chain, and nothing can be walked
+                    // off it when it does not.
+                    Some((StaticRead::Constant(constant), used)) => {
+                        if steps.len() + 1 == used {
+                            return Err(synthetic(&constant));
+                        }
+                        return Err(Error::Unsupported(format!(
+                            "'{}' is read from a computed value, and only a live value has members",
+                            chain.get(used).map_or("", String::as_str)
+                        )));
                     }
                     None => return Err(not_found),
                 }
@@ -867,11 +879,21 @@ fn synthesize_int(n: i32, _frame: &FrameInfo, _modules: &Modules, _from: &ComPtr
     Err(Error::Synthetic { value: n.to_string(), type_name: "int".into() })
 }
 
+/// A static member read by the Phase 1 walk: storage in the debuggee, or a `const`'s value.
+enum StaticRead {
+    Live(Resolved),
+    Constant(CsValue),
+}
+
 /// What a leading dotted chain turned out to name.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum TypePrefix {
-    /// A type, and the index of the first segment after it.
-    Found { td: u32, next: usize },
+    /// A type -- the module that declares it, its TypeDef -- and the index of the first
+    /// segment after it.
+    Found { module: usize, td: u32, next: usize },
+    /// The first segment names a type in more than one namespace one `using` scope brings
+    /// in: C#'s CS0104, and the sentence is its.
+    Ambiguous(String),
     /// The whole chain is a type with nothing left over, which is a different mistake from
     /// naming no type at all and gets its own sentence.
     WholeChainIsAType(String),
@@ -880,9 +902,16 @@ pub(super) enum TypePrefix {
 
 /// The type a leading dotted chain names, in C#'s lookup order: a type nested in the
 /// frame's class or one enclosing it, a type in the frame's namespace or one of its
-/// parents, then the chain read as `Namespace.Type` with any number of namespace segments.
-/// Every segment after that which names a nested type is taken as one; the first that does
-/// not is left for the caller, which is the member or the method.
+/// parents, then the chain read as `Namespace.Type` with any number of namespace segments
+/// -- all in the frame's own module -- then the first segment through the `using`
+/// directives in force at the frame (the PDB's import scopes, innermost first), then the
+/// chain as a fully qualified name in any loaded module. Every segment after that which
+/// names a nested type is taken as one; the first that does not is left for the caller,
+/// which is the member or the method.
+///
+/// The last two steps were added 2026-10-04: until then a type in another assembly --
+/// every framework type -- named no type at all, so `Math.Max(a, b)`, `String.Empty` and
+/// `System.Math.Max(a, b)` all answered "The name ... does not exist".
 ///
 /// Split out of [`type_static`] at M3 because a static *method* call needs exactly the same
 /// question answered and nothing else — `VSCodeTestEvaluate.MethodCallTest1.Calc1()` walks
@@ -930,6 +959,21 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
             }
         }
     }
+    if found.is_none() {
+        match imported_type_prefix(chain, frame, module, modules) {
+            Ok(Some(hit)) => return Ok(hit),
+            Ok(None) => {}
+            Err(ambiguous) => return Ok(ambiguous),
+        }
+        // Fully qualified, in any loaded module: `System.Math`, `System.Collections.Generic
+        // .List`1`. Longest first, so a nested type wins over its enclosing one.
+        if let Some(hit) = (1..chain.len())
+            .rev()
+            .find_map(|end| modules.find_type(&chain[..end].join(".")).map(|(idx, _, td)| (idx, td, end)))
+        {
+            return Ok(TypePrefix::Found { module: hit.0, td: hit.1, next: hit.2 });
+        }
+    }
     let Some((mut td, mut next)) = found else {
         // The whole chain may name a type and nothing else (`Ns.Type`): say so rather than
         // blaming its first segment.
@@ -951,7 +995,65 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
             None => break,
         }
     }
-    Ok(TypePrefix::Found { td, next })
+    Ok(TypePrefix::Found { module: module_idx, td, next })
+}
+
+/// The first segment of `chain` through the `using` directives in force at the frame, then
+/// any nested types after it. A `using` brings in a namespace's *types*, never its nested
+/// namespaces, so only the first segment is looked up under it. Scope by scope, innermost
+/// first; two namespaces of one scope that both supply the name are CS0104, and an inner
+/// scope's hit hides an outer one's. A namespace alias or `using static` is not read yet.
+fn imported_type_prefix(
+    chain: &[String],
+    frame: &FrameInfo,
+    module: &crate::module::Module,
+    modules: &Modules,
+) -> std::result::Result<Option<TypePrefix>, TypePrefix> {
+    let Some(pdb) = &module.pdb else { return Ok(None) };
+    for scope in pdb.imports(frame.method_token) {
+        let mut hits: Vec<(usize, u32, String)> = Vec::new();
+        for import in scope {
+            let namespace = match import {
+                ppdb::Import::Namespace(ns) | ppdb::Import::AssemblyNamespace { namespace: ns, .. } => ns,
+                _ => continue,
+            };
+            let full = format!("{namespace}.{}", chain[0]);
+            if let Some((idx, _, td)) = modules.find_type(&full) {
+                if !hits.iter().any(|(i, t, _)| *i == idx && *t == td) {
+                    hits.push((idx, td, full));
+                }
+            }
+        }
+        match hits.len() {
+            0 => continue,
+            1 => {
+                let (idx, mut td, mut full) = hits.remove(0);
+                let mut next = 1;
+                while next + 1 < chain.len() {
+                    let nested = format!("{full}.{}", chain[next]);
+                    match modules.find_type(&nested) {
+                        Some((i, _, t)) if i == idx => {
+                            td = t;
+                            full = nested;
+                            next += 1;
+                        }
+                        _ => break,
+                    }
+                }
+                return Ok(Some(TypePrefix::Found { module: idx, td, next }));
+            }
+            _ => {
+                let names: Vec<String> = hits.into_iter().map(|(_, _, n)| crate::types::strip_arity(&n).to_string()).collect();
+                return Err(TypePrefix::Ambiguous(format!(
+                    "'{}' is an ambiguous reference between '{}' and '{}'",
+                    crate::types::strip_arity(&chain[0]),
+                    names[0],
+                    names[1]
+                )));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// A leading dotted chain that names a non-generic type of the frame's module, then a
@@ -962,27 +1064,31 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
 /// does not is the member. Returns the member's value and how many chain segments were
 /// used (type segments plus the member). Generic types need their arguments to make an
 /// `ICorDebugType`; Phase 3.
-fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(Resolved, usize)>> {
-    let Some(module_idx) = frame.module else { return Ok(None) };
-    let module = modules.get(module_idx).unwrap();
-    let meta = &module.metadata;
-    let (td, next) = match type_prefix(chain, frame, modules)? {
-        TypePrefix::Found { td, next } => (td, next),
+fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(StaticRead, usize)>> {
+    let (module_idx, td, next) = match type_prefix(chain, frame, modules)? {
+        TypePrefix::Found { module, td, next } => (module, td, next),
         TypePrefix::WholeChainIsAType(qualified) => {
             return Err(Error::Message(format!("'{qualified}' is a type, which is not valid in the given context")))
         }
+        TypePrefix::Ambiguous(sentence) => return Err(Error::Message(sentence)),
         TypePrefix::None => return Ok(None),
     };
+    let module = modules.get(module_idx).unwrap();
+    let meta = &module.metadata;
     let member = &chain[next];
     let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
     if let Some(read) = values::static_of_class(&class, member, modules, Some(&frame.frame))? {
-        return Ok(Some((read, next + 1)));
+        return Ok(Some((StaticRead::Live(read), next + 1)));
+    }
+    // A `const`: no storage, so the value is the metadata Constant row's (`Math.PI`).
+    if let Some(constant) = binder::literal_field(meta, td, member)? {
+        return Ok(Some((StaticRead::Constant(constant), next + 1)));
     }
     // M2: a static property is answered by interpreting its getter. A *method* of the same
     // name still refuses below, which is why this asks for the property specifically rather
     // than reusing `class_has_accessor`'s "property or method".
     if let Some(read) = getter::read_static(&class, member, modules, Some(&frame.frame)) {
-        return read.map(|value| Some((Resolved { value, may_be_uninitialised: None }, next + 1)));
+        return read.map(|value| Some((StaticRead::Live(Resolved { value, may_be_uninitialised: None }), next + 1)));
     }
     let type_name = meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
     if values::class_has_accessor(&class, member, modules) {

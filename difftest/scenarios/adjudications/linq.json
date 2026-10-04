@@ -16,6 +16,22 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0132ee89e7d48e1f": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.result",
+      "right": "'3.141592653589793'",
+      "verdict": "gap"
+    },
+    "013dbcf7c9cbffee": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "024070da7426fa5b": {
       "left": "\"error: The name 'Empty' does not exist in the current context\"",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty: netcoredbg answers \"The name 'Empty' does not exist in the current context\" (the keyword read as a name, as for int.MaxValue), and sharpdbg answers success:true with 'error: Evaluation threw System.ArgumentException' and no type, a static read of a field that exists reported as a thrown exception over its usual wrong transport. hexdbg answers \"\" (String.Empty read from CoreLib's static storage). Both oracles wrong; gap, value-keyed.",
@@ -62,6 +78,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "0454e9f244efefdb": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "05aabb29be6f0163": {
@@ -126,6 +150,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).result",
       "right": "'1'",
+      "verdict": "gap"
+    },
+    "0a59835581477e17": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer; the lambda body's call resolves Object through the same import scopes as the frame's. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "0a77a4851c181c70": {
@@ -246,6 +278,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).result",
       "right": "'2'",
+      "verdict": "gap"
+    },
+    "139c949761c0088d": {
+      "left": "\"error: The name 'String.Empty' does not exist in the current context\"",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "13dd00db44ccab0c": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).success",
+      "right": "True",
       "verdict": "gap"
     },
     "145b33d48f3e6892": {
@@ -408,6 +456,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "20fb34de0a625c73": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. String.Empty: netcoredbg answers \"The name 'String.Empty' does not exist in the current context\", and sharpdbg answers success:true with 'error: Evaluation threw System.ArgumentException' and no type -- the defect its string.Empty entry records, reached through the alias spelling. hexdbg answers \"\". Both oracles wrong; gap, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "214f08825c96877b": {
       "left": "<absent>",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -456,6 +512,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "25e855e9f4abab2c": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
     "26c2fd62f3423c59": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -464,12 +528,28 @@
       "right": "'2'",
       "verdict": "gap"
     },
+    "27466f7e6d3a8c29": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "2845216ec983dae5": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "292d4751ec6c9463": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. Math.PI, a const: netcoredbg answers \"The name 'Math.PI' does not exist in the current context\"; sharpdbg answers 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.result",
+      "right": "'3.141592653589793'",
       "verdict": "gap"
     },
     "2a4f820fb510bdaf": {
@@ -632,12 +712,28 @@
       "right": "74",
       "verdict": "expected"
     },
+    "3811b10e7700a8c3": {
+      "left": "'error: 0xADDR'",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "387ae26f244e8b08": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "39036d68d405ecfe": {
+      "left": "\"error: The name 'Math.PI' does not exist in the current context\"",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. Math.PI, a const: netcoredbg answers \"The name 'Math.PI' does not exist in the current context\"; sharpdbg answers 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "3b0f41ff77c8fba4": {
@@ -678,6 +774,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "3e3c041e0e397489": {
+      "left": "\"error: The name 'Math.PI' does not exist in the current context\"",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "3fbb14ba05f21c0a": {
@@ -832,6 +936,14 @@
       "right": "3",
       "verdict": "gap"
     },
+    "4d9e149f3448469b": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).result",
+      "right": "'30'",
+      "verdict": "gap"
+    },
     "4d9f3f8cda30ec91": {
       "left": "'{System.Collections.Generic.List<int>}'",
       "note": "Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = 5' -- the [DebuggerDisplay] CoreLib itself puts on these types -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. The class is recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'); these are the same cause reaching a new corpus. gap on netcoredbg.",
@@ -944,6 +1056,14 @@
       "right": "'1'",
       "verdict": "gap"
     },
+    "5857763cbffd1fc2": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "5a3b6754036ba868": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -1014,6 +1134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[3:nums].namedVariables",
       "right": "1",
+      "verdict": "gap"
+    },
+    "61bb7bdd07179417": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).result",
+      "right": "'false'",
       "verdict": "gap"
     },
     "61e7f595ff281ced": {
@@ -1104,6 +1232,14 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "6ad9663fec2256aa": {
+      "left": "'error: 0xADDR'",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "6b9689ea3bc46441": {
       "left": "<absent>",
       "note": "The eager LINQ operators, all refused for one cause. MEASURED, and it is a wall rather than unfinished work. Every one of these operators opens with `source.TryGetSpan(...)` in .NET 10's Enumerable, and that fast path bottoms out in System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable, whose IL body calls itself with the arguments it was given -- a placeholder the JIT replaces when it compiles the method. There is nothing there to interpret. CLAUDE.md states the rule this falls under: when a CoreLib body turns out to be a placeholder the JIT rewrites, the right answer is to refuse and say so, not to reimplement what the JIT would have done. The refusal names the method and says exactly that. The same door already blocks Span<T> indexing (EVALUATOR.md section 5, M4's 'what is still open'). Read this next to the three that DO answer in this scenario -- Last, ElementAt and Count() with no predicate -- because the difference is the whole finding: those reach ICollection<T>.Count or the IList<T> indexer and never enter the span path. So the boundary here is not 'lambdas' and not 'allocation', it is which CoreLib fast path an operator happens to take. gap on hexdbg for the answer, because a reader wants 25; on netcoredbg for four of them as well, which either cannot parse the lambda (netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name.) or answers a TargetParameterCountException object.",
@@ -1118,6 +1254,22 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).message",
       "right": "\"'System.Array.IndexOf(words, words[1])' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsBitwiseEquatable' is a placeholder the runtime replaces when it compiles the method (it only throws System.InvalidOperationException), so there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "6c73194d6b817f53": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
+    "6cd324ca300b2e8a": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).success",
+      "right": "True",
       "verdict": "gap"
     },
     "6d15a62001a4fd52": {
@@ -1184,6 +1336,14 @@
       "right": "'7'",
       "verdict": "gap"
     },
+    "708148e8b8a4f1b2": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "7199c60c5558b0a6": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
@@ -1238,6 +1398,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Select(n => n * 2).Sum().message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "77b20d92aaf512b9": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).success",
+      "right": "True",
       "verdict": "gap"
     },
     "77bea20a7e3cb3fc": {
@@ -1504,6 +1672,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "8d0dca2e2c9691c3": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer; the lambda body's call resolves Object through the same import scopes as the frame's. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "8d1199970a0b313f": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "people.Exists(p => p.Name.StartsWith(\"B\")) after the call-on-a-parameter increment (2026-09-25): the call is now bound and run -- it gets further than the old refusal said it could: CultureInfo.CurrentCulture is read from the live object, CompareInfo.IsPrefix is reached, MemoryExtensions.AsSpan on the LIVE string takes &_firstChar -- and stops at AsSpan(\"B\") on the literal ARGUMENT: String.GetRawStringData is an ldflda on a string the evaluation holds as text (cil's Value::Str), and taking the address of a field of a built string is not implemented. Not a placeholder; an interpreter limit, refused by name. Measured on the Mac with HEXDBG_EVAL_TRACE: no string method with an argument answers on a live string today, and each stops where the same call on a local would (StartsWith(char) at String._firstChar, which ICorDebug will not hand over -- E_INVALIDARG -- and which memory.rs could answer as it answers _stringLength -- a decision taken 2026-09-28, and StartsWith(char) now answers; EndsWith(char), Contains, Equals, IndexOf at an Unsafe placeholder; ToUpper at a field store into the live CultureInfo). sharpdbg answers true, the program's anyStartsWithB. gap on hexdbg: a reader wants true. The old entry on this row (the by-name refusal of any call on a parameter) is stale on this archive and still current on the Windows and Linux ones until they re-dump.",
@@ -1568,6 +1744,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "93b644e3f0c7be2a": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer; the lambda body's call resolves Object through the same import scopes as the frame's. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
     "9424f5d8bc5a2377": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -1616,6 +1800,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "986e756d89dfffd1": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "987fbe297080e828": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -1630,6 +1822,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[24:youngest].namedVariables",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "9a0cc0756b550bbb": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "9ad47cd2b30498e7": {
@@ -1726,6 +1926,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:words].indexedVariables",
       "right": "4",
+      "verdict": "gap"
+    },
+    "a1004fa2e1b36367": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. String.Empty: netcoredbg answers \"The name 'String.Empty' does not exist in the current context\", and sharpdbg answers success:true with 'error: Evaluation threw System.ArgumentException' and no type -- the defect its string.Empty entry records, reached through the alias spelling. hexdbg answers \"\". Both oracles wrong; gap, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.result",
+      "right": "'error: Evaluation threw System.ArgumentException'",
       "verdict": "gap"
     },
     "a12ef65a88352bac": {
@@ -1880,6 +2088,14 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "acbda1146641d2e8": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "ad682ff4dc07b1d1": {
       "left": "<absent>",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
@@ -1893,6 +2109,14 @@
       "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n.ToString() == \"7\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "af541be7a8816f4c": {
+      "left": "'error: 0xADDR'",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. netcoredbg answers a bare HRESULT ('error: 0xADDR') for Math.Max(youngest.Age, 30) and String.IsNullOrEmpty(youngest.Name) -- the same two calls it answers fully qualified as System.Math.Max (30) and refuses as string.IsNullOrEmpty -- and sharpdbg answers 30 and false. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -1910,6 +2134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.int.MaxValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b0cc7cf848da4fd1": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer; the lambda body's call resolves Object through the same import scopes as the frame's. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "b17307a7164d2272": {
@@ -2096,6 +2328,14 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "bf2261548596d59f": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.result",
+      "right": "'\"\"'",
+      "verdict": "gap"
+    },
     "bf84a01af66280a3": {
       "left": "<absent>",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -2256,6 +2496,14 @@
       "right": "'Linq.dll!Linq.Program.Main()'",
       "verdict": "expected"
     },
+    "cffcc938813b581f": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "d12764ecf8410448": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
@@ -2320,6 +2568,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d8c2906f89244ef5": {
+      "left": "\"error: The name 'String.Empty' does not exist in the current context\"",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. String.Empty: netcoredbg answers \"The name 'String.Empty' does not exist in the current context\", and sharpdbg answers success:true with 'error: Evaluation threw System.ArgumentException' and no type -- the defect its string.Empty entry records, reached through the alias spelling. hexdbg answers \"\". Both oracles wrong; gap, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.String.Empty.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "da3aeb6c5132d5be": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -2381,6 +2637,22 @@
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.youngest.Apply(p => p.Age / 9).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "df1f25a413aae55c": {
+      "left": "False",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. Math.PI, a const: netcoredbg answers \"The name 'Math.PI' does not exist in the current context\"; sharpdbg answers 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "dfe39b926428f5e8": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. people.FindIndex(p => Object.ReferenceEquals(p, youngest)): netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => Object.ReferenceEquals(p, youngest)).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -2528,6 +2800,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "edea9bcc1d9f8420": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.String.IsNullOrEmpty(youngest.Name).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "ee000664d117cf74": {
       "left": "False",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -2542,6 +2822,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "eeb958be96d9bf89": {
+      "left": "'error: 0xADDR'",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "ef26b38b059d59d5": {
@@ -2614,6 +2902,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "f4f48f3e60e9c72b": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. Math.PI, a const: netcoredbg answers \"The name 'Math.PI' does not exist in the current context\"; sharpdbg answers 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.type",
+      "right": "'double'",
       "verdict": "gap"
     },
     "f7596847a3559a75": {
@@ -2696,12 +2992,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "fdeac7cf260a223c": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.Max(youngest.Age, 30) = 30 and String.IsNullOrEmpty(youngest.Name) = false, sharpdbg's answers. ppdb now reads the ImportScope table and each LocalScope's import scope; eval::type_prefix, after the frame's own module and before a fully qualified name, looks the first segment up under each imported namespace, scope by scope, innermost first (two namespaces of one scope supplying it is CS0104, refused in C#'s words). netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.Max(youngest.Age, 30).result",
+      "right": "'30'",
+      "verdict": "gap"
+    },
     "fe02550165ac88e6": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ff63d80542ded412": {
+      "left": "<absent>",
+      "note": "A type named through the file's `using` directives, rows added 2026-10-04: the Linq corpus has no `using` of its own, so Math, String and Object reach System.Math, System.String and System.Object only through the project's implicit global usings, which Roslyn records in the PDB's ImportScope table. hexdbg answers Math.PI = 3.141592653589793 (a const: the Phase 1 walk's type_static reads the metadata Constant row, since a literal field has no storage) and String.Empty = \"\" (CoreLib's static). netcoredbg reads both as one dotted name ('The name 'Math.PI' / 'String.Empty' does not exist'). sharpdbg answers Math.PI and throws ArgumentException on String.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Math.PI.type",
+      "right": "'double'",
       "verdict": "gap"
     },
     "ff989ee8ad119a1c": {

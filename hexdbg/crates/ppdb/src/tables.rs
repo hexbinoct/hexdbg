@@ -130,9 +130,41 @@ pub struct Local {
 #[derive(Debug, Clone)]
 struct LocalScope {
     method: u32,
+    /// ImportScope row, 1-based; 0 for none.
+    import_scope: u32,
     first_variable: u32,
     start: u32,
     length: u32,
+}
+
+/// One entry of an ImportScope's `Imports` blob (Portable PDB spec, "Imports Blob"): what a
+/// `using` directive, an `extern alias` or an alias declaration in scope brings in. Kept
+/// whole, kind by kind, so a reader can tell "not imported" from "imported in a shape
+/// nobody reads yet".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Import {
+    /// `using System;` (kind 1).
+    Namespace(String),
+    /// `using System;` resolved against an extern alias's assembly (kind 2): the AssemblyRef
+    /// row, then the namespace.
+    AssemblyNamespace { assembly: u32, namespace: String },
+    /// `using static System.Math;` (kind 3): a TypeDefOrRefOrSpec coded index into the
+    /// assembly's own metadata tables, still encoded.
+    Type(u32),
+    /// `using X = System.Text;` (kind 7), and with an extern alias's assembly (kind 8).
+    AliasNamespace { alias: String, assembly: Option<u32>, namespace: String },
+    /// `using SB = System.Text.StringBuilder;` (kind 9): the target still coded.
+    AliasType { alias: String, target: u32 },
+    /// Kinds 4, 5 and 6: an XML namespace (VB) and the two extern-alias declarations. Kept
+    /// by kind so the blob stays aligned; nothing here resolves a C# name through them.
+    Other(u32),
+}
+
+#[derive(Debug, Clone)]
+struct ImportScope {
+    /// ImportScope row, 1-based; 0 for the root.
+    parent: u32,
+    imports: Vec<Import>,
 }
 
 #[derive(Debug, Clone)]
@@ -150,6 +182,7 @@ pub struct PortablePdb {
     sequence_points: Vec<Vec<SequencePoint>>,
     scopes: Vec<LocalScope>,
     variables: Vec<LocalVariable>,
+    import_scopes: Vec<ImportScope>,
     /// MoveNext MethodDef row → kickoff MethodDef row.
     state_machines: HashMap<u32, u32>,
     /// MoveNext MethodDef row -> `(start, length)` per hoisted local field, in slot order.
@@ -307,12 +340,12 @@ impl PortablePdb {
         let mut scopes = Vec::with_capacity(rows[T_LOCALSCOPE] as usize);
         for _ in 0..rows[T_LOCALSCOPE] {
             let method = t.index(wide_index(T_METHODDEF))?;
-            let _import_scope = t.index(wide_index(T_IMPORTSCOPE))?;
+            let import_scope = t.index(wide_index(T_IMPORTSCOPE))?;
             let first_variable = t.index(wide_index(T_LOCALVARIABLE))?;
             let _first_constant = t.index(wide_index(T_LOCALCONSTANT))?;
             let start = t.u32()?;
             let length = t.u32()?;
-            scopes.push(LocalScope { method, first_variable, start, length });
+            scopes.push(LocalScope { method, import_scope, first_variable, start, length });
         }
 
         // ---- LocalVariable
@@ -329,10 +362,13 @@ impl PortablePdb {
             t.index(wide_strings)?;
             t.index(wide_blob)?;
         }
-        // ---- ImportScope (skipped, sized)
+        // ---- ImportScope
+        let mut import_scopes = Vec::with_capacity(rows[T_IMPORTSCOPE] as usize);
         for _ in 0..rows[T_IMPORTSCOPE] {
-            t.index(wide_index(T_IMPORTSCOPE))?;
-            t.index(wide_blob)?;
+            let parent = t.index(wide_index(T_IMPORTSCOPE))?;
+            let blob = t.index(wide_blob)?;
+            let imports = decode_imports(heaps.blob(blob)?, &heaps)?;
+            import_scopes.push(ImportScope { parent, imports });
         }
         // ---- StateMachineMethod
         let mut state_machines = HashMap::new();
@@ -381,7 +417,18 @@ impl PortablePdb {
             }
         }
 
-        Ok(Self { id, entry_point, documents, sequence_points, scopes, variables, state_machines, hoisted_scopes, async_info })
+        Ok(Self {
+            id,
+            entry_point,
+            documents,
+            sequence_points,
+            scopes,
+            variables,
+            import_scopes,
+            state_machines,
+            hoisted_scopes,
+            async_info,
+        })
     }
 
     /// The 20-byte PDB id: 16 bytes of GUID matching the assembly's CodeView entry, then
@@ -613,6 +660,50 @@ impl PortablePdb {
         out
     }
 
+    /// The imports in force in a method, innermost first: the import scope its root local
+    /// scope names, then each parent in turn. One slice per scope, because C# looks a name
+    /// up scope by scope and an ambiguity is only an error *within* one -- a `using` in a
+    /// namespace declaration hides nothing in the file's, it is simply asked first. Empty
+    /// for a method that has neither a local scope nor a sequence point.
+    ///
+    /// **Roslyn gives some methods no import scope** -- no local scope at all, or one whose
+    /// ImportScope column is nil -- and one of them has a sequence point a debugger can stop
+    /// on: measured on `corpus/Linq`, a member at line 138 (a nil column), one of eight. Its `using` directives are its file's, so it borrows the import scope of
+    /// another method whose code is in the same document. A `using` inside a namespace
+    /// *declaration* could make two methods of one file differ; no corpus file has one.
+    pub fn imports(&self, method_token: u32) -> Vec<&[Import]> {
+        let Some(method_rid) = rid(method_token) else { return Vec::new() };
+        let own = self.scopes.iter().find(|s| s.method == method_rid).map_or(0, |s| s.import_scope);
+        let root = match own {
+            own if own != 0 => own,
+            _ => {
+                let Some(document) = self.sequence_points(method_token).first().map(|p| p.document) else {
+                    return Vec::new();
+                };
+                let same_file = |s: &&LocalScope| {
+                    s.import_scope != 0
+                        && self
+                            .sequence_points.get(s.method as usize - 1)
+                            .and_then(|points| points.first())
+                            .is_some_and(|p| p.document == document)
+                };
+                match self.scopes.iter().find(same_file) {
+                    Some(scope) => scope.import_scope,
+                    None => return Vec::new(),
+                }
+            }
+        };
+        let mut out = Vec::new();
+        let mut at = root;
+        // A malformed parent chain could loop; a scope chain is never longer than the table.
+        while at != 0 && out.len() < self.import_scopes.len() {
+            let Some(scope) = self.import_scopes.get(at as usize - 1) else { break };
+            out.push(scope.imports.as_slice());
+            at = scope.parent;
+        }
+        out
+    }
+
     /// For a state machine's `MoveNext`, whether hoisted local `slot` (the `N` in a field
     /// named `<name>5__N`, 1-based) is in scope at `il_offset`. A slot with no recorded
     /// scope, or an empty one, is treated as always in scope.
@@ -684,6 +775,58 @@ fn document_name(heaps: &Heaps, blob: u32) -> Result<String> {
 }
 
 /// Decode a `MethodDebugInformation.SequencePoints` blob.
+/// An ImportScope's `Imports` blob: a sequence of (kind, operands), every name a #Blob index
+/// whose blob is UTF-8 without a terminator, every assembly an AssemblyRef row id, every
+/// type a TypeDefOrRefOrSpecEncoded value -- all compressed unsigned integers.
+fn decode_imports(blob: &[u8], heaps: &Heaps<'_>) -> Result<Vec<Import>> {
+    let mut r = Reader::new(blob);
+    let mut out = Vec::new();
+    let name = |r: &mut Reader<'_>| -> Result<String> {
+        let index = r.compressed_u32()?;
+        Ok(String::from_utf8_lossy(heaps.blob(index)?).into_owned())
+    };
+    while !r.is_empty() {
+        let kind = r.compressed_u32()?;
+        out.push(match kind {
+            1 => Import::Namespace(name(&mut r)?),
+            2 => {
+                let assembly = r.compressed_u32()?;
+                Import::AssemblyNamespace { assembly, namespace: name(&mut r)? }
+            }
+            3 => Import::Type(r.compressed_u32()?),
+            4 => {
+                name(&mut r)?;
+                name(&mut r)?;
+                Import::Other(kind)
+            }
+            5 => {
+                name(&mut r)?;
+                Import::Other(kind)
+            }
+            6 => {
+                name(&mut r)?;
+                r.compressed_u32()?;
+                Import::Other(kind)
+            }
+            7 => {
+                let alias = name(&mut r)?;
+                Import::AliasNamespace { alias, assembly: None, namespace: name(&mut r)? }
+            }
+            8 => {
+                let alias = name(&mut r)?;
+                let assembly = Some(r.compressed_u32()?);
+                Import::AliasNamespace { alias, assembly, namespace: name(&mut r)? }
+            }
+            9 => {
+                let alias = name(&mut r)?;
+                Import::AliasType { alias, target: r.compressed_u32()? }
+            }
+            _ => return Err(Error::Malformed("unknown import kind in an ImportScope blob")),
+        });
+    }
+    Ok(out)
+}
+
 fn decode_sequence_points(blob: &[u8], document: u32) -> Result<Vec<SequencePoint>> {
     let mut r = Reader::new(blob);
     let _local_signature = r.compressed_u32()?;

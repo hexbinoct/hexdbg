@@ -196,10 +196,15 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
     literal field, read from its metadata Constant row), `string.Empty` reads CoreLib's
     static, and `string.IsNullOrEmpty(s)` / `object.ReferenceEquals(a, b)` call. A dotted
     name the frame's module does not declare is read as fully qualified in any loaded module
-    (`System.Math.Max`, `System.Array.IndexOf`). Not yet: a type named through the file's
-    `using` directives (`Math.Max` under implicit usings), which needs `ppdb` to read the
-    ImportScope table it skips today. No scenario asked a keyword-type member, so no recorded
-    row moved.
+    (`System.Math.Max`, `System.Array.IndexOf`). The same day, the `using` directives in force:
+    `ppdb` reads the ImportScope table and each LocalScope's import scope (a method with none
+    borrows its file's), and `type_prefix` looks the first segment up under each imported
+    namespace, scope by scope, innermost first, between the frame's module and a fully
+    qualified name -- `Math.Max`, `String.Empty`, `Math.PI` (a `const`, answered from its
+    metadata Constant row in the Phase 1 walk too). Two namespaces of one scope supplying
+    the name is CS0104, refused in C#'s words. Not read: namespace and type aliases
+    (`using X = ...`) and `using static`. No scenario asked a keyword-type member, so no
+    recorded row moved.
   * **A condition hands each operand to the evaluator as the text the user wrote**, sliced
     from the source by span, because the recorded messages quote it: `i + 1 == 2` still says
     "'i + 1' is not evaluated: Phase 1 supports ...", not something about `+`. It costs a

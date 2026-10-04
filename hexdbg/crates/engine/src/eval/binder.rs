@@ -414,13 +414,11 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
 /// of it: `Ns.Type.Method(...)`, `TestGeneric<int, string>.static_i1`, `string.IsNullOrEmpty(s)`,
 /// `System.Math.Max(a, b)`.
 ///
-/// The type is looked for in C#'s order: in the frame's own module the way `type_prefix`
-/// answers for a static field (nested, then the frame's namespaces), and only then as a
-/// fully qualified name in any loaded module, which is where every framework type lives --
-/// `type_prefix` searches the frame's module alone, so `System.Array.Sort(...)` named no type
-/// at all until 2026-10-04. A predefined keyword (`framework`) skips both: `string` is
-/// `System.String` and the program cannot declare anything that shadows it. Each generic
-/// segment is offered under its arity suffix, which is how metadata spells it.
+/// The type is looked for in C#'s order, which is `type_prefix`'s: the frame's own module
+/// (nested, then the frame's namespaces), the `using` directives in force, then a fully
+/// qualified name in any loaded module. A predefined keyword (`framework`) skips all of it:
+/// `string` is `System.String` and the program cannot declare anything that shadows it.
+/// Each generic segment is offered under its arity suffix, which is how metadata spells it.
 #[allow(clippy::too_many_arguments)]
 fn through_type(
     chain: &Chain,
@@ -454,8 +452,9 @@ fn through_type(
     let found = match framework {
         Some(full) => modules.find_type(full).map(|(idx, _, td)| (idx, td, 1)),
         None => match super::type_prefix(&names, frame, modules)? {
-            TypePrefix::Found { td, next } => frame.module.map(|idx| (idx, td, next)),
-            _ => qualified_type_prefix(&names, modules),
+            TypePrefix::Found { module, td, next } => Some((module, td, next)),
+            TypePrefix::Ambiguous(sentence) => return Err(Error::Message(sentence)),
+            TypePrefix::WholeChainIsAType(_) | TypePrefix::None => None,
         },
     };
     let Some((module_idx, td, next)) = found else { return Err(not_found) };
@@ -517,20 +516,29 @@ fn literal_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) ->
     while let Some(t) = current {
         let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { return Ok(None) };
         let (module, token) = modules.for_class(&class)?;
-        for fd in module.metadata.enum_fields(token)? {
-            let f = module.metadata.field_props(fd)?;
-            if f.attrs & fdLiteral == 0 || f.name != name {
-                continue;
-            }
-            let Some((et, bytes)) = &f.constant else { return Ok(None) };
-            // FIELD (0x06), then the declared type: a primitive is one byte, and anything
-            // else is a type this does not answer.
-            if f.signature.get(1).map(|&b| u32::from(b)) != Some(*et) {
-                return Ok(None);
-            }
-            return Ok(constant_value(*et, bytes));
+        if let Some(value) = literal_field(&module.metadata, token, name)? {
+            return Ok(Some(value));
         }
         current = com_get!(t, GetBase => ICorDebugType).ok();
+    }
+    Ok(None)
+}
+
+/// A `const` field declared by one TypeDef, as [`literal_of_type`] reads it; `None` when the
+/// type declares no literal of that name or holds one this does not answer.
+pub(super) fn literal_field(metadata: &crate::metadata::Metadata, td: u32, name: &str) -> Result<Option<CsValue>> {
+    for fd in metadata.enum_fields(td)? {
+        let f = metadata.field_props(fd)?;
+        if f.attrs & fdLiteral == 0 || f.name != name {
+            continue;
+        }
+        let Some((et, bytes)) = &f.constant else { return Ok(None) };
+        // FIELD (0x06), then the declared type: a primitive is one byte, and anything else
+        // is a type this does not answer.
+        if f.signature.get(1).map(|&b| u32::from(b)) != Some(*et) {
+            return Ok(None);
+        }
+        return Ok(constant_value(*et, bytes));
     }
     Ok(None)
 }
@@ -559,13 +567,6 @@ fn constant_value(et: u32, b: &[u8]) -> Option<CsValue> {
     })
 }
 
-/// The longest leading run of `names` that is a fully qualified type in some loaded module,
-/// with at least one segment left over for the member: `System.Array` in
-/// `System.Array.Sort`, `System.Collections.Generic.List`1` in a static read off a list type.
-/// Longest first, so a nested type wins over its enclosing one.
-fn qualified_type_prefix(names: &[String], modules: &Modules) -> Option<(usize, u32, usize)> {
-    (1..names.len()).rev().find_map(|end| modules.find_type(&names[..end].join(".")).map(|(idx, _, td)| (idx, td, end)))
-}
 
 fn continue_chain(
     mut current: Carried,
