@@ -73,11 +73,14 @@ fn walk(expr: &Expr, text: &str, steps: &mut Vec<Step>) -> Result<String> {
         // presents it by name, which is what makes `this.field` work here. The corpus asks
         // for `this` and `this.int_i`, so this arm is load-bearing rather than tidy.
         ExprKind::This => Ok("this".to_string()),
-        // `int.MaxValue`: a predefined type name is a keyword to the parser, where the old
-        // tokenizer saw a plain identifier and let the static-member lookup fail by name.
-        // Keeping that path gives "The name 'int' does not exist in the current context"
-        // rather than the Phase 1 sentence, which is what was recorded.
-        ExprKind::PredefinedType(keyword) => Ok(keyword.text().to_string()),
+        // `int.MaxValue`, `string.Empty`: a predefined type keyword names a framework type,
+        // which this walk cannot reach -- it resolves a dotted static in the frame's own
+        // module only. The binder resolves it (`Root::Keyword`), the same way it resolves
+        // `string.IsNullOrEmpty(s)`, so a field and a method of `string` cannot disagree
+        // about whether `string` exists. Until 2026-10-04 this arm took the keyword as a
+        // plain name and answered "The name 'int' does not exist in the current context";
+        // no scenario asks one, so no recorded row moves.
+        ExprKind::PredefinedType(_) => Err(unsupported(text)),
         ExprKind::Member { receiver, name, type_args, null_conditional: false }
             if type_args.is_empty() =>
         {
@@ -1065,15 +1068,16 @@ mod tests {
         assert_eq!(chain("@a.@b").unwrap(), ("a".into(), vec![member("b")]));
     }
 
-    /// `this` and `int` are keywords to the parser where the old hand-written tokenizer
-    /// saw plain identifiers. Both have to keep reading as a root name: the corpus asks
-    /// for `this` and `this.int_i`, and `int.MaxValue` has to fail by *name* the way it
-    /// used to rather than as a Phase 1 refusal.
+    /// `this` is a keyword to the parser where the old hand-written tokenizer saw a plain
+    /// identifier, and it has to keep reading as a root name: the corpus asks for `this`
+    /// and `this.int_i`. A predefined type keyword no longer does -- `int.MaxValue` names a
+    /// framework type, which is the binder's (`Root::Keyword`), not this walk's.
     #[test]
-    fn a_keyword_that_used_to_be_an_identifier_still_roots_a_chain() {
+    fn this_roots_a_chain_and_a_type_keyword_does_not() {
         assert_eq!(chain("this").unwrap(), ("this".into(), vec![]));
         assert_eq!(chain("this.int_i").unwrap(), ("this".into(), vec![member("int_i")]));
-        assert_eq!(chain("int.MaxValue").unwrap(), ("int".into(), vec![member("MaxValue")]));
+        assert!(chain("int.MaxValue").is_err());
+        assert!(chain("string.Empty").is_err());
     }
 
     #[test]

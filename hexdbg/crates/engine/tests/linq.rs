@@ -194,6 +194,55 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     let err = eval("people.Exists(p => p.IsOlderThan(age: 30))").unwrap_err().to_string();
     assert!(err.contains("in a shape neither the member walk nor the binder takes"), "{err}");
     assert!(!err.contains("  ") && !err.contains("does not exist"), "{err}");
+    // A static call or read through a TYPE the frame's module does not declare (2026-10-04,
+    // NEXT.md 09-28 item 3). Before, `string.IsNullOrEmpty(x)` answered "The name 'string'
+    // does not exist" and `System.Array.Sort(...)` named no type at all: the type lookup
+    // searched the frame's own module only, and a keyword was taken as a plain name. A
+    // keyword now names its framework type, and a dotted name the frame's module does not
+    // resolve is read as a fully qualified type in any loaded module.
+    for (expression, expected) in [
+        ("string.IsNullOrEmpty(youngest.Name)", "false"),
+        ("string.IsNullOrEmpty(\"\")", "true"),
+        // `null` reaches a `string` parameter as itself.
+        ("string.IsNullOrEmpty(null)", "true"),
+        ("System.String.IsNullOrEmpty(youngest.Name)", "false"),
+        ("object.ReferenceEquals(youngest, people[1])", "true"),
+        ("object.ReferenceEquals(youngest, people[0])", "false"),
+        ("System.Object.ReferenceEquals(youngest, people[1])", "true"),
+        ("object.Equals(youngest, people[1])", "true"),
+        ("System.Math.Max(youngest.Age, 30)", "30"),
+        ("System.Math.Abs(-4)", "4"),
+        ("int.IsNegative(-3)", "true"),
+        ("string.Concat(\"a\", \"b\")", "\"ab\""),
+        // A static field, and a constant: a literal field has no storage, so its value is
+        // the metadata Constant row's.
+        ("string.Empty", "\"\""),
+        ("string.Empty.Length", "0"),
+        ("youngest.Name == string.Empty", "false"),
+        ("int.MaxValue", "2147483647"),
+        ("long.MinValue", "-9223372036854775808"),
+    ] {
+        assert_eq!(answer(expression), expected, "{expression}");
+    }
+    // The identity row the corpus spells unqualified, in the qualified spelling it could not
+    // use: the same answer as the program's local.
+    assert_eq!(answer("people.FindIndex(p => object.ReferenceEquals(p, youngest))"), answer("indexOfYoungest"));
+    // Found, and stopped where the same call on a local stops: inside CoreLib's body.
+    let err = eval("System.Array.IndexOf(words, words[1])").unwrap_err().to_string();
+    assert!(err.contains("'System.Runtime.CompilerServices.RuntimeHelpers.IsBitwiseEquatable'"), "{err}");
+    // A member the type does not have is named against the type as written, and a name
+    // that is no type anywhere is still the first segment's.
+    let err = eval("string.Nope").unwrap_err().to_string();
+    assert_eq!(err, "'string' does not contain a definition for 'Nope'");
+    let err = eval("string.Nope(1)").unwrap_err().to_string();
+    assert!(err.contains("'string' does not contain a definition for 'Nope'"), "{err}");
+    let err = eval("System.Nope.Max(1)").unwrap_err().to_string();
+    assert!(err.contains("The name 'System' does not exist in the current context"), "{err}");
+    // Not yet: a type named through the file's `using` directives (implicit usings put
+    // `System` in scope, so C# reads `Math` as `System.Math`). The PDB's ImportScope rows
+    // carry them and `ppdb` skips the table.
+    let err = eval("Math.Max(3, 7)").unwrap_err().to_string();
+    assert!(err.contains("The name 'Math' does not exist in the current context"), "{err}");
 }
 
 /// Terminates the debuggee when dropped, including while a failed assertion unwinds.

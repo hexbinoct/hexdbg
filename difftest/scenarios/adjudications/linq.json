@@ -8,6 +8,22 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "0063c6a5563177e4": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "024070da7426fa5b": {
+      "left": "\"error: The name 'Empty' does not exist in the current context\"",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty: netcoredbg answers \"The name 'Empty' does not exist in the current context\" (the keyword read as a name, as for int.MaxValue), and sharpdbg answers success:true with 'error: Evaluation threw System.ArgumentException' and no type, a static read of a field that exists reported as a thrown exception over its usual wrong transport. hexdbg answers \"\" (String.Empty read from CoreLib's static storage). Both oracles wrong; gap, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "02d2697ef34533f2": {
       "left": "False",
       "note": "A call on a lambda parameter, built 2026-09-25 (Mac, item (b) of the resume list): the binder's chain walk now starts from the value the predicate was handed (eval::binder's evaluate_as_value_from, the root already in hand) instead of looking the receiver up in the frame, binds the overload the way a call on a local does, and runs it through the interpreter. Four rows, each also a local the program computed: people.FindIndex(p => p.IsOlderThan(30)) answers 0 (firstOver30; the user's own method with a parameter, overload resolution on Person), people.FindIndex(p => p.Age.ToString() == \"27\") answers 1 (indexAge27), people.Exists(p => p.Name.ToString() == \"Bo\") answers true (anyNameIsBo; String.ToString returns this), nums.Last(n => n.ToString() == \"7\") answers 7 (lastSpelt7; ToString on a primitive parameter the interpreter holds as a C# value). sharpdbg answers all four the same (no sharpdbg-vs-hexdbg divergence). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg.",
@@ -39,6 +55,14 @@
       "path": ".breakpoints[0].message",
       "right": "'Breakpoint has not been processed by the debugger.'",
       "verdict": "expected"
+    },
+    "0449ded59121ae69": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).success",
+      "right": "True",
+      "verdict": "gap"
     },
     "05aabb29be6f0163": {
       "left": "True",
@@ -88,12 +112,28 @@
       "right": "\"'people.Exists(p => p.Name.StartsWith(p.Home.City))' is not evaluated: 'p.Name.StartsWith(p.Home.City)' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
       "verdict": "gap"
     },
+    "0995b2c6801d6353": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty: netcoredbg answers \"The name 'Empty' does not exist in the current context\" (the keyword read as a name, as for int.MaxValue), and sharpdbg answers success:true with 'error: Evaluation threw System.ArgumentException' and no type, a static read of a field that exists reported as a thrown exception over its usual wrong transport. hexdbg answers \"\" (String.Empty read from CoreLib's static storage). Both oracles wrong; gap, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "0a067df47bc352c6": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => words[p.Name.Length - 2].Length > 2).result",
       "right": "'1'",
+      "verdict": "gap"
+    },
+    "0a77a4851c181c70": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.result",
+      "right": "'2147483647'",
       "verdict": "gap"
     },
     "0a93dcb0ced9e153": {
@@ -144,6 +184,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "0e8cdfdfbf1e6764": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty: netcoredbg answers \"The name 'Empty' does not exist in the current context\" (the keyword read as a name, as for int.MaxValue), and sharpdbg answers success:true with 'error: Evaluation threw System.ArgumentException' and no type, a static read of a field that exists reported as a thrown exception over its usual wrong transport. hexdbg answers \"\" (String.Empty read from CoreLib's static storage). Both oracles wrong; gap, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.result",
+      "right": "'error: Evaluation threw System.ArgumentException'",
+      "verdict": "gap"
+    },
     "10cf30b6b6bb5a2c": {
       "left": "False",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -160,12 +208,28 @@
       "right": "'Count = 3'",
       "verdict": "gap"
     },
+    "1113466d60e9a825": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "12fa0a15014d0f17": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.First(n => n > 4).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "130b873664b78eda": {
+      "left": "\"error: The name 'MaxValue' does not exist in the current context\"",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). int.MaxValue: netcoredbg reads the keyword as a name and answers \"The name 'MaxValue' does not exist in the current context\"; sharpdbg answers 2147483647. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "133b2e769b47ca32": {
@@ -272,6 +336,22 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "1d495b81eda602e6": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1dda63be93a7c7d7": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "1e4c5da36adea9ea": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -294,6 +374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.youngest.AgePer(0).result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1fcdb25a7bb48cf2": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "20215193ad543287": {
@@ -328,6 +416,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "221b034c94f04abb": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "22f76a80beaa7771": {
       "left": "<absent>",
       "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
@@ -352,12 +448,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "24a244d7e50731cd": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). int.MaxValue: netcoredbg reads the keyword as a name and answers \"The name 'MaxValue' does not exist in the current context\"; sharpdbg answers 2147483647. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "26c2fd62f3423c59": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Initial == 'C').result",
       "right": "'2'",
+      "verdict": "gap"
+    },
+    "2845216ec983dae5": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).type",
+      "right": "'int'",
       "verdict": "gap"
     },
     "2a4f820fb510bdaf": {
@@ -424,6 +536,14 @@
       "right": "'true'",
       "verdict": "gap"
     },
+    "30b6c5a436365c81": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").result",
+      "right": "'\"ab\"'",
+      "verdict": "gap"
+    },
     "31a60444af94ee86": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "people.Exists(p => p.Name.StartsWith(p.Home.City)), the row NEXT.md named for the lambda-argument increment (2026-09-28): the parameter inside StartsWith's argument now resolves through the lambda scope, and because the argument is a LIVE string its first character now has an address (memory.rs first_char_address: the object's address plus the offset ICorDebugProcess5::GetArrayLayout gives for a string's first element; before this, address_of asked GetFieldValue for _firstChar and surfaced a bare E_INVALIDARG). The ordinal compare then stops at RuntimeHelpers.IsReferenceOrContainsReferences<T>, a JIT placeholder, refused by name; answering it would be a section 8 intrinsic decision, not taken. sharpdbg answers false, the program's nameStartsWithCity; netcoredbg cannot parse the lambda. gap on hexdbg; gap on netcoredbg for the parse.",
@@ -464,12 +584,28 @@
       "right": "1",
       "verdict": "gap"
     },
+    "33341f394dad179e": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "3335a37a9fd596ac": {
       "left": "False",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Find(p => p.Age < 30).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "3472f12732da9cdd": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "36128937a50fa3da": {
@@ -495,6 +631,14 @@
       "path": ".breakpoints[0].line",
       "right": "74",
       "verdict": "expected"
+    },
+    "387ae26f244e8b08": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).result",
+      "right": "'true'",
+      "verdict": "gap"
     },
     "3b0f41ff77c8fba4": {
       "left": "<absent>",
@@ -560,12 +704,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "41f78a62e690fd7d": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). int.MaxValue: netcoredbg reads the keyword as a name and answers \"The name 'MaxValue' does not exist in the current context\"; sharpdbg answers 2147483647. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "42e3b8c5767346d6": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.IsOlderThan(p.Home.City.Length * 10)).type",
       "right": "'int'",
+      "verdict": "gap"
+    },
+    "43042329f3a54a21": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).success",
+      "right": "True",
       "verdict": "gap"
     },
     "4325f03db677ccd6": {
@@ -582,6 +742,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n > 4).result",
       "right": "'7'",
+      "verdict": "gap"
+    },
+    "44544e2c4d60a456": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "44a9ad89c8b2f1b6": {
@@ -632,12 +800,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "4a549e54d31a7e55": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).result",
+      "right": "'false'",
+      "verdict": "gap"
+    },
     "4be4c09b5954af50": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => ReferenceEquals(p, youngest)).result",
       "right": "'1'",
+      "verdict": "gap"
+    },
+    "4c6a81aeea677c67": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").type",
+      "right": "'string'",
       "verdict": "gap"
     },
     "4d8e758662bbb80f": {
@@ -656,6 +840,14 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "50137234e1578950": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.result",
+      "right": "'\"\"'",
+      "verdict": "gap"
+    },
     "504efcd2997e8165": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -669,6 +861,14 @@
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.words.Count(w => w.Length < 3).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "528c32d408d621ad": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -694,6 +894,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.StartsWith(\"B\")).message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5496c794a8a47007": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "552c557c4930bd2a": {
@@ -752,6 +960,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "5b22ec6793e2bfb3": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
     "5c7b9f09cdf4ac0b": {
       "left": "'{System.Collections.Generic.List<Linq.Person>}'",
       "note": "Two long-recorded sharpdbg classes reaching the locals added 2026-09-24. sharpdbg never populates the DAP namedVariables/indexedVariables paging hints where netcoredbg does (people, and the Person in youngest), so a client that pages a large collection gets different behaviour. And sharpdbg presents the List<Person> by a summary value ('Count = 3') where netcoredbg shows '{Ns.Type}' -- the collection-views difference recorded in full against the 'views' scenario. gap on sharpdbg for the paging hints; the views half is the same judgement already recorded there.",
@@ -800,6 +1016,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "61e7f595ff281ced": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)), the corpus's identity row in the qualified spelling it was written without because of this item: netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException 'Parameter not implemented!', the recorded LINQ class); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "631fa8d00b0cf73d": {
       "left": "<absent>",
       "note": "Eight rows added 2026-09-28 that hexdbg now answers, each the local the program computed and each what sharpdbg answers: StartsWith('C') is 2 (String._firstChar answered from the text in hand, EVALUATOR.md section 8 question 9 taken the same day), and seven with a lambda parameter INSIDE an argument, which the binder now resolves through the lambda scope (eval::LambdaScope) before the frame -- an operator over it (IsOlderThan(p.Age - 1), true), a chain from it (IsOlderThan(p.Home.City.Length * 10), 2), the parameter itself compared by identity (ReferenceEquals(p, youngest), 1; a reference now reaches an 'object' parameter), an index by it (words[p.Name.Length - 2], 1), a nested lambda reading the outer parameter (TrueForAll(q => q.Age <= p.Age), 2; Exists(q => q.Age > p.Age + 10), 1), and a lambda handed to the user's own method (youngest.Apply(p => p.Age / 9), 3). netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs has no lambda SyntaxKind; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!'). gap on netcoredbg.",
@@ -840,6 +1064,22 @@
       "right": "'3'",
       "verdict": "gap"
     },
+    "65d0711a891369a2": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).result",
+      "right": "'1'",
+      "verdict": "gap"
+    },
+    "66adb662c74ee07f": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "68f27d1219413fc7": {
       "left": "<absent>",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -870,6 +1110,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Min().message",
       "right": "\"'nums.Min()' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.GetMethodTable' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret\"",
+      "verdict": "gap"
+    },
+    "6c1e29a11abec99b": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). System.Array.IndexOf(words, words[1]): hexdbg now finds System.Array in CoreLib and binds IndexOf<string>, and the interpretation stops inside it at RuntimeHelpers.IsBitwiseEquatable<T>, a JIT placeholder (it only throws InvalidOperationException), refused by name -- the same wall the call meets with any receiver. netcoredbg answers a bare HRESULT; sharpdbg answers 1. gap on hexdbg (sharpdbg has the answer), and on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).message",
+      "right": "\"'System.Array.IndexOf(words, words[1])' is not evaluated: the IL body of 'System.Runtime.CompilerServices.RuntimeHelpers.IsBitwiseEquatable' is a placeholder the runtime replaces when it compiles the method (it only throws System.InvalidOperationException), so there is nothing here to interpret\"",
       "verdict": "gap"
     },
     "6d15a62001a4fd52": {
@@ -934,6 +1182,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n.ToString() == \"7\").result",
       "right": "'7'",
+      "verdict": "gap"
+    },
+    "7199c60c5558b0a6": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).result",
+      "right": "'true'",
       "verdict": "gap"
     },
     "71ef923070e1cc01": {
@@ -1064,12 +1320,28 @@
       "right": "True",
       "verdict": "gap"
     },
+    "7e047a5958552beb": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "7fd953db5fe3eda8": {
       "left": "<absent>",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.Exists(p => p.Name.Length == 2).result",
       "right": "'true'",
+      "verdict": "gap"
+    },
+    "818af08c614d63b6": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "81fb1552a9e1bff8": {
@@ -1086,6 +1358,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.words.Max(w => w.Length).result",
       "right": "'7'",
+      "verdict": "gap"
+    },
+    "826dccd005a5c97c": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "82aa2fcdc147da10": {
@@ -1168,6 +1448,14 @@
       "right": "'bool'",
       "verdict": "gap"
     },
+    "8a269493d1d35f77": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
     "8a4b198210f98352": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -1208,6 +1496,14 @@
       "right": "'7'",
       "verdict": "gap"
     },
+    "8c10aa6f6c006f99": {
+      "left": "\"error: The name 'Empty' does not exist in the current context\"",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Empty.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "8d1199970a0b313f": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "people.Exists(p => p.Name.StartsWith(\"B\")) after the call-on-a-parameter increment (2026-09-25): the call is now bound and run -- it gets further than the old refusal said it could: CultureInfo.CurrentCulture is read from the live object, CompareInfo.IsPrefix is reached, MemoryExtensions.AsSpan on the LIVE string takes &_firstChar -- and stops at AsSpan(\"B\") on the literal ARGUMENT: String.GetRawStringData is an ldflda on a string the evaluation holds as text (cil's Value::Str), and taking the address of a field of a built string is not implemented. Not a placeholder; an interpreter limit, refused by name. Measured on the Mac with HEXDBG_EVAL_TRACE: no string method with an argument answers on a live string today, and each stops where the same call on a local would (StartsWith(char) at String._firstChar, which ICorDebug will not hand over -- E_INVALIDARG -- and which memory.rs could answer as it answers _stringLength -- a decision taken 2026-09-28, and StartsWith(char) now answers; EndsWith(char), Contains, Equals, IndexOf at an Unsafe placeholder; ToUpper at a field store into the live CultureInfo). sharpdbg answers true, the program's anyStartsWithB. gap on hexdbg: a reader wants true. The old entry on this row (the by-name refusal of any call on a parameter) is stale on this archive and still current on the Windows and Linux ones until they re-dump.",
@@ -1232,6 +1528,22 @@
       "right": "'Linq.Person'",
       "verdict": "gap"
     },
+    "8ecc0a0f709b089a": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8f0168bc3f0168ea": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "9014797cb6c7ded0": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -1246,6 +1558,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n.ToString() == \"7\").message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "92f551f4efb980ea": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).success",
+      "right": "True",
       "verdict": "gap"
     },
     "9424f5d8bc5a2377": {
@@ -1440,6 +1760,30 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a2039e62c015c83d": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).type",
+      "right": "'bool'",
+      "verdict": "gap"
+    },
+    "a214cdd679029627": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").result",
+      "right": "'\"ab\"'",
+      "verdict": "gap"
+    },
+    "a24254c6abdbd25a": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "a42e85c7a43bb861": {
       "left": "<absent>",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
@@ -1512,6 +1856,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "abba5f84e5cf2528": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "abea276458e71663": {
       "left": "'System.Reflection.TargetParameterCountException'",
       "note": "Where and Take are lazy: each allocates an iterator object before anything is enumerated, and the interpreter does not allocate in the debuggee. This is the boundary M5's design named in advance (NEXT.md item 15, 'the lazy operators refuse, and say why') and it is the evaluator-owned heap question rather than anything about lambdas -- the overload is now resolved correctly and the lambda would be called. Recorded apart from the span-placeholder class because the two have different answers: this one is a decision waiting to be taken, and that one is a body that does not exist to be interpreted. gap on hexdbg.",
@@ -1528,6 +1880,14 @@
       "right": "'Count = 5'",
       "verdict": "gap"
     },
+    "ad682ff4dc07b1d1": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "ad86bf6809ff38ee": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The four call-on-a-lambda-parameter rows added 2026-09-25 (people.FindIndex(p => p.IsOlderThan(30)), people.FindIndex(p => p.Age.ToString() == \"27\"), people.Exists(p => p.Name.ToString() == \"Bo\"), nums.Last(n => n.ToString() == \"7\")): sharpdbg answers 0, 1, true, 7, each the local the program computed, and hexdbg agrees. netcoredbg cannot evaluate a lambda at all (src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds and no lambda kind is in it; the user is handed 'SyntaxKindNotImplementedException: Parameter not implemented!', a .NET exception type name), the same cause as object-predicate-answers-where-netcoredbg-cannot-parse. gap on netcoredbg, the same class as sharpdbg-answers-object-predicates-netcoredbg-cannot-parse.",
@@ -1541,6 +1901,14 @@
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.First(n => n > 4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b09106edad735d4b": {
+      "left": "\"error: The name 'MaxValue' does not exist in the current context\"",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). string.Empty and int.MaxValue, a static field and a constant: hexdbg answers \"\" (String.Empty's static storage) and 2147483647 (a literal field has no storage, so the value is its metadata Constant row's). A keyword root now goes to the binder rather than the Phase 1 walk, which looked in the frame's module only. netcoredbg reads the keyword as a name ('The name 'Empty' / 'MaxValue' does not exist'). sharpdbg answers 2147483647 and throws ArgumentException on string.Empty (its own entry). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -1573,6 +1941,14 @@
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.All(n => n > 0).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b476b55226e17f6b": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).message",
       "right": "<absent>",
       "verdict": "gap"
     },
@@ -1630,6 +2006,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Last(n => n > 4).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "b8ec8694fd7ce8e2": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)), the corpus's identity row in the qualified spelling it was written without because of this item: netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException 'Parameter not implemented!', the recorded LINQ class); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).result",
+      "right": "'1'",
       "verdict": "gap"
     },
     "b99965fabd5d0d50": {
@@ -1720,6 +2104,14 @@
       "right": "'int'",
       "verdict": "gap"
     },
+    "c037df0a8043edca": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).result",
+      "right": "'true'",
+      "verdict": "gap"
+    },
     "c0b18e438a00f0ec": {
       "left": "13",
       "note": "Collection views, on the List<T> locals of the Linq corpus, at new paths: the rows added 2026-09-28 capture youngest, words, people and nums in lambdas, so the compiler hoists them into a closure and the locals list reorders; toSort is a new List<string>. netcoredbg has none: a List<T> expands into _items/_size/_version and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' -- the [DebuggerDisplay] CoreLib itself puts on the type -- and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables and indexedVariables differ too. Recorded in full against the 'views' scenario (difftest/README.md, 'Collection views, and the Raw View node'). gap on netcoredbg.",
@@ -1784,6 +2176,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c4580ed88678828d": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)), the corpus's identity row in the qualified spelling it was written without because of this item: netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException 'Parameter not implemented!', the recorded LINQ class); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "c5b5b6ad87b4d150": {
       "left": "False",
       "note": "Every LINQ expression that carries a lambda: sharpdbg answers all of them and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
@@ -1800,11 +2200,35 @@
       "right": "\"'nums.OrderBy(n => n)' is not evaluated: Environment.CurrentManagedThreadId is read from the stopped thread's System.Threading.Thread, and this thread has none yet: the runtime makes it only when the program first asks for Thread.CurrentThread, and the id itself lives in the runtime's native thread, which the debugger cannot read\"",
       "verdict": "gap"
     },
+    "c7361bff5bc5e874": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). int.MaxValue: netcoredbg reads the keyword as a name and answers \"The name 'MaxValue' does not exist in the current context\"; sharpdbg answers 2147483647. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.int.MaxValue.result",
+      "right": "'2147483647'",
+      "verdict": "gap"
+    },
     "c8601ca84e3ee519": {
       "left": "False",
       "note": "Every LINQ-corpus expression that carries a lambda, now over objects (2026-09-24): sharpdbg answers all six -- 2, true, 2, 2, the Person 'Bo', true, each the local the program computed -- and netcoredbg answers none. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. The user is handed a .NET exception type name. gap on netcoredbg. sharpdbg reaches these by Roslyn-compiling a helper assembly and loading it INTO THE TARGET PROCESS through a collectible AssemblyLoadContext, which is the branch Roslyn's own ExpressionEvaluator takes for Visual Studio.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindLastIndex(p => p.Home.City == \"Oslo\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "c88e193459f0228d": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)), the corpus's identity row in the qualified spelling it was written without because of this item: netcoredbg cannot evaluate a lambda at all (SyntaxKindNotImplementedException 'Parameter not implemented!', the recorded LINQ class); sharpdbg answers 1, the program's indexOfYoungest. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c97943bc3c3feb94": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).success",
       "right": "True",
       "verdict": "gap"
     },
@@ -1832,12 +2256,28 @@
       "right": "'Linq.dll!Linq.Program.Main()'",
       "verdict": "expected"
     },
+    "d12764ecf8410448": {
+      "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). people.FindIndex(p => object.ReferenceEquals(p, youngest)): hexdbg answers 1, the program's indexOfYoungest and sharpdbg's answer -- the lambda body's static call binds through the keyword type like any other. netcoredbg cannot evaluate a lambda at all ('Parameter not implemented!'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.people.FindIndex(p => object.ReferenceEquals(p, youngest)).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "d1bbc2ef6efebf82": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "Predicates over objects, built 2026-09-24 (Windows): a lambda parameter is bound to the live value the program's own code passed it -- List<T>.FindIndex's loop hands each Person to the predicate -- and a chain rooted at the parameter walks from that value exactly as a chain rooted at a local walks from the frame (eval::mod's evaluate_chain_from): a field (p.Age, p.Home), an auto-property through its backing field (p.Name), a member of a member (p.Home.City), a string's Length. hexdbg answers 2, true, 2 and the Person 'Bo' -- each also a local the program computed (indexOver40, anyTwoLetterName, lastInOslo, youngest), and what sharpdbg answers. netcoredbg cannot evaluate a lambda at all: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the walk throws SyntaxKindNotImplementedException, handing the user a .NET exception type name. The rows use List<T>'s own Find*/Exists because they call the predicate straight from a loop over _items; Enumerable's operators on a List<T> take TryGetSpan first and stop at RuntimeHelpers.GetMethodTable before any lambda runs. hexdbg computes these with the program executing nothing; sharpdbg loads a compiled assembly into the debuggee. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindLastIndex(p => p.Home.City == \"Oslo\").message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d1cd2cf58b01943d": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(youngest.Name).result",
+      "right": "'false'",
       "verdict": "gap"
     },
     "d2d951b3e8150c3c": {
@@ -1910,6 +2350,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => p.Age > 40).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "dc36e87bec2388ae": {
+      "left": "'error: 0xADDR'",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). netcoredbg answers a bare HRESULT ('error: 0xADDR' after normalisation) for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]), string.Concat(\"a\", \"b\") and System.Array.IndexOf(words, words[1]), while it answers System.Math.Max(youngest.Age, 30) = 30 like every arm, so the static-call path exists and these fail inside it for a reason the HRESULT does not say. sharpdbg answers false, true, true, \"ab\" and 1, each what the program's own values imply (youngest is people[1], 'Bo'; words[1] is \"al\"). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.System.Array.IndexOf(words, words[1]).message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "de16c9bf9ddce703": {
@@ -2000,6 +2448,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "e5150c41cd82e6dd": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").type",
+      "right": "'string'",
+      "verdict": "gap"
+    },
     "e6cd5e50cf3fc9e1": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "The boundary of the lambda-member increment (2026-09-24), recorded as a refusal on purpose: a lambda parameter's fields and properties are read from the bound value, but a CALL on one (p.Name.StartsWith(\"B\")) is the binder's, and the binder resolves a receiver against the frame, which has never heard of p. Left alone it would say \"The name 'p' does not exist in the current context\" -- true of the frame, false about the user's expression -- so it is refused by what it is. Carrying the binding into the binder's receiver resolution is the next increment for this row. sharpdbg answers true (the program's anyStartsWithB); netcoredbg cannot parse the lambda. gap on hexdbg.",
@@ -2086,6 +2542,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.people.FindIndex(p => people.TrueForAll(q => q.Age <= p.Age)).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "ef26b38b059d59d5": {
+      "left": "<absent>",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.IsNullOrEmpty(null).type",
+      "right": "'bool'",
       "verdict": "gap"
     },
     "efdc186dec329b1b": {
@@ -2176,12 +2640,28 @@
       "right": "'7'",
       "verdict": "gap"
     },
+    "fb4b5bee2d902ec8": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.string.Concat(\"a\", \"b\").success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "fb735a3fd9daac30": {
       "left": "'{System.Reflection.TargetParameterCountException}'",
       "note": "A netcoredbg defect this corpus is the first to reach, and it is not about lambdas: these four have none. netcoredbg answers success:TRUE with the result '{System.Reflection.TargetParameterCountException}' -- it func-evals the extension method with the wrong number of arguments, catches nothing, and hands the exception object back as though it were the value of the expression. sharpdbg answers 25, 9, 1 and 8. A client, and an agent especially, reads that as a value: the expression `nums.Sum()` appears to have evaluated to an exception object. Under ROADMAP section 5 this is the same family as netcoredbg#239 -- a failed evaluation that does not say it failed -- reached through a different door, and it is worth filing. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.nums.Sum().result",
       "right": "'25'",
+      "verdict": "gap"
+    },
+    "fb823131b88df7c6": {
+      "left": "False",
+      "note": "Static members through a type the frame's module does not declare, rows added 2026-10-04 (NEXT.md 09-28 item 3): a predefined keyword (string.IsNullOrEmpty, object.ReferenceEquals, string.Concat, string.Empty, int.MaxValue) and a fully qualified framework name (System.Math.Max, System.Array.IndexOf). hexdbg answers false, true, true and \"ab\" for string.IsNullOrEmpty(youngest.Name), string.IsNullOrEmpty(null), object.ReferenceEquals(youngest, people[1]) and string.Concat(\"a\", \"b\"), each what sharpdbg answers (no sharpdbg-vs-hexdbg difference). The binder now maps a keyword to its framework type (string is System.String, never a name the program could declare) and, when the frame's module declares no such type, reads a dotted name as fully qualified in any loaded module; before, it searched the frame's module only and answered \"The name 'string' does not exist\". The null literal reaches the string parameter as itself (it was refused as 'Cannot convert type <null> to string' at the call site). netcoredbg answers a bare HRESULT ('error: 0xADDR') for all four while answering System.Math.Max. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.object.ReferenceEquals(youngest, people[1]).success",
+      "right": "True",
       "verdict": "gap"
     },
     "fc08309e061033b9": {

@@ -82,6 +82,10 @@ enum Root {
     /// `a`, `this`, `int` — resolved exactly as the Phase 1 walk resolves them — or a
     /// generic type name, `TestGeneric<int, string>`, which nothing but a type can be.
     Name { name: String, type_args: Vec<TypeRef> },
+    /// `string.IsNullOrEmpty(s)`, `object.ReferenceEquals(a, b)`: a predefined type keyword,
+    /// which names exactly one framework type and can be nothing else -- not a local, not a
+    /// member of `this`, not a type the program declares.
+    Keyword(String),
     /// `7.ToString()`, `"string".ToString()`: a literal receiver, which the corpus asks for
     /// in four spellings and which folds in our own process.
     Literal(Literal),
@@ -118,7 +122,10 @@ fn chain_of(expr: &Expr) -> Option<Chain> {
     let has_index_expr = links
         .iter()
         .any(|l| matches!(l, Link::Index { args, .. } if !args.iter().all(is_index_literal)));
-    (has_call || has_type_args || has_index_expr).then_some(Chain { root, links })
+    // `string.Empty`, `int.MaxValue`: Phase 1 refuses a keyword root on its shape, because
+    // it names a framework type and that walk only looks in the frame's own module.
+    let keyword_root = matches!(root, Root::Keyword(_));
+    (has_call || has_type_args || has_index_expr || keyword_root).then_some(Chain { root, links })
 }
 
 /// Whether the index is the integer literal Phase 1's own walk accepts.
@@ -130,7 +137,7 @@ fn walk(expr: &Expr, links: &mut Vec<Link>) -> Option<Root> {
     match &expr.kind {
         ExprKind::Ident { name, type_args } => Some(Root::Name { name: name.clone(), type_args: type_args.clone() }),
         ExprKind::This => Some(Root::Name { name: "this".to_string(), type_args: Vec::new() }),
-        ExprKind::PredefinedType(k) => Some(Root::Name { name: k.text().to_string(), type_args: Vec::new() }),
+        ExprKind::PredefinedType(k) => Some(Root::Keyword(k.text().to_string())),
         ExprKind::Literal(lit) => Some(Root::Literal(lit.clone())),
         ExprKind::Paren(inner) => walk(inner, links),
         ExprKind::Member { receiver, name, type_args, null_conditional } => {
@@ -389,77 +396,175 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                     Carried::Live(read.value)
                 }
                 Err(not_found) => {
-                    // `Ns.Type.Method(...)`, `TestGeneric<int, string>.static_i1`: the
-                    // leading dotted segments name a type and the next one is a static
-                    // member of it. Exactly the question `type_prefix` answers for a
-                    // static field, asked with each generic segment under its arity
-                    // suffix, which is how metadata spells it.
-                    let mut segments: Vec<(String, Vec<TypeRef>)> = vec![(name.clone(), type_args.clone())];
-                    for link in &chain.links {
-                        match link {
-                            Link::Member { name, type_args, .. } => segments.push((name.clone(), type_args.clone())),
-                            Link::Call { name, .. } => {
-                                segments.push((name.clone(), Vec::new()));
-                                break;
-                            }
-                            Link::Index { .. } => break,
-                        }
-                    }
-                    if segments.len() < 2 {
-                        return Err(not_found);
-                    }
-                    let names: Vec<String> = segments
-                        .iter()
-                        .map(|(n, a)| if a.is_empty() { n.clone() } else { format!("{n}`{}", a.len()) })
-                        .collect();
-                    match super::type_prefix(&names, frame, modules)? {
-                        TypePrefix::Found { td, next } => {
-                            let Some(module) = frame.module.and_then(|i| modules.get(i)) else { return Err(not_found) };
-                            let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
-                            // The type's arguments are every argument written on the
-                            // segments that named it, outermost first: a nested generic
-                            // type's parameter list is its enclosing type's followed by its
-                            // own, and `TestNested<int,string>.Nested<char,bool>` is four.
-                            let mut args = Vec::new();
-                            for (_, written) in &segments[..next] {
-                                for arg in written {
-                                    args.push(instantiate::type_from_ast(arg, frame, modules)?);
-                                }
-                            }
-                            let ty = instantiate::instantiate(&class, &args, modules)?;
-                            // Everything up to and including the type is consumed; the link
-                            // at `next - 1` is the static member the chain names next. It is
-                            // a *member* as often as a method — `MethodCallTest2.member1
-                            // .Calc2()` names a static field and then calls through it —
-                            // and reading only the call shape refused two of those.
-                            let start = next - 1;
-                            let first = match chain.links.get(start) {
-                                Some(Link::Call { name, type_args, args, span, .. }) => {
-                                    let quoted = span.slice(source).unwrap_or(name);
-                                    call_on_type(&ty, Receiver::None, name, type_args, args, quoted, source, frame, modules)?
-                                }
-                                Some(Link::Member { name, .. }) => {
-                                    match values::static_of_type(&ty, name, modules, Some(&frame.frame))? {
-                                        Some(v) => Carried::Live(v),
-                                        None => match super::getter::read_static_of_type(&ty, name, modules, Some(&frame.frame)) {
-                                            Some(read) => Carried::Live(read?),
-                                            None => return Err(not_found),
-                                        },
-                                    }
-                                }
-                                _ => return Err(not_found),
-                            };
-                            let rest: Vec<Link> = chain.links[start + 1..].to_vec();
-                            return continue_chain(first, rest, None, source, frame, modules);
-                        }
-                        _ => return Err(not_found),
-                    }
+                    return through_type(&chain, name, type_args, None, not_found, source, frame, modules);
                 }
             }
+        }
+        Root::Keyword(keyword) => {
+            let not_found = Error::Message(format!("The name '{keyword}' does not exist in the current context"));
+            let framework = instantiate::framework_name(keyword);
+            return through_type(&chain, keyword, &[], framework, not_found, source, frame, modules);
         }
     };
 
     continue_chain(current, chain.links, origin, source, frame, modules)
+}
+
+/// A chain whose leading dotted segments name a type and whose next link is a static member
+/// of it: `Ns.Type.Method(...)`, `TestGeneric<int, string>.static_i1`, `string.IsNullOrEmpty(s)`,
+/// `System.Math.Max(a, b)`.
+///
+/// The type is looked for in C#'s order: in the frame's own module the way `type_prefix`
+/// answers for a static field (nested, then the frame's namespaces), and only then as a
+/// fully qualified name in any loaded module, which is where every framework type lives --
+/// `type_prefix` searches the frame's module alone, so `System.Array.Sort(...)` named no type
+/// at all until 2026-10-04. A predefined keyword (`framework`) skips both: `string` is
+/// `System.String` and the program cannot declare anything that shadows it. Each generic
+/// segment is offered under its arity suffix, which is how metadata spells it.
+#[allow(clippy::too_many_arguments)]
+fn through_type(
+    chain: &Chain,
+    first: &str,
+    first_type_args: &[TypeRef],
+    framework: Option<&str>,
+    not_found: Error,
+    source: &str,
+    frame: &FrameInfo,
+    modules: &Modules,
+) -> Result<Carried> {
+    let mut segments: Vec<(String, Vec<TypeRef>)> = vec![(first.to_string(), first_type_args.to_vec())];
+    for link in &chain.links {
+        match link {
+            Link::Member { name, type_args, .. } => segments.push((name.clone(), type_args.clone())),
+            Link::Call { name, .. } => {
+                segments.push((name.clone(), Vec::new()));
+                break;
+            }
+            Link::Index { .. } => break,
+        }
+    }
+    if segments.len() < 2 {
+        return Err(not_found);
+    }
+    let names: Vec<String> = segments
+        .iter()
+        .map(|(n, a)| if a.is_empty() { n.clone() } else { format!("{n}`{}", a.len()) })
+        .collect();
+    // (module, type token, index of the first segment after the type)
+    let found = match framework {
+        Some(full) => modules.find_type(full).map(|(idx, _, td)| (idx, td, 1)),
+        None => match super::type_prefix(&names, frame, modules)? {
+            TypePrefix::Found { td, next } => frame.module.map(|idx| (idx, td, next)),
+            _ => qualified_type_prefix(&names, modules),
+        },
+    };
+    let Some((module_idx, td, next)) = found else { return Err(not_found) };
+    let Some(module) = modules.get(module_idx) else { return Err(not_found) };
+    let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
+    // The type's arguments are every argument written on the segments that named it,
+    // outermost first: a nested generic type's parameter list is its enclosing type's
+    // followed by its own, and `TestNested<int,string>.Nested<char,bool>` is four.
+    let mut args = Vec::new();
+    for (_, written) in &segments[..next] {
+        for arg in written {
+            args.push(instantiate::type_from_ast(arg, frame, modules)?);
+        }
+    }
+    let ty = instantiate::instantiate(&class, &args, modules)?;
+    // Everything up to and including the type is consumed; the link at `next - 1` is the
+    // static member the chain names next. It is a *member* as often as a method —
+    // `MethodCallTest2.member1.Calc2()` names a static field and then calls through it —
+    // and reading only the call shape refused two of those.
+    let start = next - 1;
+    let first = match chain.links.get(start) {
+        Some(Link::Call { name, type_args, args, span, .. }) => {
+            let quoted = span.slice(source).unwrap_or(name);
+            call_on_type(&ty, Receiver::None, name, type_args, args, quoted, source, frame, modules)?
+        }
+        Some(Link::Member { name, .. }) => match values::static_of_type(&ty, name, modules, Some(&frame.frame))? {
+            Some(v) => Carried::Live(v),
+            None => match super::getter::read_static_of_type(&ty, name, modules, Some(&frame.frame)) {
+                Some(read) => Carried::Live(read?),
+                None => match literal_of_type(&ty, name, modules)? {
+                    Some(constant) => Carried::Computed(constant),
+                    // The type was found, so the name that does not resolve is the
+                    // member, spelt as the user wrote the type: `'string' does not contain
+                    // a definition for 'Nope'`, as C# and a call on the same type say it.
+                    None => {
+                        let written: Vec<&str> = segments[..next].iter().map(|(n, _)| n.as_str()).collect();
+                        return Err(Error::Message(format!(
+                            "'{}' does not contain a definition for '{name}'",
+                            written.join(".")
+                        )));
+                    }
+                },
+            },
+        },
+        _ => return Err(not_found),
+    };
+    let rest: Vec<Link> = chain.links[start + 1..].to_vec();
+    continue_chain(first, rest, None, source, frame, modules)
+}
+
+/// A `const` field of a type or a base of it, as the value its metadata Constant row holds:
+/// `int.MaxValue`, `double.Epsilon`, `long.MinValue`. A literal field has no storage -- the
+/// compiler folds every use of it -- so `GetStaticFieldValue` has nothing to read, and the
+/// constant is the only place the value is. Primitive and string constants only: one whose
+/// declared type is not the constant's own (an enum-typed constant, stored as its
+/// underlying integer) or a `null` reference is `None`, and the name does not resolve.
+fn literal_of_type(ty: &ComPtr<ICorDebugType>, name: &str, modules: &Modules) -> Result<Option<CsValue>> {
+    let mut current = Some(ty.clone());
+    while let Some(t) = current {
+        let Ok(class) = com_get!(t, GetClass => ICorDebugClass) else { return Ok(None) };
+        let (module, token) = modules.for_class(&class)?;
+        for fd in module.metadata.enum_fields(token)? {
+            let f = module.metadata.field_props(fd)?;
+            if f.attrs & fdLiteral == 0 || f.name != name {
+                continue;
+            }
+            let Some((et, bytes)) = &f.constant else { return Ok(None) };
+            // FIELD (0x06), then the declared type: a primitive is one byte, and anything
+            // else is a type this does not answer.
+            if f.signature.get(1).map(|&b| u32::from(b)) != Some(*et) {
+                return Ok(None);
+            }
+            return Ok(constant_value(*et, bytes));
+        }
+        current = com_get!(t, GetBase => ICorDebugType).ok();
+    }
+    Ok(None)
+}
+
+/// A Constant row's blob (II.22.9) as a C# value, little-endian, by its element type.
+fn constant_value(et: u32, b: &[u8]) -> Option<CsValue> {
+    let n = |len: usize| b.get(..len);
+    Some(match et {
+        ELEMENT_TYPE_BOOLEAN => CsValue::Bool(*b.first()? != 0),
+        ELEMENT_TYPE_CHAR => CsValue::Char(u16::from_le_bytes(n(2)?.try_into().ok()?)),
+        ELEMENT_TYPE_I1 => CsValue::SByte(i8::from_le_bytes(n(1)?.try_into().ok()?)),
+        ELEMENT_TYPE_U1 => CsValue::Byte(*b.first()?),
+        ELEMENT_TYPE_I2 => CsValue::Short(i16::from_le_bytes(n(2)?.try_into().ok()?)),
+        ELEMENT_TYPE_U2 => CsValue::UShort(u16::from_le_bytes(n(2)?.try_into().ok()?)),
+        ELEMENT_TYPE_I4 => CsValue::Int(i32::from_le_bytes(n(4)?.try_into().ok()?)),
+        ELEMENT_TYPE_U4 => CsValue::UInt(u32::from_le_bytes(n(4)?.try_into().ok()?)),
+        ELEMENT_TYPE_I8 => CsValue::Long(i64::from_le_bytes(n(8)?.try_into().ok()?)),
+        ELEMENT_TYPE_U8 => CsValue::ULong(u64::from_le_bytes(n(8)?.try_into().ok()?)),
+        ELEMENT_TYPE_R4 => CsValue::Float(f32::from_le_bytes(n(4)?.try_into().ok()?)),
+        ELEMENT_TYPE_R8 => CsValue::Double(f64::from_le_bytes(n(8)?.try_into().ok()?)),
+        ELEMENT_TYPE_STRING => {
+            let units: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            CsValue::String(String::from_utf16_lossy(&units))
+        }
+        _ => return None,
+    })
+}
+
+/// The longest leading run of `names` that is a fully qualified type in some loaded module,
+/// with at least one segment left over for the member: `System.Array` in
+/// `System.Array.Sort`, `System.Collections.Generic.List`1` in a static read off a list type.
+/// Longest first, so a nested type wins over its enclosing one.
+fn qualified_type_prefix(names: &[String], modules: &Modules) -> Option<(usize, u32, usize)> {
+    (1..names.len()).rev().find_map(|end| modules.find_type(&names[..end].join(".")).map(|(idx, _, td)| (idx, td, end)))
 }
 
 fn continue_chain(
@@ -2189,6 +2294,10 @@ fn to_stack(arg: Arg, param: &str, memory: &mut DebuggeeMemory<'_>, lead: &str, 
         }
         Carried::Computed(value) => {
             let value = match cs_type(param) {
+                // The `null` literal reaches `string` as itself, as `applicable` already
+                // decided; the primitive conversions know `string` only as a value to
+                // convert *from*, and refused `string.IsNullOrEmpty(null)` here.
+                Some(CsType::String) if matches!(value, CsValue::Null) => value,
                 Some(target) => primitive::convert(&value, target)
                     .map_err(|e| Error::Message(format!("{lead}{}", e.message())))?,
                 None => value,
@@ -2258,11 +2367,36 @@ mod tests {
         let root = match &chain.root {
             Root::Name { name, type_args } if type_args.is_empty() => format!("name {name}"),
             Root::Name { name, type_args } => format!("generic name {name}<{}>", type_args.len()),
+            Root::Keyword(k) => format!("keyword {k}"),
             Root::Literal(_) => "literal".to_string(),
             Root::BareCall { name, type_args, .. } if type_args.is_empty() => format!("bare call {name}"),
             Root::BareCall { name, type_args, .. } => format!("bare call {name}<{}>", type_args.len()),
         };
         Some((root, chain.links.len()))
+    }
+
+    /// A predefined type keyword roots a chain of its own, with or without a call: it
+    /// names a framework type, which only this walk resolves (2026-10-04).
+    #[test]
+    fn a_type_keyword_roots_a_chain_with_or_without_a_call() {
+        assert_eq!(shape("string.IsNullOrEmpty(s)"), Some(("keyword string".into(), 1)));
+        assert_eq!(shape("object.ReferenceEquals(a, b)"), Some(("keyword object".into(), 1)));
+        assert_eq!(shape("string.Empty"), Some(("keyword string".into(), 1)));
+        assert_eq!(shape("int.MaxValue"), Some(("keyword int".into(), 1)));
+        assert_eq!(shape("string.Empty.Length"), Some(("keyword string".into(), 2)));
+        // A qualified framework name is a plain name until the binder looks it up.
+        assert_eq!(shape("System.Math.Max(a, b)"), Some(("name System".into(), 2)));
+    }
+
+    #[test]
+    fn constants_read_as_their_element_type() {
+        assert_eq!(constant_value(ELEMENT_TYPE_I4, &i32::MAX.to_le_bytes()), Some(CsValue::Int(i32::MAX)));
+        assert_eq!(constant_value(ELEMENT_TYPE_I8, &i64::MIN.to_le_bytes()), Some(CsValue::Long(i64::MIN)));
+        assert_eq!(constant_value(ELEMENT_TYPE_R8, &f64::EPSILON.to_le_bytes()), Some(CsValue::Double(f64::EPSILON)));
+        assert_eq!(constant_value(ELEMENT_TYPE_CHAR, &0xFFFFu16.to_le_bytes()), Some(CsValue::Char(0xFFFF)));
+        assert_eq!(constant_value(ELEMENT_TYPE_STRING, &[b'h', 0, b'i', 0]), Some(CsValue::String("hi".into())));
+        assert_eq!(constant_value(ELEMENT_TYPE_I4, &[1, 2]), None, "a short blob is not a value");
+        assert_eq!(constant_value(ELEMENT_TYPE_CLASS, &[0, 0, 0, 0]), None, "a null constant is not answered");
     }
 
     #[test]

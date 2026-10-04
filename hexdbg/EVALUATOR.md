@@ -191,7 +191,15 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   * **`this` and `int` are keywords to a real parser** and were plain identifiers to the old
     tokenizer. `this.int_i` is in the corpus and had to keep working; `int.MaxValue` had to
     keep failing by name ("The name 'int' does not exist in the current context") rather than
-    as a Phase 1 refusal.
+    as a Phase 1 refusal. **Superseded 2026-10-04:** a predefined type keyword is now the
+    binder's `Root::Keyword` and names its framework type, so `int.MaxValue` answers (a
+    literal field, read from its metadata Constant row), `string.Empty` reads CoreLib's
+    static, and `string.IsNullOrEmpty(s)` / `object.ReferenceEquals(a, b)` call. A dotted
+    name the frame's module does not declare is read as fully qualified in any loaded module
+    (`System.Math.Max`, `System.Array.IndexOf`). Not yet: a type named through the file's
+    `using` directives (`Math.Max` under implicit usings), which needs `ppdb` to read the
+    ImportScope table it skips today. No scenario asked a keyword-type member, so no recorded
+    row moved.
   * **A condition hands each operand to the evaluator as the text the user wrote**, sliced
     from the source by span, because the recorded messages quote it: `i + 1 == 2` still says
     "'i + 1' is not evaluated: Phase 1 supports ...", not something about `+`. It costs a

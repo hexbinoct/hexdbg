@@ -1,7 +1,30 @@
 # Resume here
 
 **Latest: 2026-10-04 (Mac): item 16 answered for both Unix boxes by a new `comparer`
-scenario, both Unix archives re-dumped on one engine, and the osx-vs-linux axis green.**
+scenario, both Unix archives re-dumped on one engine, the osx-vs-linux axis green; then
+static calls and reads on `string`/`object`/`System.*` types (item 3 of the 09-28 list).**
+
+**Then item 3 of the 09-28 list, built the same morning: static members through a type the
+frame's module does not declare.** A predefined keyword is the binder's `Root::Keyword` and
+names its framework type; a dotted name the frame's module does not resolve is read as fully
+qualified in any loaded module (`binder::through_type`, `qualified_type_prefix`); a `const`
+field answers from its metadata Constant row (`literal_of_type`); a `null` literal reaches a
+`string` parameter (it was refused at the call site after overload resolution accepted it).
+Answers now, each sharpdbg's answer: `string.IsNullOrEmpty(youngest.Name)` false,
+`string.IsNullOrEmpty(null)` true, `object.ReferenceEquals(youngest, people[1])` true, the
+qualified identity row `people.FindIndex(p => object.ReferenceEquals(p, youngest))` 1,
+`System.Math.Max(youngest.Age, 30)` 30, `string.Concat("a", "b")` "ab", `string.Empty` "",
+`int.MaxValue`. `System.Array.IndexOf(words, words[1])` binds and stops at
+`RuntimeHelpers.IsBitwiseEquatable`, a JIT placeholder (`gap`; sharpdbg answers 1). Nine rows
+on `linq.json` (no corpus line moved), 60 divergences in eight classes, green; the whole
+suite re-run on the Mac to a scratch dump, 40 green. `cargo test` **246**. **Still not:**
+a type named through `using` directives (`Math.Max`, `String.IsNullOrEmpty` under implicit
+usings) -- `ppdb` skips the ImportScope table; that is the natural next increment.
+**Found, not fixed:** a computed `double` renders with Rust's `{}`, so `double.MaxValue`
+and the literal `4.9E-324` print hundreds of digits where C# writes `1.7976931348623157E+308`
+and `5E-324` (`values::float_text`). **The archives**: both Unix zips are on `3ec22f1`'s
+engine; `linq` gains nine rows, so every platform re-dumps `linq` before a crossdiff reads
+it as skew.
 
 **Item 16's practical question, answered: once the program has used
 `EqualityComparer<int>.Default` itself, hexdbg evaluates a `Dictionary<int,…>` indexer on
@@ -36,9 +59,9 @@ against both Unix boxes), crossdiff win-vs-osx and win-vs-linux, then carry
 `captures-win-x64.zip` here (or both Unix zips there) and prune the 33 with all three on
 one engine.
 
-**Next**, in order: the Windows step above and the prune; then features. Still not chosen
-by the user: static calls on a keyword type (item 3 of the 09-28 list; `string.IsNullOrEmpty`,
-`object.ReferenceEquals`), `$returnValue` on step-out, the `EnumerateChains` mid-continue
+**Next**, in order: the Windows step above and the prune (re-dump `linq` everywhere first);
+then features. Still not chosen by the user: types through `using` directives (above),
+the `double` rendering above, `$returnValue` on step-out, the `EnumerateChains` mid-continue
 bug (item 5), trace-collect, set next statement, the §4A rows, and the two §8 questions.
 Also proposed: splitting this file (a short resume page, a dated journal, a findings file,
 per-machine setup) -- deferred by the user on 2026-10-04.

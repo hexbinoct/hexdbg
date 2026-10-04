@@ -48,7 +48,16 @@
     "youngest.AgePer(0)",
     "youngest.Apply(p => p.Age / 9)",
     "youngest.Apply(p => p.Age / (p.Age - 27))",
-    "toSort.Sort((a, b) => a.Length / (b.Length - b.Length))"
+    "toSort.Sort((a, b) => a.Length / (b.Length - b.Length))",
+    "string.IsNullOrEmpty(youngest.Name)",
+    "string.IsNullOrEmpty(null)",
+    "object.ReferenceEquals(youngest, people[1])",
+    "people.FindIndex(p => object.ReferenceEquals(p, youngest))",
+    "System.Math.Max(youngest.Age, 30)",
+    "string.Concat(\"a\", \"b\")",
+    "string.Empty",
+    "int.MaxValue",
+    "System.Array.IndexOf(words, words[1])"
   ],
   "arms": [
     {
