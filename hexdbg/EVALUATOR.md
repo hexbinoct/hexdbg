@@ -202,9 +202,13 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
     namespace, scope by scope, innermost first, between the frame's module and a fully
     qualified name -- `Math.Max`, `String.Empty`, `Math.PI` (a `const`, answered from its
     metadata Constant row in the Phase 1 walk too). Two namespaces of one scope supplying
-    the name is CS0104, refused in C#'s words. Not read: namespace and type aliases
-    (`using X = ...`) and `using static`. No scenario asked a keyword-type member, so no
-    recorded row moved.
+    the name is CS0104, refused in C#'s words. Then aliases and `using static`: a scope's
+    `using X = Type;` and `using X = Namespace;` are asked before its namespaces, and a
+    simple name the frame does not define -- `Max(3, 7)`, `PI` -- is tried on each
+    `using static` type (`corpus/Usings`, `scenarios/usings.json`). Not read: a `using static`
+    or alias whose target is a generic instantiation (a TypeSpec), and C#'s merging of two
+    `using static` types' method groups into one overload set -- the first type that has
+    the name answers. No scenario asked a keyword-type member, so no recorded row moved.
   * **A condition hands each operand to the evaluator as the text the user wrote**, sliced
     from the source by span, because the recorded messages quote it: `i + 1 == 2` still says
     "'i + 1' is not evaluated: Phase 1 supports ...", not something about `+`. It costs a
@@ -942,6 +946,25 @@ netcoredbg#239.
    Phase 4 agent surface can say so even though DAP's `evaluate` response has nowhere to put
    it. The `gap` verdict on the class stays — a reader does expect `5` — but its note becomes
    a decision rather than an omission.
+
+   **Measured 2026-10-04 by the user: Visual Studio 2022 runs the initializer too.** On
+   .NET 9, a breakpoint at the top of `Main` and a watch on `Probe.Answer`, where `Probe` has
+   an explicit static constructor (so no `beforefieldinit`: the initializer cannot have run
+   early) and `Answer = Compute()` prints: adding the watch printed "Probe initializer ran"
+   to the program's console and showed `42`. So every other debugger -- Visual Studio,
+   netcoredbg, sharpdbg -- forces the type initializer to show a static, and hexdbg is the
+   one that does not; the rule above is now a deliberate difference from Microsoft's own
+   debugger, not a match for it. (A 2014 report that Visual Studio does *not* trigger static
+   initialization was about .NET Framework, and a `.NET Framework 4.8` watch on
+   `TimeSpan.Zero` showing `00:00:00` decided nothing: `new TimeSpan(0)` is all zero bytes,
+   the same as storage never initialised.) The rule stands for now. Whether to change it is
+   the func-eval question -- refuse, simulate the initializer inside hexdbg without writing
+   to the debuggee, or run it as the others do, possibly only on an explicit request the way
+   Visual Studio's refresh icon runs an evaluation it would not run implicitly -- and it is
+   the user's, not yet taken. What changed the same day is the refusal's first clause: the
+   two walks that read a named static directly now say what was asked and which static
+   failed (`'TimeSpan.MaxValue' is not evaluated: reading the static 'System.TimeSpan.
+   MaxValue' failed: ...`), which the interpreter's reads always did.
 
    **Built 2026-09-18 (item 11), and the flag was the smaller half.** `Variable` carries
    `may_be_uninitialised`, set on an evaluated expression and on every static row in the

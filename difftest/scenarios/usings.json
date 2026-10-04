@@ -1,0 +1,45 @@
+{
+  "name": "usings",
+  "project": "../corpus/Usings",
+  "source": "Program.cs",
+  "breakpoints": [
+    {
+      "marker": "usings"
+    }
+  ],
+  "variables_depth": 1,
+  "evaluate": [
+    "PI",
+    "E",
+    "PI * radius * radius",
+    "Max(3, 7)",
+    "Abs(-4)",
+    "M.Max(4, 9)",
+    "M.PI",
+    "Sys.Math.Max(4, 9)",
+    "Inner.Abs(-4)",
+    "Thing.Value",
+    "Left.Thing.Value",
+    "Usings.Right.Thing.Value",
+    "DateTime.MaxValue.Year",
+    "TimeSpan.MaxValue.Ticks"
+  ],
+  "arms": [
+    {
+      "adapter": "netcoredbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "netcoredbg",
+      "framework": "net9.0"
+    },
+    {
+      "adapter": "sharpdbg",
+      "framework": "net10.0"
+    },
+    {
+      "adapter": "hexdbg",
+      "framework": "net10.0"
+    }
+  ]
+}

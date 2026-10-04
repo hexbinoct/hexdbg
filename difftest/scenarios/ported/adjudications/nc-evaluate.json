@@ -728,6 +728,14 @@
       "right": "'int[5]'",
       "verdict": "gap"
     },
+    "109af089ff3b1bd2": {
+      "left": "<absent>",
+      "note": "A static of a type whose initializer has not run, for a type the runtime has not loaded at all (test_nested_3): hexdbg refuses by EVALUATOR.md section 8 question 3 (read the storage, never run the initializer), and since 2026-10-04 the refusal leads with what was asked and which static failed -- \"'test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered a bare E_FAIL, ...\" -- where it used to start at 'the runtime answered' and name neither (the two Phase 1 walks that read a named static now add the lead the interpreter's reads always had). Same row, same cause, same verdict as the class it replaces: both oracles answer 301 by forcing the type initializer (ICorDebugEval2::NewParameterizedObjectNoConstructor), and Visual Studio 2022 does the same -- measured by the user on .NET 9, a watch on a static of an untouched type ran that type's initializer, visibly. Gap on hexdbg: a reader expects the value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.message",
+      "right": "\"'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
     "10cd6fe92ec0c7c5": {
       "left": "'int'",
       "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is.",
@@ -3798,6 +3806,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct << 2.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "603e9d942919573f": {
+      "left": "<absent>",
+      "note": "A static of a type whose initializer has not run, for a type the runtime has not loaded at all (test_nested_3): hexdbg refuses by EVALUATOR.md section 8 question 3 (read the storage, never run the initializer), and since 2026-10-04 the refusal leads with what was asked and which static failed -- \"'test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered a bare E_FAIL, ...\" -- where it used to start at 'the runtime answered' and name neither (the two Phase 1 walks that read a named static now add the lead the interpreter's reads always had). Same row, same cause, same verdict as the class it replaces: both oracles answer 301 by forcing the type initializer (ICorDebugEval2::NewParameterizedObjectNoConstructor), and Visual Studio 2022 does the same -- measured by the user on .NET 9, a watch on a static of an untouched type ran that type's initializer, visibly. Gap on hexdbg: a reader expects the value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.message",
+      "right": "\"'test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
     },
     "60a4af5f472b0e5d": {

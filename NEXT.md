@@ -2,8 +2,9 @@
 
 **Latest: 2026-10-04 (Mac): item 16 answered for both Unix boxes by a new `comparer`
 scenario, both Unix archives re-dumped on one engine, the osx-vs-linux axis green; then
-static calls and reads on `string`/`object`/`System.*` types (item 3 of the 09-28 list), and
-types through the file's `using` directives.**
+static calls and reads on `string`/`object`/`System.*` types (item 3 of the 09-28 list),
+types through the file's `using` directives, aliases and `using static`; and the user's
+Visual Studio measurement for section 8 question 3.**
 
 **Then item 3 of the 09-28 list, built the same morning: static members through a type the
 frame's module does not declare.** A predefined keyword is the binder's `Root::Keyword` and
@@ -26,14 +27,26 @@ each imported namespace between the frame's module and a fully qualified name, C
 two hits in one scope. `Math.Max(youngest.Age, 30)` 30, `String.IsNullOrEmpty` false,
 `Math.PI` (a `const`, now read in the Phase 1 walk too), `String.Empty`, the identity row
 through `Object.ReferenceEquals`, all sharpdbg's answers; five more `linq` rows, 39
-divergences in seven classes. `cargo test` **247**. Not read: `using X = ...` aliases and
-`using static`. Statics of a framework type the program never touched (`TimeSpan.Zero`,
-`DateTime.MinValue`, `Path.DirectorySeparatorChar`) refuse with a bare `E_FAIL`, the
-`comparer` class.
+divergences in seven classes. `cargo test` **247**. **Then aliases and `using static`**,
+on a new `corpus/Usings` / `scenarios/usings.json` (no existing corpus line moved): `PI`,
+`E`, `Max(3, 7)`, `Abs(-4)` by simple name, `M.Max` (type alias), `Sys.Math.Max` (namespace
+alias), `Inner.Abs` (an alias in the namespace declaration's own import scope), all
+sharpdbg's answers; `Thing.Value` with two imported namespaces supplying `Thing` refused as
+CS0104 (sharpdbg says the same over its error transport). 97 divergences, sixteen classes,
+green. `cargo test` **248**.
+
+**And a measurement by the user that changes how section 8 question 3 reads**: Visual
+Studio 2022 on .NET 9 *runs* a type's initializer when a static of it is watched (a
+`Probe` type with an explicit static constructor and a printing initializer; the watch
+printed). So hexdbg is the only debugger of the four that refuses `TimeSpan.MaxValue` in a
+program that never touched `TimeSpan`. Recorded in EVALUATOR.md section 8 question 3; the
+rule stands until the user decides the func-eval question (refuse / simulate the
+initializer privately / run it, perhaps only on request). The refusal itself now says what
+was asked and which static failed; two `nc-evaluate` message rows re-recorded for it.
 **Found, not fixed:** a computed `double` renders with Rust's `{}`, so `double.MaxValue`
 and the literal `4.9E-324` print hundreds of digits where C# writes `1.7976931348623157E+308`
 and `5E-324` (`values::float_text`). **The archives**: both Unix zips are on `3ec22f1`'s
-engine; `linq` gains fourteen rows, so every platform re-dumps `linq` before a crossdiff reads
+engine; `linq` gains fourteen rows and `usings` is new, so every platform re-dumps `linq` before a crossdiff reads
 it as skew.
 
 **Item 16's practical question, answered: once the program has used
@@ -70,7 +83,8 @@ against both Unix boxes), crossdiff win-vs-osx and win-vs-linux, then carry
 one engine.
 
 **Next**, in order: the Windows step above and the prune (re-dump `linq` everywhere first);
-then features. Still not chosen by the user: `using` aliases and `using static`, the
+then features. **The func-eval question for the user** (above; it decides static
+initializers, property getters and calls the interpreter cannot do). Still not chosen: the
 `double` rendering above, `$returnValue` on step-out, the `EnumerateChains` mid-continue
 bug (item 5), trace-collect, set next statement, the §4A rows, and the two §8 questions.
 Also proposed: splitting this file (a short resume page, a dated journal, a findings file,

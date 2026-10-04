@@ -340,7 +340,7 @@ fn evaluate_chain_reporting(
                 if chain.len() < 2 {
                     return Err(not_found);
                 }
-                match type_static(&chain, frame, modules)? {
+                match type_static(&chain, expr, frame, modules)? {
                     Some((StaticRead::Live(read), used)) => {
                         // `used` chain segments were the type and its member; the rest are
                         // ordinary member accesses and are walked below.
@@ -998,11 +998,82 @@ pub(super) fn type_prefix(chain: &[String], frame: &FrameInfo, modules: &Modules
     Ok(TypePrefix::Found { module: module_idx, td, next })
 }
 
+/// A type found for `chain[..next]` (full name `full`), extended through every following
+/// segment that names a type nested in it, leaving at least one segment for the member.
+fn nested_after(chain: &[String], mut next: usize, idx: usize, mut td: u32, mut full: String, modules: &Modules) -> TypePrefix {
+    while next + 1 < chain.len() {
+        let nested = format!("{full}.{}", chain[next]);
+        match modules.find_type(&nested) {
+            Some((i, _, t)) if i == idx => {
+                td = t;
+                full = nested;
+                next += 1;
+            }
+            _ => break,
+        }
+    }
+    TypePrefix::Found { module: idx, td, next }
+}
+
+/// The type an import names by a TypeDefOrRefOrSpec coded index into the frame module's own
+/// metadata (`using static T;`, `using A = T;`), as the module that declares it and its
+/// TypeDef. A TypeSpec -- a generic instantiation, `using static List<int>;` -- is `None`:
+/// it needs its arguments built, and nothing asks for one yet.
+fn imported_type(coded: u32, frame: &FrameInfo, module: &crate::module::Module, modules: &Modules) -> Option<(usize, u32)> {
+    let row = coded >> 2;
+    match coded & 3 {
+        0 => Some((frame.module?, 0x0200_0000 | row)),
+        1 => {
+            let name = module.metadata.type_ref_full_name(0x0100_0000 | row).ok()?;
+            modules.find_type(&name).map(|(idx, _, td)| (idx, td))
+        }
+        _ => None,
+    }
+}
+
+/// The types `using static` brings into scope at the frame, innermost scope first, each as
+/// its class: where a simple name the frame does not define -- `Max(3, 7)`, `PI` -- is looked
+/// for next. C# merges a scope's `using static` members into one candidate set; this offers
+/// them type by type, so two types of one scope that both declare the name are not
+/// reported as ambiguous, the first found answers.
+pub(super) fn static_imports(frame: &FrameInfo, modules: &Modules) -> Vec<(usize, u32, ComPtr<ICorDebugClass>)> {
+    let Some(module) = frame.module.and_then(|i| modules.get(i)) else { return Vec::new() };
+    let Some(pdb) = &module.pdb else { return Vec::new() };
+    let mut out = Vec::new();
+    for scope in pdb.imports(frame.method_token) {
+        for import in scope {
+            let ppdb::Import::Type(coded) = import else { continue };
+            let Some((idx, td)) = imported_type(*coded, frame, module, modules) else { continue };
+            let Some(owner) = modules.get(idx) else { continue };
+            if let Ok(class) = com_get!(owner.raw, GetClassFromToken => ICorDebugClass, td) {
+                out.push((idx, td, class));
+            }
+        }
+    }
+    out
+}
+
+/// A static read's refusal, given the lead every other refusal carries: what was asked, and
+/// which field of which type could not be read. `values` cannot add it -- the interpreter
+/// reads statics through the same function and leads with its own description -- so the two
+/// walks that read a named static directly add it here. Until 2026-10-04 `TimeSpan.Zero`
+/// answered only "the runtime answered a bare E_FAIL, ..." naming neither.
+pub(super) fn static_read_refused(expr: &str, owner: &str, member: &str, e: Error) -> Error {
+    match e {
+        Error::Unsupported(m) => Error::Unsupported(format!(
+            "'{expr}' is not evaluated: reading the static '{}.{member}' failed: {m}",
+            crate::types::strip_arity(owner)
+        )),
+        other => other,
+    }
+}
+
 /// The first segment of `chain` through the `using` directives in force at the frame, then
 /// any nested types after it. A `using` brings in a namespace's *types*, never its nested
 /// namespaces, so only the first segment is looked up under it. Scope by scope, innermost
 /// first; two namespaces of one scope that both supply the name are CS0104, and an inner
-/// scope's hit hides an outer one's. A namespace alias or `using static` is not read yet.
+/// scope's hit hides an outer one's. A scope's aliases (`using SB = System.Text.
+/// StringBuilder;`, `using IO = System.IO;`) are asked before its namespaces.
 fn imported_type_prefix(
     chain: &[String],
     frame: &FrameInfo,
@@ -1011,6 +1082,28 @@ fn imported_type_prefix(
 ) -> std::result::Result<Option<TypePrefix>, TypePrefix> {
     let Some(pdb) = &module.pdb else { return Ok(None) };
     for scope in pdb.imports(frame.method_token) {
+        // An alias in this scope first: C# consults a scope's using-alias directives before
+        // the types its using-namespace directives bring in.
+        for import in scope {
+            match import {
+                ppdb::Import::AliasType { alias, target } if *alias == chain[0] => {
+                    if let Some((idx, td)) = imported_type(*target, frame, module, modules) {
+                        let Some(owner) = modules.get(idx) else { continue };
+                        let full = owner.metadata.type_def_full_name(td).unwrap_or_default();
+                        return Ok(Some(nested_after(chain, 1, idx, td, full, modules)));
+                    }
+                }
+                // `using IO = System.IO;` then `IO.Path.Combine(...)`: the segment after
+                // the alias is a type of that namespace.
+                ppdb::Import::AliasNamespace { alias, namespace, .. } if *alias == chain[0] && chain.len() > 2 => {
+                    let full = format!("{namespace}.{}", chain[1]);
+                    if let Some((idx, _, td)) = modules.find_type(&full) {
+                        return Ok(Some(nested_after(chain, 2, idx, td, full, modules)));
+                    }
+                }
+                _ => {}
+            }
+        }
         let mut hits: Vec<(usize, u32, String)> = Vec::new();
         for import in scope {
             let namespace = match import {
@@ -1027,20 +1120,8 @@ fn imported_type_prefix(
         match hits.len() {
             0 => continue,
             1 => {
-                let (idx, mut td, mut full) = hits.remove(0);
-                let mut next = 1;
-                while next + 1 < chain.len() {
-                    let nested = format!("{full}.{}", chain[next]);
-                    match modules.find_type(&nested) {
-                        Some((i, _, t)) if i == idx => {
-                            td = t;
-                            full = nested;
-                            next += 1;
-                        }
-                        _ => break,
-                    }
-                }
-                return Ok(Some(TypePrefix::Found { module: idx, td, next }));
+                let (idx, td, full) = hits.remove(0);
+                return Ok(Some(nested_after(chain, 1, idx, td, full, modules)));
             }
             _ => {
                 let names: Vec<String> = hits.into_iter().map(|(_, _, n)| crate::types::strip_arity(&n).to_string()).collect();
@@ -1064,7 +1145,7 @@ fn imported_type_prefix(
 /// does not is the member. Returns the member's value and how many chain segments were
 /// used (type segments plus the member). Generic types need their arguments to make an
 /// `ICorDebugType`; Phase 3.
-fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result<Option<(StaticRead, usize)>> {
+fn type_static(chain: &[String], expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<Option<(StaticRead, usize)>> {
     let (module_idx, td, next) = match type_prefix(chain, frame, modules)? {
         TypePrefix::Found { module, td, next } => (module, td, next),
         TypePrefix::WholeChainIsAType(qualified) => {
@@ -1077,7 +1158,10 @@ fn type_static(chain: &[String], frame: &FrameInfo, modules: &Modules) -> Result
     let meta = &module.metadata;
     let member = &chain[next];
     let class = com_get!(module.raw, GetClassFromToken => ICorDebugClass, td)?;
-    if let Some(read) = values::static_of_class(&class, member, modules, Some(&frame.frame))? {
+    let owner = || meta.type_def_full_name(td).unwrap_or_else(|_| chain[..next].join("."));
+    if let Some(read) = values::static_of_class(&class, member, modules, Some(&frame.frame))
+        .map_err(|e| static_read_refused(expr, &owner(), member, e))?
+    {
         return Ok(Some((StaticRead::Live(read), next + 1)));
     }
     // A `const`: no storage, so the value is the metadata Constant row's (`Math.PI`).
@@ -1129,6 +1213,23 @@ pub(super) fn resolve_bare_identifier(name: &str, locals: &[(String, ComPtr<ICor
                     "'{name}' is not evaluated: it is a property or method, and those are Phase 3"
                 )));
             }
+        }
+    }
+    // `using static System.Math;` then `PI`: a static of an imported type, after everything
+    // the frame itself declares. A constant has no storage, so it comes back the way any
+    // computed value does, as a synthetic.
+    for (idx, td, class) in static_imports(frame, modules) {
+        let owner = modules.get(idx).and_then(|m| m.metadata.type_def_full_name(td).ok()).unwrap_or_default();
+        if let Some(read) = values::static_of_class(&class, name, modules, Some(&frame.frame))
+            .map_err(|e| static_read_refused(name, &owner, name, e))?
+        {
+            return Ok(read);
+        }
+        if let Some(read) = getter::read_static(&class, name, modules, Some(&frame.frame)) {
+            return read.map(|value| Resolved { value, may_be_uninitialised: None });
+        }
+        if let Some(constant) = modules.get(idx).map(|m| binder::literal_field(&m.metadata, td, name)).transpose()?.flatten() {
+            return Err(synthetic(&constant));
         }
     }
     Err(not_found())

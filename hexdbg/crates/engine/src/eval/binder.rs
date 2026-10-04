@@ -376,6 +376,15 @@ fn walk_chain(chain: Chain, source: &str, frame: &FrameInfo, modules: &Modules) 
                     other => return other,
                 }
             }
+            // `using static System.Math;` then `Max(3, 7)`: the imported types, after every
+            // scope the frame itself is in, under the same "no such method" rule.
+            for (_, _, class) in super::static_imports(frame, modules) {
+                let Ok(ty) = instantiate::instantiate(&class, &[], modules) else { continue };
+                match call_on_type(&ty, Receiver::None, name, type_args, args, quoted, source, frame, modules) {
+                    Err(Error::Message(m)) if m.contains("does not contain a definition") => {}
+                    other => return other,
+                }
+            }
             return Err(last.unwrap_or_else(|| {
                 Error::Message(format!("The name '{name}' does not exist in the current context"))
             }));
@@ -480,7 +489,11 @@ fn through_type(
             let quoted = span.slice(source).unwrap_or(name);
             call_on_type(&ty, Receiver::None, name, type_args, args, quoted, source, frame, modules)?
         }
-        Some(Link::Member { name, .. }) => match values::static_of_type(&ty, name, modules, Some(&frame.frame))? {
+        Some(Link::Member { name, .. }) => match values::static_of_type(&ty, name, modules, Some(&frame.frame))
+            .map_err(|e| {
+                let owner = module.metadata.type_def_full_name(td).unwrap_or_default();
+                super::static_read_refused(source, &owner, name, e)
+            })? {
             Some(v) => Carried::Live(v),
             None => match super::getter::read_static_of_type(&ty, name, modules, Some(&frame.frame)) {
                 Some(read) => Carried::Live(read?),

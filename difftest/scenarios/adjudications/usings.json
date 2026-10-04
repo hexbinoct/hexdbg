@@ -1,0 +1,776 @@
+{
+  "entries": {
+    "00f794e5afe01509": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.result",
+      "right": "'12.566370614359172'",
+      "verdict": "gap"
+    },
+    "03886abbc457ade9": {
+      "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].message",
+      "right": "<absent>",
+      "verdict": "expected"
+    },
+    "04cf68f32586168d": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).result",
+      "right": "'9'",
+      "verdict": "gap"
+    },
+    "06a367fa38fc96bf": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "0ed3a58db70f6277": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "136448298cdcae10": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.E.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "142accc163abce36": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "1508f670696802f6": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "15f547d3b251c54c": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "172c45151233cf32": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1b1a487596ead092": {
+      "left": "\"error: The name 'M.PI' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1c70590aafe8d771": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "1d360f7664b5d76b": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).result",
+      "right": "'4'",
+      "verdict": "gap"
+    },
+    "1e65d4f917d82ed4": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "1f07bc6ca99e6e4e": {
+      "left": "\"error: The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "20ee5640a4508445": {
+      "left": "\"error: The name 'PI' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "27f88c9a207e9d83": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year: hexdbg answers 9999, as sharpdbg does -- the program reads DateTime.MaxValue itself before the stop, so its static storage holds the value and hexdbg reads it without running anything. netcoredbg reads the chain as one name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "30df3346cacce304": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "3292296b121c39d7": {
+      "left": "\"error: The name 'DateTime.MaxValue.Year' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "3879954a2ea5a9dd": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).result",
+      "right": "'9'",
+      "verdict": "gap"
+    },
+    "46d30598f1829c54": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "484e93758bd85f70": {
+      "left": "\"error: The name 'Thing.Value' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. Thing.Value, where Usings.Left and Usings.Right both supply Thing: C# refuses it as CS0104. sharpdbg says so ('error: 'Thing' is an ambiguous reference between ...') over its usual wrong transport, success:true with the error as the value; netcoredbg says \"The name 'Thing.Value' does not exist\", which is the wrong reason. gap on netcoredbg; sharpdbg's transport is its recorded class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Thing.Value.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "48aba12ca6fc14fa": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.result",
+      "right": "'3.141592653589793'",
+      "verdict": "gap"
+    },
+    "48c786bd9fb4112e": {
+      "left": "\"error: The name 'DateTime.MaxValue.Year' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year: hexdbg answers 9999, as sharpdbg does -- the program reads DateTime.MaxValue itself before the stop, so its static storage holds the value and hexdbg reads it without running anything. netcoredbg reads the chain as one name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "51df48b84c07a2c6": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "53926908feb2bfe8": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "5ab05c91f3abcf82": {
+      "left": "'{System.DateTime}'",
+      "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- here the DateTime local `touched` as '{System.DateTime}' -- and sharpdbg renders a summary, the value's ToString ('31/12/9999 11:59:59 PM' in this box's culture). Recorded as entries, not a rule, so a changed value re-opens the judgement. Gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[4:touched].value",
+      "right": "'31/12/9999 11:59:59\\u202fPM'",
+      "verdict": "gap"
+    },
+    "5e40ffedd8cfb2b2": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "603160823370609d": {
+      "left": "\"error: The name 'PI' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "60394cdf02a04dce": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "621a440b6b265042": {
+      "left": "\"error: The name 'M.PI' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "64de6165cbfb7473": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6c2b04898a0514b4": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "6f2a1b87194be8b5": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.result",
+      "right": "'9999'",
+      "verdict": "gap"
+    },
+    "6f821a34a4af8b38": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "73e52d9f3b448f3f": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "753a5640c35b47c6": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "755bcd422a2920a2": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "78e01c370e354ec1": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "7964d0f8be9ff5cc": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).result",
+      "right": "'4'",
+      "verdict": "gap"
+    },
+    "7badec016ee8632e": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).result",
+      "right": "'4'",
+      "verdict": "gap"
+    },
+    "7d421c07f97fa535": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).result",
+      "right": "'9'",
+      "verdict": "gap"
+    },
+    "7dc10ac50f1e4d96": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.E.result",
+      "right": "'2.718281828459045'",
+      "verdict": "gap"
+    },
+    "7e1acbafca2c13cf": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.result",
+      "right": "'9223372036854775807'",
+      "verdict": "gap"
+    },
+    "7eb82c8381308368": {
+      "left": "'12.56637061435917'",
+      "note": "Double rendering, new 2026-10-04 on the usings corpus: netcoredbg renders the double local `area` (PI * 2 * 2) as '12.56637061435917', fifteen significant digits, which does not round-trip -- parsed back it is a different double. hexdbg and sharpdbg render '12.566370614359172', the shortest string that round-trips, which is what double.ToString() has produced since .NET Core 3.0. The recorded float finding said a double does not show netcoredbg's rendering problem; it does, in the opposite direction (too few digits where a float gets too many), and only for a value whose shortest round-trip needs seventeen. Gap on netcoredbg, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:area].value",
+      "right": "'12.566370614359172'",
+      "verdict": "gap"
+    },
+    "822e83bc1964f24e": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "82fd92dd03fa066d": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).result",
+      "right": "'4'",
+      "verdict": "gap"
+    },
+    "83b07a6195451d9d": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "88367d184d1e1bcb": {
+      "left": "\"error: The name 'PI' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "89d23ae8b8f5b204": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.E.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "8a12a01ef23472b0": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "8dcbcff1a2a6effb": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. Thing.Value, where Usings.Left and Usings.Right both supply Thing: C# refuses it as CS0104. sharpdbg says so ('error: 'Thing' is an ambiguous reference between ...') over its usual wrong transport, success:true with the error as the value; netcoredbg says \"The name 'Thing.Value' does not exist\", which is the wrong reason. gap on netcoredbg; sharpdbg's transport is its recorded class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Thing.Value.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "91c5b033275dcc98": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "923cc7ac918223be": {
+      "left": "\"error: The name 'Thing.Value' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. Thing.Value: hexdbg refuses it as C# does, in CS0104's words -- \"'Thing' is an ambiguous reference between 'Usings.Left.Thing' and 'Usings.Right.Thing'\" -- because two namespaces of one import scope supply the first segment. netcoredbg says \"The name 'Thing.Value' does not exist\", the wrong reason. Left.Thing.Value and Usings.Right.Thing.Value answer 1 and 2 on every arm. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Thing.Value.message",
+      "right": "\"'Thing' is an ambiguous reference between 'Usings.Left.Thing' and 'Usings.Right.Thing'\"",
+      "verdict": "gap"
+    },
+    "95f3ae3b718dbc01": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "9a3ae74dab43f4f1": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "9dd4f4f274b0fdcf": {
+      "left": "False",
+      "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound line agrees.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".breakpoints[0].verified",
+      "right": "True",
+      "verdict": "expected"
+    },
+    "9f2de68b15a1de64": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.result",
+      "right": "'3.141592653589793'",
+      "verdict": "gap"
+    },
+    "a0838d115ed3381a": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "a1b566b4d9c44ea9": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. Thing.Value, where Usings.Left and Usings.Right both supply Thing: C# refuses it as CS0104. sharpdbg says so ('error: 'Thing' is an ambiguous reference between ...') over its usual wrong transport, success:true with the error as the value; netcoredbg says \"The name 'Thing.Value' does not exist\", which is the wrong reason. gap on netcoredbg; sharpdbg's transport is its recorded class.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Thing.Value.result",
+      "right": "\"error: 'Thing' is an ambiguous reference between 'Usings.Left.Thing' and 'Usings.Right.Thing'\"",
+      "verdict": "gap"
+    },
+    "a2d68a357b1b8ebe": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "a3d14d9facf53b38": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "a551750b96075219": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Abs(-4).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "a55f6015f04b762d": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "a86d9d2e19e811e7": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "ab951aefff0515fd": {
+      "left": "\"error: The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. TimeSpan.MaxValue.Ticks: nothing in the program touches TimeSpan's statics, and on darwin-arm64 the runtime answers the static read with a bare E_FAIL, so hexdbg refuses by EVALUATOR.md section 8 question 3 (read the storage, never run the initializer). The refusal now leads with what was asked and which static failed ('TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: ...), added 2026-10-04 because it named neither. sharpdbg answers 9223372036854775807 by forcing the initializer, as netcoredbg does for its own corpus statics and as Visual Studio 2022 does (measured by the user on .NET 9: watching a static of an untouched type runs the type's initializer, visibly). netcoredbg here cannot resolve the name at all. gap on hexdbg: a reader expects the value, and every other debugger shows it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
+      "right": "\"'TimeSpan.MaxValue.Ticks' is not evaluated: reading the static 'System.TimeSpan.MaxValue' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "ac87c3f1e65224a4": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "acd459732a13e774": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.E.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "b4e53467514298ed": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "b757cf3854d262fd": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "bb96eca029da8651": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).result",
+      "right": "'7'",
+      "verdict": "gap"
+    },
+    "be27012b2f411f68": {
+      "left": "\"error: The name 'E' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.E.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bec3ef39373e5764": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.result",
+      "right": "'12.566370614359172'",
+      "verdict": "gap"
+    },
+    "c0ccaa8353f415ea": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.result",
+      "right": "'3.141592653589793'",
+      "verdict": "gap"
+    },
+    "c383f7ee6799cbca": {
+      "left": "'12.56637061435917'",
+      "note": "Double rendering, new 2026-10-04 on the usings corpus: netcoredbg renders the double local `area` (PI * 2 * 2) as '12.56637061435917', fifteen significant digits, which does not round-trip -- parsed back it is a different double. hexdbg and sharpdbg render '12.566370614359172', the shortest string that round-trips, which is what double.ToString() has produced since .NET Core 3.0. The recorded float finding said a double does not show netcoredbg's rendering problem; it does, in the opposite direction (too few digits where a float gets too many), and only for a value whose shortest round-trip needs seventeen. Gap on netcoredbg, value-keyed.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[1:area].value",
+      "right": "'12.566370614359172'",
+      "verdict": "gap"
+    },
+    "c3e76fffcd2ff080": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Inner.Abs(-4).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c535d81d5bd4f82d": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "c5a652b9139bca21": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.PI.type",
+      "right": "'double'",
+      "verdict": "gap"
+    },
+    "c8608cdb51da4933": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year: hexdbg answers 9999, as sharpdbg does -- the program reads DateTime.MaxValue itself before the stop, so its static storage holds the value and hexdbg reads it without running anything. netcoredbg reads the chain as one name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.result",
+      "right": "'9999'",
+      "verdict": "gap"
+    },
+    "cb4b1496e3a24071": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "cfd5f94aefce9be3": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).result",
+      "right": "'9'",
+      "verdict": "gap"
+    },
+    "d35442b634384627": {
+      "left": "\"error: The name 'E' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.E.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d8cb064d9974f89a": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers \"The name '...' does not exist in the current context\" for every member it would have to resolve through a using: PI, E, PI * radius * radius, M.PI (it reads the dotted text as one name). sharpdbg answers 3.141592653589793, 2.718281828459045, 12.566370614359172 (the program's `area`) and 3.141592653589793. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.E.result",
+      "right": "'2.718281828459045'",
+      "verdict": "gap"
+    },
+    "dcf9ee33084d3efe": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e1d11f809e9d4208": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Max(3, 7).type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "e7cb44d068adb1bc": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ea05f4757bd24aca": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.E.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "eaa3df594861b879": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.type",
+      "right": "'long'",
+      "verdict": "gap"
+    },
+    "eb45bd82ee552dbc": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. netcoredbg answers a bare HRESULT ('error: 0xADDR') for every call it would have to resolve through a using: Max(3, 7), Abs(-4), M.Max(4, 9), Sys.Math.Max(4, 9), Inner.Abs(-4). sharpdbg answers 7, 4, 9, 9, 4 (Roslyn binds against the same imports). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.M.Max(4, 9).success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "eece4410e866de83": {
+      "left": "'error: 0xADDR'",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.Sys.Math.Max(4, 9).message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "f19b0a2de222e5a5": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI.result",
+      "right": "'3.141592653589793'",
+      "verdict": "gap"
+    },
+    "f5c1f52d06596acf": {
+      "left": "<absent>",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year: hexdbg answers 9999, as sharpdbg does -- the program reads DateTime.MaxValue itself before the stop, so its static storage holds the value and hexdbg reads it without running anything. netcoredbg reads the chain as one name. gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.DateTime.MaxValue.Year.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "f82d2d50cdf1d5e2": {
+      "left": "False",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "ffa5b282bf77d793": {
+      "left": "\"error: The name 'PI' does not exist in the current context\"",
+      "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.PI * radius * radius.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    }
+  },
+  "rules": [
+    {
+      "note": "Wording of the pending-breakpoint message before launch completes. Both arms agree on verified:false and on the line; only the human-readable text differs, which DAP does not specify.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.breakpoints[*].message",
+      "verdict": "expected"
+    },
+    {
+      "note": "Frame naming convention. sharpdbg renders 'Module.dll!Ns.Type.Method(full parameter list)'; netcoredbg renders 'Ns.Type.Method()'. DAP leaves stackFrame.name to the adapter and both are defensible, so neither is wrong. Recorded rather than normalised away because our engine still has to pick one, and the choice is user-visible.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.frames[*].name",
+      "verdict": "expected"
+    },
+    {
+      "note": "sharpdbg never populates the DAP namedVariables/indexedVariables paging hints; netcoredbg does. Not a rendering preference: a client that pages a large collection through namedVariables gets different behaviour, so our engine must emit them. One cause, many instances, hence a rule.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "pattern": "*.namedVariables",
+      "verdict": "gap"
+    }
+  ]
+}
