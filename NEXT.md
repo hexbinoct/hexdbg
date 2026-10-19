@@ -1,5 +1,12 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64): both of the day's branches merged (`landing_evaluate`,
+func-eval's first slice) and `captures-linux-x64` re-dumped whole on the merged engine
+(`ed3e406`, 16:54Z-17:20Z): 41 of 41 green with nothing to triage**, hexdbg's arm recorded
+as `onRequest` in every `_meta.json`. Checked on the merge before the run: `cargo test`
+265, `test_diffing` all controls, vscode-smoke 88/88. Packed (205 files); the `108bec5`
+generation kept aside as `captures-linux-x64-2026-10-19-108bec5.zip` / `-dir`.
+
 **Latest: 2026-10-19 (cloud container, linux-x64), later: func-eval's first slice built --
 the setting, the eval primitive, and a static whose type initializer has not run as its first
 consumer.** EVALUATOR.md section 8 question 3 has the whole record ("Built 2026-10-19") and
