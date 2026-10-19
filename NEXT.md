@@ -1,5 +1,34 @@
 # Resume here
 
+**Latest: 2026-10-19 (cloud container, linux-x64), later: func-eval's first slice built --
+the setting, the eval primitive, and a static whose type initializer has not run as its first
+consumer.** EVALUATOR.md section 8 question 3 has the whole record ("Built 2026-10-19") and
+question 10 the design of the next slice (getters and calls: replay, not re-entry).
+
+**What exists.** `funcEval` = `never` / `onRequest` (default) / `always` and
+`funcEvalTimeoutMs` (default 5000) in a launch/attach configuration, over the per-user file
+(`$HEXDBG_SETTINGS`, `%APPDATA%\hexdbg\settings.json`, `$XDG_CONFIG_HOME` or
+`~/.config/hexdbg/settings.json`, macOS included), over the default; a bad value fails the
+launch; `Request::FuncEvalSettings` reports it with sources (`settings.rs`).
+`Controller::func_eval` (`session.rs`): eval on the frame's thread, other threads frozen,
+events pumped on the controller thread, stops inside the evaluated code skipped, frames
+re-walked after; at the timeout `Abort`, then `RudeAbort`, then give up stopped. Static reads
+note the type an initializer could answer (`funceval.rs`); `always` runs it
+(`NewParameterizedObjectNoConstructor` + `GC.SuppressFinalize`, the oracles' way) and asks
+again; `onRequest` offers a DAP lazy node (refused static, default-reading doubt, property row
+whose getter reached one) that an expansion or a `repl` evaluate runs; `never` is the old
+engine. **Measured:** other threads run during an eval unless frozen (1 -> 1 ticks frozen,
+2 -> 269 not); a gentle abort does not end a `.cctor`, `RudeAbort` does (4.0 s with a 1 s
+timeout); `GetResult` of an aborted eval is `0x131319`; `IntPtr.Zero` reads 0 once `IntPtr`'s
+class init has run. `cargo test` **265** (the base's `usings` test failed on this box before
+the change: Linux's `CLASS_NOT_LOADED` sentence; fixed). vscode-smoke **88/88** (a fifth
+session drives the lazy node through VS Code). difftest on this box: 34 of 41 green as they
+were, 110 rows in four classes recorded (lazy offers `expected` under `onRequest`, usings'
+`TimeSpan` a `gap` on netcoredbg), then the whole suite on the commit: **40 of 41 green** (`asynciter` green on a re-run after an oracle timeout under load); `nc-nojmcasyncstepping`'s 54
+netcoredbg-vs-sharpdbg rows are unrelated to hexdbg and recorded by this platform's own pass
+(the entry below). The harness
+sends the arm's mode explicitly and records it in `_meta.json`; no `always` arm yet.
+
 **Latest: 2026-10-19 (linux-x64): the first whole-suite run on a fourth platform,
 `captures-linux-x64`, 41 of 41 green.** Dumped on `108bec5`'s engine before the
 `landing_evaluate` merge (so its `stepping` has no landing rows yet), 14:2xZ-15:2xZ, CoreLib
@@ -111,12 +140,13 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    rows and Locals move: `$returnValue` after each step out), crossdiff osx-vs-win from the
    Windows zip the user carries (`captures-win-x64.zip`, re-packed from the new engine), then
    Linux by `--docker`, then `difftest.stale` over the three.
-2. **The func-eval question: decided 2026-10-19** (EVALUATOR.md section 8 question 3).
-   Static initializers *and* getters/calls run in the debuggee under a setting in a file,
-   Visual Studio's Tools > Options shape, **defaulting to run on request**. The DAP form,
-   agreed the same day: three modes, `launch.json` over a settings file,
-   `presentationHint.lazy` as the request and a Debug Console `repl` evaluate counting as
-   one, a timeout with `ICorDebugEval::Abort`, and the harness recording each arm's mode.
+2. **Func-eval: the first slice is built (2026-10-19, above); next, in order:** (a) a hexdbg
+   arm in `funcEval: always` (its own arm name, so its adjudications are its own) to diff the
+   answers against the oracles, then (b) the second slice, getters and calls, as EVALUATOR.md
+   section 8 question 10 designs it (JIT placeholders first), and (c) the user's question
+   whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
+   same four classes (the entries name no HRESULT), then prune the old refusal entries with
+   `difftest.stale` over all three archives.
 3. ~~**Harness: evaluate at step landings**~~ **done 2026-10-19** as an opt-in
    `landing_evaluate` (see the top entry); only `stepping` opts in. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the
    live-offset breakpoint the step-out did not), the `EnumerateChains` mid-continue bug (item 5

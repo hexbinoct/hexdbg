@@ -33,7 +33,7 @@ renamed the macOS executable from `Contents/MacOS/Electron` to `Code`, and 2.x s
 spawns the old name (`spawn .../Electron ENOENT`, measured 2026-09-25 on the first Mac
 run). 3.x wants Node 22.
 
-The result is the exit code, one line on the console (`[hexdbg smoke] 76/76 checks
+The result is the exit code, one line on the console (`[hexdbg smoke] 88/88 checks
 passed`), and three files in `out/`:
 
 - `report.json`: every check with its evidence, every response with `success: false`, any
@@ -81,6 +81,15 @@ and runs to exit code 0 printing `n=7`.
 `DOTNET_ROOT`'s `dotnet`), attaches by `processId`, stops on a breakpoint the program reaches
 once `Debugger.IsAttached` turns true, continues, and sees it exit 0 having printed
 `attached True`.
+
+**Session 5, `difftest/corpus/FuncEval` with `funcEval: "onRequest"`** (2026-10-19): the
+func-eval setting through VS Code's client (EVALUATOR.md §8 question 3). A watch on a static
+whose type initializer has not run comes back as a lazy node (`presentationHint.lazy`, a
+`variablesReference`) and the program prints nothing; `variables` on the node answers `42` and
+the initializer's line appears; a `repl` evaluation runs one directly; a `Static members` row
+that needs its initializer is lazy in the tree and answers when expanded; the program runs to
+its end with each initializer run once and the object made to force it never finalized. The
+launch attributes `funcEval` and `funcEvalTimeoutMs` are declared in `package.json`. 88 checks.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a

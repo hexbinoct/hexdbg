@@ -297,6 +297,17 @@ is worth recording here because it is the same class as netcoredbg's stale tree:
 that keeps mscordbi's object snapshot keeps showing a field's old value after a set;
 hexdbg now re-fetches every node along its path on each read.
 
+**The hexdbg arm has a func-eval mode; the oracles do not** (2026-10-19). Both oracles run
+code in the debuggee whenever a value needs it; hexdbg does as its `funcEval` setting says
+(`never` / `onRequest` / `always`, EVALUATOR.md §8 question 3). The adapter always sends the
+mode in the launch arguments -- `onRequest`, the engine default, unless the arm entry or the
+scenario says `"func_eval": "..."` (and `"func_eval_timeout_ms"`) -- because hexdbg also reads a
+per-user settings file, and an archive whose mode came from whatever file the box had would
+not say what it measured. `run.py` prints the mode beside the arm and `--dump` records it in
+`_meta.json` (`"func_eval": {"hexdbg/net10.0": "onRequest"}`). An `always` arm is what will
+diff hexdbg's func-eval answers against the oracles'; it is not added yet, and it needs its
+own arm name, since adjudications are keyed on the pair.
+
 **Legal, carried from ROADMAP §6:** netcoredbg and sharpdbg are MIT, so diffing against
 them is fine as long as attribution is preserved. **vsdbg is not** — read its EULA before
 wiring it in as an automated oracle, and do not decompile it under any reading.
@@ -3748,6 +3759,56 @@ identical (one sharpdbg `nc-asyncstepping` capture differed in the first after-r
 async-void landing race, and was identical in a second). The archives on the other three
 machines do not carry the landing rows yet, so a crossdiff against them is skew until each
 re-dumps.
+
+### Func-eval's first slice: the setting, and statics offered on request (2026-10-19, linux-x64)
+
+The user decided the func-eval question (EVALUATOR.md §8 question 3): code may run in the
+debuggee under a setting, `onRequest` by default, where an implicit read never runs any and
+a value that needs it is a DAP lazy node -- the client's `variables` request on it, or a
+Debug Console (`repl`) evaluation, is the request. The first consumer is a static whose type
+initializer has not run, forced the oracles' way (`NewParameterizedObjectNoConstructor`, then
+`GC.SuppressFinalize`). The harness asks every `evaluate` row in context `watch` and walks the
+tree, so under the default it sees the offers, and runs one only where its tree walk expands
+a lazy row (none did here: the rows sat below the walk's depth).
+
+**The whole suite, from this box, on the new engine** (the arm in `onRequest`, sent
+explicitly): 34 of 41 green with nothing to triage. 110 rows moved in six scenarios, four
+classes, one note each, checked mechanically before recording (every `.type` row taken by
+value `''` is the sibling of a lazy `.result`):
+
+- **A lazy `evaluate` offer for a static read that failed** (66; `comparer` 12,
+  `nc-evalarraysindexers` 50, `nc-evaluate` 4): `EqualityComparer<int>.Default` under a
+  `Dictionary` indexer or `ContainsKey`, `System.SR` under a missing key's message,
+  `test_nested_3`. hexdbg answers success with an empty type and `<not evaluated: this may
+  need the type initializer of 'T' to run first; expand to run it>`; the oracles answer.
+  `expected`: not running code on an implicit read is the mode's contract.
+- **The doubt offered** (18, `nc-evaluate`): statics that *read* 0 in types whose initializer
+  has not run, the `5`/`3`/`253` class recorded as a `gap` on hexdbg's raw storage since
+  09-04, now `<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>`.
+  `expected`, same contract.
+- **A lazy property row** (22; `nc-evaluate` 10, `nc-exceptionbreakpoint` 6,
+  `nc-nojmcexceptionbreakpoint` 6): a getter, interpreted, reaching a refused static --
+  `$exception.Message` reaching `System.SR`, a delegate's `Target` reaching `IntPtr.Zero`.
+  `expected`. (Measured in `tests/funceval.rs`: once `IntPtr`'s class initialization has run,
+  `IntPtr.Zero` reads 0, so even that offer is not empty.)
+- **`usings`' `TimeSpan.MaxValue.Ticks`** (4): netcoredbg cannot resolve the using-imported
+  name at all; hexdbg offers. `gap` on netcoredbg, as the row's earlier entries were.
+
+The entries carry no HRESULT, so they should hold on the Mac and Windows when those archives
+are re-dumped; the *old* entries keyed on hexdbg's refusal text become stale there and then,
+for `difftest.stale` over all three archives to prune, not before. A live re-run of the six
+and `basics` afterwards: all green; then the whole suite again on the committed engine (`7903b3e`): 40 of 41 green, `asynciter` once showing netcoredbg/net9.0 evaluate timeouts under the box's load and green on its re-run. The seventh scenario with rows, **`nc-nojmcasyncstepping`,
+is not this change**: 54 rows between netcoredbg and sharpdbg only (where an async step
+lands, frame lines, a step that exits), the same in two runs, no hexdbg value among them --
+the first linux-x64 run of that scenario, recorded by the platform's own pass (54 rows,
+`gap` on sharpdbg, its `[DebuggerStepThrough]` class in this platform's shape).
+
+**Measured along the way** (EVALUATOR.md has the detail): other threads are frozen during an
+evaluation because hexdbg freezes them -- a worker counting once a millisecond went 1 -> 1
+across a 300 ms initializer frozen, 2 -> 269 with the freeze off; a gentle `Abort` does not end
+a type initializer (a safe abort is deferred inside a `.cctor`) and `RudeAbort` does, about a
+second later; a breakpoint inside an initializer the debugger runs is skipped, as both oracles
+skip it. vscode-smoke has a fifth session for it, 88/88.
 
 ## Reported upstream
 

@@ -891,7 +891,7 @@ Actions; the private-repo rule is unaffected.
 
 ## 8. Open questions for the design session
 
-**The first seven were answered 2026-09-12, during M0; the eighth was added and answered 2026-09-19, when M5's LINQ half made the question concrete.** They are kept in place with their answers
+**The first seven were answered 2026-09-12, during M0; the eighth was added and answered 2026-09-19, when M5's LINQ half made the question concrete.** The tenth, func-eval's second slice, was added 2026-10-19 with question 3's first slice built. They are kept in place with their answers
 rather than deleted: each records what was decided and, where it mattered, what was measured
 to decide it. Question 4 is the one that changed under measurement, after the reply to
 netcoredbg#239.
@@ -988,6 +988,105 @@ netcoredbg#239.
    lock one of them holds. The harness has to say which mode an arm ran in: the oracles
    always func-eval, so hexdbg in `always` is what is diffed against them, and the default
    mode is a separate, smaller check that nothing runs implicitly.
+
+   **Built 2026-10-19 (linux-x64 container), the first slice: the setting, the func-eval
+   primitive, and the static initializer as its first consumer.** Getters and calls are
+   question 10 below, designed and not built.
+
+   *The setting* (`engine/src/settings.rs`): `funcEval` = `never` | `onRequest` | `always`
+   and `funcEvalTimeoutMs` (default 5000, netcoredbg's and Visual Studio's
+   `NormalEvalTimeout`; 1 to 600000), the same two keys in a `launch`/`attach`
+   configuration and in the per-user file, each key resolved on its own: configuration,
+   then file, then default. The file is `$HEXDBG_SETTINGS` when set, else
+   `%APPDATA%\hexdbg\settings.json` on Windows and `$XDG_CONFIG_HOME/hexdbg/settings.json`
+   or `~/.config/hexdbg/settings.json` on every Unix, macOS included. An unknown mode, a
+   file that is not JSON, or a key the file should not have is the launch's error, naming
+   where it came from. `Request::FuncEvalSettings` answers the resolved setting with each
+   value's source (`SettingSource::Launch` / `File(path)` / `Default`): the agent surface's
+   way to read it. `EvalContext` carries DAP's `evaluate` context into the engine; only
+   `repl` is a request.
+
+   *The primitive* (`session.rs`, `Controller::func_eval`): `CreateEval` on the evaluating
+   frame's thread, the eval loaded by the caller, every other thread frozen
+   (`SetAllThreadsDebugState(THREAD_SUSPEND, thread)`), `Continue` through `continue_on`,
+   and the controller pumps its own channel until `EvalComplete`/`EvalException` for that
+   eval -- the same thread and the same guard as every other `Continue`, which is question
+   6's rule kept. During the eval a stop on the evaluating thread (breakpoint,
+   `Debugger.Break`, step, exception) is skipped, as both oracles skip it; any other event
+   gets the session's ordinary bookkeeping, a stop on another thread is held as a deferred
+   stop, output is relayed, a request waits. Afterwards every walked frame is re-walked
+   under the same `frameId` (an `ICorDebugFrame` is neutered by the `Continue`) and the
+   value table's frames with them; `$returnValue` is re-read. At the timeout: `Stop`, every
+   thread back to `THREAD_RUN`, `Abort`, `Continue`; two seconds later `RudeAbort`; three
+   more and the eval is declared lost, the process stopped, and the answer says so.
+
+   *The consumer.* The two functions every static read goes through
+   (`values::static_field_value`, `static_of_class`) note, into a watch the session opens
+   around a request (`funceval.rs`), the type of a read that failed with one of the three
+   HRESULTs (`Missing`) or that read its default (`Default`). Evaluation is side-effect
+   free, so the session runs the noted initializers and simply asks again (at most four
+   rounds; each type at most once per session; a type whose initializer failed answers
+   that failure at every later read). The initializer is run the oracles' way:
+   `ICorDebugEval2::NewParameterizedObjectNoConstructor` (the runtime's half calls
+   `CheckRunClassInitThrowing` before it allocates), then `GC.SuppressFinalize` on the
+   object, then the handle disposed. `never` is the engine before the setting, byte for
+   byte: no watch is consulted and the refusals keep their sentences. `onRequest` offers:
+   a refused static, a static that reads as the default of a type with a `.cctor` the
+   session has not run, and a property row whose interpreted getter reached a refused
+   static (`$exception.Message` reaching `System.SR`), become a lazy row in the tree or a
+   lazy `evaluate` result
+   (`presentationHint.lazy`, text `<not read: this static may need the type initializer of
+   'T' to run first; expand to run it>` or `<reads 0, but the type initializer of 'T' may not
+   have run yet; expand to run it>`); `variables` on it runs the initializer and answers one
+   child, and a `repl` evaluate runs it directly. A default read deep inside a CoreLib body
+   is not offered: only the chain's own root is that value's doubt. `always` runs every
+   noted initializer, `Default` ones included where the type declares a `.cctor`. Breakpoint
+   conditions and logpoints never run one, in any mode (no watch is open there); see
+   question 10.
+
+   **Measured on this box (linux-x64, .NET 10.0.13), `tests/funceval*.rs`, `corpus/FuncEval`:**
+   - *Other threads.* Frozen, a worker counting once a millisecond read 1 before and 1 after
+     a 300 ms initializer; with the freeze turned off (`HEXDBG_FUNCEVAL_OTHER_THREADS=run`,
+     a diagnostic, not a setting) 2 before and 269 after. So on this runtime the other
+     threads do not run during an evaluation *because the debugger freezes them*, not by
+     themselves: `Continue` releases every thread whose debug state is `THREAD_RUN`. The
+     decision's sentence "a func-eval runs with every other thread frozen" describes the
+     engine's choice, not the runtime's default.
+   - *Abort.* `Abort` is `Thread::UserAbort(TA_Safe)` (`Debugger::FuncEvalAbort`), and a
+     safe abort is deferred while the thread runs a class constructor: an initializer in a
+     `Thread.Sleep` loop and one in a pure arithmetic loop both outlived a successful
+     `Abort` by the full two seconds, and both ended within about a second of `RudeAbort`
+     (4.0 s from the request with a 1000 ms timeout). The aborted eval completes with
+     `EvalComplete` and `GetResult` = `0x00131319` (`CORDBG_S_FUNC_EVAL_ABORTED` on this
+     runtime; a `void` call's is `0x00131316`). netcoredbg escalates to `RudeAbort` only when
+     `Abort` *fails*, so a stuck initializer is past its reach. A rude abort inside a
+     `.cctor` leaves the type's initialization failed for the life of the program; the
+     refusal says the program may be left in a state it would not otherwise reach.
+   - *Nested stops.* A breakpoint inside an initializer the debugger runs is skipped (one
+     `Breakpoint` callback continued), and does not fire later, since the initializer has
+     run; an initializer that throws arrives as one `Exception` and three `Exception2`
+     callbacks, all skipped, then `EvalException` with the `TypeInitializationException`.
+   - *Which reading a platform gives.* On this box a type the program never names reads
+     its default (`Throws`) or is refused (`Probe`, `TimeSpan` with `CLASS_NOT_LOADED`);
+     `Later`, named by `Main`, reads 0; `Holder`, `beforefieldinit` with an instance at the
+     stop, reads null. `onRequest` offers all of them, so a user sees the offer whichever
+     reading the runtime gives.
+   - *`IntPtr.Zero`.* Windows' reading of its `STATIC_VAR_NOT_AVAILABLE` (`values::static_read_error`:
+     storage "the runtime never allocates") is, on this box, storage not allocated *until
+     the type's class initialization runs*: after the debugger's eval on `System.IntPtr`
+     (which has no `.cctor`) `IntPtr.Zero` reads 0. So offering it is not an empty promise.
+
+   **The harness, the same day:** the whole suite on this engine, the hexdbg arm in
+   `onRequest` (now sent explicitly and recorded in each dump's `_meta.json`): 34 of 41
+   green unchanged; 110 rows moved in six scenarios, four classes -- the lazy `evaluate`
+   offer for a refused static (66: `comparer`, `nc-evalarraysindexers`, `nc-evaluate`),
+   the lazy offer of the default-reading doubt (18, `nc-evaluate`'s 5/3/253 rows), the
+   lazy property row (22: `nc-evaluate`'s delegate `Target`, both exception-breakpoint
+   scenarios' `$exception.Message`), all `expected` as this mode's specified behaviour;
+   and `usings`' `TimeSpan.MaxValue.Ticks` (4), a `gap` on netcoredbg, which cannot
+   resolve the name. The seventh, `nc-nojmcasyncstepping`, is netcoredbg against sharpdbg
+   only and not this change. The diffing against the oracles of what `always` answers is
+   the next harness item: a second hexdbg arm.
 
    **Built 2026-09-18 (item 11), and the flag was the smaller half.** `Variable` carries
    `may_be_uninitialised`, set on an evaluated expression and on every static row in the
@@ -1332,6 +1431,79 @@ netcoredbg#239.
    `RuntimeHelpers.IsReferenceOrContainsReferences<T>`, a JIT placeholder, refused by name;
    answering that one would be a new intrinsic and a question for this section, not asked
    yet. With a *literal* argument it still stops at the built-string address, unchanged.
+
+10. **Func-eval, the second slice: getters and calls. Designed 2026-10-19, not built.**
+   Question 3's setting governs these too (the user's decision covers both halves), and the
+   first slice built everything they share: the setting, `EvalContext`, the primitive
+   (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
+   abort, frames re-walked), the lazy node and its expansion. What it did not need, and
+   these do, is a way to hand a func-eval's *result* back into an evaluation in progress.
+
+   **The mechanism: replay, not re-entry.** An initializer's result is a side effect, so
+   the session could run it and ask again from the top. A call's result is a value the
+   interpreter needs in the middle of its loop, and two things forbid running the eval
+   there: the interpreter holds `ICorDebugValue`s that the eval's `Continue` neuters
+   (everything but strong handles), and it runs inside a closure that borrows the stop
+   while the pump needs the controller. So the same shape as the first slice, one step
+   further: the interpreter's `call_out` (and the other refusal sites below) records the
+   call it could not make -- method, type arguments, arguments as live debuggee values or
+   primitives -- into the request's watch and refuses; the session runs that call as a
+   func-eval (`CallParameterizedFunction`, receiver and arguments converted to strong
+   handles before the `Continue`), keeps the result as a strong handle in a per-request
+   memo keyed by *ordinal* (the n-th call the evaluation made), and runs the evaluation
+   again; this time `call_out` answers the n-th call from the memo. Interpretation is
+   deterministic and side-effect free, so the n-th call of the replay is the n-th call of
+   the first run; `call_out` checks the method and argument count against the memo entry
+   and refuses on a mismatch rather than trusting it. A call whose argument is an object
+   the *interpreter* built (section 8 question 8's heap) cannot be passed to the debuggee
+   and stays refused, by name. Cost: an expression with n calls runs n+1 times, each up to
+   the next call; n is small in every corpus row seen, and the interpretation is the cheap
+   part next to a func-eval.
+
+   **Which refusals become func-evals, in this order** (safest and most self-contained
+   first; count each with `difftest/tools/survey_evaluator_gaps.py` on a fresh archive
+   before building, since every milestone moves them):
+   1. **JIT placeholders** (`eval/memory.rs`, `jit_placeholder`):
+      `RuntimeHelpers.IsBitwiseEquatable<T>`, `IsReferenceOrContainsReferences<T>`, the
+      `Unsafe` family. Func-eval the placeholder *itself*: generic arguments only, no
+      receiver, no state, and the JIT's own answer is by definition the right one. This is
+      what stops `System.Array.IndexOf(words, words[1])` and `StartsWith` with a live
+      argument today, and it exercises the memo with no handles at all.
+   2. **`call_out`** (`eval/memory.rs`): a method with no IL body (an `InternalCall`, an
+      FCall, a P/Invoke): "'{name}' has no IL body to interpret, and running it would be a
+      func-eval". Receiver and arguments are debuggee values or primitives
+      (`ICorDebugEval::CreateValue`), so this is the first slice that needs the
+      handle conversion.
+   3. **A property the binder or the chain walk refuses outright**: "it is a property or
+      method, and those are Phase 3" (`eval/mod.rs`, a static property on a type the walk
+      reaches but the binder does not), and the indexer refusal "goes through its indexer,
+      a property (get_Item), which is a func-eval and Phase 3" (`values.rs`). The getter is
+      *interpreted* first, as `getter.rs` does today, and func-evaled only where the
+      interpretation refuses: the no-side-effect path stays the primary one, and a
+      func-eval answers only what interpretation cannot.
+   4. **Rendering**: `ToString()` overrides, a `DebuggerDisplay` fragment that needs a
+      call, `DebuggerTypeProxy` construction (`values.rs`, `collections.rs`),
+      `Exception.Message` where only `_message` is read. These run during a Locals listing,
+      which is never a request: under `onRequest` each becomes a lazy row (the first
+      slice's `Node::Lazy` with a call to replay instead of an initializer), under
+      `always` it runs.
+   5. **Writes**: `setVariable`/`setExpression` through a property setter ("assigning to it
+      runs its setter, which is a func-eval") and a string assignment
+      (`ICorDebugEval::NewString`). A set is the user's explicit act, so it runs under
+      `onRequest` as well as `always`, never under `never`.
+
+   **Also in that slice.** `Debugger.NotifyOfCrossThreadDependency`: enable
+   `ICorDebugProcess3::SetEnableCustomNotification` for CoreLib's
+   `Debugger+CrossThreadDependencyNotification` during an eval and abort on it, as
+   netcoredbg does (a getter that waits on another thread -- `Task.Result` -- deadlocks
+   against the freeze otherwise, and costs the full timeout); the refusal says the
+   evaluation needs other threads to run, Visual Studio's wording of the same offer.
+   **Breakpoint conditions and logpoints**: the first slice never func-evals for them (no
+   watch is open), but nothing structural forbids it -- `bookkeeping` runs on the
+   controller thread after the callback has returned, so the `Continue` there is the
+   controller's, exactly as at a user's stop. Whether a condition is "implicit" (so
+   `onRequest` refuses it) or the user's own request (so it runs) is the user's question,
+   not yet asked; Visual Studio runs it.
 
 ## 9. Kick-off checklist, 2026-09-11
 
