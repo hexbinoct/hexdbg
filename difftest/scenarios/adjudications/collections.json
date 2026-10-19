@@ -168,6 +168,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "291b81433f5e8b9f": {
+      "left": "'error: 0xADDR'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.span[3].message",
+      "right": "\"'span[3]' is not evaluated: the IL body of 'System.Runtime.CompilerServices.Unsafe.Add' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret; it is not run in the program instead: 'System.Runtime.CompilerServices.Unsafe.Add' returns a reference (a managed pointer), which a func-eval cannot hand back; and 'System.Span`1.get_Item', the call it was reached from, cannot be made in the program in its place: 'System.Span`1.get_Item' returns a reference (a managed pointer), which a func-eval cannot hand back\"",
+      "verdict": "gap"
+    },
     "2bb4aa404254c193": {
       "left": "'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!'",
       "note": "M5's first half, measured: hexdbg answers List<T>.Find, Exists, FindIndex and TrueForAll with a lambda -- 991, true, 991, true -- and netcoredbg answers none of them. netcoredbg cannot evaluate a lambda at all, and the reason is in its source rather than inferred from the message: src/managed/StackMachine.cs maps a fixed table of Roslyn SyntaxKinds onto its own opcodes, no lambda kind is in it, and the syntax walk falls through to `default:` and throws SyntaxKindNotImplementedException. What reaches the user is a .NET exception type name -- 'NetCoreDbg.Evaluation+SyntaxKindNotImplementedException: Parameter not implemented!' -- which is the ROADMAP section 5 complaint in its purest form: a debugger handing a client the name of its own internal type. Reported upstream as a new finding (README, the M5 baseline section); not yet filed. gap on netcoredbg. THE CORROBORATION IS THE POINT OF THIS ENTRY: sharpdbg answers the same four with byte-identical values and types, so the two arms that can evaluate a lambda agree exactly, and they reach the agreement by opposite routes. sharpdbg compiles a helper assembly and loads it into the debuggee; hexdbg resolves Predicate<T>::Invoke to Resolved::DelegateInvoke, hands the delegate back through Memory::invoke_delegate, and evaluates the lambda's AST with the element bound to its parameter -- the debuggee executes no instruction. List<T>.Find, FindIndex(int,int,Predicate<T>) and TrueForAll are plain loops over _items with no allocation and no try/finally (refs/runtime/.../Collections/Generic/List.cs, 505-560 and 1168), which is why this is the set that lands first and why FindAll and ConvertAll do not.",
@@ -766,6 +774,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.list.FindIndex(v => v > 990).success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "e7889e9d1c8e9a09": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictionary[\"a\"].message",
+      "right": "'\\'dictionary[\"a\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "e79f884a00f88f7f": {

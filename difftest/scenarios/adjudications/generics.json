@@ -232,6 +232,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a92e59bcffde9a28": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.point.ToString().message",
+      "right": "\"'point.ToString()' is not evaluated: local 0 has not been written; and 'Generics.Point.ToString', the call it was reached from, cannot be made in the program in its place: its receiver is a struct the program holds in place, which no handle holds across the call\"",
+      "verdict": "gap"
+    },
     "ad68b0e7c9cd05aa": {
       "left": "'{Generics.Point}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",

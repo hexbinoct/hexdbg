@@ -1088,6 +1088,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "de29f1e3069229c3": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dict[\"c\"].message",
+      "right": "'\\'dict[\"c\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "dec51b31fa5c0804": {
       "left": "'Views.Point'",
       "note": "A string-keyed indexer: 'dict[\"c\"]' is not a form the Phase 1 evaluator parses at all (it takes identifiers, member access and integer indexing). Distinct from the integer-index gap above -- that one is parsed and refused for needing a func-eval, this one is not parsed. The dictionary view names its children by rendered key, so the lookup has a route once the parser grows one.",
@@ -1198,6 +1206,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[17:sortedList].value",
       "right": "'Count = 2'",
+      "verdict": "gap"
+    },
+    "e7f151300fb8fa62": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.byName[\"unit\"].message",
+      "right": "'\\'byName[\"unit\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "e9ab6a9b32207156": {

@@ -120,6 +120,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2d1c105bc6a1724d": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
+      "verdict": "gap"
+    },
     "2d4c3d1d116e8e80": {
       "left": "True",
       "note": "dict[7] at 'after', once the comparer is live: FindValue misses, ThrowHelper.ThrowKeyNotFoundException runs, and formatting its message reaches System.SR.s_usingResourceKeys, a static of a type the program has not loaded -- the same refusal nc-evalarraysindexers records for dictis[5] and dictis[i7] (EVALUATOR.md section 8 question 3: read the storage, never run the initializer). Both oracles say the evaluation throws KeyNotFoundException; hexdbg is on that road and stops before it can name the exception. gap on hexdbg.",
@@ -502,6 +510,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[1].evaluate.dict[7].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "c497b8bd6dcafb87": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
       "verdict": "gap"
     },
     "c7e2bb4529ab7fa3": {

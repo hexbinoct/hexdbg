@@ -416,6 +416,14 @@
       "right": "0",
       "verdict": "gap"
     },
+    "436b408c895b5581": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[18:Data].value",
+      "right": "\"<unavailable: 'System.Exception.get_Data' writes to the program (a store to 'System.Exception._data'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "441ecb355ee61802": {
       "left": "'{System.Collections.ListDictionaryInternal}'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -710,6 +718,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.error.GetType().Name.message",
       "right": "\"'error.GetType()' is not evaluated: reading a field through an unmanaged pointer is not implemented\"",
+      "verdict": "gap"
+    },
+    "8f05f8cb279f4bec": {
+      "left": "'\"Graphs\"'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[21:Source].value",
+      "right": "\"<unavailable: 'System.Exception.get_TargetSite' writes to the program (a store to 'System.Exception._exceptionMethod'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
       "verdict": "gap"
     },
     "8f45eebd02b687c0": {
@@ -1008,6 +1024,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "c62db2b052f87886": {
+      "left": "'{System.Collections.ListDictionaryInternal}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[3:error].children[18:Data].value",
+      "right": "\"<unavailable: 'System.Exception.get_Data' writes to the program (a store to 'System.Exception._data'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "cb49433a39379cb6": {
       "left": "'{System.Collections.Generic.List<Graphs.Node>}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: Collection views. netcoredbg has none: a List<T> expands into _items/_size/_version plus every property and explicit interface member it func-evals, and its value is '{Ns.Type}'. hexdbg presents the elements, values the collection 'Count = N' (the [DebuggerDisplay] CoreLib itself puts on these types) and keeps the fields under a 'Raw View' child; elements are indexed children and 'Raw View' a named one, which is DAP's own split and why namedVariables/indexedVariables differ too. Gap on netcoredbg. The class is recorded in full against the 'views' scenario (difftest/README.md 'Collection views, and the Raw View node'); these are the same cause reaching the collections that were already sitting in other scenarios' corpora.",
@@ -1094,6 +1118,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].scopes[0:Locals].variables[1:head].children[2:Next].children[4:Peers].value",
       "right": "'Count = 0'",
+      "verdict": "gap"
+    },
+    "d8bc52d0fcdd30d3": {
+      "left": "'\"Graphs\"'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].scopes[0:Locals].variables[0:$exception].children[21:Source].value",
+      "right": "\"<unavailable: 'System.Exception.get_TargetSite' writes to the program (a store to 'System.Exception._exceptionMethod'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
       "verdict": "gap"
     },
     "d94a13fb136bae87": {

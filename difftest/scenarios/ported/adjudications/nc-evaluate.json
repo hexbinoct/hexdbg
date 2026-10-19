@@ -1744,6 +1744,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "1885c1cea0c31245": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "189fb1780d99b297": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2440,6 +2448,14 @@
       "right": "'object'",
       "verdict": "gap"
     },
+    "22f02e034c7ef1f8": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn() + 1.type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "2319d3d1f690bbee": {
       "left": "'301'",
       "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
@@ -2559,6 +2575,14 @@
       "path": ".stops[1].evaluate.testClass & testClass.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "2515a67abae16228": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "2568558afab21beb": {
       "left": "<absent>",
@@ -2871,6 +2895,14 @@
       "path": ".breakpoints[7].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "2b21e1c23c65bf4f": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'void' and 'int'\"",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn() + 1.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "2b73525de163a7ef": {
       "left": "10 members; only here: HasSingleTarget (System.Delegate)",
@@ -3590,6 +3622,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[13].evaluate.\"first\".ToString()??test_null.message",
       "right": "'\\'\"first\".ToString()??test_null\\' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3'",
+      "verdict": "gap"
+    },
+    "3574c0989ad7c007": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int' and 'void'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019), which netcoredbg reports without running anything. hexdbg evaluates the operand first: TestVoidReturn is made in the program (it prints) and only then is the expression refused, 'an expression that returns no value cannot be an operand' -- program code run for an expression C# rejects statically, and the refusal without its subject. Gap on hexdbg (the binder should type a void operand first).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[3].evaluate.1 + TestVoidReturn().message",
+      "right": "'an expression that returns no value cannot be an operand'",
       "verdict": "gap"
     },
     "3591d76da5784288": {
@@ -4480,6 +4520,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "431550e08f941aa2": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "4318611e276a708a": {
       "left": "\"error: The name 'test_nested_1.test_nested_2.nested_i' does not exist in the current context\"",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the parser or binder makes before any value is read, so there is no static read for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
@@ -4742,6 +4790,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".breakpoints[11].message",
       "right": "<absent>",
+      "verdict": "expected"
+    },
+    "48cc0a464dd53dfc": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "48d3d6ea626183d5": {
@@ -6000,6 +6056,14 @@
       "right": "\"error: Operator '-' cannot be applied to operands of type 'bool' and 'int'\"",
       "verdict": "gap"
     },
+    "5e1cb0d35ff6af37": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "5e25ef39dfa6a6b8": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6584,6 +6648,14 @@
       "right": "'string[0]'",
       "verdict": "gap"
     },
+    "67d1ad20dff0f0ef": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "67f9d61fb372c58a": {
       "left": "\"error: The name 'VSCodeTestEvaluate.test_this_t.this_i' does not exist in the current context\"",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the parser or binder makes before any value is read, so there is no static read for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
@@ -7158,6 +7230,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[33:conditional_array].indexedVariables",
       "right": "2",
+      "verdict": "expected"
+    },
+    "704d3d6c13d44375": {
+      "left": "'Expression has been evaluated and has no value'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn().result",
+      "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvaluate.test_this_t.TestVoidReturn' run in the program; expand to run it>\"",
       "verdict": "expected"
     },
     "708ca2309e1f1a14": {
@@ -7824,6 +7904,14 @@
       "right": "'VSCodeTestEvaluate.test_struct1_t'",
       "verdict": "expected"
     },
+    "7af793b32735e345": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "7b019cdf971985aa": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -8240,6 +8328,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "8200c2a67c5bd5c0": {
+      "left": "False",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.1 + TestVoidReturn().success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "82562e53ea98149d": {
       "left": "\"error: The name 'not_declared' does not exist in the current context\"",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the parser or binder makes before any value is read, so there is no static read for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the name. netcoredbg's message is 'error: ' plus the CS0103 text for the whole expression; hexdbg's is the same text without the prefix for a bare name, and for a dotted one says which part failed and why: a type with no such member (CS0117 wording), an instance member named through its type (CS0120), a bare type name where a value is needed (CS0119), or the first segment that does not resolve. Same refusal, different words.",
@@ -8286,6 +8382,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[13].evaluate.A_class??test_null??test_null.success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "82bb10e70cc458e2": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
       "verdict": "gap"
     },
     "82cfcdc0bbca42f3": {
@@ -9312,6 +9416,14 @@
       "right": "''",
       "verdict": "gap"
     },
+    "90d020dcabdcfbe2": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.1 + TestVoidReturn().type",
+      "right": "''",
+      "verdict": "gap"
+    },
     "90d0b528dfa1c33c": {
       "left": "'IntPtr'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. How hexdbg lays out a value it has already read (a DAP field, a type's spelling, a frame's name, which members a node lists); no static read waits on a type initializer here, so the mode leaves the row as it was. The onRequest pairing's note for the same row: System.IntPtr / UIntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint / nuint (identical since C# 11), the way both render Int32 as int. Both defensible. Re-opened at a new child index by M2b, which added property rows above these fields and shifted every later one; same cause, same verdict, and the note is the one already recorded on this class.",
@@ -9488,6 +9600,14 @@
       "right": "'int?'",
       "verdict": "gap"
     },
+    "946fec56d4ac6f29": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "94a3c9dc56fb6809": {
       "left": "\"error: The name 'not_var' does not exist in the current context\"",
       "note": "sharpdbg DAP CONFORMANCE BUG, at scale. Both arms fail to evaluate the expression and agree on the reason word for word; they disagree only about how a failure is reported. netcoredbg answers success:false with the reason in `message`. sharpdbg answers success:TRUE and puts the reason in `result`, so a client cannot distinguish a failed lookup from a value whose contents happen to be that string. Already recorded from 36 instances in the hand-written suite; the ported corpus raises it to 189 and shows it is the default path, not an edge case. ROADMAP 5 is about exactly this failure: an agent reads a lookup failure as data. Our engine must answer success:false.",
@@ -9527,6 +9647,14 @@
       "path": ".stops[1].evaluate.testClass - 1.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "956e12f89aafa440": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "9579ae900f0a5863": {
       "left": "False",
@@ -9583,6 +9711,14 @@
       "path": ".stops[1].evaluate.testStruct << 2.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "960cdbbcc0ef51d1": {
+      "left": "'void'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn().type",
+      "right": "''",
+      "verdict": "expected"
     },
     "9650d2e9329a0e00": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'VSCodeTestEvaluate.coalesce_test_A' and 'decimal'\"",
@@ -10616,6 +10752,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "a6f611084eb1c1a1": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "a70a76e3bb7764b3": {
       "left": "'{VSCodeTestEvaluate.coalesce_test_A}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -10638,6 +10782,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].evaluate.test_nested_1.test_nested_2.nested_i.result",
       "right": "\"error: An object reference is required for the non-static field, method, or property 'test_nested.test_nested_1.test_nested_2.nested_i'\"",
+      "verdict": "gap"
+    },
+    "a76d9d031fcc2775": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'void' and 'int'\"",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019), which netcoredbg reports without running anything. hexdbg evaluates the operand first: TestVoidReturn is made in the program (it prints) and only then is the expression refused, 'an expression that returns no value cannot be an operand' -- program code run for an expression C# rejects statically, and the refusal without its subject. Gap on hexdbg (the binder should type a void operand first).",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn() + 1.message",
+      "right": "'an expression that returns no value cannot be an operand'",
       "verdict": "gap"
     },
     "a77639d712361ee4": {
@@ -11008,6 +11160,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "ad6ae611ad146eb9": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "ad845018ce42b5ec": {
       "left": "\"error: Operator '<' cannot be applied to operands of type 'bool' and 'bool'\"",
       "note": "Both arms now refuse the expression with the SAME C# diagnostic, word for word, and netcoredbg prefixes it with the compiler's own 'error: ' or 'error CSxxxx: '. This is new as of Phase 3 M1b: hexdbg used to answer these with its Phase 1 not-evaluated sentence, and the primitive evaluator now binds them and reports what C# reports (Operator '!' cannot be applied to operand of type 'int', The name 'not_var' does not exist in the current context, and so on) - the wording comes from matching Roslyn over 5,110 corpus expressions, not from copying netcoredbg. DAP leaves 'message' to the adapter and a client reads it as prose, so carrying the compiler's prefix into it is a presentation choice and not a defect on either side. Recorded as expected rather than as a gap because the information a client gets is identical.",
@@ -11143,6 +11303,14 @@
       "path": ".stops[0].evaluate.multi_array2[].message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "b031820a56949ba5": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "b0434f7491965105": {
       "left": "True",
@@ -11464,12 +11632,28 @@
       "right": "\"error: Member 'MethodCallTest1.Calc1()' cannot be accessed with an instance reference; qualify it with a type name instead\"",
       "verdict": "gap"
     },
+    "b404f0f374ecbb9c": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "b41334f51d19b724": {
       "left": "'666'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[1].evaluate.1 + testStruct2.result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "b4277ab10d7a97e1": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
       "verdict": "gap"
     },
     "b43348b11ebb9720": {
@@ -12968,6 +13152,14 @@
       "right": "\"An object reference is required for the non-static field, method, or property 'VSCodeTestEvaluate.test_this_t.this_static_str'\"",
       "verdict": "expected"
     },
+    "cdeb6f8c114e1e5c": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "cdf3719fe71c1290": {
       "left": "\"error CS0019: Operator '|' cannot be applied to operands of type 'VSCodeTestEvaluate.TestOperators3' and 'VSCodeTestEvaluate.TestOperators3'\"",
       "note": "Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
@@ -14048,6 +14240,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "e19be6ef7a3acb2c": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "e1a8745a062a9a75": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'VSCodeTestEvaluate.test_struct1_t' and 'VSCodeTestEvaluate.coalesce_test_A'\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -14352,6 +14552,14 @@
       "right": "\"Operator '&&' cannot be applied to operands of type 'int' and 'int'\"",
       "verdict": "expected"
     },
+    "e5ccef7ad5c65a27": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.1 + TestVoidReturn().result",
+      "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvaluate.test_this_t.TestVoidReturn' run in the program; expand to run it>\"",
+      "verdict": "gap"
+    },
     "e5d31c56500cb741": {
       "left": "'{int[3]}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -14374,6 +14582,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1m || 1m.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "e5fca140777f26ec": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
       "verdict": "gap"
     },
     "e5ffe90cae3e79d3": {
@@ -14550,6 +14766,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.1m && 1m.result",
       "right": "\"error: Operator '&&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
+      "verdict": "gap"
+    },
+    "e89f15a702b0b4d6": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn() + 1.result",
+      "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvaluate.test_this_t.TestVoidReturn' run in the program; expand to run it>\"",
       "verdict": "gap"
     },
     "e8bab9b550b14a7b": {
@@ -15344,6 +15568,14 @@
       "right": "[]",
       "verdict": "gap"
     },
+    "f4c6caa848b4182e": {
+      "left": "\"error CS0019: Operator '+' cannot be applied to operands of type 'int' and 'void'\"",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.1 + TestVoidReturn().message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "f4f2f8d5de7b3df0": {
       "left": "\"0 '/0'\"",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces -- '{int[2, 3]}', '{System.Collections.Generic.List<string>}', '{System.Reflection.TargetParameterCountException}'. sharpdbg renders a summary: the array's shape without braces, 'Count = 5' for a collection, and an exception's ToString() including its message. Same judgement as the hand-written suite; the ported corpus adds SortedList and the MyInt/MyString wrapper types and no new information. Recorded as entries, not a rule, so a changed value re-opens the judgement.",
@@ -15598,6 +15830,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.testStruct | 2.success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "f887d63a26080e2a": {
+      "left": "False",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. 1 + TestVoidReturn() and TestVoidReturn() + 1 are C# type errors (CS0019, an operator on void), which netcoredbg reports without running anything. hexdbg binds an operator by evaluating its operands, so it meets the void call first and OFFERS it (the call is escalated from Console's unloaded type) before it can know the expression is ill-typed: an offer for an expression that would be refused whatever the call returned. Gap on hexdbg: the binder should type a void operand before evaluating it.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.TestVoidReturn() + 1.success",
+      "right": "True",
       "verdict": "gap"
     },
     "f89320711d87f6f0": {
@@ -16048,6 +16288,14 @@
       "right": "\"The name 'not_var' does not exist in the current context\"",
       "verdict": "expected"
     },
+    "ff5561d00d6fdf06": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. A call the interpreter has PROVED writes to the program is refused by name instead: the interpreter reached the store at or below the nearest call it would otherwise make -- Exception.get_Data stores _data (Data), get_TargetSite stores _exceptionMethod (TargetSite, and Source, which reads TargetSite), Delegate.GetMethodImpl stores _methodBase (Method) -- so that call is not made: ''X' writes to the program (a store to 'F'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided'. The oracles run it and change the object (netcoredbg#238). Whether always may make such a call is the user's question, recorded in EVALUATOR.md section 8 question 10 and not yet answered. Gap on hexdbg until it is.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<unavailable: 'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase'), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided>\"",
+      "verdict": "gap"
+    },
     "ff71e8973d74ec9c": {
       "left": "'VSCodeTestEvaluate.test_child'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -16103,6 +16351,14 @@
       "path": ".stops[1].evaluate.1f >> 1.result",
       "right": "\"error: Operator '>>' cannot be applied to operands of type 'float' and 'int'\"",
       "verdict": "gap"
+    },
+    "ffeffbe3214366f0": {
+      "left": "'{System.Reflection.RuntimeMethodInfo}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[9:Method].value",
+      "right": "\"<not evaluated: this needs a call to 'System.Delegate.FindMethodHandle' run in the program; expand to run it>\"",
+      "verdict": "expected"
     }
   },
   "rules": [

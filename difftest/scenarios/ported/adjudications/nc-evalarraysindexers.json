@@ -48,6 +48,14 @@
       "right": "\"'dictis[ 4 ]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
+    "0180a164b4bd26a9": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\" ].message",
+      "right": "'\\'slist[\"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "018f80226697e6c9": {
       "left": "'int'",
       "note": "funcEval onRequest (this arm's mode, 2026-10-19 evening): a refusal GROWN BY the root's own section 8 question 3 doubt is offered instead of refused. Program.str (nc-evalarraysindexers) and test_static_class1_t.cl (nc-evaluate) are statics of types whose initializer has not run at the stop; they read null, and an index or member on them was refused 'Object reference not set to an instance of an object. 'str' is a static field of ..., which declares a static constructor, and its storage reads as the default ... hexdbg reads static storage as it is and will not run a type initializer to find out' -- the item-11 hedge, whose last clause is false in this mode, where hexdbg does run it on request. The read is one initializer away, so it is offered the way a refused static is ('<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>'); expanding runs the initializer and evaluates again, and the always arm answers these rows outright (dictsi[str[2]] 2, indexAsString[2, str[2]] 4, dictsi[str[2 + 2]] 4, agreeing with both oracles). A refusal for any other reason stays a refusal, whatever the evaluation read on the way. Each arm right for its own mode: expected. Supersedes, for these rows, the 35-row item-11 gap entries keyed on the hedge's text.",
@@ -70,6 +78,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.dictsi[4].message",
       "right": "\"'dictsi[4]' is not evaluated: argument 1: cannot convert from 'int' to 'string'\"",
+      "verdict": "gap"
+    },
+    "0258dd35fc4db26d": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\"].message",
+      "right": "'\\'slist[ \"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "03255d9b90e6db60": {
@@ -126,6 +142,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[ 2 + 2]].message",
       "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "0409a38201ed2e30": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].message",
+      "right": "'\\'dictsi[\"five\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "042b4f109a02b077": {
@@ -232,6 +256,14 @@
       "right": "'error: Evaluation threw System.Collections.Generic.KeyNotFoundException'",
       "verdict": "gap"
     },
+    "0667b02a28a502f1": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\" ].message",
+      "right": "'\\'slist[ \"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "06d20c20796dc123": {
       "left": "'int'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -326,6 +358,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.slist[str[2+2 ]].message",
       "right": "\"'slist[str[2+2 ]]' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented\"",
+      "verdict": "gap"
+    },
+    "0908ca39ad7bc929": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1+i4,1].message",
+      "right": "\"'indexAsString[i1+i4,1]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
       "verdict": "gap"
     },
     "093807a7ec5c957a": {
@@ -1216,6 +1256,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2214d3d7b2932cad": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\" ].message",
+      "right": "'\\'dictsi[\"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "2246587888755914": {
       "left": "<absent>",
       "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
@@ -1270,6 +1318,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dictmsmi[\"a string\"].success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "23053842848741fb": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\"].message",
+      "right": "'\\'dictsi[ \"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "232280247f1c74f1": {
@@ -1784,12 +1840,28 @@
       "right": "False",
       "verdict": "gap"
     },
+    "3251a3d01b78fdb0": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s.message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program; and 'System.Collections.Generic.Dictionary`2.get_Item', the call it was reached from, cannot be made in the program in its place: its argument 1 is a copy of a struct the evaluation holds, not a value in the program\"",
+      "verdict": "gap"
+    },
     "3256151df186e8de": {
       "left": "<absent>",
       "note": "The same throw-as-refusal cause as the entry above, one layer lower: here the out-of-range index is caught by the engine's own array read (twoDimInt[5,1] on a 5x5, lists[i7] on a shorter list) rather than by an interpreted throw, so the sentence is the engine's rather than the exception's. Both are the same disagreement -- the program raises, hexdbg presents a refusal, netcoredbg presents a successful evaluation carrying the exception -- and both re-open when the response shape is fixed. Kept as its own entry rather than folded into the one above because the sentence has a different source and a fix to one will not change the other. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].message",
       "right": "\"'indexAsString[i1, i2+i4]' is not evaluated: Index was outside the bounds of the array.\"",
+      "verdict": "gap"
+    },
+    "32b7223e55548ce3": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].message",
+      "right": "\"'indexAsString[i1, i2+i4]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
       "verdict": "gap"
     },
     "32d31139c24eec49": {
@@ -1872,6 +1944,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "34852a3366716787": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1+i4,1].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "34b0ec07ec00b670": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -1886,6 +1966,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[2+2]].message",
       "right": "\"'dictsi[str[2+2]]' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented\"",
+      "verdict": "gap"
+    },
+    "353d1bcf0d892edf": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\"].message",
+      "right": "'\\'slist[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "354ebb4bcac48428": {
@@ -2046,6 +2134,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictsi[str[2 + 2]].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "39d79cde434d9b31": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s.message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program; and 'System.Collections.Generic.Dictionary`2.get_Item', the call it was reached from, cannot be made in the program in its place: its argument 1 is a copy of a struct the evaluation holds, not a value in the program\"",
       "verdict": "gap"
     },
     "39f2ce7299b75931": {
@@ -2280,6 +2376,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3de5ba9c2df74572": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\" ].message",
+      "right": "'\\'dictsi[\"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "3de9ba2ae718efa1": {
       "left": "'int'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2304,12 +2408,28 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3e479d65260b6f48": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[4]].s .message",
+      "right": "\"'dictmims[myInts[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program; and 'System.Collections.Generic.Dictionary`2.get_Item', the call it was reached from, cannot be made in the program in its place: its argument 1 is a copy of a struct the evaluation holds, not a value in the program\"",
+      "verdict": "gap"
+    },
     "3eb5647116dee40d": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i7].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "3f11734391f20c73": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\" ].message",
+      "right": "'\\'dictsi[ \"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "3f2e51f7c80bfe20": {
@@ -2416,6 +2536,14 @@
       "right": "'int[2, 3]'",
       "verdict": "gap"
     },
+    "41dd0154c5628dbc": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\"].message",
+      "right": "'\\'dictsi[ \"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "41ea81412bd4abab": {
       "left": "'{System.IndexOutOfRangeException}'",
       "note": "AN EXPRESSION THAT THROWS: neither arm's contract is usable, and they are wrong in opposite directions. netcoredbg answers success:TRUE with the exception object as the value -- `simpleInt[11]` returns result '{System.IndexOutOfRangeException}' and type 'System.IndexOutOfRangeException'. sharpdbg answers 'error: Evaluation threw System.IndexOutOfRangeException' (over its usual wrong transport). 52 divergent paths covering IndexOutOfRange, KeyNotFound, ArgumentOutOfRange and NullReference from array, List, Dictionary and SortedList indexers. netcoredbg's answer is the more dangerous of the two for ROADMAP 5: an out-of-range read is reported as a successful evaluation, so an agent reads the exception as the value. Our engine must answer success:false, naming the exception type and its message.",
@@ -2430,6 +2558,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[3,str[3] ].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "42028f6601e05321": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\"].message",
+      "right": "'\\'dictsi[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "4297c53f6e3ac344": {
@@ -2496,6 +2632,14 @@
       "right": "6 members; ints2dim, intLength, Item, ints, flLength, Item",
       "verdict": "gap"
     },
+    "43d68b5841f98045": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[1]].s.message",
+      "right": "\"'dictmims[myInts[1]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program; and 'System.Collections.Generic.Dictionary`2.get_Item', the call it was reached from, cannot be made in the program in its place: its argument 1 is a copy of a struct the evaluation holds, not a value in the program\"",
+      "verdict": "gap"
+    },
     "43efa1cc37c6b8ad": {
       "left": "'4'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2552,6 +2696,14 @@
       "right": "1",
       "verdict": "gap"
     },
+    "44e1bb8297560627": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[myInts[5]].message",
+      "right": "\"'dictmims[myInts[5]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program; and 'System.Collections.Generic.Dictionary`2.get_Item', the call it was reached from, cannot be made in the program in its place: its argument 1 is a copy of a struct the evaluation holds, not a value in the program\"",
+      "verdict": "gap"
+    },
     "44eaeadc9229ad5d": {
       "left": "<absent>",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: Dictionary<MyInt,MyString> lookups (dictmims[...]). Under onRequest the lookup stopped at the comparer's static (EqualityComparer<MyInt>.Default) and was offered lazily; under always that type initializer runs, and the interpreted lookup then reaches RuntimeHelpers.TryGetHashCode, a body the runtime provides rather than compiles. Running it would be a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), so hexdbg refuses and names the method where both oracles answer the value (or the KeyNotFoundException for a missing key). The same cause as the onRequest pairing's 'A lookup that reaches a CoreLib method the runtime provides' class, reached by more rows now. gap on hexdbg.",
@@ -2599,6 +2751,14 @@
       "path": ".stops[0].evaluate.indexAsString[ 5, str[5] ].message",
       "right": "\"Object reference not set to an instance of an object. 'str' is a static field of 'VSCodeTestEvalArraysIndexers.Program', which declares a static constructor, and its storage reads as the default: the initializer may not have run yet, or the program may hold a default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
       "verdict": "gap"
+    },
+    "4616f9e9c1aca42a": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "4622a8d1c6defde8": {
       "left": "'int'",
@@ -2670,6 +2830,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[i1+i2 ].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "4733e61e0084d1cb": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmims[ myInts[4]].s .message",
+      "right": "\"'dictmims[ myInts[4]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: its argument 1 is a managed pointer the evaluation holds, which cannot be handed to the program; and 'System.Collections.Generic.Dictionary`2.get_Item', the call it was reached from, cannot be made in the program in its place: its argument 1 is a copy of a struct the evaluation holds, not a value in the program\"",
       "verdict": "gap"
     },
     "4779015aa63c13b5": {
@@ -3056,6 +3224,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "51eebfa41e2c051b": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\"].message",
+      "right": "'\\'slist[ \"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "52470a8ad494d1c9": {
       "left": "<absent>",
       "note": "Every one of these indexes str[...], a STATIC field of Program whose type initializer has not run at this stop. hexdbg reads the storage and finds null (EVALUATOR.md section 8 question 3: read the storage, never force the .cctor), so indexing it is a NullReferenceException; both oracles force the initializer by allocating an instance without a constructor and answer the element. The value, the verdict and the design decision are all unchanged from the 35-entry class this replaces. What changed is item 11: the refusal now names the static and its declaring type, and says that the default it read may be an unrun initializer OR a default the program holds, because nothing in ICorDebug tells the two apart -- so the engine states the ambiguity instead of hiding it behind a bare null reference. Beside it, the engine API now carries may_be_uninitialised on the evaluated value and on every static row in the variables tree, which is what section 8 promised and the code did not have. Still gap on hexdbg: a reader does expect the element the oracles print, and that is what the verdict records; the message is now a decision they can read rather than an omission.",
@@ -3256,6 +3432,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "58474f364eb1e87b": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1, i2+i4].message",
+      "right": "\"'twoDimInt[i1, i2+i4]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
+      "verdict": "gap"
+    },
     "58cf1d13cfcd09f1": {
       "left": "'\"four\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3318,6 +3502,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.lists[i7].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "5b085310104f5ec8": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\" ].message",
+      "right": "'\\'slist[\"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "5b39b016e2ae2267": {
@@ -3432,6 +3624,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "5dfcfb97878e4364": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\"].message",
+      "right": "'\\'dictsi[ \"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "5e40b9d192bd7370": {
       "left": "False",
       "note": "netcoredbg returns NO DIAGNOSTIC. Both arms fail, but netcoredbg's entire explanation is `error: 0xADDR` -- a bare HRESULT -- where sharpdbg names the cause: \"Argument 1: cannot convert from 'string' to 'int'\", \"An object reference is required for the non-static field, method, or property 'Program.test_funct2()'\". 207 divergent paths, the single largest class in the ported corpus. Under ROADMAP 5 this is worse than a wrong answer: an agent given `error: 0xADDR` has nothing to act on and no way to tell a syntax error from a type error from an unsupported feature. sharpdbg's transport is still wrong here (success:true, see eval-transport); the message quality is the finding. Our engine must answer success:false AND say why.",
@@ -3494,6 +3694,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[5].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "5fd75ce2f382c56a": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\" ].message",
+      "right": "'\\'slist[ \"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "5fd776a045418197": {
@@ -3848,6 +4056,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "698f74d58d157b55": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\" ].message",
+      "right": "'\\'slist[\"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "69d52cae8fb8fff7": {
       "left": "'\"three\"'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -4072,12 +4288,28 @@
       "right": "5",
       "verdict": "expected"
     },
+    "6fb9c8a24da24ba5": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"one\" ].message",
+      "right": "'\\'dictsi[ \"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "701d1d214793f3b9": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.sinull?[0].success",
       "right": "False",
+      "verdict": "gap"
+    },
+    "70681bca02a6ee68": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictis[5].message",
+      "right": "\"'dictis[5]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
       "verdict": "gap"
     },
     "70787208e9e65265": {
@@ -4182,6 +4414,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.indexAsString[4, str[4]].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "72c2c073bab93564": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\"].message",
+      "right": "'\\'slist[\"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "73465ad116ed31ae": {
@@ -4319,6 +4559,14 @@
       "path": ".stops[0].evaluate.indexAsString[4, str[4]].type",
       "right": "''",
       "verdict": "expected"
+    },
+    "760d0c023fc6ac0a": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[11,str[10]].message",
+      "right": "\"'indexAsString[11,str[10]]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
+      "verdict": "gap"
     },
     "761b349e1364615a": {
       "left": "<absent>",
@@ -4792,6 +5040,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "81f1721879a0acbf": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"four\"].message",
+      "right": "'\\'dictsi[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "81f8de19d00b2b42": {
       "left": "True",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: lookups of a key the dictionary does not hold (dictis[5], dictis[i7], dictsi[str[5]] = 'five', indexAsString[11|i1, str[10]] = 'ten' in IndexAsString.digits). The program throws KeyNotFoundException, as both oracles report (netcoredbg as a successful value, sharpdbg as its error-as-result). Under always the statics these lookups wait on are initialised (EqualityComparer<int>, Program.str, IndexAsString.digits), the interpreted throw then needs the exception's message, the SR.GetResourceString path takes a lock, and System.Threading.Monitor.TryEnter_FastPath is an FCall with no IL: a call by func-eval, the second slice. hexdbg refuses and names the method. Same cause as comparer's dict[7] under this arm. gap on hexdbg.",
@@ -5118,6 +5374,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].result",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "8d06d66409587f8e": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictis[i7].message",
+      "right": "\"'dictis[i7]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
       "verdict": "gap"
     },
     "8d39449e288bb667": {
@@ -5800,6 +6064,14 @@
       "right": "\"<not evaluated: this may need the type initializer of 'VSCodeTestEvalArraysIndexers.Program' to run first; expand to run it>\"",
       "verdict": "expected"
     },
+    "9db135bb29dc3352": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\"].message",
+      "right": "'\\'slist[ \"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "9dd4f4f274b0fdcf": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -6064,6 +6336,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a450a03527786f25": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\" ].message",
+      "right": "'\\'dictsi[\"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "a47b1929ce1e4b6c": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6184,6 +6464,14 @@
       "right": "False",
       "verdict": "gap"
     },
+    "a747906e509b0665": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\" ].message",
+      "right": "'\\'slist[ \"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "a757ad02944f67e2": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6256,6 +6544,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "a99ba2260575437f": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\"].message",
+      "right": "'\\'dictsi[\"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "a9d6a28f91977d40": {
       "left": "<absent>",
       "note": "SortedList<string,int> lookups, and these eight rows used to carry an opaque 'GetFieldValue failed: E_INVALIDARG'. The cause is now known and fixed: ICorDebug will not read a string's internals through GetFieldValue -- a string is an ICorDebugStringValue and _stringLength is not reachable that way -- so String.CompareTo stopped on its first line, which is what every SortedList<string,V> lookup runs. The engine answers _stringLength from the string itself now, in UTF-16 code units. What is left is the class these rows join: the key is a LITERAL, so the comparison wants the address of the characters of a string this evaluation built, and such a string has characters but no object in the debuggee. Same cause as dictsi[\"one\"] and dict[\"c\"]. Gap on hexdbg.",
@@ -6295,6 +6591,14 @@
       "path": ".stops[0].scopes[0:Locals].variables[4:indexAsString].children[0:Item].value",
       "right": "'System.Reflection.TargetParameterCountException: Parameter count mismatch.'",
       "verdict": "gap"
+    },
+    "aa7a897fbf82996f": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].result",
+      "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvalArraysIndexers.TwoDimInt.get_Item' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "aa9edd89a0d4fa18": {
       "left": "True",
@@ -6360,6 +6664,14 @@
       "right": "\"'indexAsString[ 5, str[5] ]' is not evaluated: 'System.Threading.Monitor.TryEnter_FastPath' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
+    "ad32cf10f02c8193": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\"].message",
+      "right": "'\\'dictsi[\"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "ad6453d0790b3ac2": {
       "left": "True",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -6374,6 +6686,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.siq[0].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "adaee15fa9d05198": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictmsmi[myStrings[5]].message",
+      "right": "\"'dictmsmi[myStrings[5]]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
       "verdict": "gap"
     },
     "ade354aeff678969": {
@@ -6519,6 +6839,14 @@
       "path": ".stops[0].evaluate.dictis[str[4]].result",
       "right": "\"<not evaluated: this may need the type initializer of 'VSCodeTestEvalArraysIndexers.Program' to run first; expand to run it>\"",
       "verdict": "expected"
+    },
+    "b44a1d64fdac51b4": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\" ].message",
+      "right": "'\\'slist[\"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
     },
     "b4dc13b3cfea0f6b": {
       "left": "<absent>",
@@ -6752,6 +7080,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "bb0280980bf545f3": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1+i4,1].result",
+      "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvalArraysIndexers.TwoDimInt.get_Item' run in the program; expand to run it>\"",
+      "verdict": "expected"
+    },
     "bb0dda5b6e85e41b": {
       "left": "'{System.ArgumentOutOfRangeException}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. netcoredbg's own behaviour, the same against either hexdbg mode; hexdbg's answer here waits on no type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -6822,6 +7158,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.twoDimInt[i11].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bd70ba174f4fc3ad": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, str[10]].message",
+      "right": "\"'indexAsString[i1, str[10]]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
       "verdict": "gap"
     },
     "bd78623e7910f16a": {
@@ -6919,6 +7263,14 @@
       "path": ".stops[0].evaluate.dictis[i1+i2 ].success",
       "right": "False",
       "verdict": "gap"
+    },
+    "bf974c84f6b24cf9": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].type",
+      "right": "''",
+      "verdict": "expected"
     },
     "bfa6e083a94da368": {
       "left": "'{System.IndexOutOfRangeException}'",
@@ -7280,6 +7632,14 @@
       "right": "''",
       "verdict": "expected"
     },
+    "c78267e3e2f10a9c": {
+      "left": "'System.IndexOutOfRangeException'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1, i2+i4].type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "c7c73e9e2389674b": {
       "left": "'1'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7592,6 +7952,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d1065741443920d7": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"one\" ].message",
+      "right": "'\\'dictsi[\"one\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "d11377b8a656d0af": {
       "left": "<absent>",
       "note": "hexdbg refuses dictis[...] -- 19 spellings of one expression -- where netcoredbg answers the element; the cause is the static read the 2026-09-18 Mac entry measured, and the Linux value is new because item 12 (2026-09-19) made the refusal name its HRESULT. THREE PLATFORMS, THREE ANSWERS TO ONE STATIC READ, established 2026-09-23 with all three archives on the M5 engine: interpreting Dictionary<int,string>.get_Item reaches a read of EqualityComparer<int>.<Default>k__BackingField, and GetStaticFieldValue on that one instantiation answers a value on win32-AMD64 (CoreLib 10.0.1; the interpretation continues and refuses later at newobj), a bare E_FAIL on darwin-arm64 (10.0.11), and CORDBG_E_CLASS_NOT_LOADED on linux-aarch64 (10.0.12). The 2026-09-18 entry said Linux produced the Mac's sentence byte for byte and left open whether it reached it through E_FAIL at all, since the old mapping folded three HRESULTs into one sentence; item 12 made the engine name the HRESULT, and the answer is that it does not -- the bare E_FAIL is the Mac's alone. Still gap on hexdbg: a reader wants the element both oracles print. CORDBG_E_CLASS_NOT_LOADED is the specific code and the sentence it earns is the confident one, so this row is honest as it stands; what is not understood is why the runtime has that instantiation loaded on Windows and not here, and this entry does not decide it. The six dictmims rows at the same stop read EqualityComparer<MyInt>, get CORDBG_E_STATIC_VAR_NOT_AVAILABLE, and did not re-open.",
@@ -7622,6 +7990,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dictmims[myInts[5]].type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d1924bb909c3121b": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\"].message",
+      "right": "'\\'dictsi[ \"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "d196dc109cb28d35": {
@@ -7750,6 +8126,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[1].message",
       "right": "\"'dictis[1]' is not evaluated: reading the static 'System.Collections.Generic.EqualityComparer.<Default>k__BackingField' declared by 'System.Collections.Generic.EqualityComparer`1' on 'System.Collections.Generic.EqualityComparer<int>' failed: the runtime answered a bare E_FAIL, which says nothing about why. The type may not have been loaded, in which case reading it means running its type initializer, a func-eval, which is Phase 3, but the same E_FAIL comes back for types the program is demonstrably using, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it is and will not run a type initializer to find out.\"",
+      "verdict": "gap"
+    },
+    "d6553f5334ffd299": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\" ].message",
+      "right": "'\\'dictsi[ \"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "d69439b75a43f698": {
@@ -7912,6 +8296,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "db9bad6a84de0402": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[\"four\"].message",
+      "right": "'\\'slist[\"four\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "dc682f39a895f3fd": {
       "left": "True",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -7990,6 +8382,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[0].evaluate.indexAsString[i1, str[10]].message",
       "right": "\"'indexAsString[i1, str[10]]' is not evaluated: 'System.Threading.Monitor.TryEnter_FastPath' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: 'System.Threading.Monitor.TryEnter_FastPath' takes or releases a lock that the rest of the interpreted body would release or had taken, and a lock taken by a call made on its own stays held by this thread if the interpretation stops before it is released\"",
+      "verdict": "gap"
+    },
+    "de77ca80181f682e": {
+      "left": "<absent>",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy), a struct receiver the program holds in place, a lambda the expression wrote, a byref return. The same refusal as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.dictsi[\"five\"].message",
+      "right": "'\\'dictsi[\"five\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
       "verdict": "gap"
     },
     "df2e86ee8f7576f1": {
@@ -8272,6 +8672,14 @@
       "right": "'int[5, 5]'",
       "verdict": "gap"
     },
+    "e4ed2735055eacfc": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[\"one\"].message",
+      "right": "'\\'slist[\"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "e54b59e066cc4d3a": {
       "left": "'System.IndexOutOfRangeException'",
       "note": "netcoredbg reports an expression that throws as a successful evaluation with the exception object as the value: {System.IndexOutOfRangeException} for indexAsString[11], KeyNotFoundException for dictis[5], NullReferenceException for an indexer on a null (sinull[0], siq[0]). The recorded finding, 52 paths against sharpdbg in the ported corpus. hexdbg does not evaluate an indexer at all until Phase 3, and for the null it refuses with the null-dereference message before any call. Gap on both: hexdbg for not evaluating, netcoredbg for the contract. Our Phase 3 answer must be success:false with the exception's type and message.",
@@ -8279,6 +8687,14 @@
       "path": ".stops[0].evaluate.indexAsString[i1+i4,1].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "e59ed9b59e3e67bf": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1, i2+i4].result",
+      "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvalArraysIndexers.TwoDimInt.get_Item' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "e5e0cfd1ae7e93eb": {
       "left": "'int'",
@@ -8368,6 +8784,14 @@
       "right": "'Index was outside the bounds of the array.'",
       "verdict": "gap"
     },
+    "e95a8518b9a77dd2": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[ \"four\" ].message",
+      "right": "'\\'dictsi[ \"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.Dictionary`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "e9bc93076ba087e9": {
       "left": "'string'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), rows the mode moved: Dictionary<MyInt,MyString> lookups (dictmims[...]). Under onRequest the lookup stopped at the comparer's static (EqualityComparer<MyInt>.Default) and was offered lazily; under always that type initializer runs, and the interpreted lookup then reaches RuntimeHelpers.TryGetHashCode, a body the runtime provides rather than compiles. Running it would be a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), so hexdbg refuses and names the method where both oracles answer the value (or the KeyNotFoundException for a missing key). The same cause as the onRequest pairing's 'A lookup that reaches a CoreLib method the runtime provides' class, reached by more rows now. gap on hexdbg.",
@@ -8398,6 +8822,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.dictis[str[4]].result",
       "right": "\"error: Argument 1: cannot convert from 'string' to 'int'\"",
+      "verdict": "gap"
+    },
+    "eac0e8255f18dfb7": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.twoDimInt[i1+i4,1].message",
+      "right": "\"'twoDimInt[i1+i4,1]' is not evaluated: the call threw System.IndexOutOfRangeException\"",
       "verdict": "gap"
     },
     "eac6fb41773555fa": {
@@ -8696,6 +9128,14 @@
       "right": "\"'dictmims[myInts[1]]' is not evaluated: 'System.Runtime.CompilerServices.RuntimeHelpers.TryGetHashCode' has no IL body to interpret, and running it would be a func-eval\"",
       "verdict": "gap"
     },
+    "f25ebe75144d1825": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"four\" ].message",
+      "right": "'\\'slist[ \"four\" ]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
     "f2651d52ebb86af0": {
       "left": "'int'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8888,6 +9328,14 @@
       "right": "'\\'dictmsmi[\"a string\"]\\' is not evaluated: argument 1: cannot convert from \\'string\\' to \\'VSCodeTestEvalArraysIndexers.MyString\\''",
       "verdict": "gap"
     },
+    "f78684b74e500a24": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Reached by escalation -- the SR resource property behind Monitor's lock made in the program, the indexer made whole -- the evaluation now throws what the oracles report: KeyNotFoundException for a missing key, IndexOutOfRangeException past the end. The VALUE is right and the TRANSPORT is hexdbg's refusal shape ('the call threw X'), the recorded section 8 question 4 finding (vsdbg: success:true with failedEvaluation). Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dictsi[str[5]].message",
+      "right": "\"'dictsi[str[5]]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException\"",
+      "verdict": "gap"
+    },
     "f7b3edbfe8515d0b": {
       "left": "'int'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A shape refusal (the .message) and the success/result/type rows of expressions hexdbg does not answer in either mode. Why each fails is its .message row, judged in its own class under this pairing; some of those messages moved under always (a static now initialised lets the evaluation reach a later refusal), while the outcome stayed a refusal and these rows stayed as they were. The onRequest pairing's note for the same row: hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -9071,6 +9519,22 @@
       "path": ".stops[0].evaluate.siq?[0].type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "fdeca0543759c656": {
+      "left": "<absent>",
+      "note": "hexdbg-always/net10.0 (funcEval always), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. Where no enclosing call can be made, the refusal now says why the call it was reached from could not be made in its place: '...; and 'X', the call it was reached from, cannot be made in the program in its place: <why>' -- an argument the interpretation built (a string literal: making one in the program is ICorDebugEval::NewString, step 5; a struct copy, the MyInt key boxed for TryGetHashCode), a lambda the expression wrote. The same wall as recorded before, with the reason added; the oracles answer. Gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.slist[ \"one\"].message",
+      "right": "'\\'slist[ \"one\"]\\' is not evaluated: taking the address of a field of a string this evaluation built rather than one the debuggee holds on the stack is not implemented; and \\'System.Collections.Generic.SortedList`2.get_Item\\', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built rather than one the program holds, and making one in the program is an allocation'",
+      "verdict": "gap"
+    },
+    "fe3b35f7ccd0d686": {
+      "left": "'{System.IndexOutOfRangeException}'",
+      "note": "hexdbg/net10.0 (funcEval onRequest, hexdbg's default), func-eval's second slice, step 3, escalation (EVALUATOR.md section 8 question 10, built 2026-10-19 late night, linux-x64): when the interpreter refuses at a call it cannot make, the nearest enclosing interpreted call whose receiver and arguments are all the program's own values is made in the program instead and the replay answers it at its entry. This row's evaluation stopped at such a call (a placeholder with a managed pointer, a lock, a no-IL call, the catch rule, a static the interpreter cannot read through), and in this mode an implicit read never runs program code, so the row is OFFERED as a lazy node naming the call escalation would make (<not evaluated: this needs a call to 'X' run in the program; expand to run it>, success with an empty type) -- here Exception.GetExceptionMethodFromStackTrace for TargetSite, Delegate.FindMethodHandle for Method, the user's WordCount and TwoDimInt.get_Item themselves, String.get_Chars inside a lambda, Person.AgePer (the catching call), TestVoidReturn (Console.WriteLine's type not loaded). The expansion or a repl evaluate makes it. The oracles always run it. Each arm right for its own mode: expected. What the mode answers on request is the hexdbg-always arm's own rows and crates/engine/tests/funceval_escalation.rs.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.indexAsString[i1, i2+i4].result",
+      "right": "\"<not evaluated: this needs a call to 'VSCodeTestEvalArraysIndexers.TwoDimInt.get_Item' run in the program; expand to run it>\"",
+      "verdict": "expected"
     },
     "ff3ce5fbf2d21913": {
       "left": "<absent>",
