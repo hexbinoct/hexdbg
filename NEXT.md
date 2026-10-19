@@ -1,5 +1,12 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64): `captures-linux-x64` re-dumped whole on `87909d7` (the
+three always-arm bugs fixed), 19:41Z-20:07Z: 41 of 41 green with nothing to triage**, both
+hexdbg arms where they run (211 files). Checked on the merge first: `cargo test` 270,
+warning-free, `test_diffing` all controls. The `e82d0f8` generation kept aside as
+`captures-linux-x64-2026-10-19-e82d0f8.zip` / `-dir`. Second slice steps 1-2 (JIT
+placeholders, no-IL-body calls, the replay memo) in progress.
+
 **Latest: 2026-10-19 (linux-x64), evening: the always arm's three suspected engine bugs
 were engine bugs, all fixed, each as its class.** EVALUATOR.md section 8 question 3 ("Three
 bugs the always arm found") has the record; difftest/README.md the harness half.
