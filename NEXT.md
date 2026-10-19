@@ -160,8 +160,9 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    of 09-25), trace-collect (§5.3), set next statement (`gotoTargets` is refused today), the §4A
    rows (`modules`/`loadedSources`, `source`, exception options, `completions`,
    `stepInTargets`), hex formatting, the two §8 questions.
-4. Housekeeping: the six dead-code warnings `cargo build` prints (`shim.rs`, `launch.rs`,
-   `types.rs`, `values.rs`, `dap.rs`) and the `phase1_chain` visibility lint; the stale *rules*
+4. Housekeeping: ~~the six dead-code warnings `cargo build` prints and the `phase1_chain`
+   visibility lint~~ **done 2026-10-19** (`cargo build` and `--release` warning-free; the two
+   `Attached` fields that own the ICorDebug and the callback kept with a field-level allow); the stale *rules*
    `difftest.stale` lists for a person (the `*.namedVariables` rule under eleven ported
    scenarios, asynciter's `*.children[*:Item]*`, shapes' one) -- read before deleting, a rule
    that matches nothing is either dead or a typo. Splitting this file (proposed, deferred by the
