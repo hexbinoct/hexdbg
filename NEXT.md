@@ -1,5 +1,13 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64): second slice steps 1-2 merged (`bdfe03c`, `cef9494`,
+`d04430b`; a stray trace log the engine commit carried, `hexdbg/crates/engine/1`, dropped in
+the merge) and `captures-linux-x64` re-dumped whole on it: 41 of 41 green with nothing to
+triage**, the always arm now in eight scenarios (`graphs`, `linq` added). Checked on the merge
+first: `cargo test` 283, warning-free, `test_diffing` all controls, vscode-smoke 90/90. The
+`2d3fe3a` generation kept aside. Step 3 (escalation) in progress; the writing-getter case
+(`Exception.Data`, `Delegate.Method`) stays refused until the user decides it.
+
 **Latest: 2026-10-19 (linux-x64), night: func-eval's second slice, steps 1 and 2 built --
 the replay, JIT placeholders, and calls with no IL body.** EVALUATOR.md section 8 question 10
 ("Built 2026-10-19") has the record and **what it changes for steps 3-5**; difftest/README.md
