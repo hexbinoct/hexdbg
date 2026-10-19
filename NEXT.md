@@ -1,5 +1,22 @@
 # Resume here
 
+**Latest: 2026-10-19 (cloud container, linux-x64): the three 10-04 zips received, the
+func-eval question decided, and this box set up as a fourth machine.** The zips (205 files
+each) are unpacked in `difftest/`: Windows is from the `b96ffef` engine (15:02Z), both Unix
+archives from the morning's (11:14Z, 11:32Z), so they lack the `$returnValue` rows and item
+1 below still stands. Offline on them: win-vs-osx and win-vs-linux differ only by those 5
+`stepping` rows per arm (skew, not platform); osx-vs-linux, never crossed on this
+generation, shows 40 untriaged rows in known classes (Mac `E_FAIL` vs Linux
+`CLASS_NOT_LOADED` in `usings`, the sharpdbg await-continuation race in `stepping`, two
+`nc-evaluate` rows re-worded by `8da90f7`), to triage after the Mac re-dump rather than
+before; `difftest.stale` over the three: 0. **The container** (Ubuntu 24.04 x86_64, open
+network) took the .NET 10 SDK (10.0.402, runtime 10.0.13) and the .NET 9 runtime (9.0.21),
+netcoredbg 3.2.0-1092 by its release URL (the GitHub API is blocked here, so
+`get_netcoredbg.py` cannot list releases; the download itself works), sharpdbg at the pin,
+and the runtime source at 10.0.13. `cargo build --release` clean; `basics` green with all
+four arms; **vscode-smoke 76/76 headless under `xvfb-run`**. None of it persists past the
+container: a setup script would.
+
 **Latest: 2026-10-04 (Windows): the Windows half of the day's steps done -- re-dump, the
 platform axis on three archives, the prune (24) -- then two features: C#'s double and float
 layout, and `$returnValue` on step-out (with `$exception` in `evaluate` for free).**
@@ -60,9 +77,11 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    rows and Locals move: `$returnValue` after each step out), crossdiff osx-vs-win from the
    Windows zip the user carries (`captures-win-x64.zip`, re-packed from the new engine), then
    Linux by `--docker`, then `difftest.stale` over the three.
-2. **The func-eval question for the user** (unchanged): refuse / simulate the initializer
-   privately / run it, perhaps only on request. It decides `TimeSpan.MaxValue` and every static
-   of an untouched type, now with three HRESULTs recorded for one rule.
+2. **The func-eval question: decided 2026-10-19** (EVALUATOR.md section 8 question 3).
+   Static initializers *and* getters/calls run in the debuggee under a setting in a file,
+   Visual Studio's Tools > Options shape, **defaulting to run on request**. The proposed DAP
+   form (three modes, `launch.json` over a settings file, `presentationHint.lazy` as the
+   request) waits for the user's yes; then it is the next design item.
 3. **Harness: evaluate at step landings** (`capture.py`'s `_run_steps`), so `$returnValue`'s values
    reach the archive and the platform axis; every stepping scenario with an `evaluate` list gains
    rows, a per-class triage. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the

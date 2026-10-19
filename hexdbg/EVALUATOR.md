@@ -966,6 +966,30 @@ netcoredbg#239.
    failed (`'TimeSpan.MaxValue' is not evaluated: reading the static 'System.TimeSpan.
    MaxValue' failed: ...`), which the interpreter's reads always did.
 
+   **Decided 2026-10-19 by the user: the func-eval question is answered by configuration,
+   defaulting to "run on request".** Both halves, a type's static initializer *and*
+   property getters and method calls the interpreter cannot do, may be run in the debuggee,
+   and a setting chooses when, the way Visual Studio's Tools > Options does
+   ("Enable property evaluation and other implicit function calls"). The setting lives in a
+   file, not only in code. The default is *on request*: an implicit evaluation (Locals,
+   hover, a watch being re-read) still never runs program code, and the user asks for it
+   explicitly. The rule above, reading the storage and never running the initializer
+   implicitly, stays the default behaviour; it stops being the only one.
+
+   **Proposed with the decision, not yet agreed:** three modes, `never` / `onRequest`
+   (default) / `always`; a launch-configuration attribute that overrides a per-user settings
+   file that overrides the default, so VS Code users set it in `launch.json` and the agent
+   surface without one still has a file. "On request" in DAP is
+   `VariablePresentationHint.lazy`, the protocol's own form of Visual Studio's refresh icon:
+   the value that needs a func-eval is shown as a lazy node, and the client's `variables`
+   request on it, which VS Code sends when the user clicks, is the request. Whether a
+   Debug Console `evaluate` (context `repl`, typed by the user) counts as a request is the
+   open sub-question. Any mode but `never` needs an evaluation timeout and `ICorDebugEval::
+   Abort`, because a func-eval runs with every other thread frozen and can deadlock on a
+   lock one of them holds. The harness has to say which mode an arm ran in: the oracles
+   always func-eval, so hexdbg in `always` is what is diffed against them, and the default
+   mode is a separate, smaller check that nothing runs implicitly.
+
    **Built 2026-09-18 (item 11), and the flag was the smaller half.** `Variable` carries
    `may_be_uninitialised`, set on an evaluated expression and on every static row in the
    variables tree, from `values::uninitialised_static`: a `.cctor` in the declaring type's
