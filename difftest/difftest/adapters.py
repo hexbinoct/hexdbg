@@ -292,6 +292,27 @@ REGISTRY: dict[str, type[Adapter]] = {
 }
 
 
+def arm_name(arm: dict, scenario: dict | None = None) -> str:
+    """The name an arm is captured, dumped, paired and judged under.
+
+    `adapter/framework`, except a hexdbg arm whose func-eval mode is not the engine
+    default: that one is `hexdbg-<mode>/framework` (`hexdbg-always/net10.0`). The mode is
+    part of the name, not a field beside it, because adjudications are keyed on the
+    pairing's name: an arm in `always` under the default arm's name would be judged by
+    every note written about `onRequest` and would re-open them all, and the reverse.
+    Derived from the *resolved* mode (`HexDbg.func_eval`: the arm's, else the scenario's,
+    else the default), so a scenario that moved its only hexdbg arm to another mode
+    could not keep the old arm's judgements by accident either. The default arm's name is
+    the name it has always had, so nothing recorded before this changes.
+    """
+    adapter = arm["adapter"]
+    if adapter == "hexdbg":
+        mode = HexDbg.func_eval(dict(scenario or {}, _arm=arm))
+        if mode != HexDbg.DEFAULT_FUNC_EVAL:
+            adapter = f"{adapter}-{mode}"
+    return f"{adapter}/{arm['framework']}"
+
+
 def get(name: str) -> Adapter:
     if name not in REGISTRY:
         known = ", ".join(sorted(REGISTRY))

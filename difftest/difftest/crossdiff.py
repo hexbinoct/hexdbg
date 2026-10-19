@@ -78,6 +78,35 @@ def _note_runtimes(left_dir: Path, right_dir: Path, there: str, here: str) -> No
               f"line or frame difference may be the patch, not the platform")
 
 
+def _note_func_eval(name: str, left_dir: Path, right_dir: Path, arms: set[str],
+                    there: str, here: str) -> None:
+    """Say when an arm compared on both sides ran in two func-eval modes, or when only one
+    side recorded its mode.
+
+    hexdbg's mode is in its arm's name whenever it is not the default, so two archives on
+    one harness cannot disagree; an archive dumped before the setting existed records no
+    mode, and its hexdbg arm ran the engine that had none (today's `never`). Comparing that
+    with an `onRequest` capture is the mode axis, not the platform axis, and the lazy rows
+    are where it shows.
+    """
+    left = _meta_of(left_dir).get("func_eval") or {}
+    right = _meta_of(right_dir).get("func_eval") or {}
+    for arm in sorted(arms):
+        label = arm.replace("_", "/")
+        a, b = left.get(label), right.get(label)
+        if a == b:
+            continue
+        if a is None or b is None:
+            if not label.startswith("hexdbg"):
+                continue
+            print(f"\nNOTE {name} {label}: only {here if a is None else there} records a "
+                  f"func-eval mode ({b or a}); the other was dumped before the setting, so a "
+                  f"difference here may be the mode, not the platform")
+        else:
+            print(f"\nNOTE {name} {label}: func-eval {a} on {there}, {b} on {here}; a "
+                  f"difference here may be the mode, not the platform")
+
+
 def _scenarios(root: Path) -> dict[str, Path]:
     return {d.name: d for d in sorted(root.iterdir()) if d.is_dir()}
 
@@ -98,6 +127,7 @@ def compare(left_root: Path, right_root: Path, adjudications: Path | None,
             print(f"NOTE {len(names)} scenario(s) {label}: {', '.join(names)}")
 
     exit_code = 0
+    one_sided: dict[str, list[str]] = {}
     first = shared[0]
     _note_runtimes(left_scenarios[first], right_scenarios[first],
                    _platform_of(left_scenarios[first], left_root.name),
@@ -114,8 +144,18 @@ def compare(left_root: Path, right_root: Path, adjudications: Path | None,
             Path(adjudications) if adjudications
             else HERE / "scenarios" / "adjudications" / "platform" / f"{name}.json"
         )
-        arms = {p.stem for p in left_dir.glob("*.json") if p.stem != "_meta"}
-        arms &= {p.stem for p in right_dir.glob("*.json") if p.stem != "_meta"}
+        left_arms = {p.stem for p in left_dir.glob("*.json") if p.stem != "_meta"}
+        right_arms = {p.stem for p in right_dir.glob("*.json") if p.stem != "_meta"}
+        arms = left_arms & right_arms
+        # An arm one archive has and the other does not -- `hexdbg-always/net10.0`, added
+        # on one machine, until the others re-dump -- cannot be compared, and is said to be
+        # so here and again at the end, never dropped without a word.
+        for arm, side in [(a, left_root) for a in sorted(left_arms - right_arms)] + \
+                         [(a, right_root) for a in sorted(right_arms - left_arms)]:
+            label = arm.replace("_", "/")
+            print(f"\nNOTE {name}: {label} is only in {side}; not compared")
+            one_sided.setdefault(label, []).append(f"{name} ({side})")
+        _note_func_eval(name, left_dir, right_dir, arms, there, here)
         if not arms:
             print(f"\n{name}: no arm captured on both platforms")
             exit_code |= 1
@@ -134,6 +174,9 @@ def compare(left_root: Path, right_root: Path, adjudications: Path | None,
         # scenario must not leave an empty judgement file behind every other one.
         if accept.accept and (len(store.entries), len(store.rules)) != before:
             store.save()
+    for label, where in sorted(one_sided.items()):
+        print(f"\nNOTE {label} was not compared in {len(where)} scenario(s): it is in one "
+              f"archive only ({', '.join(where)}). Re-dump the other machine to compare it.")
     return exit_code
 
 

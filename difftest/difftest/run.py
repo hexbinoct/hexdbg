@@ -259,33 +259,42 @@ def run_one(args, scenario_arg: str) -> int:
     resolve_breakpoints(scenario, project)
 
     arms = scenario["arms"]
+    names = arm_names(scenario)
     captures = []
     print(f"scenario  : {scenario['name']}")
     print(f"project   : {project}")
-    print(f"arms      : {', '.join(a['adapter'] + '/' + a['framework'] for a in arms)}")
+    print(f"arms      : {', '.join(names)}")
     print(f"breaks    : {', '.join(str(b['line']) + ' (' + b.get('marker', 'line') + ')' for b in scenario['breakpoints'])}")
     print()
 
     if args.from_dump:
-        normalised = load_dump(Path(args.from_dump), scenario["name"], arms)
+        normalised, missing = load_dump(Path(args.from_dump), scenario, arms)
         print(f"  re-diffing {len(normalised)} capture(s) from {args.from_dump}; nothing was launched")
-        return diff_and_triage(args, scenario_path, scenario, normalised)
+        for name in missing:
+            # An archive dumped before an arm existed (the other machines' archives, until
+            # each re-dumps with `hexdbg-always/net10.0`) says what its other arms matched;
+            # the absent arm is an arm that was unavailable, and the exit code says so.
+            print(f"  NOTE no capture for {name} in {Path(args.from_dump) / scenario['name']}: "
+                  f"its pairings are not compared from this dump (unavailable)")
+        code = diff_and_triage(args, scenario_path, scenario, normalised)
+        return max(code, 2) if missing else code
 
     func_eval: dict = {}
-    for arm in arms:
+    for arm, name in zip(arms, names):
         adapter = adapters.get(arm["adapter"])
         reason = adapter.available()
         if reason:
-            print(f"SKIP {arm['adapter']}/{arm['framework']}: {reason}")
+            print(f"SKIP {name}: {reason}")
             return 2
         dll = build(project, arm["framework"])
         # The arm entry rides along as `_arm`, so an arm can carry its own knobs (hexdbg's
         # `func_eval`) without the scenario's other arms seeing them.
-        scoped = dict(scenario, target=arm["framework"], _known_messages=set(), _arm=arm)
+        scoped = dict(scenario, target=arm["framework"], _known_messages=set(), _arm=arm,
+                      _adapter_label=name.split("/")[0])
         if isinstance(adapter, adapters.HexDbg):
-            func_eval[f"{arm['adapter']}/{arm['framework']}"] = adapter.func_eval(scoped)
+            func_eval[name] = adapter.func_eval(scoped)
         capture = run_scenario(adapter, scoped, str(dll), str(project))
-        captures.append((f"{arm['adapter']}/{arm['framework']}", capture.data))
+        captures.append((name, capture.data))
 
         stops = len(capture.data["stops"])
         errors = capture.data["errors"]
@@ -300,9 +309,9 @@ def run_one(args, scenario_arg: str) -> int:
         else:
             status = "ok"
         detail = ", program exited before a stop it owed" if exited else ""
-        mode = func_eval.get(f"{arm['adapter']}/{arm['framework']}")
+        mode = func_eval.get(name)
         mode = f" (funcEval {mode})" if mode else ""
-        print(f"  {status:8} {arm['adapter']}/{arm['framework']}{mode}: {stops} stop(s){detail}")
+        print(f"  {status:8} {name}{mode}: {stops} stop(s){detail}")
         for err in errors:
             print(f"           {err['where']}: {err['error']}")
         for line in capture.data.get("log_tail", [])[-5:]:
@@ -327,23 +336,46 @@ def run_one(args, scenario_arg: str) -> int:
     return diff_and_triage(args, scenario_path, scenario, normalised)
 
 
-def load_dump(dump_dir: Path, scenario_name: str, arms: list) -> list:
-    """The normalised captures a previous `--dump` wrote, in the scenario's arm order.
+def arm_names(scenario: dict) -> list[str]:
+    """Every arm's name (`adapters.arm_name`), in the scenario's order, checked.
+
+    Two arms under one name would write one dump file and be judged as one pairing, so
+    that is refused rather than resolved: two hexdbg arms in one scenario must differ in
+    framework or in func-eval mode.
+    """
+    names = [adapters.arm_name(arm, scenario) for arm in scenario["arms"]]
+    dupes = sorted({n for n in names if names.count(n) > 1})
+    if dupes:
+        raise RuntimeError(f"two arms are named {', '.join(dupes)}; an arm's name keys its "
+                           f"dump and its judgements, so each must be unique")
+    return names
+
+
+def load_dump(dump_dir: Path, scenario: dict, arms: list) -> tuple[list, list[str]]:
+    """The normalised captures a previous `--dump` wrote, in the scenario's arm order,
+    and the names of the arms the dump has no capture for.
 
     Triage is per-class work and each class is one `--accept`; relaunching every arm for
     every class is minutes per note. A dump is the run's own normalised output, so
     re-diffing it records exactly what that run would have. Entries are keyed on values,
     so one recorded from a stale dump simply never matches; the next live run is the check.
+
+    An arm the dump lacks is returned by name rather than raised: an archive taken before
+    the arm was added still answers for the others, and the caller says which arm it could
+    not compare. The base arm is the exception -- every pairing is against it.
     """
-    dump_dir = dump_dir / scenario_name
-    out = []
-    for arm in arms:
-        name = f"{arm['adapter']}/{arm['framework']}"
+    dump_dir = dump_dir / scenario["name"]
+    out, missing = [], []
+    for arm, name in zip(arms, arm_names(scenario)):
         path = dump_dir / (name.replace("/", "_") + ".json")
         if not path.is_file():
-            raise RuntimeError(f"no capture for {name} in {dump_dir}; run with --dump first")
+            if not out:
+                raise RuntimeError(f"no capture for the base arm {name} in {dump_dir}; "
+                                   f"run with --dump first")
+            missing.append(name)
+            continue
         out.append((name, load_capture(path)))
-    return out
+    return out, missing
 
 
 def load_capture(path: Path) -> dict:
@@ -378,6 +410,11 @@ def diff_and_triage(args, scenario_path: Path, scenario: dict, normalised: list)
 
     exit_code = 0
     base_name, base_data = normalised[0]
+    # Every pairing is judged by its own entries only. `hexdbg-always/net10.0` beside
+    # `hexdbg/net10.0` answers many rows word for word as the default arm does, and those
+    # rows are recorded again under its own pairing, class by class: a judgement written
+    # about one func-eval mode does not cover the other (a row `always` should have moved
+    # and did not is exactly what the arm is there to show).
     for name, data in normalised[1:]:
         pair = f"{base_name} vs {name}"
         store.seen(pair)

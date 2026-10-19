@@ -312,6 +312,194 @@ def check(name, condition):
     return condition
 
 
+def _func_eval_arm_controls() -> bool:
+    """hexdbg in `funcEval: always` as an arm of its own (2026-10-19).
+
+    The failure modes are all silent ones: the always arm written to the default arm's
+    dump file or judged under its pairing (a note about `onRequest` covering an `always`
+    answer, or the reverse); an archive without the arm compared as if it had nothing to
+    say. Each control below is one of those.
+    """
+    import contextlib
+    import io
+    import json
+    import shutil
+    import tempfile
+    import types
+
+    from difftest import adapters, crossdiff, run, stale
+
+    ok = True
+    hexdbg = {"adapter": "hexdbg", "framework": "net10.0"}
+    always = dict(hexdbg, func_eval="always")
+    base = {"adapter": "netcoredbg", "framework": "net10.0"}
+    scenario = {"name": "probe", "arms": [base, hexdbg, always]}
+    default_pair = "netcoredbg/net10.0 vs hexdbg/net10.0"
+    always_pair = "netcoredbg/net10.0 vs hexdbg-always/net10.0"
+
+    # --- the name carries the mode, and only when it is not the default
+    ok &= check("the default hexdbg arm keeps the name every judgement is recorded under",
+                adapters.arm_name(hexdbg) == "hexdbg/net10.0"
+                and adapters.arm_name(dict(hexdbg, func_eval="onRequest")) == "hexdbg/net10.0")
+    ok &= check("an arm in always is named for its mode",
+                adapters.arm_name(always) == "hexdbg-always/net10.0")
+    ok &= check("and so is one the scenario moved to another mode, not only the arm",
+                adapters.arm_name(hexdbg, {"func_eval": "never"}) == "hexdbg-never/net10.0")
+    ok &= check("an arm's own mode wins over the scenario's in its name, as in its launch",
+                adapters.arm_name(dict(hexdbg, func_eval="onRequest"), {"func_eval": "always"})
+                == "hexdbg/net10.0")
+    ok &= check("an oracle's name never changes for a func_eval knob it does not read",
+                adapters.arm_name(dict(base, func_eval="always")) == "netcoredbg/net10.0")
+    launch = adapters.HexDbg.launch_args.__get__(object.__new__(adapters.HexDbg))
+    ok &= check("the arm's mode reaches the launch request; the default arm still sends onRequest",
+                launch("p.dll", ".", dict(scenario, _arm=always))["funcEval"] == "always"
+                and launch("p.dll", ".", dict(scenario, _arm=hexdbg))["funcEval"] == "onRequest")
+
+    try:
+        run.arm_names({"name": "x", "arms": [base, hexdbg, dict(hexdbg, func_eval="onRequest")]})
+        refused = False
+    except RuntimeError:
+        refused = True
+    ok &= check("two arms under one name are refused, not merged into one dump and one pairing",
+                refused)
+    ok &= check("and a well-formed scenario names its arms in order",
+                run.arm_names(scenario) == ["netcoredbg/net10.0", "hexdbg/net10.0",
+                                            "hexdbg-always/net10.0"])
+    ok &= check("a rule scoped to the default arm's pairing does not reach the always arm's",
+                diffing.path_matches(default_pair, "* vs hexdbg/net10.0")
+                and not diffing.path_matches(always_pair, "* vs hexdbg/net10.0")
+                and not diffing.path_matches(always_pair, default_pair))
+
+    # --- end to end through run.diff_and_triage: each pairing is judged by its own entries
+    box = Path(tempfile.mkdtemp())
+    scenario_path = box / "probe.json"
+    scenario_path.write_text(json.dumps(scenario))
+    capture_of = lambda value, other="same": {"stops": [{"marker": "m", "value": value,
+                                                         "other": other}]}
+    args = types.SimpleNamespace(accept=None, accept_only=None, accept_left=None,
+                                 accept_right=None, accept_pair=None, verdict="expected",
+                                 as_rule=False, baseline=None, adjudications=None, stale=False)
+    worse = diffing.diff(capture_of("1"), capture_of("2"))[0]
+
+    def store_with(*pairs_verdicts):
+        path = box / "adjudications" / "probe.json"
+        if path.exists():
+            path.unlink()
+        store = diffing.Adjudications(path)
+        for pair, verdict in pairs_verdicts:
+            store.record(diffing.fingerprint(worse, pair), worse, pair, verdict, "a note")
+        store.save()
+
+    def triage(normalised):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = run.diff_and_triage(args, scenario_path, scenario, normalised)
+        return code, buf.getvalue()
+    same = [("netcoredbg/net10.0", capture_of("1")), ("hexdbg/net10.0", capture_of("2")),
+            ("hexdbg-always/net10.0", capture_of("2"))]
+    for verdict in ("gap", "expected", "flaky"):
+        store_with((default_pair, verdict))
+        code, out = triage(same)
+        ok &= check(f"a row the always arm answers word for word as the default arm, judged "
+                    f"{verdict} there, is untriaged under the always arm's own pairing",
+                    code == 1 and f"===== {always_pair} =====\ndivergences: 1  judged: 0" in out
+                    and f"===== {default_pair} =====\ndivergences: 1  judged: 1" in out)
+    store_with((always_pair, "expected"))
+    code, out = triage(same)
+    ok &= check("and the reverse: an always-arm entry does not cover the default arm",
+                code == 1 and f"===== {default_pair} =====\ndivergences: 1  judged: 0" in out)
+    store_with((default_pair, "gap"), (always_pair, "gap"))
+    code, out = triage(same)
+    ok &= check("with an entry under each pairing the run is green", code == 0)
+    code, out = triage([("netcoredbg/net10.0", capture_of("1")),
+                        ("hexdbg/net10.0", capture_of("2")),
+                        ("hexdbg-always/net10.0", capture_of("1", "moved"))])
+    ok &= check("a row only the always arm has is its own, untriaged under its own pairing",
+                code == 1 and "UNTRIAGED .stops[0].other" in out)
+
+    # --- a dump: the file is named for the arm, the mode is recorded, and an archive
+    #     without the arm is a named absence, not a crash and not a silent skip
+    dump = box / "dump"
+    with contextlib.redirect_stdout(io.StringIO()):
+        run.dump_captures(same, dump, "probe",
+                          {"hexdbg/net10.0": "onRequest", "hexdbg-always/net10.0": "always"})
+    meta = json.loads((dump / "probe" / "_meta.json").read_text())
+    ok &= check("a dump writes the always arm to its own file and records its mode",
+                (dump / "probe" / "hexdbg-always_net10.0.json").is_file()
+                and (dump / "probe" / "hexdbg_net10.0.json").is_file()
+                and meta["func_eval"] == {"hexdbg/net10.0": "onRequest",
+                                          "hexdbg-always/net10.0": "always"})
+    loaded, missing = run.load_dump(dump, scenario, scenario["arms"])
+    ok &= check("and reads it back under the same names",
+                [n for n, _ in loaded] == run.arm_names(scenario) and missing == [])
+    (dump / "probe" / "hexdbg-always_net10.0.json").unlink()
+    loaded, missing = run.load_dump(dump, scenario, scenario["arms"])
+    ok &= check("an archive without the arm loads the others and names the one it lacks",
+                len(loaded) == 2 and missing == ["hexdbg-always/net10.0"])
+    (box / "adjudications" / "probe.json").unlink()
+    (box / "P.cs").write_text("class P {}\n")
+    scenario_path.write_text(json.dumps(dict(scenario, project=".", source="P.cs",
+                                             breakpoints=[])))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = run.main([str(scenario_path), "--from-dump", str(dump)])
+    ok &= check("and --from-dump over it says which arm it could not compare, and exits "
+                "'unavailable', not green",
+                code == 2 and "NOTE no capture for hexdbg-always/net10.0" in buf.getvalue())
+    (dump / "probe" / "netcoredbg_net10.0.json").unlink()
+    try:
+        run.load_dump(dump, scenario, scenario["arms"])
+        no_base = False
+    except RuntimeError:
+        no_base = True
+    ok &= check("but one without the base arm is an error: every pairing is against it", no_base)
+
+    # --- stale: an entry under the always pairing, over an archive without the arm, is
+    #     not judged rather than stale
+    present, missing = stale._load(dump / "probe", scenario)
+    ok &= check("stale names the arm an archive lacks",
+                missing == ["netcoredbg/net10.0", "hexdbg-always/net10.0"])
+    store = diffing.Adjudications(box / "none.json")
+    store.record("k", worse, always_pair, "gap", "n")
+    stale.ask(store, [("netcoredbg/net10.0", capture_of("1")), ("hexdbg/net10.0", capture_of("1"))])
+    found = store.stale()
+    ok &= check("and an always-pair entry over it is listed not judged, never stale",
+                found["entries"] == [] and always_pair in found["unjudged_pairs"])
+
+    # --- crossdiff: an arm in one archive only is said, scenario by scenario and at the end
+    def archive(root, platform, arms):
+        d = root / "probe"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "_meta.json").write_text(json.dumps({"scenario": "probe", "platform": platform,
+                                                   "func_eval": {a: m for a, m in arms.items() if m}}))
+        for arm in arms:
+            (d / (arm.replace("/", "_") + ".json")).write_text(json.dumps(capture_of("1")))
+        return root
+    new = archive(box / "new", "linux-x86_64", {"netcoredbg/net10.0": None,
+                                                "hexdbg/net10.0": "onRequest",
+                                                "hexdbg-always/net10.0": "always"})
+    old = archive(box / "old", "darwin-arm64", {"netcoredbg/net10.0": None,
+                                                "hexdbg/net10.0": "onRequest"})
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = crossdiff.compare(old, new, str(box / "platform.json"), crossdiff._Accept())
+    out = buf.getvalue()
+    ok &= check("crossdiff names an arm only one archive has, and does not fail the shared ones",
+                code == 0 and f"hexdbg-always/net10.0 is only in {new}" in out
+                and "hexdbg-always/net10.0 was not compared in 1 scenario(s)" in out
+                and "hexdbg/net10.0 on darwin-arm64 vs linux-x86_64" in out)
+    ok &= check("and never pairs the always arm with the default arm across archives",
+                "hexdbg-always/net10.0 on" not in out)
+    older = archive(box / "older", "win32-AMD64", {"netcoredbg/net10.0": None, "hexdbg/net10.0": None})
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        crossdiff.compare(older, new, str(box / "platform.json"), crossdiff._Accept())
+    ok &= check("and says when only one side records the hexdbg arm's func-eval mode",
+                "only linux-x86_64 records a func-eval mode (onRequest)" in buf.getvalue())
+    shutil.rmtree(box, ignore_errors=True)
+    return ok
+
+
 def main() -> int:
     ok = True
 
@@ -1022,6 +1210,8 @@ def main() -> int:
                 len(adj["entries"]) == 1 and adj["rules"] == []
                 and "linux-x86_64 vs darwin-arm64" in next(iter(adj["entries"].values()))["pair"])
     _shutil.rmtree(box, ignore_errors=True)
+
+    ok &= _func_eval_arm_controls()
 
     # --- the DAP client hands an event out once. An adapter may write `stopped` before its
     # `next` response (hexdbg did, under load); the event is then already in `_seen` when

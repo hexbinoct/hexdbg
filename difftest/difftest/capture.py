@@ -862,7 +862,10 @@ def spawn_debuggee(program: str, cwd: str, args: list[str]) -> subprocess.Popen:
 
 def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
     """Launch `program` under `adapter`, hit the scenario's breakpoints, record everything."""
-    capture = Capture(scenario["name"], adapter.name, scenario.get("target", ""))
+    # The arm's adapter half (`hexdbg-always` for hexdbg in `always`; run.py hands it over
+    # as `_adapter_label`), so two hexdbg arms in one scenario write two DAP logs, not one.
+    capture = Capture(scenario["name"], scenario.get("_adapter_label") or adapter.name,
+                      scenario.get("target", ""))
     log: list = []
     # The project directory, for naming a frame's source relative to it; on the run's own
     # copy of the scenario, like `_known_messages`.

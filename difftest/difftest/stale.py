@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 from . import diffing
-from .run import load_capture
+from .run import arm_names, load_capture
 
 HERE = Path(__file__).resolve().parent.parent
 
@@ -54,13 +54,13 @@ def _platform_of(directory: Path) -> str:
     return directory.name
 
 
-def _load(dump_dir: Path, arms: list[dict]) -> tuple[list, list[str]]:
+def _load(dump_dir: Path, scenario: dict) -> tuple[list, list[str]]:
     """The captures present for this scenario, in the scenario's arm order, and the arms
-    that are not there. Lenient where `run.load_dump` is strict: an older archive taken
-    before an arm existed still says what its other arms matched."""
+    that are not there. Lenient, like `run.load_dump`: an older archive taken before an
+    arm existed (`hexdbg-always/net10.0` on a machine that has not re-dumped) still says
+    what its other arms matched. Arms are named as `run.arm_names` names them."""
     present, missing = [], []
-    for arm in arms:
-        name = f"{arm['adapter']}/{arm['framework']}"
+    for name in arm_names(scenario):
         path = dump_dir / (name.replace("/", "_") + ".json")
         if path.is_file():
             present.append((name, load_capture(path)))
@@ -110,6 +110,10 @@ def main(argv: list[str] | None = None) -> int:
               "stale here and current there. Prune from every platform's archive, or by hand.")
 
     stale_total = pruned_total = 0
+    # Arms some archive lacks: an archive dumped before the arm existed. Their entries are
+    # judged only from the archives that have them, and listed as unjudged when none does;
+    # never counted stale for being absent.
+    absent: set[str] = set()
     for scenario_path in _scenario_files():
         scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
         name = scenario["name"]
@@ -126,14 +130,15 @@ def main(argv: list[str] | None = None) -> int:
             dump_dir = root / name
             if not dump_dir.is_dir():
                 continue
-            normalised, missing = _load(dump_dir, scenario["arms"])
-            base = f"{scenario['arms'][0]['adapter']}/{scenario['arms'][0]['framework']}"
+            normalised, missing = _load(dump_dir, scenario)
+            base = arm_names(scenario)[0]
             if not normalised or normalised[0][0] != base:
                 print(f"\n{name}: {root} has no capture for the base arm {base}; skipped")
                 continue
             if missing:
                 print(f"\n{name}: {root} has no capture for {', '.join(missing)}; "
                       f"their pairings are not judged from it")
+                absent.update(missing)
             ask(store, normalised)
             captures += [data for _, data in normalised]
             covered += 1
@@ -149,6 +154,10 @@ def main(argv: list[str] | None = None) -> int:
             store.save()
             print(f"  -> pruned {len(keys)} entries, written to {store_path.relative_to(HERE)}")
 
+    if absent:
+        print(f"\nNOTE some archive has no capture for {', '.join(sorted(absent))}: entries "
+              f"under those pairings are judged only from the archives that have one, and "
+              f"are listed as not judged where none does")
     print(f"\nRESULT: {stale_total} stale entries"
           + (f", {pruned_total} pruned" if args.prune else ", none pruned (no --prune)"))
     return 0
