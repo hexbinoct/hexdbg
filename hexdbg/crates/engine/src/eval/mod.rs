@@ -58,7 +58,7 @@ enum Step {
 /// access, a generic name — is refused here rather than half-evaluated, with the message
 /// Phase 1 has always given. The parser understands all of it; the *evaluator* is what has
 /// not caught up, and saying which is the difference between a refusal and a bug.
-pub(super) fn phase1_chain(expr: &Expr, text: &str) -> Result<(String, Vec<Step>)> {
+fn phase1_chain(expr: &Expr, text: &str) -> Result<(String, Vec<Step>)> {
     let mut steps = Vec::new();
     let root = walk(expr, text, &mut steps)?;
     steps.reverse();

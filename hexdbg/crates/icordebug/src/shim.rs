@@ -34,8 +34,6 @@ type CreateVersionStringFromModuleFn = unsafe extern "system" fn(
     pdwLength: *mut u32,
 ) -> Hresult;
 
-type CreateDebuggingInterfaceFromVersionFn =
-    unsafe extern "system" fn(szDebuggeeVersion: *const u16, ppCordb: *mut *mut c_void) -> Hresult;
 type CreateDebuggingInterfaceFromVersionExFn =
     unsafe extern "system" fn(iDebuggerVersion: i32, szDebuggeeVersion: *const u16, ppCordb: *mut *mut c_void) -> Hresult;
 

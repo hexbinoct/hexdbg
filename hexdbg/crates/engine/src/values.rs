@@ -18,7 +18,7 @@ use crate::display;
 use crate::funceval;
 use crate::metadata::string_value;
 use crate::module::{Module, Modules};
-use crate::types::{is_primitive, type_name, type_parameters};
+use crate::types::{is_primitive, type_name};
 use crate::{msg, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -175,14 +175,6 @@ impl ValueTable {
             return None;
         }
         self.nodes.get(idx - 1)
-    }
-
-    pub fn len(&self) -> usize {
-        self.nodes.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.nodes.is_empty()
     }
 }
 
@@ -2028,11 +2020,6 @@ pub fn class_has_accessor(class: &ComPtr<ICorDebugClass>, name: &str, modules: &
         let Ok(base) = com_get!(module.raw, GetClassFromToken => ICorDebugClass, props.extends) else { return false };
         class = base;
     }
-}
-
-/// True if this is a generic instantiation (used by callers that render differently).
-pub fn is_generic_instance(ty: &ComPtr<ICorDebugType>) -> bool {
-    type_parameters(ty).map(|p| !p.is_empty()).unwrap_or(false)
 }
 
 /// Every instance field of an object value, base classes included, with its value handle.

@@ -454,13 +454,6 @@ pub fn local_count(signature: &[u8]) -> Option<usize> {
     compressed_at(signature, &mut pos).map(|n| n as usize)
 }
 
-/// The declared type of a field, from its signature.
-pub fn field_type_name(metadata: &Metadata, signature: &[u8], type_generics: &[String]) -> String {
-    let mut r = SigReader { data: signature, pos: 0, metadata, type_generics, method_generics: &[] };
-    let _field = r.byte(); // 0x06
-    r.type_name()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
