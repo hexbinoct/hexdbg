@@ -2,7 +2,7 @@
   "entries": {
     "01580fe375f82e2c": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs), but the harness evaluates at breakpoint stops only, so that is not on this row. gap on netcoredbg.",
+      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs); since 2026-10-19 those values are on the landing rows (landing_evaluate), not on this one. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.$returnValue.message",
       "right": "\"The name '$returnValue' does not exist in the current context\"",
@@ -24,6 +24,22 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
     },
+    "07bcc163a76acb57": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].steps[1].evaluate.$returnValue.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "07f3b1c919851c4d": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue * 2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "080adb3ab99a19c3": {
       "left": "'Program.cs'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -31,6 +47,14 @@
       "path": ".stops[4].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "08e12db15c271eaf": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "0ce44d003836c434": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
@@ -56,6 +80,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "0d9363a972615a8d": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "0e503bc4e7fddd04": {
       "left": "12 items",
       "note": "At a stop on a thread-pool thread hexdbg lists System.Threading.ThreadPoolWorkQueue.Dispatch() and System.Threading.Thread.StartCallback() below WorkerThreadStart, as sharpdbg does; netcoredbg ends the list at WorkerThreadStart. Two arms against one, and the nine frames above are the same in the same order. The composition of the bottom of a pool thread's stack, not a different stop; recorded as expected, value-keyed on the count, as the sharpdbg pairing was.",
@@ -74,10 +106,18 @@
     },
     "10b469944c296392": {
       "left": "<absent>",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "11bce9eeccce7769": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "13698fc5e02cd8b5": {
@@ -104,6 +144,22 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "1a2837e91e35b013": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "1b7fe8a046bdad51": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[0].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "1ca516ba2488875a": {
       "left": "13 items",
       "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
@@ -111,6 +167,14 @@
       "path": ".stops[4].steps[1].frames",
       "right": "5 items",
       "verdict": "flaky"
+    },
+    "1d0d55eb1fa08d14": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
     },
     "1d819febd1bb1536": {
       "left": "12 items",
@@ -128,6 +192,30 @@
       "right": "0",
       "verdict": "expected"
     },
+    "1ea338b490355df6": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "1f30e2c446a881f3": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "2318c6cd4085770a": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue * 2.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
     "23210c9011f35732": {
       "left": "'Program.cs'",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -135,6 +223,14 @@
       "path": ".stops[5].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].source",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "25e0f6a4ef297100": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[0].evaluate.$returnValue.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
     },
     "261813458fa4c408": {
       "left": "12 items",
@@ -176,9 +272,25 @@
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
     },
+    "2a52fc6513e0fe76": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "2d2e9425a2d9b24c": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "2f51627f40a87cd1": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs), but the harness evaluates at breakpoint stops only, so that is not on this row. gap on netcoredbg.",
+      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs); since 2026-10-19 those values are on the landing rows (landing_evaluate), not on this one. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue.message",
       "right": "\"The name '$returnValue' does not exist in the current context\"",
@@ -186,10 +298,18 @@
     },
     "30562f003d6a72cd": {
       "left": "False",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue * 2.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "3203bc74ed1c2d48": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
     "334e760b4873b41c": {
@@ -200,6 +320,14 @@
       "right": "14 items",
       "verdict": "gap"
     },
+    "3518ea79b1aa08ad": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue * 2.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
     "380c8034dd044dd3": {
       "left": "5",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -207,6 +335,22 @@
       "path": ".stops[5].steps[1].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "387ce120344fc6a8": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue * 2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "38992decdd1db9ad": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.result",
+      "right": "'8'",
+      "verdict": "gap"
     },
     "38b0d07b9a11748c": {
       "left": "59",
@@ -240,6 +384,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "43ab816b4fe480d3": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "43d7cb3b0ce31ff2": {
       "left": "13 items",
       "note": "PLATFORM linux-arm64 (container, 2026-09-25, CoreLib 10.0.12), and the race this file already records as flaky on the netcoredbg net10-vs-net9 pairing, caught on the hexdbg pairing for the first time: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (netcoredbg's 13 frames at before_loop, at foreach_header, at lambda_body and at call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (hexdbg's 6 frames, 7 while stepped into the lambda). Each arm's list is a complete and coherent stack for the scheduling it caught, the top frame is at the same line on both (31, then 32; 38, then 37 and 38), and on the same day's win-x64 and osx-arm64 archives both arms caught the inline shape (12 vs 13, the recorded frame-naming-convention entries). Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. Value-keyed on the two counts, so this entry matches only when the two arms catch opposite shapes again.",
@@ -248,9 +400,17 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "44379c6207a99387": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "457a616611500c52": {
       "left": "<absent>",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue * 2.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
@@ -266,7 +426,7 @@
     },
     "485bf316cbae3f4c": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs), but the harness evaluates at breakpoint stops only, so that is not on this row. gap on netcoredbg.",
+      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs); since 2026-10-19 those values are on the landing rows (landing_evaluate), not on this one. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[5].evaluate.$returnValue.message",
       "right": "\"The name '$returnValue' does not exist in the current context\"",
@@ -288,12 +448,36 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "4ab50f6752792f14": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "4b280acccbd9c816": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs), but the harness evaluates at breakpoint stops only, so that is not on this row. gap on netcoredbg.",
+      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs); since 2026-10-19 those values are on the landing rows (landing_evaluate), not on this one. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue * 2.message",
       "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "4d1029a0d408594e": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[1].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "4ff1a4b3d14fa79c": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[0].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
     "4ff3c2e855213abb": {
@@ -314,7 +498,7 @@
     },
     "53398728438a09c2": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.$returnValue.message",
       "right": "<absent>",
@@ -322,7 +506,7 @@
     },
     "5532fc498e83b8ce": {
       "left": "False",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].evaluate.$returnValue.success",
       "right": "True",
@@ -330,10 +514,18 @@
     },
     "596ba7c34af38a67": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue * 2.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "59adb6515dd7df8c": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
     "5b7ecb52a6dc1ee2": {
@@ -346,7 +538,7 @@
     },
     "5c25ebb4e554415f": {
       "left": "<absent>",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
@@ -359,6 +551,30 @@
       "path": ".breakpoints[3].message",
       "right": "<absent>",
       "verdict": "expected"
+    },
+    "5d1bedb14d9c6ead": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue * 2.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "5e01a23d1b50faa4": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue * 2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "6147961af4a23a37": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
     },
     "614a43062a30869c": {
       "left": "12 items",
@@ -376,6 +592,14 @@
       "right": "0",
       "verdict": "expected"
     },
+    "61c470d2762c05b7": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "62a85f28425490dc": {
       "left": "59",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -386,7 +610,7 @@
     },
     "641045d8fec61010": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[5].evaluate.$returnValue.message",
       "right": "<absent>",
@@ -400,6 +624,22 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "66febb77f86dac67": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "67fb78d283b4d954": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "684f0d5d2d9a32c6": {
       "left": "12 items",
       "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
@@ -408,9 +648,25 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "68e318f3c707da51": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[0].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "69f6437b7ebb91fa": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue * 2.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
     "6af81942404687c3": {
       "left": "False",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.$returnValue.success",
       "right": "True",
@@ -422,6 +678,38 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[0].frames[1:Stepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "6d2ca6ebc0718877": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "6db44cc8f3602767": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[0].evaluate.$returnValue.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "70c97758b20185c1": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "734bc9fbee17697c": {
+      "left": "False",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.success",
+      "right": "True",
       "verdict": "gap"
     },
     "73d81eb0855fd03e": {
@@ -440,6 +728,22 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "799ddad496dfce8e": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.result",
+      "right": "'8'",
+      "verdict": "gap"
+    },
+    "7afe93755a857960": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "7cf3c7fc80ea679a": {
       "left": "13 items",
       "note": "PLATFORM linux-arm64 (container, 2026-09-25, CoreLib 10.0.12), and the race this file already records as flaky on the netcoredbg net10-vs-net9 pairing, caught on the hexdbg pairing for the first time: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (netcoredbg's 13 frames at before_loop, at foreach_header, at lambda_body and at call_lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext(Thread) (hexdbg's 6 frames, 7 while stepped into the lambda). Each arm's list is a complete and coherent stack for the scheduling it caught, the top frame is at the same line on both (31, then 32; 38, then 37 and 38), and on the same day's win-x64 and osx-arm64 archives both arms caught the inline shape (12 vs 13, the recorded frame-naming-convention entries). Which shape a run gets is the debuggee's, decided by RunOrScheduleAction on the completing thread, and a debugger only observes it. Value-keyed on the two counts, so this entry matches only when the two arms catch opposite shapes again.",
@@ -456,6 +760,14 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "7ec6ac68ccdaee1a": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "809119fb3b75cc38": {
       "left": "13 items",
       "note": "PLATFORM linux-arm64, and a race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (13 frames at before_loop and at the stop after it: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (5 frames). Which one is the debuggee's scheduling, not the debugger's: in the 2026-09-09 container run netcoredbg/net10.0, sharpdbg and hexdbg had the inline shape and netcoredbg/net9.0 the dispatched one, and in the 2026-09-02 container run both netcoredbg arms had the inline shape, so the same build on the same runtime produces both. The landing, marker and reason agree; only the stack below the user's frame differs, the class the two flaky rules over CoreLib frame names already describe. flaky, and entries rather than a rule so that a count neither shape produces re-opens.",
@@ -463,6 +775,14 @@
       "path": ".stops[4].frames",
       "right": "5 items",
       "verdict": "flaky"
+    },
+    "80dbaa39abcd9337": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[0].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
     },
     "81f86fcf1bb7a20c": {
       "left": "13 items",
@@ -482,9 +802,17 @@
     },
     "835a7f8c27f4fe53": {
       "left": "<absent>",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "85b95890daddbf9d": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
@@ -502,6 +830,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].steps[2].frames[0:Stepping.Program.<Main>d__0.MoveNext()].name",
       "right": "'Stepping.dll!Stepping.Program.Main()'",
+      "verdict": "gap"
+    },
+    "8cb8e3d90b61610f": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.result",
+      "right": "'5'",
       "verdict": "gap"
     },
     "8d69515174ff7189": {
@@ -522,7 +858,7 @@
     },
     "8f7789e7ea0877bd": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue.message",
       "right": "<absent>",
@@ -543,6 +879,14 @@
       "path": ".stops[4].frames",
       "right": "5 items",
       "verdict": "flaky"
+    },
+    "96ac7eb94100c3d8": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[0].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
     },
     "9723974ab5cf4ecb": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
@@ -576,6 +920,22 @@
       "right": "14 items",
       "verdict": "gap"
     },
+    "99d493af47bf86fc": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
+    "99fb41dc253683e8": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue * 2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "9a4fbcfcd6ec1554": {
       "left": "False",
       "note": "hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on; netcoredbg answers verified:false 'pending' and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone; the bound lines agree.",
@@ -583,6 +943,14 @@
       "path": ".breakpoints[5].verified",
       "right": "True",
       "verdict": "expected"
+    },
+    "9a51c4610de35a2e": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
     },
     "9dd4f4f274b0fdcf": {
       "left": "False",
@@ -592,9 +960,17 @@
       "right": "True",
       "verdict": "expected"
     },
+    "9ed49da58aff0918": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "9ef9b683bc86a545": {
       "left": "<absent>",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
@@ -614,6 +990,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].scopes[0:Locals].variables",
       "right": "5 members; only here: n",
+      "verdict": "gap"
+    },
+    "a4e7d369e7b5c6b2": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
     },
     "a71aff1a31c40bb8": {
@@ -640,6 +1024,14 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "a96fcd5d443b2e95": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[0].evaluate.$returnValue.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
     "aadcc22f474c9d52": {
       "left": "59",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -658,7 +1050,7 @@
     },
     "ac4c48e759431ae1": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs), but the harness evaluates at breakpoint stops only, so that is not on this row. gap on netcoredbg.",
+      "note": "$returnValue (2026-10-04) at the breakpoint stop, before any step: hexdbg says the one true thing -- nothing has returned, so the name does not exist in this context -- in the sentence it uses for any unknown name; netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). After the step out hexdbg lists $returnValue first in Locals and evaluates it (5, 8, 8, 12 on these four breakpoints, asserted in crates/engine/tests/stepping.rs); since 2026-10-19 those values are on the landing rows (landing_evaluate), not on this one. gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[2].evaluate.$returnValue.message",
       "right": "\"The name '$returnValue' does not exist in the current context\"",
@@ -672,6 +1064,14 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "b102208aaac28f41": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.type",
+      "right": "'int'",
+      "verdict": "gap"
+    },
     "b85082005fc44d2f": {
       "left": "'Stepping.Program.<Main>d__0.MoveNext()'",
       "note": "The frame of an async method, recorded as an ENTRY so the broad `*.frames[*].name` rule does not bless it. That rule is about a rendering convention -- 'Module.dll!' prefixes and parameter lists -- and both sides of it are defensible. This is not that: netcoredbg names the frame after the compiler-generated state machine, 'Stepping.Program.<Main>d__0.MoveNext()', where sharpdbg names it after the method the user wrote, 'Stepping.Program.Main()'. A user who is stepping through Main should be told they are in Main. Same judgement as nc-asynclambdaevaluate; letting the naming rule cover it would bury a substantive difference under a cosmetic one.",
@@ -682,10 +1082,18 @@
     },
     "ba6f439e65b629b4": {
       "left": "False",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[1].evaluate.$returnValue.success",
       "right": "True",
+      "verdict": "gap"
+    },
+    "baa6c0b501184c6e": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.result",
+      "right": "'12'",
       "verdict": "gap"
     },
     "bb0ded0252af5e93": {
@@ -695,6 +1103,14 @@
       "path": ".stops[5].steps[0].frames",
       "right": "6 items",
       "verdict": "flaky"
+    },
+    "bc0d39c7fb29856b": {
+      "left": "False",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
     },
     "bc44ec75d44913cf": {
       "left": "59",
@@ -714,10 +1130,18 @@
     },
     "bd4932b94b0b8a20": {
       "left": "\"error CS1056: Unexpected character '$'\\n\"",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[2].evaluate.$returnValue.message",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "bfc5dcfb1f9212b6": {
+      "left": "False",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.success",
+      "right": "True",
       "verdict": "gap"
     },
     "c031855f477fd8fc": {
@@ -744,6 +1168,14 @@
       "right": "6 items",
       "verdict": "flaky"
     },
+    "c2879ec3f978bb2a": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
+    },
     "c4bf9a1a2cb2c3c2": {
       "left": "5",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -751,6 +1183,14 @@
       "path": ".stops[5].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "ca9a46d706d8e0ff": {
+      "left": "False",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
     },
     "caa2085a62a22aa8": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
@@ -767,6 +1207,38 @@
       "path": ".stops[4].frames",
       "right": "13 items",
       "verdict": "expected"
+    },
+    "cb4af3d3b2713ab3": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
+    "cf273f8369e266cf": {
+      "left": "False",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "d163499ab95d0eab": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "d381580c1d31b073": {
+      "left": "False",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[1].evaluate.$returnValue.success",
+      "right": "True",
+      "verdict": "gap"
     },
     "d5619bdfeb9e6ae1": {
       "left": "13 items",
@@ -794,7 +1266,7 @@
     },
     "d994cacaf1e4dd2d": {
       "left": "False",
-      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; the harness records evaluations at breakpoint stops only, never at a step landing, so the rows that would show hexdbg's 5, 8, 8 and 12 after the step out are not captured (crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
+      "note": "$returnValue (2026-10-04): the debugger's variable for what the method a step just returned from handed back. Neither oracle has it. netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. Asked at the breakpoint stop, before any step, so no arm can have a value here; hexdbg's 5, 8, 8 and 12 after the step out are on the landing rows since 2026-10-19 (landing_evaluate; crates/engine/tests/stepping.rs asserts them). gap on both oracles.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.$returnValue.success",
       "right": "True",
@@ -807,6 +1279,22 @@
       "path": ".stops[4].steps[0].frames",
       "right": "7 items",
       "verdict": "flaky"
+    },
+    "dd787e50b68184fe": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].steps[1].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "de478af610c00a5b": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].steps[1].evaluate.$returnValue.type",
+      "right": "'int'",
+      "verdict": "gap"
     },
     "e16d62e92989a76d": {
       "left": "12 items",
@@ -848,6 +1336,14 @@
       "right": "7 items",
       "verdict": "flaky"
     },
+    "e6a19da66bd089ca": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing that is not a step out (2026-10-19, landing_evaluate): after a step in (into Add, the box.Value getter, Local, the lambda) or a step over a statement that calls nothing (the opening brace of Add and of Local onto their first statement), nothing has returned, and hexdbg says so in the sentence it uses for any unknown name. That is a check in its own right: a value from an earlier step out (read_property's in follows call_add's out) does not linger into a later landing. netcoredbg cannot lex the token ('error CS1056: Unexpected character $'). gap on netcoredbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].steps[0].evaluate.$returnValue.message",
+      "right": "\"The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
+    },
     "e7e0f6a8fcf8bf48": {
       "left": "12 items",
       "note": "A race on any platform: after 'await DelayedAsync' the continuation of Main either runs inline on the pool thread that completed DelayedAsync (the deep shape: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) or is dispatched to the pool and starts fresh from RunFromThreadPoolDispatchLoop (the shallow one). Which one is the debuggee's scheduling, not the debugger's, and the same build on the same runtime has produced both across runs -- the class this file already records as flaky on the netcoredbg-vs-netcoredbg pairing.\n\nSeen here on netcoredbg/net10.0 vs sharpdbg/net10.0, 12 frames against 7: netcoredbg took the inline shape this run and sharpdbg the dispatched one. Nothing about the arms, and nothing to do with the property expansion this session added -- these are frames, on a pairing that has no hexdbg in it. The landing, marker and reason agree; only the stack below the user's frame differs. flaky, as entries rather than a rule, so that a count neither shape produces re-opens.",
@@ -863,6 +1359,14 @@
       "path": ".stops[4].steps[1].frames",
       "right": "7 items",
       "verdict": "flaky"
+    },
+    "e8e8b9b52107bc15": {
+      "left": "<absent>",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[5].steps[1].evaluate.$returnValue.result",
+      "right": "\"error: The name '$returnValue' does not exist in the current context\"",
+      "verdict": "gap"
     },
     "e960bc66e9236c61": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
@@ -896,12 +1400,28 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "ec0cb1565e7cd379": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
+      "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[2].steps[1].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "ed0fd620d858638f": {
       "left": "4 members; box, total, seen, twice",
       "note": "sharpdbg lists `n`, the `foreach` iteration variable, as a local of `Main` at stops outside the loop; netcoredbg does not list it at all. C# scopes `n` to the loop body, and the IL hoists it to the method frame, so both arms are describing something real -- but a client shown `n` on the line before the loop is being told about a variable that is not in scope there, and its value is whatever the slot happens to hold. Recorded as an open question: our engine has the debug information to know the lexical scope and should use it.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[3].scopes[0:Locals].variables",
       "right": "5 members; only here: n",
+      "verdict": "gap"
+    },
+    "edba79af2b1790f3": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].steps[2].evaluate.$returnValue.message",
+      "right": "<absent>",
       "verdict": "gap"
     },
     "ee2f9b87c3eecbc1": {
@@ -918,6 +1438,22 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[4].steps[0].frames",
       "right": "14 items",
+      "verdict": "gap"
+    },
+    "f8556cc6acc025ee": {
+      "left": "\"error CS1056: Unexpected character '$'\\n\"",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
+    "ff5962da97de5f06": {
+      "left": "<absent>",
+      "note": "$returnValue after a step out (2026-10-19, landing_evaluate), the rows the 10-04 harness could not capture: hexdbg answers what the method it stepped out of handed back, as an int -- 5 out of Add(2, 3) (and $returnValue * 2 is 10), 8 out of the box.Value getter, 8 out of Local(4), 12 out of twice(6) -- the values crates/engine/tests/stepping.rs asserts from the source. netcoredbg cannot lex the token ('error CS1056: Unexpected character $') and has no return-value support at all; sharpdbg has none either (its pairing). gap on netcoredbg: an answer only hexdbg gives is a gap on the oracle, not a blessing of the value, which the engine test checks.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].steps[2].evaluate.$returnValue * 2.result",
+      "right": "'10'",
       "verdict": "gap"
     },
     "ff829d4bfde8fae8": {

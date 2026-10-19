@@ -719,13 +719,86 @@ def _steps_for(scenario: dict, line: int | None, reason: str | None = None) -> l
     return []
 
 
+def _landing_expressions_for(scenario: dict, line: int | None, reason: str | None = None) -> list[str]:
+    """The expressions to evaluate at every landing of the step script run from this stop.
+
+    Opt-in, and separate from `evaluate`, for two reasons. A breakpoint's `evaluate` list
+    is written against that stop's scope, and a step-in lands in another method where its
+    locals do not exist: asking it at every landing would be the wall of agreeing "does
+    not exist in the current context" that `_expressions_for` exists to avoid. And a
+    scenario that does not ask gets a landing record byte-identical to what it was before
+    the knob existed, so no archive moves under a scenario that did not change. The shape
+    mirrors `evaluate`: a scenario's top-level `landing_evaluate` is asked at the landings
+    of every script, entry steps included; a breakpoint's own is asked at the landings of
+    the script it runs. What it is for is the value that exists only after a step --
+    `$returnValue` after a step out.
+    """
+    out = list(scenario.get("landing_evaluate", []) or [])
+    if reason == "entry" and scenario.get("entry_steps"):
+        return out
+    for breakpoint in scenario.get("breakpoints", []):
+        if line is not None and breakpoint.get("line") == line:
+            out += breakpoint.get("landing_evaluate", []) or []
+            break
+    return out
+
+
+def _evaluate_at_landing(client: DapClient, thread_id: int, expressions: list[str],
+                         landing: dict) -> None:
+    """Evaluate `expressions` in the top frame a step landed in, into `landing["evaluate"]`,
+    in the shape a breakpoint stop records them.
+
+    A landing is captured shallow and keeps no frame id, so the top frame is asked for
+    again; that request is made only where the scenario opts in, so the exchange of a
+    scenario that does not is unchanged too. A landing with no frame has nothing to
+    evaluate in and records no `evaluate` at all -- its empty `frames` is already the
+    divergence. An adapter that dies under an evaluation is recorded on the expression
+    and on the landing, the way a stop records it, and stops the script.
+    """
+    if not landing.get("frames"):
+        return
+    try:
+        frames = client.body(client.request(
+            "stackTrace", {"threadId": thread_id, "levels": 1})).get("stackFrames", []) or []
+    except DapExited as exc:
+        landing["adapter_exited"] = str(exc)
+        return
+    except DapError as exc:
+        landing["evaluate"] = {expression: {"success": False, "message": str(exc)}
+                               for expression in expressions}
+        return
+    frame_id = frames[0].get("id") if frames else None
+    landing["evaluate"] = {}
+    for expression in expressions:
+        try:
+            response = client.request(
+                "evaluate",
+                {"expression": expression, "frameId": frame_id, "context": "watch"},
+                required=False,
+            )
+            evaluated = client.body(response)
+            landing["evaluate"][expression] = {
+                "success": response.get("success"),
+                "result": evaluated.get("result"),
+                "type": evaluated.get("type"),
+                "message": response.get("message"),
+            }
+        except DapExited as exc:
+            landing["evaluate"][expression] = {"success": False, "message": str(exc),
+                                               "adapter_exited": True}
+            landing["adapter_exited"] = str(exc)
+            return
+        except DapError as exc:
+            landing["evaluate"][expression] = {"success": False, "message": str(exc)}
+
+
 def _landing_line(landing: dict) -> int | None:
     frames = landing.get("frames") or []
     return frames[0].get("line") if frames else None
 
 
 def _run_steps(client: DapClient, scenario: dict, thread_id: int, steps: list[str],
-               capture: Capture) -> list[dict]:
+               capture: Capture, expressions: list[str] | None = None) -> list[dict]:
     """Issue a step script from a stop and record where each step landed.
 
     Where a step lands is a real differentiator and one the variables tree cannot reach:
@@ -736,6 +809,10 @@ def _run_steps(client: DapClient, scenario: dict, thread_id: int, steps: list[st
     reason is `step` and the line is the labelled one -- so a landing records the stop
     reason, the marker and the frames, and not the variables tree: the depth of the frame
     list is what separates a step-in from a step-over.
+
+    `expressions` (`landing_evaluate`) are evaluated at each landing when the scenario
+    asks: a value that exists only after a step, such as `$returnValue` after a step
+    out, cannot be asked at the breakpoint the script started from.
     """
     landings: list[dict] = []
     for step in steps:
@@ -766,6 +843,12 @@ def _run_steps(client: DapClient, scenario: dict, thread_id: int, steps: list[st
         if not landing["frames"]:
             capture.data["stops_without_stack"] += 1
         landings.append(landing)
+        if expressions and not landing.get("adapter_exited"):
+            _evaluate_at_landing(client, thread_id, expressions, landing)
+            if landing.get("adapter_exited"):
+                # Kept, with the expression that did it; every later step would only
+                # record the same absence, and the resume after it is the run's error.
+                break
     return landings
 
 
@@ -943,7 +1026,9 @@ def run_scenario(adapter, scenario: dict, program: str, cwd: str) -> Capture:
                 hits[here] = hits.get(here, 0) + 1
             steps = _steps_for(scenario, here, record.get("reason"))
             if steps:
-                record["steps"] = _run_steps(client, scenario, thread_id, steps, capture)
+                record["steps"] = _run_steps(
+                    client, scenario, thread_id, steps, capture,
+                    _landing_expressions_for(scenario, here, record.get("reason")))
                 for landing in record["steps"]:
                     line = _landing_line(landing)
                     if line in declared_lines and line != here and line not in walked_onto:

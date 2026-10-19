@@ -1,5 +1,19 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64, harness): item 3 below done -- a step landing evaluates
+`landing_evaluate`, so `$returnValue` reaches the archive.** A breakpoint's (or the
+scenario's) `landing_evaluate` list is asked in the top frame of every landing of its step
+script and recorded as the landing's `evaluate`, in the breakpoint stop's shape. Opt-in, not
+the breakpoint's `evaluate` reused (a step in lands where those locals do not exist), so a
+scenario that does not ask is byte-identical: `basics`, `nc-stepping`, `nc-asyncstepping`
+dumped before and after, 12 of 12 arm captures identical (one sharpdbg capture needed a
+second run past the async-void race). `stepping.json` opts its four breakpoints in:
+**hexdbg captures 5 (and `$returnValue * 2` 10), 8, 8, 12 at the step-out landings** and
+"does not exist" at every other landing. 67 new rows, three `gap` classes (neither oracle
+at any landing; hexdbg's refusal before the step out; hexdbg's values after it), green live
+and from the dump. `test_diffing` 166 -> **177**. The other archives lack these rows until
+each machine re-dumps (crossdiff skew until then; item 1 now moves them too).
+
 **Latest: 2026-10-19 (cloud container, linux-x64): the three 10-04 zips received, the
 func-eval question decided, and this box set up as a fourth machine.** The zips (205 files
 each) are unpacked in `difftest/`: Windows is from the `b96ffef` engine (15:02Z), both Unix
@@ -83,9 +97,8 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    agreed the same day: three modes, `launch.json` over a settings file,
    `presentationHint.lazy` as the request and a Debug Console `repl` evaluate counting as
    one, a timeout with `ICorDebugEval::Abort`, and the harness recording each arm's mode.
-3. **Harness: evaluate at step landings** (`capture.py`'s `_run_steps`), so `$returnValue`'s values
-   reach the archive and the platform axis; every stepping scenario with an `evaluate` list gains
-   rows, a per-class triage. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the
+3. ~~**Harness: evaluate at step landings**~~ **done 2026-10-19** as an opt-in
+   `landing_evaluate` (see the top entry); only `stepping` opts in. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the
    live-offset breakpoint the step-out did not), the `EnumerateChains` mid-continue bug (item 5
    of 09-25), trace-collect (§5.3), set next statement (`gotoTargets` is refused today), the §4A
    rows (`modules`/`loadedSources`, `source`, exception options, `completions`,

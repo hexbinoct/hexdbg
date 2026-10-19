@@ -696,6 +696,23 @@ A landing records position and not the variables tree. That is what netcoredbg's
 asserts about a step and nothing more — the reason is `step` and the line is the labelled
 one — and the depth of the frame list is what separates a step-in from a step-over.
 
+**Expressions at a landing: `landing_evaluate` (2026-10-19).** Some values exist only after a
+step — `$returnValue` after a step out — and cannot be asked at the breakpoint the script
+started from. A breakpoint may carry `"landing_evaluate": [...]`, asked in the top frame of
+*every* landing of its own step script; a scenario-wide `landing_evaluate` is asked at the
+landings of every script, `entry_steps` included (the shape mirrors `evaluate`). The landing
+then carries `evaluate` in exactly the shape a breakpoint stop records it —
+`{expression: {success, result, type, message}}` — so its path reads
+`.stops[0].steps[2].evaluate.$returnValue.result`. It is a separate key on purpose, not the
+breakpoint's `evaluate` reused: that list is written against the stop's scope, a step-in
+lands in another method where its locals do not exist, and asking it at every landing would
+be the wall of agreeing "does not exist in the current context" that per-breakpoint lists
+were introduced to avoid. And it is opt-in so that **a scenario that does not ask sends the
+same requests and records a byte-identical landing** (a landing keeps no frame id, so an
+opted-in landing asks for its top frame once more; nothing else is sent). A landing with no
+frame records no `evaluate`; an adapter that dies under one is recorded on the expression
+and the landing, and the script stops there. Controls in `tests/test_diffing.py`.
+
 Two things the first run of it taught, both now in the harness:
 
 * **A step script can walk onto a breakpoint the run has not reached yet.** netcoredbg
@@ -3707,6 +3724,30 @@ evaluates too). `void` and struct returns are the runtime's refusal and show not
 return value** -- netcoredbg and sharpdbg have no code path for it -- so the harness can only
 record hexdbg's rows as a gap on the oracles and the engine test is where the values are
 checked. The re-dump on the new engine: 40 green, `stepping` re-opened its 20 new evaluate rows in two classes (netcoredbg `CS1056: Unexpected character '$'`; sharpdbg's error-as-result), both `gap`; 41 of 41 green from the dump. **A harness limit, found by this feature:** `capture.py` evaluates at breakpoint stops only, never at a step landing, so a value that exists only after a step cannot reach the archive. Evaluating at step landings is the next harness item.
+
+### `$returnValue` reaches the harness: expressions at step landings (2026-10-19, linux-x64)
+
+The limit above, closed. A step landing evaluates the scenario's `landing_evaluate` list
+(the Stepping section above has the shape and why it is opt-in rather than the breakpoint's
+`evaluate` reused). `stepping.json` opts its four `$returnValue` breakpoints in, so every
+landing of those scripts asks the name, and **hexdbg's step-out landings capture `5` out of
+`Add(2, 3)` (`$returnValue * 2` is `10`), `8` out of the `box.Value` getter, `8` out of
+`Local(4)` and `12` out of `twice(6)`**, all `int` -- the values `tests/stepping.rs` asserts.
+At every landing that is not a step out (the step in, and the step over the opening brace
+onto the first statement) hexdbg says the name does not exist, including the step in at
+`read_property` that follows `call_add`'s step out: the value does not linger.
+
+67 new rows, three classes, all `gap`: on the sharpdbg pairing (39) neither oracle has the
+name at any landing (netcoredbg `CS1056`, sharpdbg's error-as-result, the same two refusals
+the breakpoint rows record); on the hexdbg pairing, the non-step-out landings (8) and the
+step-out values (20), each against netcoredbg's lexer. The .NET 9 arm agrees with .NET 10
+row for row. The 10-04 notes on the breakpoint rows were re-worded to point at the landing
+rows (a note is not part of a fingerprint). **Non-opted scenarios are byte-identical**:
+`basics`, `nc-stepping` and `nc-asyncstepping` dumped before and after, 12 arm captures
+identical (one sharpdbg `nc-asyncstepping` capture differed in the first after-run by the
+async-void landing race, and was identical in a second). The archives on the other three
+machines do not carry the landing rows yet, so a crossdiff against them is skew until each
+re-dumps.
 
 ## Reported upstream
 

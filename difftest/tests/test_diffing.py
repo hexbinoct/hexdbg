@@ -102,7 +102,8 @@ class _FakeClient:
             return {"success": True, "body": info}
         if self._dead:
             raise dapclient.DapExited(f"adapter exited before {command} could be sent")
-        if self._dies_on and (command, arguments.get("value")) == tuple(self._dies_on):
+        if self._dies_on and (command, arguments.get("value", arguments.get("expression"))) \
+                == tuple(self._dies_on):
             self._dead = True
             raise dapclient.DapExited(f"adapter exited before responding to {command}")
         if command == "setBreakpoints":
@@ -135,6 +136,15 @@ class _FakeClient:
             self._vars[arguments["expression"]] = arguments["value"]
             return {"success": True, "body": {"value": arguments["value"]}}
         if command == "evaluate":
+            # A stop scripted with `values` answers from them, so a value that exists at
+            # one landing and not at the next can be scripted; a name it does not list is
+            # refused there, the way a debugger refuses an unknown name.
+            values = self._current.get("values")
+            if values is not None:
+                expression = arguments.get("expression")
+                if expression not in values:
+                    return {"success": False, "message": f"no {expression!r} here"}
+                return {"success": True, "body": {"result": values[expression], "type": "int"}}
             return {"success": True,
                     "body": {"result": self._vars.get(arguments.get("expression"), "?")}}
         return {"body": {"scopes": []}}
@@ -212,7 +222,8 @@ LAST_CLIENT = None
 def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops=None,
                        sets=None, dies_on=None, filters_at=None, initial_filters=None,
                        function_sets=None, threads=False, condition=None, changes=None,
-                       while_running=None, attach=False, path=None, fields=None, outputs=None):
+                       while_running=None, attach=False, path=None, fields=None, outputs=None,
+                       scenario_fields=None):
     """Drive run_scenario over a scripted sequence of stop stacks; [] means no stack.
 
     `ends` makes the fake adapter report the program over once the script is exhausted;
@@ -222,7 +233,8 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
     `function_sets` is the scenario's `function_breakpoints` script. The fake client is
     left in LAST_CLIENT so a control can read the requests it received. `fields` is
     merged into the first breakpoint (`hitCondition`, `logMessage`); `outputs` are the
-    `output` event bodies the fake adapter writes over the run."""
+    `output` event bodies the fake adapter writes over the run; `scenario_fields` is
+    merged into the scenario itself (`landing_evaluate`, `entry_steps`)."""
     global LAST_CLIENT
     breakpoint = {"line": 10, "marker": "BREAK1"}
     if condition is not None:
@@ -255,6 +267,7 @@ def _run_fake_scenario(stacks, steps=None, also_break_at=None, ends=False, stops
         scenario["while_running"] = while_running
     if attach:
         scenario["attach"] = True
+    scenario.update(scenario_fields or {})
     real = capture.DapClient
     real_spawn = capture.spawn_debuggee
     spawned = []
@@ -628,6 +641,68 @@ def main() -> int:
                 len(landings) == 1 and landings[0]["reason"] == "<exited>")
     ok &= check("and the run does not then wait for a stop it is no longer owed",
                 ran_out.data["errors"] == [] and "exited_before_stop" not in ran_out.data)
+
+    # --- `landing_evaluate`: expressions asked at every landing of a step script, for a
+    #     value that exists only after a step -- `$returnValue` after a step out. Opt-in:
+    #     a scenario that does not ask must send exactly the requests it sent before the
+    #     knob existed, and record exactly the landing it recorded.
+    inside = dict(frame_at(20), id=2)
+    script = [{"frames": [frame_at(10)], "values": {"$returnValue": "0"}},
+              {"frames": [inside, frame_at(10)], "values": {}},
+              {"frames": [frame_at(30)], "values": {"$returnValue": "5"}}]
+    asked = _run_fake_scenario(script, steps=["in", "out"],
+                               fields={"landing_evaluate": ["$returnValue"]})
+    landings = asked.data["stops"][0]["steps"]
+    ok &= check("landing_evaluate is asked at every landing, in the stop's shape",
+                [l.get("evaluate") for l in landings] == [
+                    {"$returnValue": {"success": False, "result": None, "type": None,
+                                      "message": "no '$returnValue' here"}},
+                    {"$returnValue": {"success": True, "result": "5", "type": "int",
+                                      "message": None}}])
+    frames_asked = [a.get("frameId") for c, a in LAST_CLIENT.requests if c == "evaluate"]
+    ok &= check("and in the top frame the step landed in, not the breakpoint's",
+                frames_asked[-2:] == [2, 1])
+    ok &= check("the breakpoint stop itself does not ask landing_evaluate",
+                asked.data["stops"][0]["evaluate"] == {})
+    plain = _run_fake_scenario(script, steps=["in", "out"],
+                               fields={"evaluate": ["$returnValue"]})
+    plain_requests = [c for c, _a in LAST_CLIENT.requests]
+    ok &= check("a breakpoint's own evaluate list is not asked at its landings",
+                all("evaluate" not in l for l in plain.data["stops"][0]["steps"])
+                and plain.data["stops"][0]["evaluate"]["$returnValue"]["result"] == "0")
+    ok &= check("and without the knob the landings send no evaluate and no extra stackTrace",
+                plain_requests.count("evaluate") == 1 and plain_requests.count("stackTrace") == 3)
+    unasked = _run_fake_scenario(
+        [[frame_at(10)], [frame_at(20), frame_at(10)], [frame_at(30)]], steps=["in", "out"])
+    ok &= check("a scenario that does not opt in records a byte-identical capture",
+                unasked.data == stepped.data)
+    entry = _run_fake_scenario(
+        [{"reason": "entry", "frames": [frame_at(10)]},
+         {"reason": "step", "frames": [frame_at(20)], "values": {"x": "1"}}],
+        stops=1, scenario_fields={"entry_steps": ["over"], "landing_evaluate": ["x"]})
+    ok &= check("a scenario-wide landing_evaluate reaches the landings of entry steps",
+                entry.data["stops"][0]["steps"][0].get("evaluate", {}).get("x", {}).get("result") == "1")
+    other = _run_fake_scenario(
+        [script[0], script[1], dict(script[2], values={"$returnValue": "6"})],
+        steps=["in", "out"], fields={"landing_evaluate": ["$returnValue"]})
+    found = diffing.diff(normalize.normalize(asked.data["stops"]),
+                         normalize.normalize(other.data["stops"]))
+    ok &= check("the differ catches a landing value that changed",
+                [f["path"] for f in found] == ["[0].steps[1].evaluate.$returnValue.result"])
+    frameless = _run_fake_scenario([[frame_at(10)], []], steps=["over"],
+                                   fields={"landing_evaluate": ["x"]})
+    ok &= check("a landing with no frame records no evaluate and asks nothing",
+                "evaluate" not in frameless.data["stops"][0]["steps"][0]
+                and not any(c == "evaluate" for c, _a in LAST_CLIENT.requests))
+    died = _run_fake_scenario(
+        [[frame_at(10)], [frame_at(20)], [frame_at(30)]], steps=["over", "over"],
+        fields={"landing_evaluate": ["boom"]}, dies_on=("evaluate", "boom"))
+    landings = died.data["stops"][0].get("steps", []) if died.data["stops"] else []
+    ok &= check("an adapter dying under a landing evaluation is recorded on that landing",
+                len(landings) == 1 and landings[0].get("adapter_exited")
+                and landings[0]["evaluate"]["boom"].get("adapter_exited") is True)
+    ok &= check("and the script stops there, the run's one error",
+                len(died.data["errors"]) == 1)
 
     # --- a set script: each step records the response *and* what the debugger shows
     #     afterwards, because an adapter can answer success and change nothing, or refuse
