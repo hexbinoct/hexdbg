@@ -976,15 +976,14 @@ netcoredbg#239.
    explicitly. The rule above, reading the storage and never running the initializer
    implicitly, stays the default behaviour; it stops being the only one.
 
-   **Proposed with the decision, not yet agreed:** three modes, `never` / `onRequest`
+   **Agreed by the user the same day, all four parts:** three modes, `never` / `onRequest`
    (default) / `always`; a launch-configuration attribute that overrides a per-user settings
    file that overrides the default, so VS Code users set it in `launch.json` and the agent
    surface without one still has a file. "On request" in DAP is
    `VariablePresentationHint.lazy`, the protocol's own form of Visual Studio's refresh icon:
    the value that needs a func-eval is shown as a lazy node, and the client's `variables`
    request on it, which VS Code sends when the user clicks, is the request. Whether a
-   Debug Console `evaluate` (context `repl`, typed by the user) counts as a request is the
-   open sub-question. Any mode but `never` needs an evaluation timeout and `ICorDebugEval::
+   Debug Console `evaluate` (context `repl`, typed by the user) is a request: yes. Any mode but `never` needs an evaluation timeout and `ICorDebugEval::
    Abort`, because a func-eval runs with every other thread frozen and can deadlock on a
    lock one of them holds. The harness has to say which mode an arm ran in: the oracles
    always func-eval, so hexdbg in `always` is what is diffed against them, and the default

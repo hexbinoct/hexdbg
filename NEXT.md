@@ -79,9 +79,10 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    Linux by `--docker`, then `difftest.stale` over the three.
 2. **The func-eval question: decided 2026-10-19** (EVALUATOR.md section 8 question 3).
    Static initializers *and* getters/calls run in the debuggee under a setting in a file,
-   Visual Studio's Tools > Options shape, **defaulting to run on request**. The proposed DAP
-   form (three modes, `launch.json` over a settings file, `presentationHint.lazy` as the
-   request) waits for the user's yes; then it is the next design item.
+   Visual Studio's Tools > Options shape, **defaulting to run on request**. The DAP form,
+   agreed the same day: three modes, `launch.json` over a settings file,
+   `presentationHint.lazy` as the request and a Debug Console `repl` evaluate counting as
+   one, a timeout with `ICorDebugEval::Abort`, and the harness recording each arm's mode.
 3. **Harness: evaluate at step landings** (`capture.py`'s `_run_steps`), so `$returnValue`'s values
    reach the archive and the platform axis; every stepping scenario with an `evaluate` list gains
    rows, a per-class triage. Then, still not chosen: `$returnValue` on a step *over* a call (vsdbg's Autos behaviour; needs the
