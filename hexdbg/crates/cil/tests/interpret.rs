@@ -216,6 +216,50 @@ fn unsigned_comparison_is_a_different_answer_from_signed() {
     assert_eq!(out, Some(Value::I32(0)));
 }
 
+/// ECMA-335 Table III.8: widening an `int32` to 64 bits follows the *target's* sign.
+/// `conv.u8` and `conv.u` zero-extend, `conv.i8` and `conv.i` sign-extend, `conv.r.un`
+/// reads the integer as unsigned. All three unsigned forms sign-extended until 2026-10-19,
+/// and `Dictionary<string, _>`'s bucket arithmetic (`HashHelpers.FastMod`, below) put every
+/// key whose hash has bit 31 set outside its bucket array.
+#[test]
+fn widening_an_int32_follows_the_targets_sign() {
+    let one = |il: Vec<u8>, arg: Value| {
+        let mut arena = Arena::new();
+        run(&mut arena, body(il, 0), vec![arg]).unwrap()
+    };
+    let high = Value::I32(0x956f_05bbu32 as i32); // "two"'s non-randomized hash
+    // ldarg.0; conv.u8; ret
+    assert_eq!(one(vec![0x02, 0x6E, 0x2A], high.clone()), Some(Value::I64(0x956f_05bb)));
+    // ldarg.0; conv.i8; ret
+    assert_eq!(one(vec![0x02, 0x6A, 0x2A], high.clone()), Some(Value::I64(0x956f_05bbu32 as i32 as i64)));
+    // ldarg.0; conv.u; ret
+    assert_eq!(one(vec![0x02, 0xE0, 0x2A], high.clone()), Some(Value::NativeInt(0x956f_05bb)));
+    // ldarg.0; conv.i; ret
+    assert_eq!(one(vec![0x02, 0xD3, 0x2A], high.clone()), Some(Value::NativeInt(0x956f_05bbu32 as i32 as i64)));
+    // ldarg.0; conv.r.un; ret  -- -1 read as 4294967295, and a long as a ulong
+    assert_eq!(one(vec![0x02, 0x76, 0x2A], Value::I32(-1)), Some(Value::F(4_294_967_295.0)));
+    assert_eq!(one(vec![0x02, 0x76, 0x2A], Value::I64(-1)), Some(Value::F(u64::MAX as f64)));
+    // ldarg.0; conv.u8; ret  -- a double in [2^63, 2^64) is in range and does not saturate
+    assert_eq!(one(vec![0x02, 0x6E, 0x2A], Value::F(1.5 * 2f64.powi(63))), Some(Value::I64((1.5 * 2f64.powi(63)) as u64 as i64)));
+
+    // `HashHelpers.FastMod(uint value, uint divisor, ulong multiplier)` as Roslyn emits it:
+    // ldarg.2; ldarg.0; conv.u8; mul; ldc.i4.s 32; shr.un; ldc.i4.1; conv.i8; add;
+    // ldarg.1; conv.u8; mul; ldc.i4.s 32; shr.un; conv.u4; ret
+    let fast_mod = vec![0x04, 0x02, 0x6E, 0x5A, 0x1F, 32, 0x64, 0x17, 0x6A, 0x58, 0x03, 0x6E, 0x5A, 0x1F, 32, 0x64, 0x6D, 0x2A];
+    let divisor = 7u32;
+    let multiplier = u64::MAX / u64::from(divisor) + 1; // `HashHelpers.GetFastModMultiplier`
+    for hash in [0x4ae5_19e6u32, 0x956f_05bb, 0x9130_ec36, 0xf861_8bcf, u32::MAX] {
+        let mut arena = Arena::new();
+        let out = run(
+            &mut arena,
+            body(fast_mod.clone(), 0),
+            vec![Value::I32(hash as i32), Value::I32(divisor as i32), Value::I64(multiplier as i64)],
+        )
+        .unwrap();
+        assert_eq!(out, Some(Value::I32((hash % divisor) as i32)), "FastMod({hash:#x}, {divisor})");
+    }
+}
+
 #[test]
 fn conv_r4_rounds_to_float_precision_on_the_stack() {
     // This is the recorded `double d = 310.1f` behaviour, from the other side: the CLR

@@ -62,16 +62,35 @@ impl UninitialisedStatic {
     /// not claim the initializer has not run, because nothing in ICorDebug can tell it
     /// that; it says the two readings exist and which one this engine will not resolve by
     /// running code (`EVALUATOR.md` section 8 question 3).
+    ///
+    /// The last clause is the func-eval setting's (2026-10-19). Under `never` it is the
+    /// sentence every archive recorded. Under `onRequest` the refusal does not reach a
+    /// reader implicitly -- the session offers the read instead (`session::evaluate`) -- and
+    /// under `always` the initializer has been run, or the program has visibly run it, by
+    /// the time a refusal is worded, so the default it reports is the program's.
     pub fn sentence(&self) -> String {
-        format!(
+        let last = match crate::funceval::mode() {
+            crate::settings::FuncEvalMode::Never => {
+                " hexdbg reads static storage as it is and will not run a type initializer to find out."
+            }
+            _ => " The type initializer has been run, or the program has run it, so the default is the program's own.",
+        };
+        let head = format!(
             concat!(
                 "{} '{}' is a static field of '{}', which declares a static constructor, and its ",
                 "storage reads as the default: the initializer may not have run yet, or the program may hold a ",
-                "default there, and nothing in ICorDebug tells the two apart. hexdbg reads static storage as it ",
-                "is and will not run a type initializer to find out.",
+                "default there, and nothing in ICorDebug tells the two apart.",
             ),
             NULL_REFERENCE, self.field, self.declaring
-        )
+        );
+        head + last
+    }
+
+    /// Whether a refusal was grown by this doubt ([`Self::sentence`]): the read the user
+    /// asked for failed *because* a static read as its default, which `onRequest` offers to
+    /// resolve rather than refuse.
+    pub fn grew(error: &crate::Error) -> bool {
+        error.to_string().contains("which declares a static constructor, and its storage reads as the default")
     }
 }
 
@@ -1166,16 +1185,43 @@ pub(crate) fn declares_cctor(module: &Module, token: u32) -> bool {
 /// [`peel`]'s result, because `peel` unboxes: a static `object` holding a boxed `0` would
 /// otherwise read as all zeroes and be called a default, when the default for that static
 /// is null and a reference is a thing the program put there.
+///
+/// **A struct-typed static is the exception, and it is how a reference arrives.** The
+/// runtime keeps a static of a non-primitive value type (`decimal`, `DateTime`, a user
+/// struct; not one at an RVA, not a thread static) in a box behind a handle, and
+/// `GetStaticFieldValue` hands it over as a *reference to that box*, element type
+/// `ELEMENT_TYPE_CLASS` (`debug/di/rsclass.cpp`, `CordbClass::GetStaticFieldValue2`, its
+/// `fIsBoxed`). Read as a reference, the box exists before the type initializer has filled
+/// it, so a `decimal.One` the initializer has never written read as "not a default" and the
+/// doubt was never noted: under `always` no initializer ran, under `onRequest` nothing was
+/// offered, and `d + 1` answered `d` (measured 2026-10-19, `nc-evaluate`'s
+/// `mcTest3.Calc1(1.0M)`: the reference's own element type 18, its exact type 17, sixteen
+/// zero bytes behind it). The reference's *exact* type says which it is: the struct's own
+/// type for the box of a struct static, `object` (or the declared reference type) for a
+/// reference static that holds a box. Only the first is judged by its bytes.
 pub(crate) fn reads_as_default(v: &ComPtr<ICorDebugValue>) -> bool {
     let Ok(et) = element_type(v) else { return false };
-    if matches!(
+    let is_reference = matches!(
         et,
         ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY
-    ) {
+    );
+    if is_reference && !is_boxed_struct_static(v) {
         return is_null_reference(v);
     }
     let Ok(peeled) = peel(v) else { return false };
+    // A struct static whose box was never allocated has no bytes at all: the default too.
+    if peeled.is_null {
+        return true;
+    }
     read_generic(&peeled.value).map(|bytes| bytes.iter().all(|b| *b == 0)).unwrap_or(false)
+}
+
+/// Whether a reference is the runtime's handle to the box a struct-typed static lives in
+/// ([`reads_as_default`]): a reference whose own exact type is a value type.
+fn is_boxed_struct_static(v: &ComPtr<ICorDebugValue>) -> bool {
+    let Ok(ty) = exact_type(v) else { return false };
+    let mut et = 0u32;
+    com_call!(ty, GetType, &mut et).is_ok() && et == ELEMENT_TYPE_VALUETYPE
 }
 
 /// `EVALUATOR.md` section 8 question 3, as a predicate. Both halves are needed: a type
@@ -1203,6 +1249,10 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
         // Once per type, not once per field: the answer is the same for every static this
         // type declares and the lookup enumerates all of its methods.
         let has_cctor = declares_cctor(module, token);
+        // Asked at most once per type, and only if a row would be offered: whether the
+        // program has visibly run the initializer (`funceval::initialised_by_evidence`), in
+        // which case a static that reads as its default is the program's value.
+        let mut proven: Option<bool> = None;
         let mut shown: Vec<String> = Vec::new();
         for fd in module.metadata.enum_fields(token)? {
             let f = module.metadata.field_props(fd)?;
@@ -1220,7 +1270,12 @@ fn static_children(ty: &ComPtr<ICorDebugType>, source: &Source, frame: Option<&C
                 // `onRequest`, and the read is the section 8 question 3 doubt: storage that
                 // reads as the default of a type with an initializer that may not have run.
                 // Offered with what it reads; expanding runs the initializer and reads again.
-                Ok(v) if table.lazy_statics && has_cctor && reads_as_default(&v) && !table.initialised.contains(&type_name(&t, modules).unwrap_or_default()) => {
+                Ok(v) if table.lazy_statics
+                    && has_cctor
+                    && reads_as_default(&v)
+                    && !table.initialised.contains(&type_name(&t, modules).unwrap_or_default())
+                    && !*proven.get_or_insert_with(|| funceval::initialised_by_evidence(&funceval::Owner::Type(t.clone()), modules)) =>
+                {
                     let owner = type_name(&t, modules).unwrap_or_else(|_| "<unknown type>".into());
                     let row = variable(name.clone(), &v, child.clone(), modules, table, frame);
                     let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
@@ -1675,7 +1730,20 @@ fn property_row(
     // member path anything can follow.
     let child = Source::Member { parent: Box::new(source.clone()), name: listed.name.clone() };
     let (read, noted) = funceval::watch(|| crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned()));
+    // `onRequest`: a static the getter read as its default, in a type whose initializer may
+    // not have run -- the answer it computed from that is in the same doubt as the static
+    // itself, and is offered with what it reads (the evaluate path's rule, 2026-10-19).
+    let doubts = if table.lazy_statics { funceval::doubts(&noted, modules, &table.initialised) } else { Vec::new() };
+    let doubted = |table: &mut ValueTable, reads: &str, type_name: String, doubts: Vec<funceval::Pending>| {
+        let owners = doubts.iter().filter_map(|p| funceval::owner_identity(&p.owner, modules)).map(|(n, _)| n).collect::<Vec<_>>();
+        let reference = table.add(Node::Lazy { source: child.clone(), name: name.clone(), pending: doubts });
+        Variable { name: name.clone(), value: lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true }
+    };
     match read {
+        Ok(value) if !doubts.is_empty() => {
+            let row = variable(name.clone(), &value, child.clone(), modules, table, frame);
+            doubted(table, &row.value, row.type_name, doubts)
+        }
         Ok(value) => variable(name, &value, child, modules, table, frame),
         // `onRequest`: the getter, interpreted, reached a static whose type initializer may
         // not have run (`$exception.Message` reaching `System.SR`'s resource switch). The
@@ -1685,6 +1753,7 @@ fn property_row(
             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
             Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
         }
+        Err(crate::Error::Synthetic { value, type_name }) if !doubts.is_empty() => doubted(table, &value, type_name, doubts),
         // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`
         // uses, and carries its own rendering and type.
         Err(crate::Error::Synthetic { value, type_name }) => {

@@ -1850,35 +1850,48 @@ impl Controller {
         let allow = Self::allow(s, context.is_request());
         let thread_id = s.frames[idx].0;
         let (result, noted) = self.with_initializers(s, thread_id, allow, Some(&expression), Vec::new(), |s| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules));
+        // `onRequest`, implicitly: every static the evaluation read as its type's default
+        // where that type's initializer may not have run -- **at any depth**: the chain's
+        // root, a static the binder read (`decimal.One`), or one an interpreted body read on
+        // the way to its answer (`d + 1` reading `decimal.One`). Until 2026-10-19 only the
+        // root was doubted, and `mcTest3.Calc1(1.0M)` answered 1.0 with nothing to say it
+        // might be wrong: a silently wrong number is worse than an offer.
+        // `initialised_by_evidence` keeps the deep reads to the ones that can matter.
+        let doubts = if allow == Allow::Offer { unrun_initializers(&noted, &s.process) } else { Vec::new() };
+        let source = Source::Expression { frame: idx, expression: expression.clone() };
+        let offer = |s: &mut Stopped, reads: &str, type_name: String, doubts: Vec<Pending>| {
+            let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
+            let reference = s.values.add(Node::Lazy { source: source.clone(), name: expression.clone(), pending: doubts });
+            Variable { name: expression.clone(), value: values::lazy_default_text(reads, &owners), type_name, reference, named: None, indexed: None, may_be_uninitialised: true, lazy: true }
+        };
         match result {
             Ok(evaluated) => {
                 let raw_frame = s.frames[idx].1.frame.clone();
-                let source = Source::Expression { frame: idx, expression: expression.clone() };
                 let mut v = values::variable(expression.clone(), &evaluated.value, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame));
                 // Section 8 question 3's flag. It rides on the engine's `Variable` and not
                 // on the DAP response, which has no field for it.
                 v.may_be_uninitialised = evaluated.may_be_uninitialised.is_some();
-                // `onRequest`, implicitly, and the value is a static that reads as its
-                // type's default where the initializer may not have run (the root of the
-                // chain; a default read deep inside a CoreLib body is not this value's
-                // doubt): offered, with what it reads.
-                if allow == Allow::Offer && v.may_be_uninitialised {
-                    let doubts = unrun_initializers(&noted, &s.process);
-                    if !doubts.is_empty() {
-                        let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
-                        let reference = s.values.add(Node::Lazy { source, name: expression, pending: doubts });
-                        v.value = values::lazy_default_text(&v.value, &owners);
-                        (v.reference, v.named, v.indexed, v.lazy) = (reference, None, None, true);
-                    }
+                if !doubts.is_empty() {
+                    return Ok(offer(s, &v.value, v.type_name, doubts));
                 }
                 Ok(v)
             }
+            Err(Error::Synthetic { value, type_name }) if !doubts.is_empty() => Ok(offer(s, &value, type_name, doubts)),
             Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
             // `onRequest`, implicitly: the answer is one type initializer away, so it is
-            // offered instead of refused, and expanding the offer runs it.
-            Err(_) if allow == Allow::Offer && noted.iter().any(|p| p.why == Why::Missing) => {
-                let owners = funceval::missing_owner_names(&noted, &s.process.modules);
-                let source = Source::Expression { frame: idx, expression: expression.clone() };
+            // offered instead of refused, and expanding the offer runs it. A refusal grown
+            // by the root's own doubt (`str[2]` on a `str` that reads null) is the same
+            // offer: the sentence that said hexdbg would not run the initializer is not
+            // true in this mode. A refusal for any other reason stays one, whatever else
+            // the evaluation read on the way (a JIT placeholder is not one initializer
+            // away just because a globalization switch read `false` before it).
+            Err(e) if allow == Allow::Offer && (noted.iter().any(|p| p.why == Why::Missing) || (!doubts.is_empty() && values::UninitialisedStatic::grew(&e))) => {
+                let mut owners = funceval::missing_owner_names(&noted, &s.process.modules);
+                for (name, _) in doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)) {
+                    if !owners.contains(&name) {
+                        owners.push(name);
+                    }
+                }
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
                 Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
             }
@@ -1965,6 +1978,13 @@ impl Controller {
         for note in notes {
             let Some((name, has_cctor)) = owner_identity(&note.owner, &s.process.modules) else { continue };
             if note.why == Why::Default && !has_cctor {
+                continue;
+            }
+            // A default read in a type the program has demonstrably initialised is the
+            // program's value; running the initializer again would change nothing, and is
+            // an evaluation (an allocation) for nothing. Remembered, since it stays true.
+            if note.why == Why::Default && !s.process.initialised.contains(&name) && funceval::initialised_by_evidence(&note.owner, &s.process.modules) {
+                s.process.initialised.insert(name);
                 continue;
             }
             if let (Some(failed), Some(subject)) = (s.process.init_failed.get(&name), subject) {
@@ -2219,14 +2239,9 @@ fn refresh_after_eval(s: &mut Stopped) {
 }
 
 /// The `Default` notes of `noted` whose type declares an initializer this session has not
-/// run: the doubt `onRequest` offers.
+/// run and the program has not demonstrably run: the doubt `onRequest` offers.
 fn unrun_initializers(noted: &[Pending], process: &Process) -> Vec<Pending> {
-    noted
-        .iter()
-        .filter(|p| p.why == Why::Default)
-        .filter(|p| matches!(owner_identity(&p.owner, &process.modules), Some((name, true)) if !process.initialised.contains(&name)))
-        .cloned()
-        .collect()
+    funceval::doubts(noted, &process.modules, &process.initialised)
 }
 
 /// What a lazy `evaluate` result shows: which initializer would run, hedged as the lazy

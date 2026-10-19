@@ -125,6 +125,67 @@ pub(crate) fn owner_identity(owner: &Owner, modules: &crate::module::Modules) ->
     Some((name, crate::values::declares_cctor(module, token)))
 }
 
+/// Whether the program has demonstrably run this type's initializer: some static the type
+/// declares (not a constant, not one at an RVA, whose bytes come from the image) reads
+/// other than its default.
+///
+/// **Why that proves it.** Static storage is written by the initializer or by program code,
+/// and program code that touches a static runs the initializer first (beforefieldinit only
+/// moves *when*, never past the first access). So one non-default static means the
+/// initializer has run, and the default reading of another static of the same type is the
+/// program's value, not the doubt. The converse is not claimed: a type whose statics all
+/// read as defaults may have run an initializer that wrote nothing, and stays in doubt.
+///
+/// This is what lets a default read deep inside an interpreted body be doubted at all
+/// (2026-10-19): a CoreLib body reads a dozen statics that are null *by design*
+/// (`CultureInfo`'s per-thread overrides, a cache not yet filled), every one in a type the
+/// program initialised long ago, and offering each would bury the one that matters --
+/// `decimal.One` read as 0 by `d + 1`, where every static of `System.Decimal` is zero.
+///
+/// The reads go to the runtime directly, never through `values::static_field_value`, so
+/// looking for evidence notes nothing.
+pub(crate) fn initialised_by_evidence(owner: &Owner, modules: &crate::module::Modules) -> bool {
+    let class = match owner {
+        Owner::Type(t) => match com_get!(t, GetClass => ICorDebugClass) {
+            Ok(c) => c,
+            Err(_) => return false,
+        },
+        Owner::Class(c) => c.clone(),
+    };
+    let Ok((module, token)) = modules.for_class(&class) else { return false };
+    let Ok(fields) = module.metadata.enum_fields(token) else { return false };
+    fields.into_iter().any(|fd| {
+        let Ok(f) = module.metadata.field_props(fd) else { return false };
+        if f.attrs & fdStatic == 0 || f.attrs & fdLiteral != 0 || f.attrs & fdHasFieldRVA != 0 {
+            return false;
+        }
+        let read = match owner {
+            Owner::Type(t) => com_get!(t, GetStaticFieldValue => ICorDebugValue, fd, std::ptr::null_mut()),
+            Owner::Class(c) => com_get!(c, GetStaticFieldValue => ICorDebugValue, fd, std::ptr::null_mut()),
+        };
+        matches!(read, Ok(v) if !crate::values::reads_as_default(&v))
+    })
+}
+
+/// The `Default` notes still in doubt, each type once: the type declares a `.cctor`, the
+/// session has not run it (`initialised`), and nothing proves the program has
+/// ([`initialised_by_evidence`]). This is what `onRequest` offers and `always` runs.
+pub(crate) fn doubts(noted: &[Pending], modules: &crate::module::Modules, initialised: &std::collections::HashSet<String>) -> Vec<Pending> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for p in noted.iter().filter(|p| p.why == Why::Default) {
+        let Some((name, true)) = owner_identity(&p.owner, modules) else { continue };
+        if initialised.contains(&name) || seen.contains(&name) {
+            continue;
+        }
+        seen.push(name);
+        if !initialised_by_evidence(&p.owner, modules) {
+            out.push(p.clone());
+        }
+    }
+    out
+}
+
 /// The types a refused read was waiting on, each once, in the order they were met.
 pub(crate) fn missing_owner_names(noted: &[Pending], modules: &crate::module::Modules) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();

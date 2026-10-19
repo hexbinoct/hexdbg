@@ -1979,10 +1979,29 @@ fn argument(expr: &Expr, source: &str, frame: &FrameInfo, modules: &Modules) -> 
     if let Ok(value) = super::evaluate_chain_public(expr, text, frame, modules) {
         return argument_of_value(value, constant, frame, modules);
     }
-    // A call, then a primitive expression.
-    if let Some(result) = evaluate_as_value(expr, source, frame, modules) {
-        let value = result?;
-        return Ok(computed_argument(value, false, modules));
+    // A call, an index that is an expression, then a primitive expression.
+    //
+    // **A live result stays live.** This walk used to hand its result through
+    // `evaluate_as_value`, which reads a live value as the C# primitive it holds -- and for a
+    // string that is its *text*, rebuilt as a string of this evaluation's own. So
+    // `dictsi[str[2 + 2]]` passed the indexer a copy of `"four"` where `dictsi[str[4]]`
+    // passed the program's own string, and the indexer's hashing was refused for the copy
+    // ("taking the address of a field of a string this evaluation built") about a string
+    // the program does hold (2026-10-19). The two spellings are one read; the operator in
+    // the index is the only reason they take different walks.
+    // A value type's primitive is still handed on as the computed value it always was: an
+    // `int` has no identity to lose, and conversions to the parameter are the computed
+    // path's.
+    if let Some(chain) = chain_of(expr) {
+        return match walk_chain(chain, source, frame, modules)? {
+            Carried::Live(value) => match super::primitive_of(&value, modules, frame) {
+                Some(CsValue::String(_)) | None => argument_of_value(value, false, frame, modules),
+                Some(cs) => Ok(computed_argument(cs, false, modules)),
+            },
+            Carried::Computed(value) => Ok(computed_argument(value, false, modules)),
+            Carried::Void => Err(Error::Message("an expression that returns no value cannot be an operand".to_string())),
+            Carried::Lambda(_) => Err(Error::Message(LAMBDA_IS_NOT_A_VALUE.to_string())),
+        };
     }
     let mut leaves = super::DebuggeeLeaves { text: source, frame, modules };
     match fold::fold(expr, &mut leaves) {

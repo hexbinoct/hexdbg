@@ -2606,9 +2606,28 @@ fn float_op(a: f64, b: f64, op: &str) -> f64 {
     }
 }
 
+/// `conv.*`, unchecked (ECMA-335 III.3.27 and its Table III.8).
+///
+/// **Widening to 64 bits depends on the target's sign, not the source's.** An `int32` on
+/// the stack carries no sign of its own, and `conv.u8` / `conv.u` *zero*-extend it where
+/// `conv.i8` / `conv.i` sign-extend; `conv.r.un` reads the integer as unsigned. Until
+/// 2026-10-19 all three sign-extended, which is right for every value below 2^31 and wrong
+/// for the rest -- and a `uint` hash code is the rest half the time. `Dictionary<string, _>`
+/// computes its bucket as `HashHelpers.FastMod(hashCode, (uint)buckets.Length,
+/// _fastModMultiplier)`, `(((multiplier * value) >> 32) + 1) * divisor >> 32` over `ulong`s,
+/// and with `value` sign-extended the bucket fell outside the array (`dictsi["two"]` "threw
+/// IndexOutOfRangeException") or on the wrong chain (`digits["five"]` reaching
+/// `KeyNotFoundException`), for exactly the keys whose non-randomized hash has bit 31 set:
+/// "two", "five", "six" of the eleven in `nc-evalarraysindexers`.
 fn convert<E>(v: Value, to: ConvTo) -> Exec<Value, E> {
     let as_f = v.as_f64();
     let as_i = v.as_i64();
+    // The operand read as an unsigned integer of its own width, for the zero-extending
+    // forms; a float is not an integer and goes through `narrow` as before.
+    let as_u = match v {
+        Value::I32(x) => Some(x as u32 as i64),
+        _ => as_i,
+    };
     Ok(match to {
         ConvTo::I1 => Value::I32(narrow(as_i, as_f)? as i8 as i32),
         ConvTo::I2 => Value::I32(narrow(as_i, as_f)? as i16 as i32),
@@ -2616,13 +2635,37 @@ fn convert<E>(v: Value, to: ConvTo) -> Exec<Value, E> {
         ConvTo::U1 => Value::I32(narrow(as_i, as_f)? as u8 as i32),
         ConvTo::U2 => Value::I32(narrow(as_i, as_f)? as u16 as i32),
         ConvTo::U4 => Value::I32(narrow(as_i, as_f)? as u32 as i32),
-        ConvTo::I8 | ConvTo::U8 => Value::I64(narrow(as_i, as_f)?),
-        ConvTo::I | ConvTo::U => Value::NativeInt(narrow(as_i, as_f)?),
+        ConvTo::I8 => Value::I64(narrow(as_i, as_f)?),
+        ConvTo::U8 => Value::I64(narrow_unsigned(as_u, as_f)?),
+        ConvTo::I => Value::NativeInt(narrow(as_i, as_f)?),
+        ConvTo::U => Value::NativeInt(narrow_unsigned(as_u, as_f)?),
         // conv.r4 rounds to float precision and stays on the stack as F: this is the
         // recorded `double d = 310.1f` behaviour, and losing it here would lose it there.
-        ConvTo::R4 => Value::F(widen(as_i, as_f)? as f32 as f64),
-        ConvTo::R8 | ConvTo::RUn => Value::F(widen(as_i, as_f)?),
+        // An integer is rounded once, straight to float, not through a double first.
+        ConvTo::R4 => Value::F(match (as_f, as_i) {
+            (Some(f), _) => f as f32 as f64,
+            (None, Some(i)) => i as f32 as f64,
+            (None, None) => widen(as_i, as_f)?,
+        }),
+        ConvTo::R8 => Value::F(widen(as_i, as_f)?),
+        ConvTo::RUn => Value::F(match (as_f, as_u) {
+            (Some(f), _) => f,
+            (None, Some(u)) => u as u64 as f64,
+            (None, None) => widen(as_i, as_f)?,
+        }),
     })
+}
+
+/// `narrow` for a target that is unsigned and 64 bits wide: a float in `[2^63, 2^64)` is
+/// in range for it and must not saturate at `i64::MAX`.
+fn narrow_unsigned<E>(as_u: Option<i64>, as_f: Option<f64>) -> Exec<i64, E> {
+    if let Some(i) = as_u {
+        return Ok(i);
+    }
+    if let Some(f) = as_f {
+        return Ok(if f >= 0.0 { f as u64 as i64 } else { f as i64 });
+    }
+    Err(ExecError::Invalid("conv on a value that is not a number".to_string()))
 }
 
 /// `conv.ovf.*`: the conversion, or an `OverflowException` where the value does not fit.
