@@ -302,6 +302,7 @@ pub(crate) fn rude_abort(eval: &ComPtr<ICorDebugEval>) -> std::result::Result<()
 /// One argument of a recorded call, held so it survives the `Continue` its func-eval is: a
 /// strong handle for an object, the bytes for a primitive (a non-handle `ICorDebugValue` is
 /// neutered by any `Continue`, so none is kept).
+#[derive(Clone)]
 pub(crate) enum CallArg {
     Object(ComPtr<ICorDebugHandleValue>),
     Null,
@@ -323,18 +324,48 @@ pub(crate) struct Call {
     /// or an element's address): pinned for the evaluation, because the interpreter's pin
     /// is only its own and a GC during the call would move them.
     pub pins: Vec<ComPtr<ICorDebugHandleValue>>,
+    /// Set when the call is a whole interpreted frame made in the interpretation's place
+    /// (step 3, escalation) rather than a call the interpreter met at a leaf.
+    pub escalation: Option<Escalation>,
+}
+
+/// What a replay needs to know a frame it is about to enter is the one an earlier run
+/// escalated: where in the call order it was entered, how, and under which instantiation.
+#[derive(Clone)]
+pub(crate) struct Escalation {
+    /// The ordinal the run had reached when it entered the frame. Every call the run made
+    /// after that was made *inside* the frame, so the frame's answer replaces them in the
+    /// memo (see [`remember_frame`]).
+    pub mark: usize,
+    pub shape: cil::Shape,
+    /// The class and method type arguments, by name: a generic type's methods share one
+    /// token across instantiations, and the interpreter's type ids are per run.
+    pub inst_names: Vec<String>,
 }
 
 impl Call {
     /// Let every handle the call held go: after its evaluation, or when it is not made.
     pub(crate) fn release(self) {
-        for arg in &self.args {
-            if let CallArg::Object(h) = arg {
-                let _ = com_call!(h, Dispose);
-            }
-        }
+        release_args(&self.args);
         for pin in &self.pins {
             let _ = com_call!(pin, Dispose);
+        }
+    }
+
+    /// Let the pins go and keep the arguments: an escalated frame's arguments are what a
+    /// replay recognises the frame by, so they live as long as its memo entry.
+    pub(crate) fn keep_args(self) -> Vec<CallArg> {
+        for pin in &self.pins {
+            let _ = com_call!(pin, Dispose);
+        }
+        self.args
+    }
+}
+
+fn release_args(args: &[CallArg]) {
+    for arg in args {
+        if let CallArg::Object(h) = arg {
+            let _ = com_call!(h, Dispose);
         }
     }
 }
@@ -358,6 +389,18 @@ struct Entry {
     argc: usize,
     name: String,
     answer: Answer,
+    /// An escalated frame's identity: how it was entered, its instantiation and its
+    /// arguments (handles kept), which a replay checks before answering the frame whole.
+    frame: Option<(cil::Shape, Vec<String>, Vec<CallArg>)>,
+}
+
+impl Entry {
+    fn dispose(&self) {
+        dispose_answer(&self.answer);
+        if let Some((_, _, args)) = &self.frame {
+            release_args(args);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -464,7 +507,7 @@ impl Drop for ReplayGuard {
         }
         if let Some(replay) = REPLAY.with(|r| r.borrow_mut().take()) {
             for entry in &replay.memo {
-                dispose_answer(&entry.answer);
+                entry.dispose();
             }
             if let Some(call) = replay.pending {
                 call.release();
@@ -501,7 +544,7 @@ pub(crate) fn take_pending() -> Option<Call> {
 pub(crate) fn remember(key: (usize, u32), argc: usize, name: String, answer: Answer) {
     let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
         Some(replay) => {
-            replay.memo.push(Entry { key, argc, name, answer });
+            replay.memo.push(Entry { key, argc, name, answer, frame: None });
             None
         }
         None => Some(answer),
@@ -516,7 +559,106 @@ pub(crate) fn remember(key: (usize, u32), argc: usize, name: String, answer: Ans
 pub(crate) fn forget() {
     let gone: Vec<Entry> = REPLAY.with(|r| r.borrow_mut().as_mut().map(|replay| replay.memo.drain(..).collect()).unwrap_or_default());
     for entry in &gone {
-        dispose_answer(&entry.answer);
+        entry.dispose();
+    }
+}
+
+// -----------------------------------------------------------------------------------------
+// Step 3: escalation. A run that refuses inside a frame it could hand to the program records
+// that frame -- the nearest enclosing one whose receiver and arguments are all the program's
+// own values -- and the session makes it whole; the replay answers the frame at its entry
+// and never interprets its body again. The memo, the ordinal check and the handles are the
+// leaf calls' own: a frame's entry sits at the ordinal the run had reached when it entered
+// the frame, and every leaf answer inside the frame is dropped when the frame's arrives.
+// -----------------------------------------------------------------------------------------
+
+/// The ordinal the next call of this run will take, for a frame being entered: what an
+/// escalation records as its mark.
+pub(crate) fn mark() -> Option<usize> {
+    REPLAY.with(|r| r.borrow().as_ref().map(|replay| replay.next))
+}
+
+/// Whether a refusal in this run may still be escalated: a call may be recorded for this
+/// request (the replay is open, a watch is collecting, a call may serve this read), no
+/// other call is waiting to be made this round (one per round, as at the leaf), and no
+/// read is waiting on a type initializer, which the session runs first.
+pub(crate) fn escalation_open() -> bool {
+    replaying()
+        && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.pending.is_none()))
+        && !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing)))
+}
+
+/// The memo entry at the next ordinal, when it is an escalated frame entered the way this
+/// one is: its instantiation and arguments, for the caller to compare with its own.
+pub(crate) fn peek_frame(key: (usize, u32), argc: usize, shape: cil::Shape) -> Option<(String, Vec<String>, Vec<CallArg>)> {
+    REPLAY.with(|r| {
+        let r = r.borrow();
+        let replay = r.as_ref()?;
+        let entry = replay.memo.get(replay.next)?;
+        let (s, names, args) = entry.frame.as_ref()?;
+        (entry.key == key && entry.argc == argc && *s == shape).then(|| (entry.name.clone(), names.clone(), args.clone()))
+    })
+}
+
+/// Take the memo entry [`peek_frame`] showed: the frame is answered whole, at its ordinal.
+pub(crate) fn take_frame() -> Option<Answer> {
+    REPLAY.with(|r| {
+        let mut r = r.borrow_mut();
+        let replay = r.as_mut()?;
+        let answer = replay.memo.get(replay.next)?.answer.clone();
+        replay.next += 1;
+        Some(answer)
+    })
+}
+
+/// The objects this request's escalated `newobj`s made in the program: fresh, so nothing the
+/// program holds reaches them, and a store into one is not a write to the program.
+pub(crate) fn made_objects() -> Vec<ComPtr<ICorDebugHandleValue>> {
+    REPLAY.with(|r| {
+        r.borrow()
+            .as_ref()
+            .map(|replay| {
+                replay
+                    .memo
+                    .iter()
+                    .filter(|e| matches!(e.frame, Some((cil::Shape::NewObject, _, _))))
+                    .filter_map(|e| match &e.answer {
+                        Answer::Object(h) => Some(h.clone()),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
+/// Name a call this run wants made (what an `onRequest` offer shows), for an escalated
+/// frame, which does not pass through [`next_call`].
+pub(crate) fn wanted(name: &str) {
+    note_call(name);
+}
+
+/// What an escalated frame answered: every memo entry from its mark on was made inside it
+/// and is dropped (a replay never reaches them again), and the frame's answer takes the mark.
+pub(crate) fn remember_frame(escalation: Escalation, key: (usize, u32), argc: usize, name: String, args: Vec<CallArg>, answer: Answer) {
+    let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
+        Some(replay) => {
+            let gone: Vec<Entry> = replay.memo.drain(escalation.mark.min(replay.memo.len())..).collect();
+            replay.memo.push(Entry { key, argc, name, answer, frame: Some((escalation.shape, escalation.inst_names, args)) });
+            Ok(gone)
+        }
+        None => Err((answer, args)),
+    });
+    match unkept {
+        Ok(gone) => {
+            for entry in &gone {
+                entry.dispose();
+            }
+        }
+        Err((answer, args)) => {
+            dispose_answer(&answer);
+            release_args(&args);
+        }
     }
 }
 
@@ -609,5 +751,52 @@ mod tests {
         watch_all(|| with_calls(|| assert!(matches!(next_call((1, 7), 0, "A"), Next::Unmade { first: true }))));
         drop(guard);
         assert!(!with_calls(|| watch_all(replaying).0), "closed with the request");
+    }
+
+    /// Step 3's bookkeeping: an escalated frame's answer takes the ordinal the run had
+    /// reached when it entered the frame, and every answer made inside the frame is dropped
+    /// (a replay never reaches them again). A replay sees the frame at its entry, with its
+    /// identity, and only a frame entered the same way; the call after it takes the next
+    /// ordinal.
+    #[test]
+    fn an_escalated_frame_replaces_the_calls_made_inside_it() {
+        let _guard = ReplayGuard::open();
+        watch_all(|| {
+            with_calls(|| {
+                assert!(escalation_open());
+                // Call 0 before the frame, call 1 inside it, both answered.
+                assert!(matches!(next_call((1, 7), 0, "Before"), Next::Unmade { first: true }));
+            })
+        });
+        remember((1, 7), 0, "Before".into(), Answer::Void);
+        replay_round();
+        let mark = watch_all(|| {
+            with_calls(|| {
+                assert!(matches!(next_call((1, 7), 0, "Before"), Next::Memo(Answer::Void)));
+                let mark = super::mark().expect("a replay is open");
+                assert!(matches!(next_call((1, 8), 0, "Inside"), Next::Unmade { first: true }));
+                mark
+            })
+        })
+        .0;
+        assert_eq!(mark, 1);
+        remember((1, 8), 0, "Inside".into(), Answer::Null);
+        // The next run refuses inside the frame past `Inside`, and the frame is escalated.
+        let frame = Escalation { mark, shape: cil::Shape::Call, inst_names: vec!["int".into()] };
+        let args = vec![CallArg::Primitive { et: 0x08, bytes: 3i32.to_le_bytes().to_vec() }];
+        remember_frame(frame, (1, 9), 1, "Frame".into(), args, Answer::Primitive { et: 0x08, bytes: 4i32.to_le_bytes().to_vec() });
+        replay_round();
+        watch_all(|| {
+            with_calls(|| {
+                assert!(matches!(next_call((1, 7), 0, "Before"), Next::Memo(Answer::Void)));
+                assert!(peek_frame((1, 9), 1, cil::Shape::NewObject).is_none(), "entered another way");
+                assert!(peek_frame((1, 8), 0, cil::Shape::Call).is_none(), "the call inside the frame is gone");
+                let (name, names, held) = peek_frame((1, 9), 1, cil::Shape::Call).expect("the frame, at its mark");
+                assert_eq!((name.as_str(), names), ("Frame", vec!["int".to_string()]));
+                assert!(matches!(held.as_slice(), [CallArg::Primitive { et: 0x08, .. }]));
+                assert!(matches!(take_frame(), Some(Answer::Primitive { .. })));
+                assert!(matches!(next_call((1, 10), 0, "After"), Next::Unmade { first: true }));
+            })
+        });
     }
 }

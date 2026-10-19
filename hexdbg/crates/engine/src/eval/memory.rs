@@ -28,7 +28,7 @@
 
 use std::fmt;
 
-use cil::memory::{ArrayOp, Body, Delegate, FieldId, JitIntrinsic, Made, Memory, MethodId, Resolved, Token, TypeId};
+use cil::memory::{ArrayOp, Body, Delegate, Entered, FieldId, JitIntrinsic, Made, Memory, MethodId, Resolved, Shape, Token, TypeId};
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
@@ -133,6 +133,12 @@ pub struct DebuggeeMemory<'a> {
     /// the object it points into. A call made in the debuggee with a pointer among its
     /// arguments pins these for its duration (section 8 question 10).
     addressed: Vec<(u64, Ref)>,
+    /// The refusal this evaluation is ending in is final: a call made in the program
+    /// failed or did not finish, a replay's call was not the memo's, the evaluation needs
+    /// other threads, or a frame was found to write to the program. No frame is escalated
+    /// after that (section 8 question 10, step 3): a frame enclosing a call that failed
+    /// would fail the same way, and one enclosing a store is the store.
+    settled: bool,
 }
 
 /// A lambda from the expression being evaluated, kept until the interpreted body calls it.
@@ -163,6 +169,7 @@ impl<'a> DebuggeeMemory<'a> {
             lambdas: Vec::new(),
             frame_info: None,
             addressed: Vec::new(),
+            settled: false,
         }
     }
 
@@ -818,6 +825,17 @@ impl Memory for DebuggeeMemory<'_> {
         // `String.CompareTo` reads, which is every `SortedList<string, V>` lookup; the first
         // character is what `StartsWith(char)` compares (EVALUATOR.md §8 question 9).
         if let Some(field) = self.string_internal(&class, token) {
+            // The length from the runtime, not from the text: a string may hold U+0000,
+            // where the text read through `GetString` stops (found 2026-10-19 on a string
+            // `FastAllocateString` had just made, all zeros, whose length read as 0).
+            if field == StringField::Length {
+                if let Ok(s) = peeled.value.cast::<ICorDebugStringValue>() {
+                    let mut len = 0u32;
+                    if com_call!(s, GetLength, &mut len).is_ok() {
+                        return Ok(Value::I32(len as i32));
+                    }
+                }
+            }
             if let Some(text) = values::string_text(&peeled.value)? {
                 return Ok(field.of(&text));
             }
@@ -1112,6 +1130,17 @@ impl Memory for DebuggeeMemory<'_> {
         let Ok(owner) = module.metadata.type_def_full_name(props.class) else { return Ok(None) };
 
         match (owner.as_str(), props.name.as_str()) {
+            // CoreLib calls this right before it waits on another thread (`Task.Result` on a
+            // task that has not finished, `Lock`, `ThreadLocal`, a `ValueTask` source): the
+            // program cannot go on until some other thread runs, and while it is evaluated
+            // every other thread is stopped. Interpreted, the wait would spin against a
+            // program that never moves; made in the program, it would block until the
+            // timeout. So it is refused here, finally, in Visual Studio's words. Only where a
+            // call could otherwise have been made: under `never` the wall is what it was.
+            ("System.Diagnostics.Debugger", "NotifyOfCrossThreadDependency") if crate::funceval::replaying() => {
+                self.settled = true;
+                err(CROSS_THREAD)
+            }
             // `Object.ToString()` is documented as the runtime type's name -- as
             // `Type.ToString()` spells it -- and only the receiver's `ICorDebugType` can say
             // what that is. M3a handed a generic type back rather than choose between
@@ -1291,6 +1320,91 @@ impl Memory for DebuggeeMemory<'_> {
     /// JIT's by definition, and nothing here reimplements it.
     fn placeholder_call(&mut self, method: MethodId, inst: &Instantiation, args: &[Value], refusal: &str) -> R<Option<Made>> {
         self.made_in_debuggee(method, inst, args, refusal)
+    }
+
+    /// Step 3 of section 8 question 10: a frame about to be interpreted is answered whole
+    /// when an earlier run of this request escalated *this* call (the memo's entry at the
+    /// next ordinal is a frame with this method, instantiation and arguments -- the same
+    /// objects, by address, read again now since a call may have moved them); otherwise it
+    /// is interpreted, with a mark: every frame is offered when a refusal passes through it,
+    /// so the one that cannot be made can say why.
+    fn enter_frame(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value]) -> R<Entered> {
+        if !crate::funceval::replaying() {
+            return Ok(Entered::Interpret(None));
+        }
+        let key = unpack(method);
+        let candidate = args.iter().all(program_value);
+        if let Some((name, names, held)) = crate::funceval::peek_frame(key, args.len(), shape).filter(|_| candidate) {
+            if self.same_call(inst, args, &names, &held)? {
+                if let Some(answer) = crate::funceval::take_frame() {
+                    let refusal = format!("'{name}' was run in the program in the evaluation's place");
+                    return self.answered(answer, &refusal).map(Entered::Made);
+                }
+            }
+        }
+        Ok(Entered::Interpret(crate::funceval::mark().map(|m| m as u64)))
+    }
+
+    /// An object an escalated `newobj` of this request made in the program, by address.
+    fn made_by_this_evaluation(&mut self, obj: Ref) -> bool {
+        if obj.is_null() || !crate::funceval::replaying() {
+            return false;
+        }
+        let Ok(value) = self.handle(obj) else { return false };
+        let Some(address) = reference_address(&value) else { return false };
+        crate::funceval::made_objects().iter().any(|h| h.cast::<ICorDebugValue>().ok().and_then(|v| reference_address(&v)) == Some(address))
+    }
+
+    /// Step 3: the refusal is offered frame by frame, innermost first, and the first frame
+    /// that can be handed to the program is recorded for the session to make whole. What
+    /// makes a frame eligible is [`Self::plan_escalation`]; a frame that is not is passed
+    /// over and the next one out is asked. A frame that has been seen to store into the
+    /// program is refused by name instead -- whether a call that writes may be made is the
+    /// user's to decide, and not yet decided.
+    #[allow(clippy::too_many_arguments)]
+    fn escalate(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], mark: u64, refusal: &str, wrote: Option<&str>, outermost: bool) -> R<()> {
+        if self.settled || !crate::funceval::replaying() {
+            return Ok(());
+        }
+        let name = self.method_name(method);
+        // A frame that cannot even be planned (a signature that does not read) is passed
+        // over like an ineligible one: the refusal in hand is the better sentence.
+        let plan = self.plan_escalation(shape, method, inst, args, &name).unwrap_or_else(|e| Err(e.0));
+        let planned = match plan {
+            Ok(planned) => planned,
+            Err(why) => {
+                crate::session::trace(|| format!("FuncEval escalation passes over '{name}': {why}"));
+                // The last frame offered, and none was taken: the refusal says why this one
+                // could not be made either, since it is the call nearest what was asked.
+                if outermost && wrote.is_none() && !refusal.contains(NOT_IN_ITS_PLACE) && crate::funceval::escalation_open() {
+                    self.settled = true;
+                    return err(format!("{refusal}; and '{name}', the call it was reached from, {NOT_IN_ITS_PLACE}: {why}"));
+                }
+                return Ok(());
+            }
+        };
+        if let Some(store) = wrote {
+            self.settled = true;
+            return err(format!(
+                "'{name}' writes to the program ({store}), so it is not run in the program in the evaluation's place: whether a call that writes to the program may be made is not decided"
+            ));
+        }
+        if !crate::funceval::escalation_open() {
+            return Ok(());
+        }
+        let recorded = self.instantiation_names(inst).and_then(|names| Ok((names, self.recorded(method, inst, planned, name.clone())?)));
+        let (inst_names, mut call) = match recorded {
+            Ok(both) => both,
+            Err(e) => {
+                crate::session::trace(|| format!("FuncEval escalation could not record '{name}': {e}"));
+                return Ok(());
+            }
+        };
+        call.escalation = Some(crate::funceval::Escalation { mark: mark as usize, shape, inst_names });
+        crate::session::trace(|| format!("FuncEval escalation: '{name}' is to be made in place of: {refusal}"));
+        crate::funceval::wanted(&name);
+        crate::funceval::record(call);
+        Ok(())
     }
 
     /// M5: the debuggee's own code calling back into the expression the user typed.
@@ -1614,6 +1728,13 @@ impl Memory for DebuggeeMemory<'_> {
     }
 }
 
+/// The refusal for an evaluation that reached `Debugger.NotifyOfCrossThreadDependency`
+/// (interpreted) or raised its notification (made in the program, `session.rs`).
+pub(crate) const CROSS_THREAD: &str = "the function evaluation requires all threads to run: it reached 'System.Diagnostics.Debugger.NotifyOfCrossThreadDependency', where the program waits on another thread, and every other thread is stopped while it is evaluated";
+
+/// How a refusal says the call it was reached from could not be made in its place (step 3).
+const NOT_IN_ITS_PLACE: &str = "cannot be made in the program in its place";
+
 /// One argument of a call to be made in the debuggee, as planned before anything is made:
 /// a value the program holds, a null, or a primitive's bytes at the parameter's type.
 enum Planned {
@@ -1641,7 +1762,10 @@ impl DebuggeeMemory<'_> {
         let (module_idx, token) = unpack(method);
         match crate::funceval::next_call((module_idx, token), args.len(), &name) {
             crate::funceval::Next::Memo(answer) => self.answered(answer, refusal).map(Some),
-            crate::funceval::Next::Mismatch(why) => err(format!("{refusal}; {why}")),
+            crate::funceval::Next::Mismatch(why) => {
+                self.settled = true;
+                err(format!("{refusal}; {why}"))
+            }
             crate::funceval::Next::Unmade { first } => {
                 if first {
                     let call = self.recorded(method, inst, planned, name)?;
@@ -1650,6 +1774,95 @@ impl DebuggeeMemory<'_> {
                 Ok(None)
             }
         }
+    }
+
+    /// Whether an interpreted frame can be made whole in the program (section 8 question 10,
+    /// step 3), and its arguments if so. **Eligible**: its receiver and every argument are
+    /// the program's own values -- an object the program holds (or one an earlier call made
+    /// in the program returned), null, or a primitive -- and what it returns can be held
+    /// across the next `Continue`. Everything [`Self::plan_call`] refuses makes a frame
+    /// ineligible, and for the same reasons: an object, a string, a struct copy, a lambda,
+    /// a runtime handle or a managed pointer the *interpreter* made exists nowhere in the
+    /// program (a struct receiver arrives as such a pointer), and a frame of `Monitor` or
+    /// `Lock` would leave a lock taken alone. Two more for a whole frame: a struct return,
+    /// which `GetResult` cannot hand back as anything a strong handle holds, and a
+    /// constructor of a value type (only a class's `newobj` is made).
+    fn plan_escalation(&mut self, shape: Shape, method: MethodId, inst: &Instantiation, args: &[Value], name: &str) -> R<std::result::Result<Vec<Planned>, String>> {
+        let planned = match self.plan_call(method, inst, args, name)? {
+            Ok(planned) => planned,
+            Err(why) => return Ok(Err(why)),
+        };
+        // A struct the program holds in place -- a local, a field -- arrives as a live
+        // value with no address of its own: no strong handle holds it across the call, and
+        // the replay could not tell it from another struct with the same bytes.
+        for (i, plan) in planned.iter().enumerate() {
+            if let Planned::Object(r) = plan {
+                let value = self.handle(*r)?;
+                if reference_address(&value).is_none() {
+                    let what = if i == 0 && args.len() > types_param_count(self.modules, method).unwrap_or(args.len()) { "its receiver".to_string() } else { format!("its argument {}", i + 1) };
+                    return Ok(Err(format!("{what} is a struct the program holds in place, which no handle holds across the call")));
+                }
+            }
+        }
+        if shape == Shape::Call {
+            let (module_idx, token) = unpack(method);
+            let modules = self.modules;
+            let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+            let props = module.metadata.method_props(token)?;
+            if let Some((ret, _)) = types::method_sig_shapes(&module.metadata, &props.signature) {
+                let value_type = match ret.et {
+                    ELEMENT_TYPE_VALUETYPE => true,
+                    ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                        let ids = if ret.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
+                        match ret.index.and_then(|n| ids.get(n as usize)) {
+                            Some(id) => {
+                                let ty = self.type_at(*id)?;
+                                let mut et = 0u32;
+                                com_call!(ty, GetType, &mut et)?;
+                                et == ELEMENT_TYPE_VALUETYPE
+                            }
+                            None => true,
+                        }
+                    }
+                    _ => false,
+                };
+                if value_type && self.primitive_parameter(module, ret, inst)?.is_none() {
+                    return Ok(Err(format!("'{name}' returns a struct, which a func-eval's answer cannot be held as")));
+                }
+            }
+        }
+        Ok(Ok(planned))
+    }
+
+    /// Whether `args` are the arguments an escalated frame was made with: the same
+    /// instantiation by name, the same primitives, and the same objects -- compared by the
+    /// address each has *now*, since the call made in between may have moved them.
+    fn same_call(&mut self, inst: &Instantiation, args: &[Value], names: &[String], held: &[crate::funceval::CallArg]) -> R<bool> {
+        if self.instantiation_names(inst)? != names || args.len() != held.len() {
+            return Ok(false);
+        }
+        for (arg, kept) in args.iter().zip(held) {
+            let same = match (arg, kept) {
+                (Value::Obj(r), crate::funceval::CallArg::Null) => r.is_null(),
+                (Value::Obj(r), crate::funceval::CallArg::Object(handle)) if !r.is_null() => {
+                    let mine = reference_address(&self.handle(*r)?);
+                    let theirs = reference_address(&handle.cast::<ICorDebugValue>()?);
+                    mine.is_some() && mine == theirs
+                }
+                (value, crate::funceval::CallArg::Primitive { et, bytes }) => primitive_bytes(*et, value).as_ref() == Some(bytes),
+                _ => false,
+            };
+            if !same {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// An instantiation's types by name, class then method.
+    fn instantiation_names(&self, inst: &Instantiation) -> R<Vec<String>> {
+        let (class, method) = self.instantiation_types(inst)?;
+        Ok(class.iter().chain(method.iter()).map(|t| types::type_name(t, self.modules).unwrap_or_else(|_| "?".into())).collect())
     }
 
     /// Whether this call can be made in the debuggee, and its arguments if so. The
@@ -1669,6 +1882,15 @@ impl DebuggeeMemory<'_> {
         if matches!(owner.as_str(), "System.Threading.Monitor" | "System.Threading.Lock") {
             return Ok(Err(format!(
                 "'{name}' takes or releases a lock that the rest of the interpreted body would release or had taken, and a lock taken by a call made on its own stays held by this thread if the interpretation stops before it is released"
+            )));
+        }
+        // An allocation primitive hands back an empty object for the interpreted body to
+        // fill, and the interpreter writes nowhere in the program: made alone it buys a
+        // refused store. Refused, so that escalation makes the call that fills it instead
+        // (`StringBuilder.ToString`, measured on `$exception.StackTrace`, 2026-10-19).
+        if owner == "System.String" && props.name == "FastAllocateString" {
+            return Ok(Err(format!(
+                "'{name}' allocates an empty string for the interpreted body to fill, and the interpreter does not write into the program's memory"
             )));
         }
         let Some((ret, params)) = types::method_sig_shapes(&module.metadata, &props.signature) else {
@@ -1805,7 +2027,7 @@ impl DebuggeeMemory<'_> {
                 pins.push(strong_handle(&value, HANDLE_PINNED)?);
             }
         }
-        Ok(crate::funceval::Call { key: (module_idx, token), name, function, type_args, args, pins })
+        Ok(crate::funceval::Call { key: (module_idx, token), name, function, type_args, args, pins, escalation: None })
     }
 
     /// A memo entry, as the interpreted caller sees it.
@@ -1823,7 +2045,10 @@ impl DebuggeeMemory<'_> {
                 let value = exception.cast::<ICorDebugValue>()?;
                 Made::Threw { exception: self.intern(&value), type_name }
             }
-            Answer::Failed(why) => return err(why),
+            Answer::Failed(why) => {
+                self.settled = true;
+                return err(why);
+            }
         })
     }
 
@@ -2638,6 +2863,19 @@ fn explicit_impl_matches(module: &Module, body: u32, decl: u32, iface_full: &str
             Err(_) => false,
         },
     }
+}
+
+/// How many parameters a method declares, `this` not counted.
+fn types_param_count(modules: &Modules, method: MethodId) -> Option<usize> {
+    let (module_idx, token) = unpack(method);
+    let module = modules.get(module_idx)?;
+    let props = module.metadata.method_props(token).ok()?;
+    types::method_sig_shapes(&module.metadata, &props.signature).map(|(_, params)| params.len())
+}
+
+/// A value an escalated frame may take: the program's own object or null, or a number.
+fn program_value(value: &Value) -> bool {
+    matches!(value, Value::Obj(_) | Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_))
 }
 
 /// The debuggee object a managed pointer points into, where it points into one.

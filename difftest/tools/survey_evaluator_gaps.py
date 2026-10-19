@@ -473,10 +473,25 @@ def self_test():
 # every hexdbg arm's capture that is one of the interpreter's call refusals.
 
 WALLS = (
+    # step 3 (escalation) first: its sentences quote the wall they grew from
+    ("writes to the program (refused by name)", re.compile(r"'([^']+)' writes to the program")),
+    ("cross-thread dependency", re.compile(r"(requires all threads to run)")),
+    ("no enclosing call can be made", re.compile(r"and '([^']+)', the call it was reached from, cannot be made")),
     ("placeholder", re.compile(r"the IL body of '([^']+)' is a placeholder")),
     ("placeholder (calls itself)", re.compile(r"the IL body of '([^']+)' calls itself")),
     ("no IL body", re.compile(r"'([^']+)' has no IL body to interpret")),
     ("thread id", re.compile(r"(Environment\.CurrentManagedThreadId) is read from the stopped thread's")),
+    # walls the leaf cannot be made past, which step 3 escalates from
+    ("store into the program", re.compile(r"the interpreter reached (a field store|an element store|a static field store|a store through an unmanaged pointer)")),
+    ("unmanaged pointer", re.compile(r"(reading [a-z ]+ through an unmanaged pointer) is not implemented")),
+    ("allocation", re.compile(r"(the interpreter does not allocate in the debuggee)")),
+    ("catch rule", re.compile(r"the program would have handled this: .* in '([^']+)'")),
+    ("built argument", re.compile(r"is (?:an object|a string) this evaluation built.*?'([^']+)'")),
+    # the two outright refusals step 3 names (property via binder/chain walk, indexer)
+    ("property refused outright", re.compile(r"'([^']+)' is not evaluated: it is a property or method, and those are Phase 3")),
+    ("indexer refused outright", re.compile(r"indexing a '([^']+)' goes through its indexer")),
+    # what an onRequest offer names (step 3 offers the escalated call)
+    ("offered call", re.compile(r"<not evaluated: this needs (?:a call to|calls to) '([^']+)'")),
 )
 
 

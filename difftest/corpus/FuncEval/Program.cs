@@ -294,3 +294,116 @@ public static unsafe class Calls
         return Abs(-5);
     }
 }
+
+/// <summary>
+/// Func-eval's second slice, step 3 (EVALUATOR.md section 8 question 10): escalation. When
+/// the interpreter refuses at a call it cannot make, the debugger makes the nearest
+/// enclosing call whose receiver and arguments are all the program's own values instead.
+/// Appended, so no line above moves. <c>holder.Field</c> is 3 at the stop.
+/// </summary>
+public static class Escalation
+{
+    /// <summary>A lock the interpreter cannot take on its own (<c>Monitor</c> is refused
+    /// as a class): this whole method is made in the program instead. 3 + 1.</summary>
+    public static int Locked(Holder holder)
+    {
+        lock (holder)
+        {
+            return holder.Field + 1;
+        }
+    }
+
+    /// <summary>The nearest enclosing call, not the outermost: <c>Locked</c> is made and
+    /// the multiplication here is interpreted. 40.</summary>
+    public static int Outer(Holder holder) => Locked(holder) * 10;
+
+    /// <summary>A frame the interpretation cannot hand to the program is passed over:
+    /// <c>Through</c> takes a <c>Box</c> this method makes, which exists only in the
+    /// interpreter, so the call made is this one. 3.</summary>
+    public static int ViaBuilt(Holder holder) => Through(new Box(holder));
+
+    private static int Through(Box box)
+    {
+        lock (box)
+        {
+            return box.Inner.Field;
+        }
+    }
+
+    /// <summary>No enclosing call can be made: this one takes a lambda the expression
+    /// wrote, which has no delegate in the program.</summary>
+    public static int Apply(Holder holder, Func<Holder, int> read)
+    {
+        lock (holder)
+        {
+            return read(holder);
+        }
+    }
+
+    /// <summary>A call the interpreter proves writes to the program: it reaches the store
+    /// to <c>holder.Field</c> and is refused by name, never made.</summary>
+    public static int Bump(Holder holder)
+    {
+        holder.Field = holder.Field + 1;
+        return holder.Field;
+    }
+
+    /// <summary>A wait on another thread, behind a lock: the lock is the interpreter's
+    /// wall, so this method is made in the program, and there <c>Task.Result</c> waits on
+    /// a task that never completes -- announcing it with
+    /// <c>Debugger.NotifyOfCrossThreadDependency</c> first.</summary>
+    public static int ResultAfterLock(System.Threading.Tasks.Task<int> task)
+    {
+        lock (task)
+        {
+        }
+        return task.Result;
+    }
+}
+
+/// <summary>An object only the interpreter makes (<c>Escalation.ViaBuilt</c>).</summary>
+public sealed class Box
+{
+    public readonly Holder Inner;
+
+    public Box(Holder inner)
+    {
+        Inner = inner;
+    }
+}
+
+/// <summary>Getters, on an object the program holds once its type initializer has run:
+/// one that caches into its receiver (the shape of <c>Exception.Data</c> and
+/// <c>Dictionary.Keys</c>, netcoredbg#238), and one behind a lock.</summary>
+public sealed class Cache
+{
+    private string? _text;
+    public int Seed = 7;
+
+    /// <summary>Writes to the program: <c>_text</c> is stored on the first read.</summary>
+    public string Text => _text ??= Seed.ToString();
+
+    /// <summary>A getter the interpreter refuses at its lock, answered by making it. 7.</summary>
+    public int Guarded
+    {
+        get
+        {
+            lock (this)
+            {
+                return Seed;
+            }
+        }
+    }
+}
+
+public static class Cached
+{
+    public static readonly Cache Instance = new Cache();
+
+    /// <summary>A task nothing will ever complete: its <c>Result</c> waits forever.</summary>
+    public static readonly System.Threading.Tasks.Task<int> Never = new System.Threading.Tasks.TaskCompletionSource<int>().Task;
+
+    static Cached()
+    {
+    }
+}

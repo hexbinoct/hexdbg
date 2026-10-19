@@ -2077,11 +2077,24 @@ impl Controller {
                 }
                 let mut types: Vec<*mut c_void> = call.type_args.iter().map(|t| t.as_raw()).collect();
                 let mut raw: Vec<*mut c_void> = held.iter().map(|v| v.as_raw()).collect();
-                com_call!(eval2, CallParameterizedFunction, call.function.as_raw(), types.len() as u32, types.as_mut_ptr(), raw.len() as u32, raw.as_mut_ptr())?;
+                // An escalated `newobj` (step 3) is the allocation and the constructor
+                // together, as the program's own `newobj` would have made them.
+                if call.escalation.as_ref().is_some_and(|e| e.shape == cil::Shape::NewObject) {
+                    com_call!(eval2, NewParameterizedObject, call.function.as_raw(), types.len() as u32, types.as_mut_ptr(), raw.len() as u32, raw.as_mut_ptr())?;
+                } else {
+                    com_call!(eval2, CallParameterizedFunction, call.function.as_raw(), types.len() as u32, types.as_mut_ptr(), raw.len() as u32, raw.as_mut_ptr())?;
+                }
                 Ok(())
             })
         };
-        call.release();
+        let escalation = call.escalation.clone();
+        let kept_args = match escalation {
+            Some(_) => call.keep_args(),
+            None => {
+                call.release();
+                Vec::new()
+            }
+        };
         let answer = match outcome {
             Ok(EvalOutcome::Value(None)) => funceval::Answer::Void,
             Ok(EvalOutcome::Value(Some(value))) => kept_answer(&value, &name),
@@ -2103,7 +2116,10 @@ impl Controller {
                 funceval::Answer::Failed(e.to_string())
             }
         };
-        funceval::remember(key, argc, name, answer);
+        match escalation {
+            Some(escalation) => funceval::remember_frame(escalation, key, argc, name, kept_args, answer),
+            None => funceval::remember(key, argc, name, answer),
+        }
         Ok(())
     }
 
@@ -2238,6 +2254,20 @@ impl Controller {
             }
         }
         let timeout = s.process.func_eval.timeout;
+        // `Debugger.NotifyOfCrossThreadDependency`'s notification, on for the evaluation
+        // only, as netcoredbg does (`EvalWaiter`, MIT): code the evaluation runs announces
+        // a wait on another thread with it, and every other thread is frozen, so the wait
+        // would last until the timeout. `during_eval` aborts on it. The variable is a
+        // diagnostic for the measurement in `tests/funceval_crossthread.rs`, not a setting.
+        let notify = (std::env::var_os("HEXDBG_FUNCEVAL_CROSS_THREAD").map_or(true, |v| v != "ignore"))
+            .then(|| cross_thread_notification(&s.process.modules))
+            .flatten();
+        let process3 = s.process.attached.process.cast::<ICorDebugProcess3>().ok();
+        if let (Some(class), Some(p3)) = (&notify, &process3) {
+            if let Err(e) = com_call!(p3, SetEnableCustomNotification, class.as_raw(), 1) {
+                trace(|| format!("FuncEval could not enable the cross-thread notification: {e}"));
+            }
+        }
         trace(|| format!("FuncEval start: {what} on thread {eval_tid}, timeout {} ms, others {}", timeout.as_millis(), if freeze { "frozen" } else { "running" }));
         if let Err(e) = self.continue_on(&s.controller) {
             let _ = com_call!(process, SetAllThreadsDebugState, THREAD_RUN, std::ptr::null_mut());
@@ -2247,12 +2277,20 @@ impl Controller {
         // 0 running, 1 gently aborted, 2 rudely aborted.
         let mut aborted = 0u8;
         let mut skipped = 0u32;
+        // When the evaluated code announced a wait on another thread and was aborted for it.
+        let mut cross_thread: Option<Instant> = None;
+        let started = Instant::now();
         let finished = loop {
             let left = deadline.saturating_duration_since(Instant::now());
             let msg = if left.is_zero() { Err(RecvTimeoutError::Timeout) } else { self.msgs.recv_timeout(left) };
             match msg {
-                Ok(Msg::Event(ev)) => match self.during_eval(s, ev, &eval, eval_tid, &mut skipped) {
-                    DuringEval::Continue => {}
+                Ok(Msg::Event(ev)) => match self.during_eval(s, ev, &eval, eval_tid, &mut skipped, &mut cross_thread) {
+                    DuringEval::Continue => {
+                        if cross_thread.is_some() && aborted == 0 {
+                            aborted = 1;
+                            deadline = Instant::now() + ABORT_GRACE;
+                        }
+                    }
                     DuringEval::Finished { controller, threw } => {
                         if let Some(c) = controller {
                             s.controller = c;
@@ -2287,6 +2325,9 @@ impl Controller {
             }
         };
         let _ = com_call!(process, SetAllThreadsDebugState, THREAD_RUN, std::ptr::null_mut());
+        if let (Some(class), Some(p3)) = (&notify, &process3) {
+            let _ = com_call!(p3, SetEnableCustomNotification, class.as_raw(), 0);
+        }
         let ms = timeout.as_millis();
         let Some(threw) = finished else {
             let _ = com_call!(process, Stop, 0);
@@ -2306,6 +2347,13 @@ impl Controller {
             };
             format!("FuncEval end: {what} {} (GetResult 0x{:08X}{code}), {skipped} stop(s) inside it skipped", if threw { "threw" } else { "completed" }, hr as u32)
         });
+        if let Some(at) = cross_thread {
+            if let Some(v) = &value {
+                dispose(v);
+            }
+            trace(|| format!("FuncEval {what}: aborted on the cross-thread notification {} ms after it started", at.duration_since(started).as_millis()));
+            return Err(Error::Message(format!("{what} was aborted: {}", eval::memory::CROSS_THREAD)));
+        }
         if aborted > 0 {
             if let Some(v) = &value {
                 dispose(v);
@@ -2318,7 +2366,7 @@ impl Controller {
     }
 
     /// One event that arrived while an evaluation ran (`func_eval`).
-    fn during_eval(&mut self, s: &mut Stopped, ev: Event, eval: &ComPtr<ICorDebugEval>, eval_tid: u32, skipped: &mut u32) -> DuringEval {
+    fn during_eval(&mut self, s: &mut Stopped, ev: Event, eval: &ComPtr<ICorDebugEval>, eval_tid: u32, skipped: &mut u32, cross_thread: &mut Option<Instant>) -> DuringEval {
         let Event { controller, kind } = ev;
         if let EventKind::ExitProcess { process } = &kind {
             self.on_exit(process);
@@ -2329,6 +2377,18 @@ impl Controller {
             if e.same_object(eval) {
                 return DuringEval::Finished { controller, threw: matches!(kind, EventKind::EvalException { .. }) };
             }
+        }
+        // The evaluated code is about to wait on another thread, which is frozen: abort now
+        // rather than at the timeout (netcoredbg's `ManagedCallbackCustomNotification`; a
+        // notification from another thread is not the evaluation's and is let go).
+        if let EventKind::CustomNotification { thread, .. } = &kind {
+            if thread_id_of(thread) == eval_tid && cross_thread.is_none() {
+                let abort = com_call!(eval, Abort).map_err(|e| e.to_string()).or_else(|first| funceval::rude_abort(eval).map_err(|e| format!("{first}; {e}")));
+                trace(|| format!("FuncEval cross-thread notification on thread {eval_tid}: abort {:?}", abort.as_ref().err()));
+                *cross_thread = Some(Instant::now());
+            }
+            self.continue_event(controller);
+            return DuringEval::Continue;
         }
         let stop_thread = match &kind {
             EventKind::Breakpoint { thread, .. }
@@ -2426,6 +2486,13 @@ fn unrun_initializers(noted: &[Pending], process: &Process) -> Vec<Pending> {
 /// static row is (`values::lazy_static_text`).
 fn lazy_eval_text(owners: &[String]) -> String {
     format!("<not evaluated: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
+}
+
+/// `System.Diagnostics.Debugger+CrossThreadDependencyNotification`, the class CoreLib's
+/// `Debugger.NotifyOfCrossThreadDependency` raises a custom notification for.
+fn cross_thread_notification(modules: &Modules) -> Option<ComPtr<ICorDebugClass>> {
+    let (_, module, td) = modules.find_type("System.Diagnostics.Debugger.CrossThreadDependencyNotification")?;
+    com_get!(module.raw, GetClassFromToken => ICorDebugClass, td).ok()
 }
 
 /// `System.GC.SuppressFinalize(object)`, from CoreLib.
@@ -2943,7 +3010,7 @@ fn exit_code(_process: &ComPtr<ICorDebugProcess>) -> i32 {
 /// runtime `StepComplete` with what the follow-up made of it, and every async breakpoint.
 /// Off, it costs a `var_os` per event. A step that lands one line off is otherwise
 /// undiagnosable from the outside.
-fn trace(line: impl FnOnce() -> String) {
+pub(crate) fn trace(line: impl FnOnce() -> String) {
     use std::io::Write;
     let Some(path) = std::env::var_os("HEXDBG_TRACE") else { return };
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {

@@ -528,6 +528,18 @@ async function funcEvalSession(check) {
   const made = await session.customRequest("variables", { variablesReference: call.variablesReference });
   check("expanding it makes the call and answers", made.variables.length === 1 && made.variables[0].value === "7" && !(made.variables[0].presentationHint || {}).lazy, made.variables);
 
+  // Step 3, escalation: the interpreter cannot take a lock alone, so the nearest enclosing
+  // call whose arguments are all the program's -- `Locked`, not the `Outer` the watch named
+  // -- is offered by name, and the expansion makes it and interprets the rest (4 * 10).
+  const escalated = await session.customRequest("evaluate", { expression: "Escalation.Outer(holder)", frameId: top.id, context: "watch" });
+  check(
+    "a watch stopped at a lock offers the nearest enclosing call",
+    escalated.presentationHint && escalated.presentationHint.lazy === true && /needs a call to 'FuncEval\.Escalation\.Locked'/.test(escalated.result),
+    escalated
+  );
+  const answered = await session.customRequest("variables", { variablesReference: escalated.variablesReference });
+  check("expanding it makes that call and answers", answered.variables.length === 1 && answered.variables[0].value === "40", answered.variables);
+
   const scopes = await session.customRequest("scopes", { frameId: top.id });
   const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
   const holder = locals.variables.find((v) => v.name === "holder");

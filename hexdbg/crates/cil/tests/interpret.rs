@@ -1730,3 +1730,126 @@ fn a_made_call_that_threw_inside_a_try_with_a_catch_is_refused_by_the_catch_rule
     let err = run(&mut arena, b, vec![]).unwrap_err();
     assert!(err.starts_with("the program would have handled this: System.InvalidOperationException was thrown inside a try block"), "{err}");
 }
+
+// ------------------------------------------------------------------ escalation (step 3)
+
+/// `mid(x) => Placeholder(x)`, called by the entry frame as `mid(7)`: three frames, the
+/// innermost refused, for the escalation tests below. `mid` is method 5.
+fn escalation_arena() -> (Arena, Body) {
+    let mut arena = Arena::new();
+    let placeholder = bare_placeholder(&mut arena);
+    let mid_token = Token(0x0A00_0005);
+    arena.map_token(mid_token, Resolved::Method(MethodId(5)));
+    // mid: ldarg.0; call Placeholder; ret
+    let mut mid_il = vec![0x02];
+    tok(&mut mid_il, &[0x28], placeholder.0);
+    mid_il.push(0x2A);
+    let mut mid = body(mid_il, 0);
+    mid.arguments = vec![TypeId(0)];
+    arena.define(MethodId(5), mid);
+    // entry: ldc.i4.7; call mid; ret
+    let mut il = vec![0x1D];
+    tok(&mut il, &[0x28], mid_token.0);
+    il.push(0x2A);
+    (arena, body(il, 0))
+}
+
+/// `EVALUATOR.md` section 8 question 10, step 3: a refusal is offered frame by frame,
+/// innermost first, with each frame's own arguments, and the first frame the implementation
+/// takes is the nearest enclosing one it can make. The refusal itself is unchanged -- the
+/// call is made between runs -- and the next run answers that frame whole at its entry,
+/// without interpreting its body (the placeholder is not reached again).
+#[test]
+fn a_refusal_escalates_to_the_nearest_frame_the_implementation_can_make() {
+    let (mut arena, entry) = escalation_arena();
+    arena.escalatable = vec![MethodId(5), MethodId(1)];
+    let first = run(&mut arena, entry.clone(), vec![]);
+    assert_eq!(first, Err("the IL body of 'Placeholder' is a placeholder".to_string()));
+    let offered: Vec<(MethodId, Vec<Value>)> = arena.offered.iter().map(|(_, m, a, _)| (*m, a.clone())).collect();
+    assert_eq!(offered, vec![(MethodId(5), vec![Value::I32(7)]), (MethodId(1), vec![])], "innermost first, each with its arguments");
+    assert_eq!(arena.escalated, vec![MethodId(5)], "the nearest enclosing frame, not the outermost");
+
+    arena.frame_answers.insert(MethodId(5), Made::Returned(Some(Value::I32(42))));
+    let calls = arena.placeholder_calls.len();
+    assert_eq!(run(&mut arena, entry, vec![]), Ok(Some(Value::I32(42))));
+    assert_eq!(arena.placeholder_calls.len(), calls, "the escalated frame's body is not interpreted again");
+}
+
+/// A frame the implementation will not make (an argument it cannot hand to the program, in
+/// the engine) is passed over, and the next frame out is asked.
+#[test]
+fn a_frame_the_implementation_cannot_make_is_passed_over() {
+    let (mut arena, entry) = escalation_arena();
+    arena.escalatable = vec![MethodId(1)];
+    run(&mut arena, entry, vec![]).unwrap_err();
+    assert_eq!(arena.offered.len(), 2);
+    assert_eq!(arena.escalated, vec![MethodId(1)]);
+}
+
+/// Nothing is offered where the implementation enters no frame with a mark (`never`), and a
+/// throw is an answer, not a refusal: never offered.
+#[test]
+fn a_throw_is_not_escalated_and_nothing_is_offered_without_a_mark() {
+    let (mut arena, entry) = escalation_arena();
+    assert_eq!(run(&mut arena, entry.clone(), vec![]), Err("the IL body of 'Placeholder' is a placeholder".to_string()));
+    assert!(arena.offered.is_empty(), "escalation off: nothing offered, the sentence word for word");
+
+    let (mut arena, entry) = escalation_arena();
+    arena.escalatable = vec![MethodId(5), MethodId(1)];
+    arena.placeholder_results.push(Made::Threw { exception: cil::Ref(9), type_name: "System.InvalidOperationException".into() });
+    assert_eq!(run(&mut arena, entry, vec![]), Err("the evaluation threw System.InvalidOperationException".to_string()));
+    assert!(arena.offered.is_empty());
+}
+
+/// A frame that stored into the program is offered with the store named, and the
+/// implementation's refusal of it replaces the original and ends the offers: no frame
+/// enclosing a store is made in its place.
+#[test]
+fn a_frame_that_stores_into_the_program_is_offered_with_the_store_and_settles() {
+    let mut arena = Arena::new();
+    arena.read_only = true;
+    let field = FieldId(3);
+    let obj = arena.object(&[(field, Value::I32(0))]);
+    let mid_token = Token(0x0A00_0005);
+    arena.map_token(mid_token, Resolved::Method(MethodId(5)));
+    arena.map_token(Token(0x0400_0003), Resolved::Field(field));
+    // mid: ldarg.0; ldc.i4.1; stfld F; ldc.i4.0; ret
+    let mut mid_il = vec![0x02, 0x17];
+    tok(&mut mid_il, &[0x7D], 0x0400_0003);
+    mid_il.extend_from_slice(&[0x16, 0x2A]);
+    let mut mid = body(mid_il, 0);
+    mid.arguments = vec![TypeId(0)];
+    arena.define(MethodId(5), mid);
+    // entry: ldarg.0; call mid; ret
+    let mut il = vec![0x02];
+    tok(&mut il, &[0x28], mid_token.0);
+    il.push(0x2A);
+    let mut entry = body(il, 0);
+    entry.arguments = vec![TypeId(0)];
+    arena.escalatable = vec![MethodId(5), MethodId(1)];
+    let err = run(&mut arena, entry, vec![Value::Obj(obj)]).unwrap_err();
+    assert_eq!(err, "method 5 writes to the program (a store to 'field 3')");
+    assert_eq!(arena.offered.len(), 1, "settled: the entry frame is not offered after the refusal was replaced");
+    assert!(arena.escalated.is_empty());
+}
+
+/// Under the catch rule only the catching frame and its callers are offered: making the
+/// frame that threw would throw the same exception in the program.
+#[test]
+fn under_the_catch_rule_only_the_catching_frame_and_outward_are_offered() {
+    let (mut arena, _) = escalation_arena();
+    arena.escalatable = vec![MethodId(5), MethodId(1)];
+    arena.placeholder_results.push(Made::Threw { exception: cil::Ref(9), type_name: "System.InvalidOperationException".into() });
+    // 0: ldc.i4.7; 1: call mid; 6: pop; 7: leave.s +3 (to 12); 9: pop; 10: leave.s +0;
+    // 12: ldc.i4.0; ret -- the call inside a try with a catch
+    let mut il = vec![0x1D];
+    tok(&mut il, &[0x28], 0x0A00_0005);
+    il.extend_from_slice(&[0x26, 0xDE, 0x03, 0x26, 0xDE, 0x00, 0x16, 0x2A]);
+    let mut entry = body(il, 0);
+    entry.exception_regions = vec![region(HandlerKind::Catch, 0, 9, 9, 3)];
+    let err = run(&mut arena, entry, vec![]).unwrap_err();
+    assert!(err.starts_with("the program would have handled this"), "{err}");
+    let offered: Vec<MethodId> = arena.offered.iter().map(|(_, m, _, _)| *m).collect();
+    assert_eq!(offered, vec![MethodId(1)], "the frame inside the try is not offered");
+    assert_eq!(arena.escalated, vec![MethodId(1)]);
+}

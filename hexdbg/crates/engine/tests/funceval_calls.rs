@@ -129,15 +129,19 @@ const IS_BITWISE_EQUATABLE: &str = "System.Runtime.CompilerServices.RuntimeHelpe
 fn always_makes_a_jit_placeholder_in_the_program() {
     let s = Stop::at("Linq", "linq", "always");
     assert_eq!(s.answer(INDEX_OF, EvalContext::Watch), "1");
-    // A placeholder that cannot be made is refused by name and reason, after the one that
-    // could be: `List<int>.Contains` gets past `IsBitwiseEquatable<int>` and stops at
-    // `MemoryMarshal.GetArrayDataReference`, which returns a managed pointer.
-    let err = s.refusal("nums.Contains(9)", EvalContext::Watch);
-    assert!(err.contains("'System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference' returns a reference (a managed pointer), which a func-eval cannot hand back"), "{err}");
-    // And one whose argument is a pointer the interpretation holds.
-    let err = s.refusal("people.Exists(p => p.Name.StartsWith(p.Home.City))", EvalContext::Watch);
-    assert!(err.contains("'System.Runtime.CompilerServices.Unsafe.Add'"), "{err}");
-    assert!(err.contains("it is not run in the program instead"), "{err}");
+    // Step 3 since: a placeholder that cannot be made is escalated from. `List<int>.Contains`
+    // gets past `IsBitwiseEquatable<int>` and stops at `MemoryMarshal.GetArrayDataReference`,
+    // which returns a managed pointer; the nearest enclosing call taking only program values
+    // (`Array.IndexOf<int>(int[], int, int, int)`) is made instead. The program's own
+    // `nameStartsWithCity` is false, and `nums` is 5, 3, 9, 1, 7.
+    assert_eq!(s.answer("nums.Contains(9)", EvalContext::Watch), "true");
+    assert_eq!(s.answer("nums.Contains(4)", EvalContext::Watch), "false");
+    assert_eq!(s.answer("people.Exists(p => p.Name.StartsWith(p.Home.City))", EvalContext::Watch), "false");
+    // Where no enclosing call takes only program values -- `"B"` is a string the
+    // interpretation made -- the wall is refused by name, and so is the call it was reached
+    // from, with why it could not be made in its place.
+    let err = s.refusal("people.Exists(p => p.Name.StartsWith(\"B\"))", EvalContext::Watch);
+    assert!(err.contains("and 'System.String.StartsWith', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built"), "{err}");
 }
 
 /// Step 1, under `onRequest`: a watch offers it, naming the call; the expansion is the
@@ -174,9 +178,11 @@ fn a_native_call_with_pointers_into_the_programs_strings_is_made_with_them_pinne
     assert_eq!(s.answer("slist[str[4]]", EvalContext::Watch), "4");
     assert_eq!(s.answer("slist[str[2 + 2]]", EvalContext::Watch), "4");
     // A lock is not taken by a call made on its own: the interpreted body would release
-    // it, and nothing would if the interpretation stopped first.
-    let err = s.refusal("dictis[5]", EvalContext::Repl);
-    assert!(err.contains("'System.Threading.Monitor.TryEnter_FastPath' takes or releases a lock"), "{err}");
+    // it, and nothing would if the interpretation stopped first. Since step 3 the nearest
+    // enclosing call that takes only program values is made instead -- the generated
+    // `SR` property behind the lock, which builds `KeyNotFoundException`'s message -- so
+    // the lookup of a missing key throws what the program would throw.
+    assert_eq!(s.refusal("dictis[5]", EvalContext::Repl), "'dictis[5]' is not evaluated: the call threw System.Collections.Generic.KeyNotFoundException");
     drop(s);
 
     // `onRequest`: at this stop `str` is a static of `Program`, whose initializer may not
@@ -219,13 +225,15 @@ fn a_method_with_no_il_body_is_made_and_replayed_under_the_setting() {
 
 /// A call that throws in the program throws at the call site in the interpretation: out of
 /// the evaluation with its type, through a `finally`; and under a `catch` it is the catch
-/// rule's, exactly as for an exception the interpreted code raised itself.
+/// rule's, exactly as for an exception the interpreted code raised itself -- which since
+/// step 3 makes the catching call in the program.
 #[test]
 fn a_call_that_throws_in_the_program_throws_in_the_interpretation() {
     let s = Stop::at("FuncEval", "funceval", "always");
     assert_eq!(s.refusal("Calls.Throws()", EvalContext::Watch), "'Calls.Throws()' is not evaluated: the call threw System.DllNotFoundException");
-    let err = s.refusal("Calls.Caught()", EvalContext::Watch);
-    assert!(err.starts_with("'Calls.Caught()' is not evaluated: the program would have handled this: System.DllNotFoundException was thrown inside a try block in 'FuncEval.Calls.Caught'"), "{err}");
+    // Under a `catch` the interpreter refuses (the catch rule), and since step 3 the
+    // catching call is made in the program instead, where the program's own handler runs.
+    assert_eq!(s.answer("Calls.Caught()", EvalContext::Watch), "-1");
     // The session is whole.
     assert_eq!(s.answer("local", EvalContext::Watch), "1");
 }

@@ -16,7 +16,7 @@
 //! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
 //! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{ArrayOp, Body, Delegate, FieldId, HandlerKind, JitIntrinsic, Made, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{ArrayOp, Body, Delegate, Entered, FieldId, HandlerKind, JitIntrinsic, Made, Memory, MethodId, Resolved, Shape, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -82,6 +82,13 @@ impl Built {
             Built::Object { ty, .. } | Built::Array { ty, .. } | Built::Box { ty, .. } => *ty,
         }
     }
+}
+
+/// What a refused store into the program was to, for [`Interpreter::program_store`].
+enum StoreTarget {
+    Field(FieldId, Ref),
+    Static(FieldId),
+    Element(Ref),
 }
 
 /// Where an element access lands: an array the debuggee holds, or one this evaluation built.
@@ -266,6 +273,17 @@ pub struct Interpreter {
     heap: Vec<Built>,
     /// Fields plus elements across the whole heap, for [`Budget::heap_values`].
     heap_values: u64,
+    /// The store into the program's own memory that was refused, once one has been: a
+    /// frame that reached it writes to the program, and escalation (section 8 question 10,
+    /// step 3) must not make it there in the evaluation's place. See [`Memory::escalate`].
+    wrote: Option<String>,
+    /// Where an exception would have been caught (the catch rule, [`Interpreter::run_top`]):
+    /// the index of the catching frame. A frame inside it is not offered for escalation,
+    /// since making it would only throw the same exception in the program.
+    catch_floor: Option<usize>,
+    /// The implementation replaced a refusal ([`Memory::escalate`] answered `Err`): no outer
+    /// frame is offered after that.
+    settled: bool,
 }
 
 impl Interpreter {
@@ -281,6 +299,9 @@ impl Interpreter {
             guard: 0,
             heap: Vec::new(),
             heap_values: 0,
+            wrote: None,
+            catch_floor: None,
+            settled: false,
         }
     }
 
@@ -466,11 +487,88 @@ impl Interpreter {
         // Without `.locals init` the CLR does not zero them, so an unwritten local holds
         // whatever was on the stack. The frame still runs; it is the *read* of an unwritten
         // local that refuses, rather than inventing a zero.
+        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &arguments).map_err(ExecError::Memory)? {
+            Entered::Made(made) => return self.made(memory, made),
+            Entered::Interpret(mark) => mark,
+        };
+        let kept = mark.map(|mark| (mark, instantiation.clone(), arguments.clone()));
         let base = self.frames.len();
         self.push_frame(method, body, instantiation, arguments);
         let result = self.run_top(memory);
         self.frames.truncate(base);
-        result
+        self.escalated(memory, Shape::Call, method, kept, base, result)
+    }
+
+    /// A frame that ended in a refusal, offered to the implementation as the call to make
+    /// in the program instead (`EVALUATOR.md` section 8 question 10, step 3: escalation).
+    ///
+    /// **Which frames are offered.** Every frame the implementation entered with a mark
+    /// ([`Memory::enter_frame`]), innermost first as the refusal travels out, so the first
+    /// one the implementation takes is the *nearest enclosing* call it can make -- the
+    /// implementation decides eligibility (its receiver and arguments must all be the
+    /// program's own values). Only a refusal is offered: a rule (`Refused`), unfinished
+    /// work (`Unsupported`), or the implementation's own refusal (`Memory`). Never a throw,
+    /// which is an answer; never `Invalid`, which is this crate misreading IL and must stay
+    /// visible; never `Budget`, where the frame that happened to be running when the budget
+    /// ran out says nothing about which call would have answered. Under the catch rule only
+    /// the catching frame and its callers are offered: making a frame inside it would throw
+    /// the same exception in the program and come back to the same rule.
+    fn escalated<M: Memory>(
+        &mut self,
+        memory: &mut M,
+        shape: Shape,
+        method: MethodId,
+        kept: Option<(u64, Instantiation, Vec<Value>)>,
+        depth: usize,
+        result: Exec<Option<Value>, M::Error>,
+    ) -> Exec<Option<Value>, M::Error> {
+        let error = match result {
+            Ok(value) => return Ok(value),
+            Err(error) => error,
+        };
+        let Some((mark, instantiation, arguments)) = kept else { return Err(error) };
+        if self.settled || !matches!(error, ExecError::Refused(_) | ExecError::Unsupported(_) | ExecError::Memory(_)) {
+            return Err(error);
+        }
+        if self.catch_floor.is_some_and(|floor| depth > floor) {
+            return Err(error);
+        }
+        let refusal = error.to_string();
+        match memory.escalate(shape, method, &instantiation, &arguments, mark, &refusal, self.wrote.as_deref(), depth == 0) {
+            Ok(()) => Err(error),
+            Err(replaced) => {
+                self.settled = true;
+                Err(ExecError::Memory(replaced))
+            }
+        }
+    }
+
+    /// A store into the program's own memory, which the implementation refuses: remembered
+    /// (once, the first), because a frame that reached one writes to the program and must
+    /// not be escalated to. See [`Interpreter::escalated`].
+    fn program_store<M: Memory>(&mut self, memory: &mut M, result: Result<(), M::Error>, target: StoreTarget) -> Exec<(), M::Error> {
+        match result {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                // An object this evaluation itself had made in the program (a constructor
+                // escalated whole) is the program's only by address: nothing the program
+                // holds reaches it, so a store into it changes nothing the program can see.
+                // The store is still refused -- the interpreter writes nowhere -- but it
+                // does not make the frame a writer.
+                let fresh = match target {
+                    StoreTarget::Field(_, owner) | StoreTarget::Element(owner) => memory.made_by_this_evaluation(owner),
+                    StoreTarget::Static(_) => false,
+                };
+                if self.wrote.is_none() && !fresh {
+                    self.wrote = Some(match target {
+                        StoreTarget::Field(field, _) => format!("a store to '{}'", memory.describe_field(field)),
+                        StoreTarget::Static(field) => format!("a store to the static '{}'", memory.describe_field(field)),
+                        StoreTarget::Element(_) => "a store to an element of an array the program holds".to_string(),
+                    });
+                }
+                Err(ExecError::Memory(e))
+            }
+        }
     }
 
     /// Everything a `call`/`callvirt` does once its arguments are in hand: the null check,
@@ -585,6 +683,7 @@ impl Interpreter {
                 }
                 Err(error @ ExecError::Thrown { .. }) => {
                     if let Some(refusal) = self.handled_by_the_program(memory, &error) {
+                        self.catch_floor = self.catching_frame_index();
                         return Err(refusal);
                     }
                     self.constrained = None;
@@ -617,6 +716,17 @@ impl Interpreter {
         Some(ExecError::Refused(format!(
             "the program would have handled this: {thrown} was thrown inside a try block in '{name}' (IL_{ip:04x}) that has {handler}, and the interpreter does not run catch handlers"
         )))
+    }
+
+    /// Where in [`Interpreter::frames`] the frame [`Interpreter::catching_frame`] names is.
+    fn catching_frame_index(&self) -> Option<usize> {
+        self.frames.iter().rposition(|frame| {
+            frame
+                .body
+                .exception_regions
+                .iter()
+                .any(|r| matches!(r.kind, HandlerKind::Catch | HandlerKind::Filter) && r.try_contains(frame.ip))
+        })
     }
 
     /// The innermost live frame whose current instruction is inside a `try` with a `catch`
@@ -802,7 +912,10 @@ impl Interpreter {
                     let value = self.pop()?;
                     let obj = self.pop()?;
                     match self.field_or_static(memory, token)? {
-                        Resolved::Static(ty, field) => memory.write_static(ty, field, value).map_err(ExecError::Memory)?,
+                        Resolved::Static(ty, field) => {
+                            let stored = memory.write_static(ty, field, value);
+                            self.program_store(memory, stored, StoreTarget::Static(field))?
+                        }
                         Resolved::Field(field) => self.write_field_of(memory, obj, field, value)?,
                         _ => unreachable!("field_or_static answers a field"),
                     }
@@ -819,7 +932,8 @@ impl Interpreter {
                 Instr::StSFld(token) => {
                     let value = self.pop()?;
                     let (ty, field) = self.static_field(memory, token)?;
-                    memory.write_static(ty, field, value).map_err(ExecError::Memory)?;
+                    let stored = memory.write_static(ty, field, value);
+                    self.program_store(memory, stored, StoreTarget::Static(field))?;
                 }
 
                 Instr::LdLen => {
@@ -866,7 +980,8 @@ impl Interpreter {
                     let array = self.pop()?;
                     match self.element_at(memory, array, index, "an element of")? {
                         ArrayAt::Debuggee(array, index) => {
-                            memory.write_element(array, &[index], value).map_err(ExecError::Memory)?
+                            let stored = memory.write_element(array, &[index], value);
+                            self.program_store(memory, stored, StoreTarget::Element(array))?
                         }
                         ArrayAt::Built(array, index) => self.store(memory, &ManagedPtr::BuiltElement { array, index }, value)?,
                     }
@@ -1430,10 +1545,12 @@ impl Interpreter {
     fn store_inner<M: Memory>(&mut self, memory: &mut M, ptr: &ManagedPtr, value: Value) -> Exec<(), M::Error> {
         match ptr {
             ManagedPtr::Field { obj, field } => {
-                memory.write_field(*obj, *field, value).map_err(ExecError::Memory)
+                let stored = memory.write_field(*obj, *field, value);
+                self.program_store(memory, stored, StoreTarget::Field(*field, *obj))
             }
             ManagedPtr::Element { array, index } => {
-                memory.write_element(*array, &[*index], value).map_err(ExecError::Memory)
+                let stored = memory.write_element(*array, &[*index], value);
+                self.program_store(memory, stored, StoreTarget::Element(*array))
             }
             ManagedPtr::Local { frame, slot } => {
                 let frame = self.frame_by_id_mut(*frame).ok_or_else(returned_frame)?;
@@ -1470,13 +1587,19 @@ impl Interpreter {
                 *slot = value;
                 Ok(())
             }
-            ManagedPtr::Static { ty, field } => memory.write_static(*ty, *field, value).map_err(ExecError::Memory),
+            ManagedPtr::Static { ty, field } => {
+                let stored = memory.write_static(*ty, *field, value);
+                self.program_store(memory, stored, StoreTarget::Static(*field))
+            }
             // Rewrite the field in a copy of what `base` reaches, then store the copy back
             // through `base`: the write lands wherever the struct lives, and nowhere else.
             ManagedPtr::FieldOf { base, field } => {
                 let mut holder = self.deref(memory, base)?;
                 match &mut holder {
-                    Value::Obj(r) => return memory.write_field(*r, *field, value).map_err(ExecError::Memory),
+                    Value::Obj(r) => {
+                        let stored = memory.write_field(*r, *field, value);
+                        return self.program_store(memory, stored, StoreTarget::Field(*field, *r));
+                    }
                     // A reference to an object we built: the store lands in our heap, and
                     // the pointer that led here does not change.
                     Value::Built(h) => return self.built_write(*h, *field, value),
@@ -1551,9 +1674,14 @@ impl Interpreter {
         match ptr {
             Value::ByRef(p) => self.store(memory, &p, value),
             Value::NativeInt(0) => Err(thrown(NULL_REFERENCE)),
-            Value::NativeInt(_) => Err(ExecError::Refused(
-                "an evaluation does not write to the debuggee; the interpreter reached a store through an unmanaged pointer".to_string(),
-            )),
+            Value::NativeInt(_) => {
+                if self.wrote.is_none() {
+                    self.wrote = Some("a store through an unmanaged pointer".to_string());
+                }
+                Err(ExecError::Refused(
+                    "an evaluation does not write to the debuggee; the interpreter reached a store through an unmanaged pointer".to_string(),
+                ))
+            }
             other => Err(ExecError::Invalid(format!("{what} through {}", other.kind().describe()))),
         }
     }
@@ -1605,7 +1733,10 @@ impl Interpreter {
     fn write_field_of<M: Memory>(&mut self, memory: &mut M, target: Value, field: FieldId, value: Value) -> Exec<(), M::Error> {
         match target {
             Value::Obj(r) if r.is_null() => Err(self.null_reference("a field of")),
-            Value::Obj(r) => memory.write_field(r, field, value).map_err(ExecError::Memory),
+            Value::Obj(r) => {
+                let stored = memory.write_field(r, field, value);
+                self.program_store(memory, stored, StoreTarget::Field(field, r))
+            }
             Value::Built(h) => self.built_write(h, field, value),
             Value::NativeInt(0) => Err(self.null_reference("a field of")),
             Value::ByRef(ptr) => self.store(memory, &ManagedPtr::FieldOf { base: Box::new(ptr), field }, value),
@@ -1739,7 +1870,8 @@ impl Interpreter {
         };
         match stored {
             Some(value) => {
-                memory.write_element(r, &at, value).map_err(ExecError::Memory)?;
+                let stored = memory.write_element(r, &at, value);
+                self.program_store(memory, stored, StoreTarget::Element(r))?;
                 Ok(None)
             }
             None => memory.read_element(r, &at).map(Some).map_err(ExecError::Memory),
@@ -2180,15 +2312,20 @@ impl Interpreter {
             }
         }
 
+        let mark = match memory.enter_frame(Shape::Call, method, &instantiation, &arguments).map_err(ExecError::Memory)? {
+            Entered::Made(made) => return self.made(memory, made),
+            Entered::Interpret(mark) => mark,
+        };
         if self.frames.len() as u32 >= self.budget.max_frames {
             return Err(ExecError::Budget("call frames"));
         }
+        let kept = mark.map(|mark| (mark, instantiation.clone(), arguments.clone()));
         trace_call(memory, self.frames.len(), method, &arguments);
         let base = self.frames.len();
         self.push_frame(method, body, instantiation, arguments);
         let result = self.run_top(memory);
         self.frames.truncate(base);
-        result
+        self.escalated(memory, Shape::Call, method, kept, base, result)
     }
 
     /// A call the implementation made in the debuggee, as the interpreted caller sees it:
@@ -2243,10 +2380,7 @@ impl Interpreter {
 
     fn new_class_object<M: Memory>(&mut self, memory: &mut M, ctor: MethodId, instantiation: Instantiation) -> Exec<(), M::Error> {
         let Some((ty, fields)) = memory.object_layout(ctor, &instantiation).map_err(ExecError::Memory)? else {
-            return Err(ExecError::Refused(
-                "the interpreter does not allocate in the debuggee; an allocation is a func-eval"
-                    .to_string(),
-            ));
+            return self.new_in_program(memory, ctor, instantiation);
         };
         let count = memory
             .method_body(ctor, &instantiation)
@@ -2261,14 +2395,59 @@ impl Interpreter {
             )));
         }
         let rest: Vec<Value> = self.top().stack.split_off(stack_len - count);
+        // Escalation (section 8 question 10, step 3): a constructor that ends in a refusal
+        // may be made whole in the program instead -- the allocation and the constructor, as
+        // `newobj` would have done them there -- when its arguments are all the program's.
+        let mark = match memory.enter_frame(Shape::NewObject, ctor, &instantiation, &rest).map_err(ExecError::Memory)? {
+            Entered::Made(made) => return self.push_made_object(memory, made),
+            Entered::Interpret(mark) => mark,
+        };
+        let kept = mark.map(|mark| (mark, instantiation.clone(), rest.clone()));
+        let depth = self.frames.len();
         let this = self.allocate(Built::Object { ty, fields })?;
         let mut arguments = vec![this.clone()];
         arguments.extend(rest);
         // Not a virtual call: a constructor is named exactly, and `newobj` has no null check
         // to make.
-        self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true)?;
+        let constructed = self.invoke_with(memory, ctor, instantiation, arguments, false, None, None, true);
+        self.escalated(memory, Shape::NewObject, ctor, kept, depth, constructed)?;
         self.push(this);
         Ok(())
+    }
+
+    /// `newobj` on a type the interpreter cannot lay out in its own heap -- a string, an
+    /// array, a delegate. Refused as it always was, unless escalation makes the whole
+    /// `newobj` in the program (its arguments all the program's).
+    fn new_in_program<M: Memory>(&mut self, memory: &mut M, ctor: MethodId, instantiation: Instantiation) -> Exec<(), M::Error> {
+        let refusal = ExecError::Refused("the interpreter does not allocate in the debuggee; an allocation is a func-eval".to_string());
+        let Ok(body) = memory.method_body(ctor, &instantiation) else { return Err(refusal) };
+        let count = body.arguments.len().saturating_sub(1);
+        let stack_len = self.top_ref().stack.len();
+        if stack_len < count {
+            return Err(refusal);
+        }
+        let rest: Vec<Value> = self.top_ref().stack[stack_len - count..].to_vec();
+        let mark = match memory.enter_frame(Shape::NewObject, ctor, &instantiation, &rest).map_err(ExecError::Memory)? {
+            Entered::Made(made) => {
+                self.top().stack.truncate(stack_len - count);
+                return self.push_made_object(memory, made);
+            }
+            Entered::Interpret(mark) => mark,
+        };
+        let kept = mark.map(|mark| (mark, instantiation, rest));
+        let depth = self.frames.len();
+        self.escalated(memory, Shape::NewObject, ctor, kept, depth, Err(refusal)).map(|_| ())
+    }
+
+    /// The object a `newobj` made in the program answered, pushed as the `newobj`'s result.
+    fn push_made_object<M: Memory>(&mut self, memory: &mut M, made: Made) -> Exec<(), M::Error> {
+        match self.made(memory, made)? {
+            Some(object) => {
+                self.push(object);
+                Ok(())
+            }
+            None => Err(ExecError::Invalid("a constructor made in the program answered no object".to_string())),
+        }
     }
 
     // ------------------------------------------------------------------ arithmetic
