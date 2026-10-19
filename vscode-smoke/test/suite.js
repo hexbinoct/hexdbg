@@ -13,6 +13,8 @@
 //   more  -- the same debuggee with `more`: a function breakpoint, setExpression, two
 //            threads stopping at one breakpoint, a step over an await, and a restart.
 //   attach -- the same debuggee with `attach`, started by the test and attached by pid.
+//   funceval -- difftest's FuncEval corpus with `funcEval: "onRequest"`: a static whose type
+//            initializer has not run is a lazy node, expanding it runs it, `repl` asks too.
 const vscode = require("vscode");
 const path = require("path");
 const fs = require("fs");
@@ -22,6 +24,7 @@ const ext = require("../extension.js");
 const REPO = path.resolve(__dirname, "..", "..");
 const LINQ_DIR = path.join(REPO, "difftest", "corpus", "Linq");
 const SMOKE_DIR = path.join(REPO, "vscode-smoke", "debuggee");
+const FUNCEVAL_DIR = path.join(REPO, "difftest", "corpus", "FuncEval");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -460,12 +463,87 @@ async function attachSession(check) {
   }
 }
 
+// ---- session 5: func-eval on request ------------------------------------------------------
+
+// difftest's FuncEval corpus under the func-eval setting's default, `onRequest`, given in
+// the launch configuration as a user would write it in launch.json (EVALUATOR.md section 8
+// question 3, 2026-10-19). A static whose type initializer has not run is offered as a lazy
+// node (`presentationHint.lazy`): a watch runs nothing, the client's `variables` request on
+// the node is the request and runs it, and a Debug Console (`repl`) evaluation asks too.
+// Every initializer in the corpus prints, so "ran nothing" is read from the program's output.
+async function funcEvalSession(check) {
+  const source = path.join(FUNCEVAL_DIR, "Program.cs");
+  const program = path.join(FUNCEVAL_DIR, "bin", "Debug", "net10.0", "FuncEval.dll");
+  check("program is built", fs.existsSync(program), program);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(source));
+  clearBreakpoints();
+  vscode.debug.addBreakpoints([breakpointAt(source, lineOf(source, "// BREAK: funceval"))]);
+
+  const from = ext.traffic.length;
+  const started = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+    type: "hexdbg",
+    request: "launch",
+    name: "hexdbg smoke: funceval",
+    program,
+    args: [],
+    cwd: path.dirname(program),
+    justMyCode: true,
+    funcEval: "onRequest",
+  });
+  check("startDebugging accepted", started);
+  const stop = (await until("the breakpoint stop", () => eventAfter("stopped", from), 90000)).body;
+  await sleep(2000);
+  const session = vscode.debug.activeDebugSession;
+  const top = (await topFrame(session, stop.threadId))[0];
+
+  const watched = await session.customRequest("evaluate", { expression: "Probe.Answer", frameId: top.id, context: "watch" });
+  check(
+    "a watch on an uninitialised static is a lazy node",
+    watched.presentationHint && watched.presentationHint.lazy === true && watched.variablesReference > 0 && /expand to run it/.test(watched.result),
+    watched
+  );
+  await sleep(500);
+  check("the watch ran nothing", !/Probe initializer ran/.test(outputAfter(from)), outputAfter(from));
+  const expanded = await session.customRequest("variables", { variablesReference: watched.variablesReference });
+  check(
+    "expanding the lazy node answers the value",
+    expanded.variables.length === 1 && expanded.variables[0].value === "42" && !(expanded.variables[0].presentationHint || {}).lazy,
+    expanded.variables
+  );
+  await until("the initializer's line", () => /Probe initializer ran/.test(outputAfter(from)), 10000).catch(() => null);
+  check("expanding it ran the initializer", /Probe initializer ran/.test(outputAfter(from)), outputAfter(from));
+
+  const repl = await session.customRequest("evaluate", { expression: "Later.Value", frameId: top.id, context: "repl" });
+  check("a Debug Console evaluation is a request and answers", repl.result === "7" && !(repl.presentationHint || {}).lazy, repl);
+
+  const scopes = await session.customRequest("scopes", { frameId: top.id });
+  const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
+  const holder = locals.variables.find((v) => v.name === "holder");
+  const members = holder ? (await session.customRequest("variables", { variablesReference: holder.variablesReference })).variables : [];
+  const statics = members.find((v) => v.name === "Static members");
+  const rows = statics ? (await session.customRequest("variables", { variablesReference: statics.variablesReference })).variables : [];
+  const label = rows.find((v) => v.name === "Label");
+  check("a static row that needs its initializer is lazy in the tree", label && label.presentationHint && label.presentationHint.lazy === true, rows);
+  if (label && label.variablesReference) {
+    const value = (await session.customRequest("variables", { variablesReference: label.variablesReference })).variables;
+    check("expanding the row answers it", value.length === 1 && value[0].value === "\"holder\"", value);
+  }
+
+  const beforeContinue = ext.traffic.length;
+  await session.customRequest("continue", { threadId: stop.threadId });
+  await waitForEnd(beforeContinue);
+  const printed = outputAfter(from);
+  check("the program ran to its end with the debugger's initializers in place", /after probe=42/.test(printed) && /later=7/.test(printed) && /\[funceval\] done/.test(printed), printed);
+  check("each initializer ran once", (printed.match(/Probe initializer ran/g) || []).length === 1, printed);
+  check("the object made to run it was never finalized", !/Probe finalizer ran/.test(printed), printed);
+}
+
 async function run() {
   const checks = [];
   let prefix = "";
   const check = (name, ok, detail) => checks.push({ name: prefix + name, ok: !!ok, detail });
   check("adapter exists", fs.existsSync(ext.ADAPTER), ext.ADAPTER);
-  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession]]) {
+  for (const [name, session] of [["linq", linqSession], ["smoke", smokeSession], ["more", moreSession], ["attach", attachSession], ["funceval", funcEvalSession]]) {
     prefix = `${name}: `;
     try {
       await session(check);

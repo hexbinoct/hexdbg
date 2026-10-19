@@ -11,7 +11,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use common::{built, line_containing, repo_root, wait_exit, wait_stopped};
-use engine::{DebugEvent, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
+use engine::{EvalContext, DebugEvent, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
 
 /// One debuggee at a time. Every other live test file holds one test, so three engines
 /// launched at once from one test process was new ground, and it crashed the process
@@ -46,6 +46,7 @@ impl Views {
                 stop_at_entry: false,
                 just_my_code: true,
                 step_filtering: true,
+                func_eval: Default::default(),
             }))
             .expect("launch");
         Self { engine, events, path: source.to_string_lossy().into_owned(), enqueue }
@@ -62,7 +63,7 @@ impl Views {
     fn i(&self, thread_id: u32) -> String {
         let Reply::StackTrace { frames, .. } = self.engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
         assert_eq!(frames[0].line, self.enqueue, "stopped on the loop body");
-        let Reply::Evaluate(v) = self.engine.request(Request::Evaluate { expression: "i".into(), frame_id: Some(frames[0].id) }).unwrap() else { panic!() };
+        let Reply::Evaluate(v) = self.engine.request(Request::Evaluate { expression: "i".into(), frame_id: Some(frames[0].id), context: EvalContext::Watch }).unwrap() else { panic!() };
         v.value
     }
 

@@ -38,6 +38,10 @@ pub struct LaunchConfig {
     /// steps through it instead (Visual Studio's "step over properties and operators",
     /// on by default there, in vsdbg and in netcoredbg). Off, `stepIn` enters them.
     pub step_filtering: bool,
+    /// `funcEval` and `funcEvalTimeoutMs` as the configuration gave them; resolved against
+    /// the settings file and the default at launch (`settings.rs`), where a bad value is
+    /// the launch's error.
+    pub func_eval: crate::settings::FuncEvalOverrides,
 }
 
 /// Debuggee stdout/stderr text, relayed as DAP `output`.

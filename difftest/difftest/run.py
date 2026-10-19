@@ -154,7 +154,8 @@ def report_pair(result: dict, pair: str, store, args, left_name: str = "baseline
     return 0
 
 
-def dump_captures(normalised: list, dump_dir: Path, scenario_name: str) -> None:
+def dump_captures(normalised: list, dump_dir: Path, scenario_name: str,
+                  func_eval: dict | None = None) -> None:
     """Write each normalised capture, plus a note of where it was taken.
 
     The metadata is what makes a dump usable as a *baseline* rather than just as something
@@ -182,6 +183,11 @@ def dump_captures(normalised: list, dump_dir: Path, scenario_name: str) -> None:
         # office box ran 10.0.1, the Mac 10.0.11, and the report could only guess).
         "runtimes": installed_runtimes(),
     }
+    # Which func-eval mode each hexdbg arm ran in (`HexDbg.func_eval`): the oracles always
+    # run code in the debuggee to show a value, hexdbg only as its setting says, and a
+    # capture alone cannot tell which it was. Absent from dumps taken before the setting.
+    if func_eval:
+        meta["func_eval"] = func_eval
     (dump_dir / "_meta.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
 
@@ -265,6 +271,7 @@ def run_one(args, scenario_arg: str) -> int:
         print(f"  re-diffing {len(normalised)} capture(s) from {args.from_dump}; nothing was launched")
         return diff_and_triage(args, scenario_path, scenario, normalised)
 
+    func_eval: dict = {}
     for arm in arms:
         adapter = adapters.get(arm["adapter"])
         reason = adapter.available()
@@ -272,7 +279,11 @@ def run_one(args, scenario_arg: str) -> int:
             print(f"SKIP {arm['adapter']}/{arm['framework']}: {reason}")
             return 2
         dll = build(project, arm["framework"])
-        scoped = dict(scenario, target=arm["framework"], _known_messages=set())
+        # The arm entry rides along as `_arm`, so an arm can carry its own knobs (hexdbg's
+        # `func_eval`) without the scenario's other arms seeing them.
+        scoped = dict(scenario, target=arm["framework"], _known_messages=set(), _arm=arm)
+        if isinstance(adapter, adapters.HexDbg):
+            func_eval[f"{arm['adapter']}/{arm['framework']}"] = adapter.func_eval(scoped)
         capture = run_scenario(adapter, scoped, str(dll), str(project))
         captures.append((f"{arm['adapter']}/{arm['framework']}", capture.data))
 
@@ -289,7 +300,9 @@ def run_one(args, scenario_arg: str) -> int:
         else:
             status = "ok"
         detail = ", program exited before a stop it owed" if exited else ""
-        print(f"  {status:8} {arm['adapter']}/{arm['framework']}: {stops} stop(s){detail}")
+        mode = func_eval.get(f"{arm['adapter']}/{arm['framework']}")
+        mode = f" (funcEval {mode})" if mode else ""
+        print(f"  {status:8} {arm['adapter']}/{arm['framework']}{mode}: {stops} stop(s){detail}")
         for err in errors:
             print(f"           {err['where']}: {err['error']}")
         for line in capture.data.get("log_tail", [])[-5:]:
@@ -301,7 +314,7 @@ def run_one(args, scenario_arg: str) -> int:
     ]
 
     if args.dump:
-        dump_captures(normalised, Path(args.dump), scenario["name"])
+        dump_captures(normalised, Path(args.dump), scenario["name"], func_eval)
 
     if args.show_captures:
         for name, data in normalised:

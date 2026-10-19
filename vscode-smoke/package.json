@@ -43,6 +43,19 @@
               },
               "justMyCode": {
                 "type": "boolean"
+              },
+              "funcEval": {
+                "type": "string",
+                "enum": [
+                  "never",
+                  "onRequest",
+                  "always"
+                ],
+                "description": "When the debugger may run code in the program to show a value: never, on request (the default; a value that needs it is shown as a lazy node to expand), or always."
+              },
+              "funcEvalTimeoutMs": {
+                "type": "integer",
+                "description": "How long one evaluation may run before it is aborted (default 5000)."
               }
             }
           }
@@ -56,7 +69,7 @@
     ]
   },
   "scripts": {
-    "pretest": "dotnet build debuggee -v q -nologo && dotnet build ../difftest/corpus/Linq -v q -nologo",
+    "pretest": "dotnet build debuggee -v q -nologo && dotnet build ../difftest/corpus/Linq -v q -nologo && dotnet build ../difftest/corpus/FuncEval -v q -nologo",
     "test": "node ./test/runTest.js"
   },
   "devDependencies": {

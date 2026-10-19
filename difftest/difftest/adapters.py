@@ -234,6 +234,37 @@ class HexDbg(Adapter):
             % (os.path.relpath(self.path, REPO_ROOT), os.path.relpath(newest_file, REPO_ROOT))
         )
 
+    #: The func-eval mode the arm runs in when neither the arm nor the scenario names one:
+    #: the engine's own default (EVALUATOR.md section 8 question 3, 2026-10-19).
+    DEFAULT_FUNC_EVAL = "onRequest"
+
+    @classmethod
+    def func_eval(cls, scenario: dict) -> str:
+        """The func-eval mode this arm runs `scenario` in: the arm's own `func_eval` (run.py
+        hands the arm entry over as `_arm`), else the scenario's, else the engine default.
+
+        Always sent, never left to the engine: hexdbg also reads a per-user settings file
+        (`~/.config/hexdbg/settings.json`, `%APPDATA%\\hexdbg\\settings.json`), and an archive
+        whose mode came from whatever file the box happened to have would not say what it
+        measured. The oracles always func-eval; this is the one arm whose mode is a knob.
+        """
+        arm = scenario.get("_arm") or {}
+        return arm.get("func_eval") or scenario.get("func_eval") or cls.DEFAULT_FUNC_EVAL
+
+    @staticmethod
+    def _func_eval_timeout(scenario: dict) -> dict:
+        arm = scenario.get("_arm") or {}
+        timeout = arm.get("func_eval_timeout_ms") or scenario.get("func_eval_timeout_ms")
+        return {"funcEvalTimeoutMs": timeout} if timeout else {}
+
+    def launch_args(self, program: str, cwd: str, scenario: dict) -> dict:
+        return {**super().launch_args(program, cwd, scenario),
+                "funcEval": self.func_eval(scenario), **self._func_eval_timeout(scenario)}
+
+    def attach_args(self, pid: int, scenario: dict) -> dict:
+        return {**super().attach_args(pid, scenario),
+                "funcEval": self.func_eval(scenario), **self._func_eval_timeout(scenario)}
+
     def argv(self) -> list[str]:
         return [self.path, "--interpreter=vscode"]
 

@@ -864,6 +864,14 @@
       "right": "'Void Main(System.String[])'",
       "verdict": "gap"
     },
+    "1b4680aef3d1f090": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<not read: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "1b5a8a2fb25ac848": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
       "note": "Value summary rendering (ROADMAP 4C). netcoredbg renders every non-primitive as its type in braces - '{Shapes.Money}', '{System.Collections.Generic.List<string>}', '{System.ValueTuple<int, string>}', '{System.InvalidOperationException}'. sharpdbg renders a summary: DebuggerDisplay ('12.5 USD'), ToString ('(2,3)', the record's 'Person { First = Ada ... }'), collection counts ('Count = 2'), tuple contents ('(10, ten)'), an exception's message and stack. Recorded as entries, not a rule, so a changed value re-opens the judgement. Two sub-cases are sharpdbg-side rendering quirks rather than wins: a jagged int[][] of length 2 renders 'int[2][]' vs 'int[][2]', and Span<int> renders 'System.Span<Int32>[4]' using the CLR type name where sharpdbg uses 'int' elsewhere.",
@@ -1239,6 +1247,14 @@
       "path": ".stops[48].scopes[0:Locals].variables[2:e1].children[21:Source].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "257dd454a8325794": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<not read: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "25bc502ed7edfd7f": {
       "left": "'string'",
@@ -6288,6 +6304,14 @@
       "right": "'Count = 0'",
       "verdict": "gap"
     },
+    "ac31f43a06e85c4f": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[7].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<not read: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "ad04614adae6ca48": {
       "left": "'\"VSCodeTestNoJMCExceptionBreakpoint\"'",
       "note": "netcoredbg's property func-evals mutate the exception it is showing: reading Source, Data and TargetSite runs their getters, which lazily fill the backing fields _source, _data and _exceptionMethod, so its field list shows an assembly name, a ListDictionaryInternal and a RuntimeMethodInfo the program never computed. hexdbg reads the fields as they are (null, typed as declared) and runs nothing. A debugger changing the debuggee's state while inspecting it is the worse side: gap on netcoredbg.",
@@ -6423,6 +6447,14 @@
       "path": ".stops[48].scopes[0:Locals].variables[2:e1].value",
       "right": "'System.Exception: Message1\\n   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 210'",
       "verdict": "gap"
+    },
+    "b23595c45960ccaf": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<not read: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "b2a2f55131bd5170": {
       "left": "'string'",
@@ -7712,6 +7744,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "d6e4c7418566cc08": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[1].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<not read: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "d741406178190571": {
       "left": "'\"   at VSCodeTestNoJMCExceptionBreakpoint.Program.Main(String[] args) in Program.cs:line 210\"'",
       "note": "Refused at Unsafe.AsPointer, a JIT placeholder: [Intrinsic], IL body 'throw new PlatformNotSupportedException()', real body supplied by the runtime at compile time. Reached through Unsafe.IsNullRef -- Dictionary's indexer (the 19 dictis[...] spellings), and Exception's StackTrace/Source/TargetSite/SerializationStackTraceString and Delegate.HasSingleTarget getters. THIS CLASS IS A WRONG ANSWER THAT WAS CAUGHT, not only a refusal that moved. Before stage 1 of the evaluator-owned heap the 'newobj PlatformNotSupportedException' in the placeholder was refused as an allocation -- the right stop for the wrong reason; the old note 'Windows reads the static and refuses later at newobj' was this. With a local heap the exception was BUILT, and the first stage-1 dump showed these rows stopping only at an unrelated System.SR resource read while formatting the exception's message: with that one read possible, hexdbg would have answered 'dictis[4] threw PlatformNotSupportedException' where the program answers \"four\". Found with the new HEXDBG_EVAL_TRACE call trace (the lookup had found the entry; the indexer then ran the placeholder). The engine now recognises the shape -- [Intrinsic] and a whole body of 'newobj <ctor>; throw' -- in method_body and refuses by name, per CLAUDE.md: refuse and say so, do not reimplement what the JIT would have done. Whether IsNullRef should be answered (it is a pure question about a managed pointer the interpreter holds) is a section 8 decision, not taken here. Both oracles answer by func-eval. gap on hexdbg.",
@@ -8063,6 +8103,14 @@
       "path": ".stops[44].text",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "e0c1ad41363dab5e": {
+      "left": "'\"Exception of type \\'System.Exception\\' was thrown.\"'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[0:$exception].children[17:Message].value",
+      "right": "\"<not read: this may need the type initializer of 'System.SR' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "e184a7edd9108869": {
       "left": "1",

@@ -152,6 +152,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3372b77b587ae35b": {
+      "left": "<absent>",
+      "note": "The usings corpus, TimeSpan.MaxValue.Ticks, under hexdbg's funcEval onRequest (EVALUATOR.md section 8 question 3, 2026-10-19): netcoredbg cannot resolve a type named only through the file's using directives and answers 'The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context' (success:false); hexdbg resolves it, finds the static needs System.TimeSpan's type initializer (on linux-x64 CORDBG_E_CLASS_NOT_LOADED), and in this mode offers it as a lazy node -- success:true, an empty type, '<not evaluated: this may need the type initializer of 'System.TimeSpan' to run first; expand to run it>' -- which a repl evaluate or an expansion answers (crates/engine/tests/funceval.rs runs the same path on corpus/FuncEval). The offer is this mode's specified behaviour; the divergence's cause is netcoredbg's name resolution, the usings class's existing gap on netcoredbg, which this re-records against hexdbg's new value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.result",
+      "right": "\"<not evaluated: this may need the type initializer of 'System.TimeSpan' to run first; expand to run it>\"",
+      "verdict": "gap"
+    },
     "3879954a2ea5a9dd": {
       "left": "<absent>",
       "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers Max(3, 7) = 7 (the program's `biggest`), Abs(-4) = 4, M.Max(4, 9) = 9 (the program's `aliased`), Sys.Math.Max(4, 9) = 9 and Inner.Abs(-4) = 4, sharpdbg's answers: a bare call the frame does not define is tried on each `using static` type, and eval::type_prefix asks each import scope's aliases before its namespaces, innermost scope first. netcoredbg answers a bare HRESULT ('error: 0xADDR'). gap on netcoredbg.",
@@ -318,6 +326,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[0].evaluate.Abs(-4).result",
       "right": "'4'",
+      "verdict": "gap"
+    },
+    "7b23319b374fb845": {
+      "left": "<absent>",
+      "note": "The usings corpus, TimeSpan.MaxValue.Ticks, under hexdbg's funcEval onRequest (EVALUATOR.md section 8 question 3, 2026-10-19): netcoredbg cannot resolve a type named only through the file's using directives and answers 'The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context' (success:false); hexdbg resolves it, finds the static needs System.TimeSpan's type initializer (on linux-x64 CORDBG_E_CLASS_NOT_LOADED), and in this mode offers it as a lazy node -- success:true, an empty type, '<not evaluated: this may need the type initializer of 'System.TimeSpan' to run first; expand to run it>' -- which a repl evaluate or an expansion answers (crates/engine/tests/funceval.rs runs the same path on corpus/FuncEval). The offer is this mode's specified behaviour; the divergence's cause is netcoredbg's name resolution, the usings class's existing gap on netcoredbg, which this re-records against hexdbg's new value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.type",
+      "right": "''",
       "verdict": "gap"
     },
     "7badec016ee8632e": {
@@ -616,6 +632,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c412160a2dcd97f6": {
+      "left": "\"error: The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context\"",
+      "note": "The usings corpus, TimeSpan.MaxValue.Ticks, under hexdbg's funcEval onRequest (EVALUATOR.md section 8 question 3, 2026-10-19): netcoredbg cannot resolve a type named only through the file's using directives and answers 'The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context' (success:false); hexdbg resolves it, finds the static needs System.TimeSpan's type initializer (on linux-x64 CORDBG_E_CLASS_NOT_LOADED), and in this mode offers it as a lazy node -- success:true, an empty type, '<not evaluated: this may need the type initializer of 'System.TimeSpan' to run first; expand to run it>' -- which a repl evaluate or an expansion answers (crates/engine/tests/funceval.rs runs the same path on corpus/FuncEval). The offer is this mode's specified behaviour; the divergence's cause is netcoredbg's name resolution, the usings class's existing gap on netcoredbg, which this re-records against hexdbg's new value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.message",
+      "right": "<absent>",
+      "verdict": "gap"
+    },
     "c535d81d5bd4f82d": {
       "left": "<absent>",
       "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. hexdbg answers PI, E (constants of a `using static` type, read from their metadata Constant rows), PI * radius * radius (= the program's `area`) and M.PI, sharpdbg's answers. netcoredbg reads the dotted text as one name ('The name ... does not exist'). gap on netcoredbg.",
@@ -772,6 +796,14 @@
       "left": "False",
       "note": "The usings corpus (2026-10-04): a type or member named through the file's using directives, which the PDB records as import scopes -- `using static System.Math;` (PI, E, Max, Abs by simple name), `using M = System.Math;` (a type alias), `using Sys = System;` (a namespace alias), `using Inner = System.Math;` inside the namespace declaration (an inner import scope), and `using Usings.Left; using Usings.Right;`, which both supply `Thing`. DateTime.MaxValue.Year and TimeSpan.MaxValue.Ticks: netcoredbg reads each dotted chain as one name ('The name ... does not exist'); sharpdbg answers 9999 and 9223372036854775807. TimeSpan's statics are ones nothing in the program has touched, so sharpdbg's answer is the type initializer it forced -- the same answer Visual Studio 2022 gives, measured by the user on .NET 9 (EVALUATOR.md section 8 question 3). gap on netcoredbg.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
+      "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.success",
+      "right": "True",
+      "verdict": "gap"
+    },
+    "f9d178310e3cd8fe": {
+      "left": "False",
+      "note": "The usings corpus, TimeSpan.MaxValue.Ticks, under hexdbg's funcEval onRequest (EVALUATOR.md section 8 question 3, 2026-10-19): netcoredbg cannot resolve a type named only through the file's using directives and answers 'The name 'TimeSpan.MaxValue.Ticks' does not exist in the current context' (success:false); hexdbg resolves it, finds the static needs System.TimeSpan's type initializer (on linux-x64 CORDBG_E_CLASS_NOT_LOADED), and in this mode offers it as a lazy node -- success:true, an empty type, '<not evaluated: this may need the type initializer of 'System.TimeSpan' to run first; expand to run it>' -- which a repl evaluate or an expansion answers (crates/engine/tests/funceval.rs runs the same path on corpus/FuncEval). The offer is this mode's specified behaviour; the divergence's cause is netcoredbg's name resolution, the usings class's existing gap on netcoredbg, which this re-records against hexdbg's new value.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.TimeSpan.MaxValue.Ticks.success",
       "right": "True",
       "verdict": "gap"

@@ -7,10 +7,10 @@
 //! frames, values, the thread that stopped — and whose `Running` state cannot hold one
 //! (`DESIGN.md` §4). Resuming consumes `Stopped`, which drops the lot.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::path::Path;
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use icordebug::callback::{inside_callback, Event, EventKind};
@@ -22,6 +22,8 @@ use crate::breakpoints::{same_breakpoint, BreakpointLocation, BreakpointStatus, 
 use crate::condition;
 use crate::eval;
 use crate::frames::{self, FrameInfo};
+use crate::funceval::{self, owner_identity, Owner, Pending, Why};
+use crate::settings::{FuncEvalMode, FuncEvalOverrides, FuncEvalSettings};
 use crate::logpoint;
 use crate::launch::{self, Attached, LaunchConfig, OutputChunk};
 use crate::module::{Module, Modules};
@@ -92,11 +94,47 @@ pub enum StepKind {
     Out,
 }
 
+/// Why a client is asking for an `evaluate`: DAP's `context`. It matters only to the
+/// func-eval setting's `onRequest` mode, where the one context that is the user asking --
+/// an expression typed into the Debug Console -- may run program code and every other one
+/// is implicit (`EVALUATOR.md` section 8 question 3, 2026-10-19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EvalContext {
+    /// `repl`: typed by the user.
+    Repl,
+    /// `watch`: a watch expression, re-read at every stop.
+    Watch,
+    /// `hover`: the editor's hover.
+    Hover,
+    /// `clipboard`, `variables` or a context this adapter does not know.
+    Other,
+    /// No context given.
+    Unspecified,
+}
+
+impl EvalContext {
+    /// DAP's spelling, `None` read as unspecified.
+    pub fn from_dap(context: Option<&str>) -> Self {
+        match context {
+            Some("repl") => EvalContext::Repl,
+            Some("watch") => EvalContext::Watch,
+            Some("hover") => EvalContext::Hover,
+            Some(_) => EvalContext::Other,
+            None => EvalContext::Unspecified,
+        }
+    }
+
+    /// Whether this evaluation is the user's explicit request.
+    pub fn is_request(self) -> bool {
+        self == EvalContext::Repl
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Request {
     Launch(LaunchConfig),
     /// Attach to a running process by pid; the settings a launch would carry.
-    Attach { pid: u32, just_my_code: bool, step_filtering: bool },
+    Attach { pid: u32, just_my_code: bool, step_filtering: bool, func_eval: FuncEvalOverrides },
     SetBreakpoints { path: String, breakpoints: Vec<LineBreakpoint> },
     /// Replace the function breakpoints; an empty list clears them.
     SetFunctionBreakpoints(Vec<FunctionBreakpoint>),
@@ -107,7 +145,7 @@ pub enum Request {
     StackTrace { thread_id: u32, start: usize, levels: usize },
     Scopes { frame_id: u32 },
     Variables { reference: u32, start: usize, count: Option<usize> },
-    Evaluate { expression: String, frame_id: Option<u32> },
+    Evaluate { expression: String, frame_id: Option<u32>, context: EvalContext },
     SetVariable { reference: u32, name: String, value: String },
     SetExpression { expression: String, value: String, frame_id: Option<u32> },
     Continue,
@@ -117,6 +155,9 @@ pub enum Request {
     /// Replace the exception filters; an empty list clears them.
     SetExceptionBreakpoints(Vec<ExceptionFilter>),
     ExceptionInfo { thread_id: u32 },
+    /// The func-eval setting in force: the session's once launched, else what a launch
+    /// with no `funcEval` attributes would resolve to (`settings.rs`).
+    FuncEvalSettings,
 }
 
 #[derive(Debug, Clone)]
@@ -264,6 +305,7 @@ pub enum Reply {
     Variables(Vec<Variable>),
     Evaluate(Variable),
     ExceptionInfo(ExceptionInfo),
+    FuncEvalSettings(FuncEvalSettings),
 }
 
 enum Msg {
@@ -353,6 +395,16 @@ struct Process {
     exceptions: HashMap<u32, ExceptionInFlight>,
     /// The last exception stop reported on each thread, what `exceptionInfo` answers.
     exception_info: HashMap<u32, ExceptionInfo>,
+    /// The func-eval setting, resolved at launch.
+    func_eval: FuncEvalSettings,
+    /// The types whose initializer this session has run (or tried to), by name: each is
+    /// run at most once, so a static the initializer does not give storage to
+    /// (`System.IntPtr.Zero`) is refused again instead of re-running it at every read.
+    initialised: HashSet<String>,
+    /// Of those, the ones whose initializer failed, with what it said: the answer for every
+    /// later read that would have needed it, since the runtime does not run one twice and
+    /// the storage it leaves is not a value the program will ever see.
+    init_failed: HashMap<String, String>,
 }
 
 /// A step in an async method's `MoveNext`, where the runtime's stepper alone is not
@@ -648,6 +700,9 @@ impl Stopped {
                 Ok(Source::Member { parent: Box::new(source), name: name.to_string() })
             }
             Some(Node::Statics { source, .. }) | Some(Node::Raw { source, .. }) => Ok(Source::Member { parent: Box::new(source), name: name.to_string() }),
+            // A lazy node's one child is the value it offered, under the same name.
+            Some(Node::Lazy { source, name: own, .. }) if own == name => Ok(source),
+            Some(Node::Lazy { .. }) => Err(Error::Message(format!("'{name}' is not the value this node offers"))),
             Some(Node::Array { source }) => {
                 let inner = name.trim().strip_prefix('[').and_then(|s| s.strip_suffix(']')).ok_or_else(|| Error::Message(format!("'{name}' is not an array element name like [0]")))?;
                 let indices: Option<Vec<u32>> = inner.split(',').map(|s| s.trim().parse().ok()).collect();
@@ -689,6 +744,8 @@ struct Controller {
     /// Set before launch and replaced whole by each `setExceptionBreakpoints`; none by
     /// default, so without a client's say-so only an unhandled exception stops.
     exception_filters: ExceptionFilters,
+    /// Requests that arrived while a func-eval was pumping events; answered after it.
+    postponed: Vec<Msg>,
 }
 
 impl Controller {
@@ -705,6 +762,7 @@ impl Controller {
             program_symbols: None,
             launch_cfg: None,
             exception_filters: ExceptionFilters::default(),
+            postponed: Vec::new(),
         }
     }
 
@@ -720,6 +778,11 @@ impl Controller {
             Msg::Request(req, reply) => {
                 let r = self.handle_request(req);
                 let _ = reply.send(r);
+                // A request another client sent while this one's func-eval ran.
+                while !self.postponed.is_empty() {
+                    let next = self.postponed.remove(0);
+                    self.dispatch(next);
+                }
             }
             Msg::Output(chunk) => {
                 let _ = self.events.send(DebugEvent::Output(chunk));
@@ -1092,7 +1155,12 @@ impl Controller {
     fn handle_request(&mut self, req: Request) -> Result<Reply> {
         match req {
             Request::Launch(cfg) => self.launch(cfg),
-            Request::Attach { pid, just_my_code, step_filtering } => self.attach(pid, just_my_code, step_filtering),
+            Request::Attach { pid, just_my_code, step_filtering, func_eval } => self.attach(pid, just_my_code, step_filtering, func_eval),
+            Request::FuncEvalSettings => match &self.state {
+                State::Running(p) => Ok(Reply::FuncEvalSettings(p.func_eval.clone())),
+                State::Stopped(s) => Ok(Reply::FuncEvalSettings(s.process.func_eval.clone())),
+                _ => Ok(Reply::FuncEvalSettings(FuncEvalSettings::for_session(&FuncEvalOverrides::default())?)),
+            },
             Request::SetBreakpoints { path, breakpoints } => {
                 let just_my_code = self.launch_cfg.as_ref().map(|c| c.just_my_code).unwrap_or(true);
                 let symbols = self.program_symbols.take();
@@ -1175,68 +1243,18 @@ impl Controller {
                 Ok(Reply::Scopes(vec![Scope { name: "Locals".into(), reference, expensive: false, named: count }]))
             }
             Request::Variables { reference, start, count } => {
-                let s = self.stopped_mut()?;
-                let vars = match s.values.get(reference) {
-                    None => return Err(Error::State("unknown or stale variablesReference".into())),
-                    Some(Node::Locals { frame }) => {
-                        let frame = *frame;
-                        let locals = frames::locals(&s.frames[frame].1, &s.process.modules)?;
-                        let raw_frame = s.frames[frame].1.frame.clone();
-                        let mut out = Vec::with_capacity(locals.len());
-                        // `$exception` and `$returnValue` come first, in `locals` itself
-                        // (`FrameInfo::pseudo`), so an expression resolves them by name
-                        // exactly as the tree lists them.
-                        for (name, v) in locals {
-                            let source = Source::Local { frame, name: name.clone() };
-                            out.push(values::variable(name, &v, source, &s.process.modules, &mut s.values, Some(&raw_frame)));
-                        }
-                        out
-                    }
-                    Some(node) => {
-                        // Clone the node out so the table can be borrowed mutably while
-                        // children are registered, and fetch its value fresh.
-                        let node = node.clone();
-                        let source = match &node {
-                            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } => source.clone(),
-                            Node::Locals { .. } => unreachable!(),
-                        };
-                        let resolved = s.resolve(&source)?;
-                        values::children(&node, &resolved, &s.process.modules, &mut s.values, start, count)?
-                    }
-                };
-                Ok(Reply::Variables(vars))
+                // Taken out of the state for the request: a func-eval (`always`, or the
+                // expansion of a lazy node) pumps events through `self` while it runs.
+                let mut s = self.take_stopped()?;
+                let r = self.variables(&mut s, reference, start, count);
+                self.put_back(s);
+                r.map(Reply::Variables)
             }
-            Request::Evaluate { expression, frame_id } => {
-                let s = self.stopped_mut()?;
-                let idx = match frame_id {
-                    Some(id) => s.frame_index(id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?,
-                    None => {
-                        let tid = s.thread_id;
-                        *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to evaluate in".into()))?
-                    }
-                };
-                match eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules) {
-                    Ok(evaluated) => {
-                        let raw_frame = s.frames[idx].1.frame.clone();
-                        let source = Source::Expression { frame: idx, expression: expression.clone() };
-                        let mut v =
-                            values::variable(expression, &evaluated.value, source, &s.process.modules, &mut s.values, Some(&raw_frame));
-                        // Section 8 question 3's flag. It rides on the engine's `Variable`
-                        // and not on the DAP response, which has no field for it.
-                        v.may_be_uninitialised = evaluated.may_be_uninitialised.is_some();
-                        Ok(Reply::Evaluate(v))
-                    }
-                    Err(Error::Synthetic { value, type_name }) => Ok(Reply::Evaluate(Variable {
-                        name: expression,
-                        value,
-                        type_name,
-                        reference: 0,
-                        named: None,
-                        indexed: None,
-                        may_be_uninitialised: false,
-                    })),
-                    Err(e) => Err(e),
-                }
+            Request::Evaluate { expression, frame_id, context } => {
+                let mut s = self.take_stopped()?;
+                let r = self.evaluate(&mut s, expression, frame_id, context);
+                self.put_back(s);
+                r.map(Reply::Evaluate)
             }
             Request::SetVariable { reference, name, value } => {
                 let s = self.stopped_mut()?;
@@ -1496,6 +1514,9 @@ impl Controller {
         if !matches!(self.state, State::Idle) {
             return Err(Error::State("a program is already being debugged".into()));
         }
+        // Before anything starts: a setting that does not parse is the launch's error.
+        let func_eval = FuncEvalSettings::for_session(&cfg.func_eval)?;
+        funceval::set_mode(func_eval.mode);
         // The program's symbols, read now so breakpoints set before its module loads can
         // be answered with the line they will bind to.
         match ppdb::find_for_assembly(&cfg.program) {
@@ -1539,6 +1560,9 @@ impl Controller {
             step_plan: None,
             async_step: None,
             return_value: None,
+            func_eval,
+            initialised: HashSet::new(),
+            init_failed: HashMap::new(),
         });
         Ok(Reply::Done)
     }
@@ -1548,10 +1572,12 @@ impl Controller {
     /// loaded is announced through `LoadModule` (and binds pending breakpoints), and the
     /// process runs. No program path, so no early symbol answers and no entry stop; each
     /// module's PDB is found beside it as it is announced.
-    fn attach(&mut self, pid: u32, just_my_code: bool, step_filtering: bool) -> Result<Reply> {
+    fn attach(&mut self, pid: u32, just_my_code: bool, step_filtering: bool, overrides: FuncEvalOverrides) -> Result<Reply> {
         if !matches!(self.state, State::Idle) {
             return Err(Error::State("a program is already being debugged".into()));
         }
+        let func_eval = FuncEvalSettings::for_session(&overrides)?;
+        funceval::set_mode(func_eval.mode);
         let tx = self.tx.clone();
         let sink: icordebug::callback::EventSink = Box::new(move |e| {
             let _ = tx.send(Msg::Event(e));
@@ -1565,6 +1591,7 @@ impl Controller {
             stop_at_entry: false,
             just_my_code,
             step_filtering,
+            func_eval: overrides,
         };
         self.launch_cfg = Some(cfg.clone());
         self.state = State::Running(Process {
@@ -1586,6 +1613,9 @@ impl Controller {
             step_plan: None,
             async_step: None,
             return_value: None,
+            func_eval,
+            initialised: HashSet::new(),
+            init_failed: HashMap::new(),
         });
         Ok(Reply::Done)
     }
@@ -1708,6 +1738,528 @@ impl Controller {
             self.emit(DebugEvent::Terminated);
         }
     }
+}
+
+// ------------------------------------------------------------------ func-eval
+
+/// What one evaluation in the debuggee came back with.
+enum EvalOutcome {
+    /// It completed: the value, when the call has one.
+    Value(Option<ComPtr<ICorDebugValue>>),
+    /// It threw: the exception, when the runtime handed it over.
+    Threw(Option<ComPtr<ICorDebugValue>>),
+}
+
+/// How one request may treat a value that needs program code run to be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Allow {
+    /// `never`: refuse it, exactly as before the setting existed.
+    Refuse,
+    /// `onRequest`, implicitly: offer it as a lazy node.
+    Offer,
+    /// `always`, or `onRequest` on the user's request: run it.
+    Run,
+}
+
+/// The grace a gentle `Abort` gets after the timeout before `RudeAbort`, and the grace
+/// that gets before the evaluation is declared lost: five seconds between them, which is
+/// netcoredbg's (`EvalWaiter::WaitEvalResult`), split in two.
+///
+/// **Measured 2026-10-19 (linux-x64, .NET 10.0.13): the gentle abort alone does not end an
+/// initializer.** `Abort` is `Thread::UserAbort(TA_Safe)` (`Debugger::FuncEvalAbort`), and
+/// a safe abort is deferred while the thread runs a class constructor; `corpus/FuncEval`'s
+/// `Slow` (a `Thread.Sleep` loop in its initializer) was still running five seconds after
+/// an `Abort` that returned `S_OK`. netcoredbg tries `RudeAbort` only when `Abort` *fails*,
+/// so a stuck initializer is past its reach; here the rude abort follows the gentle one.
+const ABORT_GRACE: Duration = Duration::from_millis(2000);
+const RUDE_ABORT_GRACE: Duration = Duration::from_millis(3000);
+/// How many times one request asks again after running initializers. A chain can need one
+/// type after another (`Outer.Inner.Value`, a CoreLib body that reads two lazy statics),
+/// but not without end, and each type runs at most once per session anyway.
+const INIT_ROUNDS: usize = 4;
+
+/// What an event that arrived during a func-eval meant to it.
+enum DuringEval {
+    Continue,
+    Finished { controller: Option<ComPtr<ICorDebugController>>, threw: bool },
+    Exited,
+}
+
+impl Stopped {
+    /// A thread of this stop by the runtime's id.
+    fn thread_by_id(&self, thread_id: u32) -> Result<ComPtr<ICorDebugThread>> {
+        if thread_id == self.thread_id {
+            return Ok(self.thread.clone());
+        }
+        self.process.threads.iter().find(|(id, _)| *id == thread_id).map(|(_, t)| t.clone()).ok_or_else(|| Error::State(format!("no thread with id {thread_id}")))
+    }
+
+    /// The children a `variables` request lists for a node that is not lazy.
+    fn children_of(&mut self, node: &Node, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
+        match node {
+            Node::Locals { frame } => {
+                let frame = *frame;
+                let locals = frames::locals(&self.frames[frame].1, &self.process.modules)?;
+                let raw_frame = self.frames[frame].1.frame.clone();
+                let mut out = Vec::with_capacity(locals.len());
+                // `$exception` and `$returnValue` come first, in `locals` itself
+                // (`FrameInfo::pseudo`), so an expression resolves them by name exactly as
+                // the tree lists them.
+                for (name, v) in locals {
+                    let source = Source::Local { frame, name: name.clone() };
+                    out.push(values::variable(name, &v, source, &self.process.modules, &mut self.values, Some(&raw_frame)));
+                }
+                Ok(out)
+            }
+            Node::Lazy { .. } => Ok(Vec::new()),
+            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } => {
+                // The value is fetched fresh, along its path.
+                let resolved = self.resolve(source)?;
+                values::children(node, &resolved, &self.process.modules, &mut self.values, start, count)
+            }
+        }
+    }
+}
+
+impl Controller {
+    /// Put a stop taken out for a request back, unless the program went away while the
+    /// request ran code in it (`on_exit` has moved the state on already).
+    fn put_back(&mut self, s: Stopped) {
+        if matches!(self.state, State::Transition) {
+            self.state = State::Stopped(s);
+        }
+    }
+
+    fn allow(s: &Stopped, is_request: bool) -> Allow {
+        match s.process.func_eval.mode {
+            FuncEvalMode::Never => Allow::Refuse,
+            FuncEvalMode::OnRequest if is_request => Allow::Run,
+            FuncEvalMode::OnRequest => Allow::Offer,
+            FuncEvalMode::Always => Allow::Run,
+        }
+    }
+
+    fn evaluate(&mut self, s: &mut Stopped, expression: String, frame_id: Option<u32>, context: EvalContext) -> Result<Variable> {
+        let idx = match frame_id {
+            Some(id) => s.frame_index(id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?,
+            None => {
+                let tid = s.thread_id;
+                *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to evaluate in".into()))?
+            }
+        };
+        let allow = Self::allow(s, context.is_request());
+        let thread_id = s.frames[idx].0;
+        let (result, noted) = self.with_initializers(s, thread_id, allow, Some(&expression), Vec::new(), |s| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules));
+        match result {
+            Ok(evaluated) => {
+                let raw_frame = s.frames[idx].1.frame.clone();
+                let source = Source::Expression { frame: idx, expression: expression.clone() };
+                let mut v = values::variable(expression.clone(), &evaluated.value, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame));
+                // Section 8 question 3's flag. It rides on the engine's `Variable` and not
+                // on the DAP response, which has no field for it.
+                v.may_be_uninitialised = evaluated.may_be_uninitialised.is_some();
+                // `onRequest`, implicitly, and the value is a static that reads as its
+                // type's default where the initializer may not have run (the root of the
+                // chain; a default read deep inside a CoreLib body is not this value's
+                // doubt): offered, with what it reads.
+                if allow == Allow::Offer && v.may_be_uninitialised {
+                    let doubts = unrun_initializers(&noted, &s.process);
+                    if !doubts.is_empty() {
+                        let owners = doubts.iter().filter_map(|p| owner_identity(&p.owner, &s.process.modules)).map(|(n, _)| n).collect::<Vec<_>>();
+                        let reference = s.values.add(Node::Lazy { source, name: expression, pending: doubts });
+                        v.value = values::lazy_default_text(&v.value, &owners);
+                        (v.reference, v.named, v.indexed, v.lazy) = (reference, None, None, true);
+                    }
+                }
+                Ok(v)
+            }
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name: expression, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            // `onRequest`, implicitly: the answer is one type initializer away, so it is
+            // offered instead of refused, and expanding the offer runs it.
+            Err(_) if allow == Allow::Offer && noted.iter().any(|p| p.why == Why::Missing) => {
+                let owners = funceval::missing_owner_names(&noted, &s.process.modules);
+                let source = Source::Expression { frame: idx, expression: expression.clone() };
+                let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
+                Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    fn variables(&mut self, s: &mut Stopped, reference: u32, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
+        let node = s.values.get(reference).cloned().ok_or_else(|| Error::State("unknown or stale variablesReference".into()))?;
+        if let Node::Lazy { source, name, pending } = node {
+            // The user's request, in any mode that offered it: run what the value was
+            // waiting on, read it, and answer it as the one child DAP asks for.
+            let frame = source.frame();
+            let thread_id = s.frames[frame].0;
+            let (read, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), pending, |s| s.resolve(&source));
+            let raw_frame = s.frames[frame].1.frame.clone();
+            return Ok(vec![match read {
+                Ok(v) => values::variable(name, &v, source, &s.process.modules, &mut s.values, Some(&raw_frame)),
+                Err(Error::Synthetic { value, type_name }) => Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
+                Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
+            }]);
+        }
+        // Listing a tree is never the user asking for program code to run.
+        let allow = Self::allow(s, false);
+        let frame = match &node {
+            Node::Locals { frame } => *frame,
+            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } | Node::Lazy { source, .. } => source.frame(),
+        };
+        let thread_id = s.frames[frame].0;
+        s.values.lazy_statics = allow == Allow::Offer;
+        if allow == Allow::Offer {
+            s.values.initialised = s.process.initialised.clone();
+        }
+        let (listed, _) = self.with_initializers(s, thread_id, allow, None, Vec::new(), |s| s.children_of(&node, start, count));
+        s.values.lazy_statics = false;
+        listed
+    }
+
+    /// Run `f`; where it noted statics a type initializer could answer and `allow` says
+    /// run, run those initializers and run `f` again (`funceval.rs`). `seed` is run first:
+    /// a lazy node's own initializers. Returns the last answer and what it noted, which an
+    /// `Offer` turns into a lazy node.
+    fn with_initializers<T>(
+        &mut self,
+        s: &mut Stopped,
+        thread_id: u32,
+        allow: Allow,
+        subject: Option<&str>,
+        seed: Vec<Pending>,
+        mut f: impl FnMut(&mut Stopped) -> Result<T>,
+    ) -> (Result<T>, Vec<Pending>) {
+        if !seed.is_empty() {
+            if let Err(e) = self.run_initializers(s, thread_id, subject, &seed) {
+                return (Err(e), Vec::new());
+            }
+        }
+        // `never` is the engine before the setting: no watch, nothing noted, nothing offered.
+        if allow == Allow::Refuse {
+            return (f(s), Vec::new());
+        }
+        let mut rounds = 0;
+        loop {
+            let (result, noted) = funceval::watch(|| f(s));
+            if allow != Allow::Run || rounds == INIT_ROUNDS || noted.is_empty() {
+                return (result, noted);
+            }
+            rounds += 1;
+            match self.run_initializers(s, thread_id, subject, &noted) {
+                Ok(true) => continue,
+                Ok(false) => return (result, noted),
+                Err(e) => return (Err(e), Vec::new()),
+            }
+        }
+    }
+
+    /// Run the type initializer of each type in `notes` that may answer a read and has not
+    /// been run in this session. `Ok(true)` when one ran. A `Default` note needs the type
+    /// to declare a `.cctor`: without one there is nothing that could change the zero.
+    ///
+    /// An initializer that fails is the answer for the evaluation that needed it, then and
+    /// at every later read (`Process::init_failed`); a listing keeps its row's own reading.
+    fn run_initializers(&mut self, s: &mut Stopped, thread_id: u32, subject: Option<&str>, notes: &[Pending]) -> Result<bool> {
+        let mut ran = false;
+        for note in notes {
+            let Some((name, has_cctor)) = owner_identity(&note.owner, &s.process.modules) else { continue };
+            if note.why == Why::Default && !has_cctor {
+                continue;
+            }
+            if let (Some(failed), Some(subject)) = (s.process.init_failed.get(&name), subject) {
+                return Err(Error::Message(format!("'{subject}' is not evaluated: {failed}")));
+            }
+            if !s.process.initialised.insert(name.clone()) {
+                continue;
+            }
+            let thread = s.thread_by_id(thread_id)?;
+            match self.run_type_initializer(s, &thread, &note.owner, &name) {
+                Ok(()) => ran = true,
+                Err(e) => {
+                    trace(|| format!("FuncEval initializer of {name} failed: {e}"));
+                    if !matches!(self.state, State::Transition) {
+                        return Err(e);
+                    }
+                    s.process.init_failed.insert(name.clone(), e.to_string());
+                    if let Some(subject) = subject {
+                        return Err(Error::Message(format!("'{subject}' is not evaluated: {e}")));
+                    }
+                }
+            }
+        }
+        Ok(ran)
+    }
+
+    /// Make the runtime run a type's initializer, the way both oracles do it
+    /// (netcoredbg's `EvalHelpers::CreatTypeObjectStaticConstructor`, sharpdbg's
+    /// `EnsureClassConstructorHasRun`; both MIT): allocate an instance without running a
+    /// constructor (`ICorDebugEval2::NewParameterizedObjectNoConstructor`, whose runtime
+    /// half calls `MethodTable::CheckRunClassInitThrowing` before it allocates), then
+    /// `GC.SuppressFinalize` on the object so a finalizer the type declares never runs for
+    /// an object the program did not make. Then let the handle go.
+    fn run_type_initializer(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, owner: &Owner, name: &str) -> Result<()> {
+        let (class, args) = match owner {
+            Owner::Type(t) => (com_get!(t, GetClass => ICorDebugClass)?, crate::types::type_parameters(t)?),
+            Owner::Class(c) => (c.clone(), Vec::new()),
+        };
+        let what = format!("the type initializer of '{name}'");
+        let outcome = self.func_eval(s, thread, &what, |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            let mut raw: Vec<*mut c_void> = args.iter().map(|a| a.as_raw()).collect();
+            com_call!(eval2, NewParameterizedObjectNoConstructor, class.as_raw(), raw.len() as u32, raw.as_mut_ptr())?;
+            Ok(())
+        })?;
+        match outcome {
+            EvalOutcome::Threw(exception) => {
+                let described = exception.as_ref().map(|e| describe_exception(&exception_details(e, &s.process.modules, 0))).unwrap_or_else(|| "an exception".into());
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                Err(Error::Message(format!("running {what} threw {described}")))
+            }
+            EvalOutcome::Value(None) => Ok(()),
+            EvalOutcome::Value(Some(object)) => {
+                if let Some(suppress) = suppress_finalize(&s.process.modules) {
+                    let arg = object.clone();
+                    let suppressed = self.func_eval(s, thread, "GC.SuppressFinalize", |eval| {
+                        let mut raw = [arg.as_raw()];
+                        com_call!(eval, CallFunction, suppress.as_raw(), 1, raw.as_mut_ptr())?;
+                        Ok(())
+                    });
+                    if let Err(e) = suppressed {
+                        trace(|| format!("FuncEval GC.SuppressFinalize after {name}'s initializer failed: {e}"));
+                    }
+                }
+                dispose(&object);
+                Ok(())
+            }
+        }
+    }
+
+    /// One evaluation in the debuggee, on `thread`, start to finish.
+    ///
+    /// `setup` loads the evaluation (`CallFunction`, `NewParameterizedObjectNoConstructor`);
+    /// this runs it. Every other managed thread is frozen for the duration
+    /// (`SetAllThreadsDebugState(THREAD_SUSPEND, thread)`, netcoredbg's choice and Visual
+    /// Studio's default), the process is continued, and events are pumped here, on the
+    /// controller thread, until the runtime reports this evaluation complete or thrown.
+    /// The `Continue` goes through `continue_on`, so the callback guard still holds.
+    ///
+    /// While it runs:
+    /// * a breakpoint, a `Debugger.Break()`, a step or an exception **on the evaluating
+    ///   thread** is a stop inside the evaluated code, and is skipped (continued, not
+    ///   counted, not reported) -- what netcoredbg and sharpdbg both do. A breakpoint in a
+    ///   type initializer the user asked to run does not stop the debugger inside its own
+    ///   request.
+    /// * anything else gets the session's ordinary bookkeeping (a module the initializer
+    ///   loads is a module, a thread it starts is a thread), and a stop it finds on another
+    ///   thread -- a callback queued before the evaluation started -- is held as a deferred
+    ///   stop, reported at the next `continue` the way two threads' hits at one point are.
+    /// * the program's output is relayed; a request from another client waits.
+    ///
+    /// At the timeout (the setting's `funcEvalTimeoutMs`) the evaluation is aborted the way
+    /// netcoredbg does it, which it says is vsdbg's: stop, let every thread run (a frozen
+    /// thread may hold the lock the evaluation waits on), `Abort` (`RudeAbort` if refused),
+    /// continue, and give it [`ABORT_GRACE`]. If even that does not end it the process is
+    /// stopped where it is and the answer says so.
+    fn func_eval(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, what: &str, setup: impl FnOnce(&ComPtr<ICorDebugEval>) -> Result<()>) -> Result<EvalOutcome> {
+        guard_not_in_callback()?;
+        let eval = com_get!(thread, CreateEval => ICorDebugEval)?;
+        setup(&eval).map_err(|e| Error::Message(format!("{what} could not be run on this thread: {e}")))?;
+        let process = s.process.attached.process.cast::<ICorDebugController>()?;
+        let eval_tid = thread_id_of(thread);
+        // A diagnostic, not a setting: lets the measurement in `tests/funceval_threads.rs`
+        // compare what other threads do with and without the freeze.
+        let freeze = std::env::var_os("HEXDBG_FUNCEVAL_OTHER_THREADS").map_or(true, |v| v != "run");
+        if freeze {
+            if let Err(e) = com_call!(process, SetAllThreadsDebugState, THREAD_SUSPEND, thread.as_raw()) {
+                trace(|| format!("FuncEval could not freeze the other threads: {e}"));
+            }
+        }
+        let timeout = s.process.func_eval.timeout;
+        trace(|| format!("FuncEval start: {what} on thread {eval_tid}, timeout {} ms, others {}", timeout.as_millis(), if freeze { "frozen" } else { "running" }));
+        if let Err(e) = self.continue_on(&s.controller) {
+            let _ = com_call!(process, SetAllThreadsDebugState, THREAD_RUN, std::ptr::null_mut());
+            return Err(e);
+        }
+        let mut deadline = Instant::now() + timeout;
+        // 0 running, 1 gently aborted, 2 rudely aborted.
+        let mut aborted = 0u8;
+        let mut skipped = 0u32;
+        let finished = loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let msg = if left.is_zero() { Err(RecvTimeoutError::Timeout) } else { self.msgs.recv_timeout(left) };
+            match msg {
+                Ok(Msg::Event(ev)) => match self.during_eval(s, ev, &eval, eval_tid, &mut skipped) {
+                    DuringEval::Continue => {}
+                    DuringEval::Finished { controller, threw } => {
+                        if let Some(c) = controller {
+                            s.controller = c;
+                        }
+                        break Some(threw);
+                    }
+                    DuringEval::Exited => return Err(Error::State(format!("the program exited while {what} ran"))),
+                },
+                Ok(Msg::Output(chunk)) => self.emit(DebugEvent::Output(chunk)),
+                Ok(request @ Msg::Request(..)) => self.postponed.push(request),
+                Err(RecvTimeoutError::Timeout) if aborted < 2 => {
+                    // Stopped while the evaluation runs, then continued: `Stop` and
+                    // `Continue` are counted, so the pair nets out around the abort.
+                    let stopped = com_call!(process, Stop, 0);
+                    let abort = if aborted == 0 {
+                        // netcoredbg's order, which it says is vsdbg's: every thread may run
+                        // from here, since a frozen one may hold what the evaluation waits on.
+                        let _ = com_call!(process, SetAllThreadsDebugState, THREAD_RUN, std::ptr::null_mut());
+                        com_call!(eval, Abort).map_err(|e| e.to_string()).or_else(|first| funceval::rude_abort(&eval).map_err(|e| format!("{first}; {e}")))
+                    } else {
+                        funceval::rude_abort(&eval).map_err(|e| e.to_string())
+                    };
+                    aborted += 1;
+                    trace(|| format!("FuncEval {} abort after {} ms: Stop {:?}, abort {:?}", if aborted == 1 { "gentle" } else { "rude" }, timeout.as_millis(), stopped.err(), abort.as_ref().err()));
+                    if let Err(e) = self.continue_on(&process) {
+                        trace(|| format!("FuncEval continue after abort failed: {e}"));
+                    }
+                    deadline = Instant::now() + if aborted == 1 { ABORT_GRACE } else { RUDE_ABORT_GRACE };
+                }
+                Err(RecvTimeoutError::Timeout) => break None,
+                Err(RecvTimeoutError::Disconnected) => return Err(Error::State("the engine's channel closed during an evaluation".into())),
+            }
+        };
+        let _ = com_call!(process, SetAllThreadsDebugState, THREAD_RUN, std::ptr::null_mut());
+        let ms = timeout.as_millis();
+        let Some(threw) = finished else {
+            let _ = com_call!(process, Stop, 0);
+            s.controller = process;
+            refresh_after_eval(s);
+            return Err(Error::Message(format!(
+                "{what} did not finish within {ms} ms and could not be aborted; the program is stopped, but the thread that ran it may not be where it was"
+            )));
+        };
+        refresh_after_eval(s);
+        let (hr, value) = funceval::eval_result(&eval);
+        trace(|| {
+            let code = match hr {
+                funceval::CORDBG_S_FUNC_EVAL_ABORTED => " CORDBG_S_FUNC_EVAL_ABORTED",
+                funceval::CORDBG_S_FUNC_EVAL_HAS_NO_RESULT => " CORDBG_S_FUNC_EVAL_HAS_NO_RESULT",
+                _ => "",
+            };
+            format!("FuncEval end: {what} {} (GetResult 0x{:08X}{code}), {skipped} stop(s) inside it skipped", if threw { "threw" } else { "completed" }, hr as u32)
+        });
+        if aborted > 0 {
+            if let Some(v) = &value {
+                dispose(v);
+            }
+            return Err(Error::Message(format!(
+                "{what} did not finish within {ms} ms (funcEvalTimeoutMs) and was aborted; the program may have been left in a state it would not otherwise reach"
+            )));
+        }
+        Ok(if threw { EvalOutcome::Threw(value) } else { EvalOutcome::Value(value) })
+    }
+
+    /// One event that arrived while an evaluation ran (`func_eval`).
+    fn during_eval(&mut self, s: &mut Stopped, ev: Event, eval: &ComPtr<ICorDebugEval>, eval_tid: u32, skipped: &mut u32) -> DuringEval {
+        let Event { controller, kind } = ev;
+        if let EventKind::ExitProcess { process } = &kind {
+            self.on_exit(process);
+            return DuringEval::Exited;
+        }
+        let controller = controller.or_else(|| s.process.attached.process.cast::<ICorDebugController>().ok());
+        if let EventKind::EvalComplete { eval: e, .. } | EventKind::EvalException { eval: e, .. } = &kind {
+            if e.same_object(eval) {
+                return DuringEval::Finished { controller, threw: matches!(kind, EventKind::EvalException { .. }) };
+            }
+        }
+        let stop_thread = match &kind {
+            EventKind::Breakpoint { thread, .. }
+            | EventKind::StepComplete { thread, .. }
+            | EventKind::Break { thread, .. }
+            | EventKind::Exception { thread, .. }
+            | EventKind::Exception2 { thread, .. }
+            | EventKind::ExceptionUnwind { thread, .. } => Some(thread_id_of(thread)),
+            _ => None,
+        };
+        if stop_thread == Some(eval_tid) {
+            *skipped += 1;
+            trace(|| {
+                let name = format!("{kind:?}");
+                format!("FuncEval skipped a stop inside the evaluated code: {}", name.split(|c: char| !c.is_alphanumeric()).next().unwrap_or(""))
+            });
+        } else {
+            match funceval::unwatched(|| self.bookkeeping(&mut s.process, &kind)) {
+                Ok(Some(stop)) => s.process.deferred_stops.push(stop),
+                Ok(None) => {}
+                Err(e) => eprintln!("hexdbg: event handling during an evaluation failed: {e}"),
+            }
+        }
+        self.continue_event(controller);
+        DuringEval::Continue
+    }
+}
+
+/// After a func-eval every frame taken before it is neutered: re-walk each thread the stop
+/// has walked, keeping the indices (and so the `frameId`s) the client already holds, and
+/// hand the fresh frames to the value table. `$returnValue` is read again the same way it
+/// was read at the step, since the value it held was read from a register.
+fn refresh_after_eval(s: &mut Stopped) {
+    if s.return_value.is_some() {
+        s.return_value = return_value_after_step_out(&s.thread, &s.process.modules);
+    }
+    let walked: Vec<(u32, Vec<usize>)> = s.walked.iter().map(|(t, i)| (*t, i.clone())).collect();
+    for (tid, indices) in walked {
+        let Ok(thread) = s.thread_by_id(tid) else { continue };
+        let Ok(infos) = frames::walk(&thread, &s.process.modules) else { continue };
+        for (i, (idx, mut info)) in indices.into_iter().zip(infos).enumerate() {
+            info.pseudo = s.pseudo_variables(tid, i == 0);
+            s.frames[idx].1 = info;
+        }
+    }
+    let fresh: Vec<ComPtr<ICorDebugFrame>> = s.frames.iter().map(|(_, f)| f.frame.clone()).collect();
+    s.values.refresh_frames(|i| fresh.get(i).cloned());
+}
+
+/// The `Default` notes of `noted` whose type declares an initializer this session has not
+/// run: the doubt `onRequest` offers.
+fn unrun_initializers(noted: &[Pending], process: &Process) -> Vec<Pending> {
+    noted
+        .iter()
+        .filter(|p| p.why == Why::Default)
+        .filter(|p| matches!(owner_identity(&p.owner, &process.modules), Some((name, true)) if !process.initialised.contains(&name)))
+        .cloned()
+        .collect()
+}
+
+/// What a lazy `evaluate` result shows: which initializer would run, hedged as the lazy
+/// static row is (`values::lazy_static_text`).
+fn lazy_eval_text(owners: &[String]) -> String {
+    format!("<not evaluated: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
+}
+
+/// `System.GC.SuppressFinalize(object)`, from CoreLib.
+fn suppress_finalize(modules: &Modules) -> Option<ComPtr<ICorDebugFunction>> {
+    let (_, module, td) = modules.find_type("System.GC")?;
+    let token = module.metadata.enum_methods(td).ok()?.into_iter().find(|md| module.metadata.method_props(*md).map(|p| p.name == "SuppressFinalize").unwrap_or(false))?;
+    module.function(token).ok()
+}
+
+/// Release the strong handle an evaluation's result is held by.
+fn dispose(value: &ComPtr<ICorDebugValue>) {
+    if let Ok(handle) = value.cast::<ICorDebugHandleValue>() {
+        let _ = com_call!(handle, Dispose);
+    }
+}
+
+/// An exception as one line: its type and message, and its inner exception's, the way the
+/// runtime's own `ToString` leads.
+fn describe_exception(details: &ExceptionDetails) -> String {
+    let mut out = details.full_type_name.clone();
+    if let Some(m) = details.message.as_deref().filter(|m| !m.is_empty()) {
+        out.push_str(&format!(": {m}"));
+    }
+    if let Some(inner) = &details.inner {
+        out.push_str(&format!(" ---> {}", describe_exception(inner)));
+    }
+    out
 }
 
 // ------------------------------------------------------------------ helpers

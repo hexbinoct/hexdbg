@@ -9,7 +9,7 @@ mod common;
 use std::time::Duration;
 
 use common::{built, marker_line, repo_root, wait_stopped};
-use engine::{Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
+use engine::{EvalContext, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
 
 #[test]
 fn an_array_carries_the_interfaces_the_runtime_gives_it() {
@@ -27,6 +27,7 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
             stop_at_entry: false,
             just_my_code: true,
             step_filtering: true,
+            func_eval: Default::default(),
         }))
         .expect("launch");
     let Reply::Breakpoints(statuses) = engine
@@ -43,7 +44,7 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
     let (reason, thread_id) = wait_stopped(&events, Duration::from_secs(60));
     assert_eq!(reason, StopReason::Breakpoint(vec![statuses[0].id]));
     let Reply::StackTrace { frames, .. } = engine.request(Request::StackTrace { thread_id, start: 0, levels: 1 }).unwrap() else { panic!() };
-    let eval = |e: &str| engine.request(Request::Evaluate { expression: e.to_string(), frame_id: Some(frames[0].id) });
+    let eval = |e: &str| engine.request(Request::Evaluate { expression: e.to_string(), frame_id: Some(frames[0].id), context: EvalContext::Watch });
 
     // A golden value first, so a refusal below cannot be the engine failing to run
     // anything at all: `Last` walks the list's own fields and answers.

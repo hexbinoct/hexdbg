@@ -64,6 +64,14 @@
       "right": "\"The name 'not_var' does not exist in the current context\"",
       "verdict": "expected"
     },
+    "01192cd1b3475642": {
+      "left": "'int'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the static read FAILED (CORDBG_E_CLASS_NOT_LOADED / CORDBG_E_STATIC_VAR_NOT_AVAILABLE / E_FAIL), at the expression's own static or one a CoreLib body reached while the interpreter ran it (EqualityComparer<int>.Default under a Dictionary indexer or ContainsKey; System.SR under the KeyNotFoundException message of a missing key; test_nested_3, a type never loaded). hexdbg answers success:true, an empty type, and '<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>' where it used to refuse with the HRESULT's sentence (the gap entries on that refusal stop matching as each archive is re-dumped on this engine). Both rows of a result, .result and .type, are this one cause.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "014bdf87efdb1504": {
       "left": "5",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -95,6 +103,14 @@
       "path": ".stops[9].evaluate.conditional_access_null?.member.i.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "019544f05afd66a4": {
+      "left": "'253'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested_2.nested_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "019d530240bf7f57": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
@@ -584,6 +600,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "0d455f30b0711d93": {
+      "left": "'int'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the static read FAILED (CORDBG_E_CLASS_NOT_LOADED / CORDBG_E_STATIC_VAR_NOT_AVAILABLE / E_FAIL), at the expression's own static or one a CoreLib body reached while the interpreter ran it (EqualityComparer<int>.Default under a Dictionary indexer or ContainsKey; System.SR under the KeyNotFoundException message of a missing key; test_nested_3, a type never loaded). hexdbg answers success:true, an empty type, and '<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>' where it used to refuse with the HRESULT's sentence (the gap entries on that refusal stop matching as each archive is re-dumped on this engine). Both rows of a result, .result and .type, are this one cause.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.type",
+      "right": "''",
+      "verdict": "expected"
+    },
     "0d50ce705eec5f0b": {
       "left": "True",
       "note": "A static of a type whose initializer has not run. The program never touches these statics, and every one of these types is beforefieldinit, so when the debugger asks the runtime has not run the .cctor yet (the debugger asking is the first access). hexdbg reads the storage as it is: 0, null for the static object cl (so cl.field_d1 is a null dereference), and for a type the runtime has not loaded at all (test_nested_3) a refusal naming the reason. Both oracles answer what the source says (5, 253, 301) by forcing the initializer first: netcoredbg and sharpdbg each allocate an instance of the type without running a constructor (ICorDebugEval2::NewParameterizedObjectNoConstructor, a func-eval that makes the runtime run the .cctor) and then func-eval GC.SuppressFinalize on it so the finalizer the corpus plants as a trap never fires. That runs user code and allocates objects in the debuggee as a side effect of looking at a value. Gap on hexdbg for the answer: a reader expects 5. For Phase 3 the design has to decide between running initializers under the func-eval policy and answering the raw value with a flag that says the initializer has not run; nothing in ICorDebug says which case a zero is.",
@@ -727,6 +751,14 @@
       "path": ".stops[12].scopes[0:Locals].variables[5:array1].value",
       "right": "'int[5]'",
       "verdict": "gap"
+    },
+    "108927c7e9d623d9": {
+      "left": "'53'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested.nested_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "109af089ff3b1bd2": {
       "left": "<absent>",
@@ -935,6 +967,14 @@
       "path": ".stops[13].evaluate.A_string.ToString()??test_int.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "14d8268d9d8cd6da": {
+      "left": "'5'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate . test_static_class1_t  .  static_field_i1  .result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "150f4ed6e00b2ee2": {
       "left": "<absent>",
@@ -1151,6 +1191,14 @@
       "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children",
       "right": "10 members; _invocationList, _invocationCount, HasSingleTarget, _target, _methodBase, _methodPtr, _methodPtrAux, Target, HasSingleTarget, Method",
       "verdict": "gap"
+    },
+    "19010fa67aa37ee7": {
+      "left": "'401'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.VSCodeTestEvaluate.test_static_child.static_i_f_child.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_child' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "190a2e651c37cfe9": {
       "left": "<absent>",
@@ -1560,6 +1608,14 @@
       "right": "\"'test_nested_3.nested_static_i' is not evaluated: reading the static 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i' failed: the runtime answered CORDBG_E_CLASS_NOT_LOADED: the type has not been loaded, so its static fields have no storage yet; reading them means running its type initializer, a func-eval, which is Phase 3\"",
       "verdict": "gap"
     },
+    "2319d3d1f690bbee": {
+      "left": "'301'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].evaluate.VSCodeTestEvaluate.test_static_child.static_i_f_parent.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_parent' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "2365308f754459de": {
       "left": "<absent>",
       "note": "netcoredbg expression-evaluator gap (ROADMAP 4B), generic method invocation. `ttt.test3<char>('a',\"string\",'a')` and `TestGeneric<int,string>.static_test3<char>('a',\"string\",'a')` fail under netcoredbg with a bare `error: 0xADDR`; sharpdbg evaluates both to 97 'a'. netcoredbg does resolve the same calls in other shapes, so as with `names.Count` vs `numbers.Length` the boundary is the finding, not a flat \"generic calls are broken\".",
@@ -1792,12 +1848,28 @@
       "right": "\"'child_null?.i_child' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "29cbb4226dbb8edf": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "2a00caed213bf35b": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field -- here the delegate internals _methodPtr, _methodPtrAux and _invocationCount. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible. Same judgement as the hand-written suite.",
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[1:_invocationCount].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "2a2d98d618800922": {
+      "left": "'3'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_struct1_t.static_field_f1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_struct1_t' may not have run yet; expand to run it>\"",
       "verdict": "expected"
     },
     "2a9a8f43825aff2f": {
@@ -2023,6 +2095,14 @@
       "path": ".stops[0].evaluate.this.int_i.result",
       "right": "\"error: Keyword 'this' is not valid in a static property, static method, or static field initializer\"",
       "verdict": "gap"
+    },
+    "2fa8afddd5dba870": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "2fcd51812602909d": {
       "left": "<absent>",
@@ -2928,6 +3008,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "4626d466651a0525": {
+      "left": "'353'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the static read FAILED (CORDBG_E_CLASS_NOT_LOADED / CORDBG_E_STATIC_VAR_NOT_AVAILABLE / E_FAIL), at the expression's own static or one a CoreLib body reached while the interpreter ran it (EqualityComparer<int>.Default under a Dictionary indexer or ContainsKey; System.SR under the KeyNotFoundException message of a missing key; test_nested_3, a type never loaded). hexdbg answers success:true, an empty type, and '<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>' where it used to refuse with the HRESULT's sentence (the gap entries on that refusal stop matching as each archive is re-dumped on this engine). Both rows of a result, .result and .type, are this one cause.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested_3.nested_static_i.result",
+      "right": "\"<not evaluated: this may need the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "464117b148ffd375": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -2943,6 +3031,14 @@
       "path": ".stops[1].evaluate.testStruct << 1.result",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "4755f4eb6fb7a61a": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "476a7d86057755a5": {
       "left": "'{int[2, 3]}'",
@@ -3054,6 +3150,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.1 % not_var.message",
       "right": "\"The name 'not_var' does not exist in the current context\"",
+      "verdict": "expected"
+    },
+    "4a8a9d38253a7ae0": {
+      "left": "'4'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_static_struct1_t.static_field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_struct1_t' may not have run yet; expand to run it>\"",
       "verdict": "expected"
     },
     "4ab1892560f51ba6": {
@@ -3247,6 +3351,14 @@
       "path": ".stops[1].evaluate.true + 1.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "4f4689cb4b8d0e9e": {
+      "left": "'353'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the static read FAILED (CORDBG_E_CLASS_NOT_LOADED / CORDBG_E_STATIC_VAR_NOT_AVAILABLE / E_FAIL), at the expression's own static or one a CoreLib body reached while the interpreter ran it (EqualityComparer<int>.Default under a Dictionary indexer or ContainsKey; System.SR under the KeyNotFoundException message of a missing key; test_nested_3, a type never loaded). hexdbg answers success:true, an empty type, and '<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>' where it used to refuse with the HRESULT's sentence (the gap entries on that refusal stop matching as each archive is re-dumped on this engine). Both rows of a result, .result and .type, are this one cause.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3.nested_static_i.result",
+      "right": "\"<not evaluated: this may need the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_3' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "4ff269fce7d767ab": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
@@ -3600,6 +3712,14 @@
       "right": "True",
       "verdict": "expected"
     },
+    "5a00016abe081c91": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "5a052887e17f013e": {
       "left": "<absent>",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -3631,6 +3751,14 @@
       "path": ".stops[1].evaluate.testStruct & testStruct.message",
       "right": "\"'testStruct & testStruct' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "5baf2dc0e0fe2da6": {
+      "left": "'253'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested.test_nested_1.test_nested_2.nested_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "5be60a6c91a276b0": {
       "left": "False",
@@ -3735,6 +3863,14 @@
       "path": ".stops[1].evaluate.true - 1.result",
       "right": "\"error: Operator '-' cannot be applied to operands of type 'bool' and 'int'\"",
       "verdict": "gap"
+    },
+    "5e680ab3e540ccab": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[11].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "5ed4731ab875c13d": {
       "left": "'{VSCodeTestEvaluate.Program.<>c}'",
@@ -3871,6 +4007,14 @@
       "path": ".stops[1].evaluate.true >> 2.result",
       "right": "\"error: Operator '>>' cannot be applied to operands of type 'bool' and 'int'\"",
       "verdict": "gap"
+    },
+    "62992a1517e649b6": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "62aa0e835aba5aee": {
       "left": "'VSCodeTestEvaluate.Program.<>c__DisplayClass11_0'",
@@ -4408,6 +4552,14 @@
       "right": "\"'testStruct ^ 2' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "6e7b3c329f11b074": {
+      "left": "'253'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2.nested_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "6ea82c6ee7bef5f7": {
       "left": "'IntPtr'",
       "note": "System.IntPtr: netcoredbg renders the CLR name, hexdbg the C# alias nint (identical to IntPtr since C# 11), the way both render Int32 as int. Both defensible.",
@@ -4527,6 +4679,14 @@
       "path": ".stops[1].evaluate.1 & not_var.message",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "71252c2e4b7c362e": {
+      "left": "'253'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_nested_1.test_nested_2.nested_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "71ff8cae6251c3b8": {
       "left": "'int'",
@@ -4950,6 +5110,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[1].evaluate.1 || 1.message",
       "right": "\"Operator '||' cannot be applied to operands of type 'int' and 'int'\"",
+      "verdict": "expected"
+    },
+    "7dc5a526377aa4b9": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
       "verdict": "expected"
     },
     "7dcec7832c28de62": {
@@ -5416,6 +5584,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "863641f5fdbccae2": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[13].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "863a324847abb600": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -5656,6 +5832,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "8a64932360463143": {
+      "left": "'53'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_nested.nested_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "8ab322d7b7f9a766": {
       "left": "'error: 0xADDR'",
       "note": "member1 is a static field with an initialiser, so its value exists only once MethodCallTest2's type initialiser has run, and at this stop it has not. hexdbg reads the storage as the program has it -- null -- and calling through it is a null reference, which is what it says. netcoredbg forces the .cctor with a func-eval and answers 6. This is EVALUATOR.md section 8 question 3's recorded class reached one level deeper than before: M2a moved it from a field read to a property getter, and M3a moves it again to a method call through that field. The verdict is unchanged and so is the reason -- a reader does expect 6, and the choice not to run user code to produce it is deliberate. gap on hexdbg.",
@@ -5695,6 +5879,14 @@
       "path": ".stops[9].scopes[0:Locals].variables[25:lambda2].children[7:Target].type",
       "right": "''",
       "verdict": "gap"
+    },
+    "8bd3c342740e607f": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[12].scopes[0:Locals].variables[25:lambda2].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
+      "verdict": "expected"
     },
     "8bf20cd0a416726c": {
       "left": "<absent>",
@@ -7800,6 +7992,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "c020bc71eaea71e0": {
+      "left": "'5'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_static_class1_t.static_field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "c075186f7ccd64a5": {
       "left": "'IntPtr'",
       "note": "Type-name aliasing: netcoredbg reports IntPtr/UIntPtr, sharpdbg reports nint/nuint for the same field -- here the delegate internals _methodPtr, _methodPtrAux and _invocationCount. Both name the same CLR type and neither is wrong; C# accepts either spelling. Judged expected rather than normalised away because our engine still has to choose, and the choice is user-visible. Same judgement as the hand-written suite.",
@@ -7839,6 +8039,14 @@
       "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[9:Method].namedVariables",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "c154fc5448c6f493": {
+      "left": "'3'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.VSCodeTestEvaluate.test_this_t.this_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_this_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "c17cb996fd188992": {
       "left": "6 members; only here: [0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]",
@@ -8408,6 +8616,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "d130721825f9a193": {
+      "left": "'5'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_static_class1_t.static_field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "d14d15c1b63fd416": {
       "left": "False",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -8896,6 +9112,14 @@
       "right": "\"error: Operator '>>' cannot be applied to operands of type 'float' and 'float'\"",
       "verdict": "gap"
     },
+    "dd4676597990f7fc": {
+      "left": "'5'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.VSCodeTestEvaluate.test_static_class1_t.static_field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "dd695eb70deca3b4": {
       "left": "'int'",
       "note": "hexdbg's Phase 1 evaluator does identifiers, fields, statics (through an instance, the declaring class or a non-generic type name), array Length and integer indexing. A generic type name (TestGeneric<int,string>.static_i1), a method call, a property, an indexer or a literal expression is Phase 3 and is refused with a message saying so. netcoredbg evaluates them. Gap on hexdbg.",
@@ -8991,6 +9215,14 @@
       "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.cl.not_declared.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "e0cea7e401edab08": {
+      "left": "'5'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.static_field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "e0e87b332840b5ab": {
       "left": "'{System.Reflection.RuntimeMethodInfo}'",
@@ -9424,6 +9656,14 @@
       "right": "\"error: Operator '*' cannot be applied to operands of type 'bool' and 'int'\"",
       "verdict": "gap"
     },
+    "ea71df6c712a7d18": {
+      "left": "'4'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_struct1_t.static_field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_struct1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "eadc04c9b82d9ac9": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -9671,6 +9911,14 @@
       "path": ".stops[8].evaluate.mainVar.result",
       "right": "\"error: The name 'mainVar' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "f0f621fd280cc137": {
+      "left": "'4'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: the section 8 question 3 doubt. The static READ, and read its type's default (0) where the type declares an initializer this session has not run -- the beforefieldinit test_static_*_t types the program never touches, whose recorded gap was hexdbg answering the storage, 0, where both oracles force the .cctor and answer the source's 5, 3, 253. Under onRequest that zero is offered with what it reads: '<reads 0, but the type initializer of 'T' may not have run yet; expand to run it>'; expanding runs the initializer and reads again.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.test_static_struct1_t.static_field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_struct1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "f1336d616ac779c7": {
       "left": "'IntPtr'",
@@ -9958,6 +10206,14 @@
       "pair": "netcoredbg/net10.0 vs sharpdbg/net10.0",
       "path": ".stops[10].scopes[0:Locals].variables[24:lambda1].children[6:_methodPtrAux].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "f65f5ceafad48522": {
+      "left": "'{VSCodeTestEvaluate.Program.<>c__DisplayClass11_0}'",
+      "note": "funcEval onRequest, hexdbg's default and the mode this arm runs in (the harness now sends it explicitly, and _meta.json records it): EVALUATOR.md section 8 question 3, decided by the user 2026-10-19 and built the same day. An implicit read -- the Locals tree, or an evaluate in context 'watch', which is how the harness asks every row -- never runs program code in this mode; a value that needs it is OFFERED as a lazy node (presentationHint.lazy) and the client's variables request on it, or the same expression typed in the Debug Console (context 'repl'), is the request that runs it, the oracles' way (ICorDebugEval2::NewParameterizedObjectNoConstructor, then GC.SuppressFinalize on the object). netcoredbg and sharpdbg always run it, implicitly. Not running program code on an implicit read is what this mode is specified to do, so each arm is right for its own mode: expected. The values the mode gets on request are checked where it runs them, crates/engine/tests/funceval.rs, and against the oracles by a hexdbg arm in funcEval always when the harness grows one. First measured on linux-x64; the offer's text names no HRESULT, so these entries hold on the platforms whose reads fail differently. This class: a PROPERTY ROW in the Locals tree whose getter, interpreted, reached a static that may need its type initializer -- $exception.Message reaching System.SR's resource switch (nc-exceptionbreakpoint, nc-nojmcexceptionbreakpoint), a delegate's Target reaching System.IntPtr.Zero (nc-evaluate; measured: once the debugger has run IntPtr's class initialization it reads 0, so the offer is not empty). The row is offered, '<not read: this may need the type initializer of 'T' to run first; expand to run it>', where it used to show the refusal as '<unavailable: ...>'.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[9].scopes[0:Locals].variables[24:lambda1].children[7:Target].value",
+      "right": "\"<not read: this may need the type initializer of 'nint' to run first; expand to run it>\"",
       "verdict": "expected"
     },
     "f670f2c2c12eb67a": {
