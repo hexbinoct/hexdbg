@@ -208,6 +208,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "2038b3daf959a3c9": {
+      "left": "12 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[1].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "2318c6cd4085770a": {
       "left": "<absent>",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -271,6 +279,14 @@
       "path": ".stops[4].steps[0].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].name",
       "right": "'System.Runtime.CompilerServices.AsyncTaskMethodBuilder<int>.SetResult()'",
       "verdict": "expected"
+    },
+    "29f3ee949963ab24": {
+      "left": "12 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].steps[0].frames",
+      "right": "6 items",
+      "verdict": "flaky"
     },
     "2a52fc6513e0fe76": {
       "left": "False",
@@ -760,6 +776,14 @@
       "right": "13 items",
       "verdict": "expected"
     },
+    "7e5f1b3ac6722087": {
+      "left": "12 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "7ec6ac68ccdaee1a": {
       "left": "False",
       "note": "$returnValue at a step landing (2026-10-19, landing_evaluate): the debugger's variable for what the method a step just returned from handed back, now asked at every landing of the four step scripts so that the step-out landings carry it. Neither oracle has it, at a landing exactly as at the breakpoint stop: netcoredbg's parser rejects the token outright ('error CS1056: Unexpected character $'); sharpdbg reports the unknown name as a *successful* evaluation whose result is the error sentence, its error transport. The same two refusals at every landing, step out or not, which is what says neither has a code path for it. hexdbg's values after the step outs (5, 10 for $returnValue * 2, 8, 8, 12) are on the hexdbg pairing. gap on both oracles.",
@@ -815,6 +839,14 @@
       "path": ".stops[0].steps[2].evaluate.$returnValue.result",
       "right": "\"error: The name '$returnValue' does not exist in the current context\"",
       "verdict": "gap"
+    },
+    "8746c256facfbb49": {
+      "left": "12 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[1].frames",
+      "right": "6 items",
+      "verdict": "flaky"
     },
     "89f8ef0eaf2909f3": {
       "left": "'Stepping.Program.<DelayedAsync>d__2.MoveNext()'",
@@ -1176,6 +1208,14 @@
       "right": "True",
       "verdict": "gap"
     },
+    "c473723cf93a8363": {
+      "left": "12 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].frames",
+      "right": "6 items",
+      "verdict": "flaky"
+    },
     "c4bf9a1a2cb2c3c2": {
       "left": "5",
       "note": "Runtime-version axis, correctly reported by both arms: the same netcoredbg build produces both. Resuming an async continuation on .NET 9 goes through `AsyncTaskMethodBuilder<int>.SetResult()`, which .NET 10 does not have on the stack, so the frames below the user's method shift by one and every frame after that index differs by name, line, column and source. The two arms land in exactly the same places -- no marker, reason or step request differs -- which is what makes it composition rather than behaviour. Frames are deliberately NOT keyed on their name in the differ (a frame name is a rendered display string, not an identity), so a composition difference in the middle of a stack does cascade positionally; the cost of that is 72 entries here, and the alternative would stop a frame's line and source being compared at all.",
@@ -1183,6 +1223,14 @@
       "path": ".stops[5].frames[7:Stepping.Program.<DelayedAsync>d__2.MoveNext()].column",
       "right": "0",
       "verdict": "expected"
+    },
+    "c9fb421ec8ffbf12": {
+      "left": "13 items",
+      "note": "PLATFORM linux-x64 (cloud container, 2026-10-19, CoreLib 10.0.13), and the await-continuation race this file records as flaky on every pairing, in its linux-x64 shape on the hexdbg pairing: after 'await DelayedAsync' netcoredbg/net10.0 took the inline continuation (12 frames at before_loop and foreach_header and their two landings, 13 at the step into the lambda: TrySetResult, RunContinuations, AwaitTaskContinuation.RunOrScheduleAction and Main's MoveNext above DelayedAsync's own frames) and hexdbg the dispatched one (6 frames, 7 at the step: Main's MoveNext from RunFromThreadPoolDispatchLoop through the state-machine box's thread-pool MoveNext). The top frame and line agree; only the stack below the user's frame differs. The re-run of the same build minutes later had both arms inline and was green, so the shape is the debuggee's scheduling, not the debugger's. The arm64 container's counts are 13 against 6/7; x64's inline stack is one frame shorter, hence entries of its own.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[5].steps[0].frames",
+      "right": "7 items",
+      "verdict": "flaky"
     },
     "ca9a46d706d8e0ff": {
       "left": "False",

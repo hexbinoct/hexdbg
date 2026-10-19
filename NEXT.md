@@ -1,5 +1,23 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64): the first whole-suite run on a fourth platform,
+`captures-linux-x64`, 41 of 41 green.** Dumped on `108bec5`'s engine before the
+`landing_evaluate` merge (so its `stepping` has no landing rows yet), 14:2xZ-15:2xZ, CoreLib
+10.0.13, 9.0.21 for the net9.0 arm. 39 green first time, two classes, each re-run before
+judging. **`stepping`, 6 rows, `flaky`:** the await-continuation race on the hexdbg pairing,
+netcoredbg inline (12 frames, 13 at the step; arm64 has 13/14) against hexdbg dispatched
+(6/7); the re-run had both inline and was green. **`nc-nojmcasyncstepping`, 54 rows, `gap` on
+sharpdbg:** the recorded class (no `[DebuggerStepThrough]` / `[DebuggerNonUserCode]` with
+just-my-code off) in this platform's shape, its first stepIn landing on the attributed
+method's own brace (`Program.cs:54`) rather than in `Object..ctor()` (win) or
+`AsyncTaskMethodBuilder.Create()` (osx, linux-arm64); four runs, the same 54 rows. The
+whole-suite run's own capture of that scenario timed out at step 1 on the sharpdbg arm
+(30 s, while an agent's `cargo build` shared the four cores) and was replaced in the
+archive by the fourth re-run; the timeout is not recorded. Packed as
+`captures-linux-x64.zip` (205 files). **Not done:** crossdiff of linux-x64 against the
+other three (wait for their re-dumps on one engine, item 1), and re-dumping `stepping` here
+with the landing rows.
+
 **Latest: 2026-10-19 (linux-x64, harness): item 3 below done -- a step landing evaluates
 `landing_evaluate`, so `$returnValue` reaches the archive.** A breakpoint's (or the
 scenario's) `landing_evaluate` list is asked in the top frame of every landing of its step
