@@ -136,7 +136,7 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
 
 **Next**, in order:
 
-1. **Mac, on pull**: `cargo build --release`, `cargo test` (250), re-dump whole (the `stepping`
+1. **Mac, on pull**: `cargo build --release`, `cargo test` (265), re-dump whole (the `stepping`
    rows and Locals move: `$returnValue` after each step out), crossdiff osx-vs-win from the
    Windows zip the user carries (`captures-win-x64.zip`, re-packed from the new engine), then
    Linux by `--docker`, then `difftest.stale` over the three.
