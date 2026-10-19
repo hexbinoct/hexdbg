@@ -9,7 +9,7 @@ mod common;
 use std::time::Duration;
 
 use common::{built, marker_line, repo_root, wait_stopped};
-use engine::{EvalContext, Engine, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
+use engine::{EvalContext, Engine, FuncEvalOverrides, LaunchConfig, LineBreakpoint, Reply, Request, StopReason};
 
 #[test]
 fn an_array_carries_the_interfaces_the_runtime_gives_it() {
@@ -27,7 +27,11 @@ fn an_array_carries_the_interfaces_the_runtime_gives_it() {
             stop_at_entry: false,
             just_my_code: true,
             step_filtering: true,
-            func_eval: Default::default(),
+            // The walls below are where the interpreter stops when it may not make a call
+            // in the program: `never`, pinned so the default (`onRequest`, which offers
+            // them) and a settings file cannot move them. What the other modes make of
+            // them is `tests/funceval_calls.rs`'s (EVALUATOR.md section 8 question 10).
+            func_eval: FuncEvalOverrides { mode: Some("never".into()), timeout_ms: None },
         }))
         .expect("launch");
     let Reply::Breakpoints(statuses) = engine

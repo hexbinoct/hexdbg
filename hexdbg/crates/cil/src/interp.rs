@@ -16,7 +16,7 @@
 //! `Nullable<int>` in the caller's temporary and how `ref entry.value` reaches the copy it
 //! was taken from and nothing else (`EVALUATOR.md` §8 question 1).
 
-use crate::memory::{ArrayOp, Body, Delegate, FieldId, HandlerKind, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{ArrayOp, Body, Delegate, FieldId, HandlerKind, JitIntrinsic, Made, Memory, MethodId, Resolved, Token, TypeId};
 use crate::opcode::{decode, ConvTo, Instr};
 use crate::value::{Instantiation, ManagedPtr, Ref, Value};
 
@@ -2137,11 +2137,19 @@ impl Interpreter {
         }
         // Only now, with the intrinsic asked and declined: a placeholder's IL throws an
         // exception the program never sees, and running it would report that throw as the
-        // answer. See `Body::placeholder`.
+        // answer. See `Body::placeholder`. The implementation may run the placeholder itself
+        // in the debuggee instead (`Memory::placeholder_call`), where the JIT compiled what
+        // this IL only stands in for; otherwise it is refused as it always was.
+        if let Some(refusal) = &body.placeholder {
+            if let Some(made) = memory.placeholder_call(method, &instantiation, &arguments, refusal).map_err(ExecError::Memory)? {
+                return self.made(memory, made);
+            }
+        }
         refuse_placeholder(&body)?;
 
         if body.il.is_empty() {
-            return memory.call_out(method, &arguments).map(Some).map_err(ExecError::Memory);
+            let made = memory.call_out(method, &instantiation, &arguments).map_err(ExecError::Memory)?;
+            return self.made(memory, made);
         }
 
         // **A body that calls itself unchanged is a placeholder, not a program.**
@@ -2161,9 +2169,13 @@ impl Interpreter {
             if let Some(caller) = self.frames.last() {
                 if method == caller.method && arguments == caller.arguments {
                     let name = memory.describe(method);
-                    return Err(ExecError::Refused(format!(
+                    let refusal = format!(
                         "the IL body of '{name}' calls itself with the arguments it was given, so it is a placeholder the runtime replaces when it compiles the method and there is nothing here to interpret"
-                    )));
+                    );
+                    if let Some(made) = memory.placeholder_call(method, &instantiation, &arguments, &refusal).map_err(ExecError::Memory)? {
+                        return self.made(memory, made);
+                    }
+                    return Err(ExecError::Refused(refusal));
                 }
             }
         }
@@ -2177,6 +2189,15 @@ impl Interpreter {
         let result = self.run_top(memory);
         self.frames.truncate(base);
         result
+    }
+
+    /// A call the implementation made in the debuggee, as the interpreted caller sees it:
+    /// a return value, or an exception thrown at the call site.
+    fn made<M: Memory>(&mut self, _memory: &mut M, made: Made) -> Exec<Option<Value>, M::Error> {
+        match made {
+            Made::Returned(value) => Ok(value),
+            Made::Threw { exception, type_name } => Err(ExecError::Thrown { exception, type_name: Some(type_name) }),
+        }
     }
 
     /// `newobj`. A value type's constructor allocates nothing anywhere: a zeroed copy is

@@ -7,7 +7,7 @@
 //! run by the interpreter and by a func-eval, on the same stop, must agree.
 
 use cil::memory::{Body, ExceptionRegion, FieldId, HandlerKind, MethodId, Resolved, Token, TypeId};
-use cil::{Arena, Budget, ExecError, Interpreter, JitIntrinsic, Value};
+use cil::{Arena, Budget, ExecError, Interpreter, JitIntrinsic, Made, Value};
 
 fn body(il: Vec<u8>, locals: usize) -> Body {
     Body {
@@ -1638,4 +1638,95 @@ fn a_lambda_that_fails_under_a_catch_is_refused_and_says_what_failed() {
     let err = run(&mut arena, b, vec![Value::Lambda(0), Value::I32(1)]).unwrap_err();
     assert!(err.starts_with("the lambda failed inside a try block"), "{err}");
     assert!(err.ends_with("no delegate result staged"), "{err}");
+}
+
+// ------------------------------------------------------------------ calls made in the debuggee
+
+/// A JIT placeholder that no admitted intrinsic answers: one argument, a body that throws.
+fn bare_placeholder(arena: &mut Arena) -> Token {
+    let token = Token(0x0A00_00F2);
+    arena.map_token(token, Resolved::Method(MethodId(2)));
+    let mut callee = body(vec![0x14, 0x7A], 0);
+    callee.arguments = vec![TypeId(0)];
+    callee.placeholder = Some("the IL body of 'Placeholder' is a placeholder".to_string());
+    arena.define(MethodId(2), callee);
+    token
+}
+
+/// `EVALUATOR.md` section 8 question 10, step 1: a placeholder is offered to the
+/// implementation before it is refused, with the arguments the call was given, and what it
+/// made in the debuggee is the call's value. The throwing body never runs.
+#[test]
+fn a_placeholder_the_implementation_makes_answers_the_call() {
+    let mut arena = Arena::new();
+    let token = bare_placeholder(&mut arena);
+    arena.placeholder_results.push(Made::Returned(Some(Value::I32(1))));
+    // ldc.i4.3; call P; ret
+    let mut il = vec![0x19];
+    tok(&mut il, &[0x28], token.0);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Ok(Some(Value::I32(1))));
+    assert_eq!(arena.placeholder_calls, vec![(MethodId(2), vec![Value::I32(3)])]);
+    assert!(arena.call_outs.is_empty(), "a placeholder is not a call with no IL");
+}
+
+/// Not made: the placeholder's own sentence, word for word as before the hook existed.
+#[test]
+fn a_placeholder_the_implementation_does_not_make_is_refused_as_before() {
+    let mut arena = Arena::new();
+    let token = bare_placeholder(&mut arena);
+    let mut il = vec![0x19];
+    tok(&mut il, &[0x28], token.0);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Err("the IL body of 'Placeholder' is a placeholder".to_string()));
+    assert_eq!(arena.placeholder_calls.len(), 1);
+}
+
+/// The other kind of placeholder, a body that calls itself unchanged
+/// (`RuntimeHelpers.GetMethodTable`), is offered at the point the interpreter recognises it.
+#[test]
+fn a_body_that_calls_itself_is_offered_as_a_placeholder() {
+    let mut arena = Arena::new();
+    let mut il = vec![0x02, 0x28];
+    il.extend_from_slice(&0x0A00_0001u32.to_le_bytes());
+    il.push(0x2A);
+    arena.map_token(Token(0x0A00_0001), Resolved::Method(MethodId(1)));
+    arena.placeholder_results.push(Made::Returned(Some(Value::NativeInt(0x1000))));
+    let mut entry = body(il, 0);
+    entry.arguments = vec![TypeId(0)];
+    let out = run(&mut arena, entry, vec![Value::Obj(cil::Ref(7))]);
+    assert_eq!(out, Ok(Some(Value::NativeInt(0x1000))));
+    assert_eq!(arena.placeholder_calls, vec![(MethodId(1), vec![Value::Obj(cil::Ref(7))])]);
+}
+
+/// A call made in the debuggee that threw: the exception is thrown on at the call site, so
+/// it carries its type out of the evaluation...
+#[test]
+fn a_made_call_that_threw_throws_at_the_call_site() {
+    let mut arena = Arena::new();
+    let token = bare_placeholder(&mut arena);
+    arena.placeholder_results.push(Made::Threw { exception: cil::Ref(9), type_name: "System.InvalidOperationException".into() });
+    let mut il = vec![0x19];
+    tok(&mut il, &[0x28], token.0);
+    il.push(0x2A);
+    assert_eq!(run(&mut arena, body(il, 0), vec![]), Err("the evaluation threw System.InvalidOperationException".to_string()));
+}
+
+/// ...and a `catch` around the call is the catch rule's, exactly as for an exception the
+/// interpreted code raised itself: the program would have handled it, so it is refused.
+#[test]
+fn a_made_call_that_threw_inside_a_try_with_a_catch_is_refused_by_the_catch_rule() {
+    let mut arena = Arena::new();
+    let token = bare_placeholder(&mut arena);
+    arena.placeholder_results.push(Made::Threw { exception: cil::Ref(9), type_name: "System.InvalidOperationException".into() });
+    // 0: ldc.i4.3; 1: call P; 6: pop; 7: leave.s +3 (to 12)
+    // 9: pop; 10: leave.s +0 (to 12) -- the catch handler
+    // 12: ldc.i4.0; ret
+    let mut il = vec![0x19];
+    tok(&mut il, &[0x28], token.0);
+    il.extend_from_slice(&[0x26, 0xDE, 0x03, 0x26, 0xDE, 0x00, 0x16, 0x2A]);
+    let mut b = body(il, 0);
+    b.exception_regions = vec![region(HandlerKind::Catch, 0, 9, 9, 3)];
+    let err = run(&mut arena, b, vec![]).unwrap_err();
+    assert!(err.starts_with("the program would have handled this: System.InvalidOperationException was thrown inside a try block"), "{err}");
 }

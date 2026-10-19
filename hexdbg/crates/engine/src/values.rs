@@ -107,7 +107,7 @@ pub struct Resolved {
 /// self-check (response against read-back) caught exactly that on the first ported run,
 /// and it is the stale-tree finding `difftest/README.md` records against netcoredbg.
 /// Every node therefore stores its path and the session re-fetches along it for each read.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Source {
     Local { frame: usize, name: String },
     Expression { frame: usize, expression: String },
@@ -155,11 +155,37 @@ pub struct ValueTable {
     /// The types whose initializer this session has run (or tried), by name: their
     /// statics are read as they are, even where they read as the default.
     pub(crate) initialised: std::collections::HashSet<String>,
+    /// Values the user asked for at this stop (a `repl` evaluation, an expanded lazy node)
+    /// under `onRequest`: reading one's parts again -- expanding it -- is the same request,
+    /// so it may run the calls the value took (section 8 question 10).
+    authorised: Vec<Source>,
 }
 
 impl ValueTable {
     pub fn new(generation: u32) -> Self {
-        Self { generation, nodes: Vec::new(), lazy_statics: false, initialised: Default::default() }
+        Self { generation, nodes: Vec::new(), lazy_statics: false, initialised: Default::default(), authorised: Vec::new() }
+    }
+
+    /// Remember that the user asked for this value.
+    pub(crate) fn authorise(&mut self, source: Source) {
+        if !self.authorised.contains(&source) {
+            self.authorised.push(source);
+        }
+    }
+
+    /// Whether `source` is a value the user asked for, or a part of one.
+    pub(crate) fn authorised(&self, source: &Source) -> bool {
+        let mut current = Some(source);
+        while let Some(s) = current {
+            if self.authorised.contains(s) {
+                return true;
+            }
+            current = match s {
+                Source::Member { parent, .. } | Source::Element { parent, .. } => Some(parent),
+                Source::Local { .. } | Source::Expression { .. } => None,
+            };
+        }
+        false
     }
 
     /// After a func-eval every `ICorDebugFrame` taken before it is neutered (the process
@@ -1165,6 +1191,13 @@ pub(crate) fn lazy_row_text(owners: &[String]) -> String {
     format!("<not read: this may need {} to run first; expand to run it>", funceval::initializers_phrase(owners))
 }
 
+/// What a lazy row or result shows when the value is a call in the program away: a JIT
+/// placeholder or a method with no IL body that the interpretation reached
+/// (`EVALUATOR.md` section 8 question 10). Expanding it replays the read with the calls made.
+pub(crate) fn lazy_call_text(calls: &[String]) -> String {
+    format!("<not evaluated: this needs {} run in the program; expand to run it>", funceval::calls_phrase(calls))
+}
+
 /// What a lazy row or result shows for a static that reads as its type's default where the
 /// type's initializer may not have run: the reading, and the offer.
 pub(crate) fn lazy_default_text(reads: &str, owners: &[String]) -> String {
@@ -1729,7 +1762,7 @@ fn property_row(
     // is how a value is re-read after a write, and `Link.Name (System.Object)` is not a
     // member path anything can follow.
     let child = Source::Member { parent: Box::new(source.clone()), name: listed.name.clone() };
-    let (read, noted) = funceval::watch(|| crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned()));
+    let (read, noted, calls) = funceval::watch_all(|| funceval::with_calls(|| crate::eval::getter::read_listed(listed, modules, frame, receiver.cloned())));
     // `onRequest`: a static the getter read as its default, in a type whose initializer may
     // not have run -- the answer it computed from that is in the same doubt as the static
     // itself, and is offered with what it reads (the evaluate path's rule, 2026-10-19).
@@ -1752,6 +1785,13 @@ fn property_row(
             let owners = funceval::missing_owner_names(&noted, modules);
             let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: noted });
             Variable { name, value: lazy_row_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
+        }
+        // `onRequest`: the getter, interpreted, reached a call it cannot make (a JIT
+        // placeholder, a method with no IL body). Offered; expanding it reads the getter
+        // again as a replay with the calls made (section 8 question 10).
+        Err(_) if table.lazy_statics && !calls.is_empty() => {
+            let reference = table.add(Node::Lazy { source: child, name: name.clone(), pending: Vec::new() });
+            Variable { name, value: lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true }
         }
         Err(crate::Error::Synthetic { value, type_name }) if !doubts.is_empty() => doubted(table, &value, type_name, doubts),
         // A computed primitive arrives as `Error::Synthetic`, the same marker `array.Length`

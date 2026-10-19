@@ -64,6 +64,18 @@ pub enum JitIntrinsic {
     AsObject,
 }
 
+/// What a call the implementation made for the interpreter ([`Memory::call_out`],
+/// [`Memory::placeholder_call`]) came back with.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Made {
+    /// It returned; `None` for a `void` method.
+    Returned(Option<Value>),
+    /// It threw this object, which the interpreter throws on at the call, so a `finally`
+    /// in the interpreted caller runs and a `catch` is refused by the catch rule exactly as
+    /// for an exception the interpreted code raised itself.
+    Threw { exception: Ref, type_name: String },
+}
+
 /// A try/handler pair: one clause of a method body's exception table (II.25.4.6), as
 /// [`crate::header::exception_regions`] reads it.
 ///
@@ -400,10 +412,20 @@ pub trait Memory {
         Ok(None)
     }
 
-    /// The fallback: a real func-eval. Everything the interpreter refuses to do itself —
-    /// a native method, an allocation, a static constructor — arrives here, and the
-    /// implementation decides whether to allow it.
-    fn call_out(&mut self, method: MethodId, args: &[Value]) -> Result<Value, Self::Error>;
+    /// The fallback: a real func-eval. A method with no IL to interpret -- an internal
+    /// call, an FCall, a P/Invoke -- arrives here, and the implementation decides whether to
+    /// allow it. `instantiation` is the call's, after dispatch, so a generic method can be
+    /// run at the instantiation the interpreted code meant.
+    fn call_out(&mut self, method: MethodId, instantiation: &Instantiation, args: &[Value]) -> Result<Made, Self::Error>;
+
+    /// A JIT placeholder (`Body::placeholder`, or a body that calls itself unchanged),
+    /// offered to the implementation before the interpreter refuses it: `EVALUATOR.md`
+    /// section 8 question 10's first consumer runs the placeholder *itself* in the debuggee,
+    /// where the JIT has compiled what the IL only stands in for. `Ok(None)` is "not made",
+    /// and the interpreter refuses with the placeholder's own sentence, exactly as before.
+    fn placeholder_call(&mut self, _method: MethodId, _instantiation: &Instantiation, _args: &[Value], _refusal: &str) -> Result<Option<Made>, Self::Error> {
+        Ok(None)
+    }
 
     /// Back into the AST evaluator, for a lambda the interpreter was handed.
     fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, Self::Error>;

@@ -60,7 +60,21 @@ thread_local! {
     static MODE: std::cell::Cell<FuncEvalMode> = const { std::cell::Cell::new(FuncEvalMode::Never) };
     /// A stack of open watches; a note goes to the innermost, and a closing watch hands
     /// its notes to the one outside it.
-    static WATCHES: RefCell<Vec<Vec<Pending>>> = const { RefCell::new(Vec::new()) };
+    static WATCHES: RefCell<Vec<Notes>> = const { RefCell::new(Vec::new()) };
+    /// The request's replay (section 8 question 10), while the session has one open.
+    static REPLAY: RefCell<Option<Replay>> = const { RefCell::new(None) };
+    /// How many [`with_calls`] scopes are open: a call is recorded for a func-eval only
+    /// inside one, so a value a listing *renders* (a `DebuggerDisplay` fragment, a
+    /// collection view) never becomes one -- that is step 4 of the design, not built.
+    static CALLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// What one watch collected: the type initializers its reads wanted, and the calls its
+/// interpretation could not make itself (their names, in order).
+#[derive(Default)]
+struct Notes {
+    inits: Vec<Pending>,
+    calls: Vec<String>,
 }
 
 pub(crate) fn set_mode(mode: FuncEvalMode) {
@@ -73,17 +87,25 @@ pub(crate) fn mode() -> FuncEvalMode {
 
 /// Run `f`, and return what it noted along with its result.
 pub(crate) fn watch<T>(f: impl FnOnce() -> T) -> (T, Vec<Pending>) {
-    WATCHES.with(|w| w.borrow_mut().push(Vec::new()));
+    let (out, noted, _) = watch_all(f);
+    (out, noted)
+}
+
+/// [`watch`], and the calls `f` wanted made in the debuggee and could not have yet: the
+/// names of the methods, in the order they were met.
+pub(crate) fn watch_all<T>(f: impl FnOnce() -> T) -> (T, Vec<Pending>, Vec<String>) {
+    WATCHES.with(|w| w.borrow_mut().push(Notes::default()));
     let out = f();
     let noted = WATCHES.with(|w| {
         let mut w = w.borrow_mut();
         let noted = w.pop().unwrap_or_default();
         if let Some(outer) = w.last_mut() {
-            outer.extend(noted.iter().cloned());
+            outer.inits.extend(noted.inits.iter().cloned());
+            outer.calls.extend(noted.calls.iter().cloned());
         }
         noted
     });
-    (out, noted)
+    (out, noted.inits, noted.calls)
 }
 
 /// Whether anything is listening; a read that would have to do work to know whether it
@@ -97,7 +119,9 @@ pub(crate) fn watching() -> bool {
 /// breakpoint condition), whose reads must not become the request's initializers.
 pub(crate) fn unwatched<T>(f: impl FnOnce() -> T) -> T {
     let saved = WATCHES.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let calls = CALLS.with(|c| c.replace(0));
     let out = f();
+    CALLS.with(|c| c.set(calls));
     WATCHES.with(|w| *w.borrow_mut() = saved);
     out
 }
@@ -105,7 +129,15 @@ pub(crate) fn unwatched<T>(f: impl FnOnce() -> T) -> T {
 pub(crate) fn note(owner: Owner, why: Why) {
     WATCHES.with(|w| {
         if let Some(top) = w.borrow_mut().last_mut() {
-            top.push(Pending { owner, why });
+            top.inits.push(Pending { owner, why });
+        }
+    });
+}
+
+fn note_call(name: &str) {
+    WATCHES.with(|w| {
+        if let Some(top) = w.borrow_mut().last_mut() {
+            top.calls.push(name.to_string());
         }
     });
 }
@@ -245,6 +277,264 @@ pub(crate) fn rude_abort(eval: &ComPtr<ICorDebugEval>) -> std::result::Result<()
     icordebug::com::check(unsafe { f(eval2.as_raw()) }, "RudeAbort")
 }
 
+// =========================================================================================
+// The second slice: calls the interpreter cannot make, made in the debuggee and replayed
+// =========================================================================================
+//
+// `EVALUATOR.md` section 8 question 10. An initializer's result is a side effect, so the
+// first slice runs it and asks again. A call's result is a value the interpreter needs in
+// the middle of its loop, and the eval cannot run there: its `Continue` neuters every
+// `ICorDebugValue` the interpreter holds, and the interpreter runs inside a closure that
+// borrows the stop while the pump needs the controller. So: **replay, not re-entry.** The
+// n-th call an evaluation cannot make is recorded here ([`Call`]) and refused; the session
+// runs it as a func-eval, keeps the result in a per-request memo keyed by that ordinal
+// ([`Answer`]), and runs the evaluation again from the top; this time the n-th call is
+// answered from the memo. Interpretation is deterministic and side-effect free, so the
+// replay's n-th call is the first run's -- and [`next_call`] checks the method and the
+// argument count against the memo entry and refuses on a mismatch rather than trust it.
+//
+// One call is made per round, the first the memo cannot answer: an evaluation with n calls
+// runs n+1 times. Making every recorded call of a run at once would be fewer runs, but a
+// listing goes on past a refused row, so a run's second recorded call can be another row's
+// -- and once the first is answered, its row may make a call of its own *before* that one,
+// and every ordinal after it moves. One per round keeps the ordinals true by construction.
+
+/// One argument of a recorded call, held so it survives the `Continue` its func-eval is: a
+/// strong handle for an object, the bytes for a primitive (a non-handle `ICorDebugValue` is
+/// neutered by any `Continue`, so none is kept).
+pub(crate) enum CallArg {
+    Object(ComPtr<ICorDebugHandleValue>),
+    Null,
+    Primitive { et: u32, bytes: Vec<u8> },
+}
+
+/// A call the interpreter wanted made in the debuggee, recorded by the first run that
+/// reached it and not yet made.
+pub(crate) struct Call {
+    /// `(module index, MethodDef token)`, what the memo matches a replay's call against.
+    pub key: (usize, u32),
+    pub name: String,
+    pub function: ComPtr<ICorDebugFunction>,
+    /// Class type arguments, then method type arguments: `CallParameterizedFunction`'s order.
+    pub type_args: Vec<ComPtr<ICorDebugType>>,
+    /// `this` first, for an instance method.
+    pub args: Vec<CallArg>,
+    /// Objects an argument points *into* (an interpreted `fixed` over a string, a field's
+    /// or an element's address): pinned for the evaluation, because the interpreter's pin
+    /// is only its own and a GC during the call would move them.
+    pub pins: Vec<ComPtr<ICorDebugHandleValue>>,
+}
+
+impl Call {
+    /// Let every handle the call held go: after its evaluation, or when it is not made.
+    pub(crate) fn release(self) {
+        for arg in &self.args {
+            if let CallArg::Object(h) = arg {
+                let _ = com_call!(h, Dispose);
+            }
+        }
+        for pin in &self.pins {
+            let _ = com_call!(pin, Dispose);
+        }
+    }
+}
+
+/// What a made call came back with, kept for the rest of the request.
+#[derive(Clone)]
+pub(crate) enum Answer {
+    Void,
+    Null,
+    /// A strong handle on the object it returned.
+    Object(ComPtr<ICorDebugHandleValue>),
+    Primitive { et: u32, bytes: Vec<u8> },
+    /// It threw: a strong handle on the exception, and its type's name.
+    Threw { exception: ComPtr<ICorDebugHandleValue>, type_name: String },
+    /// It could not be made, or did not finish: the sentence the replay refuses with.
+    Failed(String),
+}
+
+struct Entry {
+    key: (usize, u32),
+    argc: usize,
+    name: String,
+    answer: Answer,
+}
+
+#[derive(Default)]
+struct Replay {
+    memo: Vec<Entry>,
+    /// The ordinal the next call of this run takes.
+    next: usize,
+    /// The first call of this run the memo could not answer.
+    pending: Option<Call>,
+}
+
+/// What [`next_call`] found for a call.
+pub(crate) enum Next {
+    /// Answered from the memo.
+    Memo(Answer),
+    /// The memo's entry at this ordinal is another call: refuse with this sentence.
+    Mismatch(String),
+    /// Not made yet. `first`: no earlier call of this run is waiting, so this is the one
+    /// to record.
+    Unmade { first: bool },
+}
+
+/// Whether a call reached here may be recorded for a func-eval: the session has a replay
+/// open for this request, a watch is collecting, and the read is one a call may serve
+/// ([`with_calls`]). Under `never`, in a breakpoint condition or a logpoint, and while a
+/// value is only being rendered, one of the three does not hold and the call is refused
+/// exactly as it was before the second slice.
+pub(crate) fn replaying() -> bool {
+    CALLS.with(|c| c.get() > 0) && watching() && REPLAY.with(|r| r.borrow().is_some())
+}
+
+/// Run `f` as a read a call may serve: an evaluation, a property row's getter, a node's
+/// value read again. Rendering a value is not one.
+pub(crate) fn with_calls<T>(f: impl FnOnce() -> T) -> T {
+    CALLS.with(|c| c.set(c.get() + 1));
+    let out = f();
+    CALLS.with(|c| c.set(c.get().saturating_sub(1)));
+    out
+}
+
+/// The next call of this run, which takes the next ordinal whatever the answer.
+pub(crate) fn next_call(key: (usize, u32), argc: usize, name: &str) -> Next {
+    let next = REPLAY.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(replay) = r.as_mut() else { return Next::Unmade { first: false } };
+        let ordinal = replay.next;
+        replay.next += 1;
+        match replay.memo.get(ordinal) {
+            Some(entry) if entry.key == key && entry.argc == argc => Next::Memo(entry.answer.clone()),
+            Some(entry) => Next::Mismatch(format!(
+                "the evaluation was run again after '{}' ran in the program, and its call number {} is now '{name}' with {argc} argument(s) where it was '{}' with {}: the run is not the one the answer belongs to, so the call is refused rather than answered with another call's result",
+                entry.name,
+                ordinal + 1,
+                entry.name,
+                entry.argc
+            )),
+            None => Next::Unmade { first: replay.pending.is_none() },
+        }
+    });
+    if matches!(next, Next::Unmade { .. }) {
+        note_call(name);
+    }
+    next
+}
+
+/// Keep the call this run could not make, for the session to make.
+pub(crate) fn record(call: Call) {
+    let refused = REPLAY.with(|r| match r.borrow_mut().as_mut() {
+        Some(replay) if replay.pending.is_none() => {
+            replay.pending = Some(call);
+            None
+        }
+        _ => Some(call),
+    });
+    if let Some(call) = refused {
+        call.release();
+    }
+}
+
+/// The session's side of a request's replay: opened for the request, and closed -- every
+/// handle the memo holds disposed -- when dropped, after the answer has been read.
+pub(crate) struct ReplayGuard {
+    opened: bool,
+}
+
+impl ReplayGuard {
+    pub(crate) fn open() -> ReplayGuard {
+        let opened = REPLAY.with(|r| {
+            let mut r = r.borrow_mut();
+            if r.is_some() {
+                return false;
+            }
+            *r = Some(Replay::default());
+            true
+        });
+        ReplayGuard { opened }
+    }
+}
+
+impl Drop for ReplayGuard {
+    fn drop(&mut self) {
+        if !self.opened {
+            return;
+        }
+        if let Some(replay) = REPLAY.with(|r| r.borrow_mut().take()) {
+            for entry in &replay.memo {
+                dispose_answer(&entry.answer);
+            }
+            if let Some(call) = replay.pending {
+                call.release();
+            }
+        }
+    }
+}
+
+fn dispose_answer(answer: &Answer) {
+    if let Answer::Object(h) | Answer::Threw { exception: h, .. } = answer {
+        let _ = com_call!(h, Dispose);
+    }
+}
+
+/// A new run of the evaluation starts: ordinals from 0, nothing pending.
+pub(crate) fn replay_round() {
+    let stale = REPLAY.with(|r| {
+        let mut r = r.borrow_mut();
+        let replay = r.as_mut()?;
+        replay.next = 0;
+        replay.pending.take()
+    });
+    if let Some(call) = stale {
+        call.release();
+    }
+}
+
+/// The call the last run recorded, for the session to make.
+pub(crate) fn take_pending() -> Option<Call> {
+    REPLAY.with(|r| r.borrow_mut().as_mut().and_then(|replay| replay.pending.take()))
+}
+
+/// What a made call answered, at the next ordinal.
+pub(crate) fn remember(key: (usize, u32), argc: usize, name: String, answer: Answer) {
+    let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
+        Some(replay) => {
+            replay.memo.push(Entry { key, argc, name, answer });
+            None
+        }
+        None => Some(answer),
+    });
+    if let Some(answer) = unkept {
+        dispose_answer(&answer);
+    }
+}
+
+/// Forget every answer: the program has run something else since (a type initializer),
+/// and a replay must not be answered from a state that is gone.
+pub(crate) fn forget() {
+    let gone: Vec<Entry> = REPLAY.with(|r| r.borrow_mut().as_mut().map(|replay| replay.memo.drain(..).collect()).unwrap_or_default());
+    for entry in &gone {
+        dispose_answer(&entry.answer);
+    }
+}
+
+/// The phrase a lazy node shows for the calls it would make.
+pub(crate) fn calls_phrase(calls: &[String]) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for c in calls {
+        if !names.contains(&c.as_str()) {
+            names.push(c);
+        }
+    }
+    match names.as_slice() {
+        [] => "a call".to_string(),
+        [one] => format!("a call to '{one}'"),
+        many => format!("calls to {}", many.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -261,5 +551,63 @@ mod tests {
         });
         assert!(outer.is_empty());
         assert!(!watching());
+    }
+
+    /// The replay's bookkeeping, with no debuggee: a call is recordable only inside a
+    /// request's replay, a watch and a `with_calls` scope; ordinals restart each round; a
+    /// remembered answer is handed back at its ordinal and only to the same call; and a
+    /// round reaches the memo's end exactly where the next call is to be made.
+    #[test]
+    fn the_memo_answers_by_ordinal_and_refuses_another_call() {
+        assert!(!with_calls(replaying), "no replay open: nothing is recorded, ever");
+        let guard = ReplayGuard::open();
+        assert!(!replaying(), "a replay, but no watch and no call scope");
+        let ((), _, calls) = watch_all(|| {
+            assert!(!replaying(), "a watch, but outside `with_calls` (a value being rendered)");
+            with_calls(|| {
+                assert!(replaying());
+                assert!(matches!(next_call((1, 7), 0, "A"), Next::Unmade { first: true }));
+                assert!(matches!(next_call((1, 8), 1, "B"), Next::Unmade { first: true }), "nothing recorded yet, so still the first");
+            })
+        });
+        assert_eq!(calls, vec!["A".to_string(), "B".to_string()]);
+
+        remember((1, 7), 0, "A".into(), Answer::Void);
+        replay_round();
+        let ((), _, calls) = watch_all(|| {
+            with_calls(|| {
+                assert!(matches!(next_call((1, 7), 0, "A"), Next::Memo(Answer::Void)));
+                assert!(matches!(next_call((1, 8), 1, "B"), Next::Unmade { first: true }));
+            })
+        });
+        assert_eq!(calls, vec!["B".to_string()], "only the call the memo could not answer is wanted");
+
+        // The same ordinal, another method -- or the same method with another argument
+        // count -- is refused, naming both.
+        replay_round();
+        watch_all(|| {
+            with_calls(|| match next_call((1, 9), 0, "C") {
+                Next::Mismatch(why) => assert!(why.contains("call number 1 is now 'C' with 0 argument(s) where it was 'A' with 0"), "{why}"),
+                _ => panic!("a different call was answered from the memo"),
+            })
+        });
+        replay_round();
+        watch_all(|| with_calls(|| assert!(matches!(next_call((1, 7), 2, "A"), Next::Mismatch(_)))));
+
+        // A failure is an answer too: the replay refuses at that call with it.
+        remember((1, 8), 1, "B".into(), Answer::Failed("B did not finish".into()));
+        replay_round();
+        watch_all(|| {
+            with_calls(|| {
+                assert!(matches!(next_call((1, 7), 0, "A"), Next::Memo(Answer::Void)));
+                assert!(matches!(next_call((1, 8), 1, "B"), Next::Memo(Answer::Failed(ref why)) if why == "B did not finish"));
+            })
+        });
+        // A type initializer ran: the program the answers were read from is gone.
+        forget();
+        replay_round();
+        watch_all(|| with_calls(|| assert!(matches!(next_call((1, 7), 0, "A"), Next::Unmade { first: true }))));
+        drop(guard);
+        assert!(!with_calls(|| watch_all(replaying).0), "closed with the request");
     }
 }

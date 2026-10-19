@@ -28,7 +28,7 @@
 
 use std::fmt;
 
-use cil::memory::{ArrayOp, Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+use cil::memory::{ArrayOp, Body, Delegate, FieldId, JitIntrinsic, Made, Memory, MethodId, Resolved, Token, TypeId};
 use cil::value::{Instantiation, Ref, Value};
 use icordebug::*;
 
@@ -129,6 +129,10 @@ pub struct DebuggeeMemory<'a> {
     /// none (a `DebuggerDisplay` getter), and a lambda cannot reach one of those anyway,
     /// because a getter takes no arguments.
     frame_info: Option<&'a FrameInfo>,
+    /// Every debuggee address this evaluation handed the interpreter (`address_of`), with
+    /// the object it points into. A call made in the debuggee with a pointer among its
+    /// arguments pins these for its duration (section 8 question 10).
+    addressed: Vec<(u64, Ref)>,
 }
 
 /// A lambda from the expression being evaluated, kept until the interpreted body calls it.
@@ -158,6 +162,7 @@ impl<'a> DebuggeeMemory<'a> {
             refused: Vec::new(),
             lambdas: Vec::new(),
             frame_info: None,
+            addressed: Vec::new(),
         }
     }
 
@@ -1257,13 +1262,35 @@ impl Memory for DebuggeeMemory<'_> {
         })
     }
 
-    fn call_out(&mut self, method: MethodId, _args: &[Value]) -> R<Value> {
-        if let Some(id) = self.current_managed_thread_id(method)? {
-            return Ok(id);
+    /// A method with no IL body: an internal call, an FCall, a P/Invoke. Refused, as it
+    /// always was -- unless the request has a replay open (`EVALUATOR.md` section 8
+    /// question 10, step 2), where it is made in the debuggee ([`Self::made_in_debuggee`]).
+    fn call_out(&mut self, method: MethodId, inst: &Instantiation, args: &[Value]) -> R<Made> {
+        match self.current_managed_thread_id(method) {
+            Ok(Some(id)) => return Ok(Made::Returned(Some(id))),
+            Ok(None) => {}
+            // The id is not readable without a `Thread` object; the FCall knows it.
+            Err(e) => {
+                return match self.made_in_debuggee(method, inst, args, &e.0)? {
+                    Some(made) => Ok(made),
+                    None => Err(e),
+                }
+            }
         }
         let name = self.method_name(method);
-        self.refused.push(name.clone());
-        err(format!("'{name}' has no IL body to interpret, and running it would be a func-eval"))
+        let refusal = format!("'{name}' has no IL body to interpret, and running it would be a func-eval");
+        if let Some(made) = self.made_in_debuggee(method, inst, args, &refusal)? {
+            return Ok(made);
+        }
+        self.refused.push(name);
+        Err(MemoryError(refusal))
+    }
+
+    /// A JIT placeholder, run *itself* in the debuggee (section 8 question 10, step 1): the
+    /// runtime compiles it with the body the IL only stands in for, so its answer is the
+    /// JIT's by definition, and nothing here reimplements it.
+    fn placeholder_call(&mut self, method: MethodId, inst: &Instantiation, args: &[Value], refusal: &str) -> R<Option<Made>> {
+        self.made_in_debuggee(method, inst, args, refusal)
     }
 
     /// M5: the debuggee's own code calling back into the expression the user typed.
@@ -1564,6 +1591,243 @@ impl Memory for DebuggeeMemory<'_> {
     }
 
     fn address_of(&mut self, ptr: &cil::value::ManagedPtr) -> R<Option<u64>> {
+        let address = self.address_of_inner(ptr)?;
+        // Kept with the object it points into, so a call made in the debuggee with this
+        // address among its arguments can pin that object (`made_in_debuggee`).
+        if let (Some(address), Some(owner)) = (address, ptr_owner(ptr)) {
+            self.addressed.push((address, owner));
+        }
+        Ok(address)
+    }
+
+    fn read_memory(&mut self, address: u64, size: usize) -> R<Vec<u8>> {
+        let process = self.process()?;
+        let mut buf = vec![0u8; size];
+        let mut read = 0usize;
+        com_call!(process, ReadMemory, address, size as u32, buf.as_mut_ptr(), &mut read)?;
+        buf.truncate(read);
+        Ok(buf)
+    }
+
+    fn write_static(&mut self, _ty: TypeId, _field: FieldId, _value: Value) -> R<()> {
+        err("an evaluation does not write to the debuggee; the interpreter reached a static field store")
+    }
+}
+
+/// One argument of a call to be made in the debuggee, as planned before anything is made:
+/// a value the program holds, a null, or a primitive's bytes at the parameter's type.
+enum Planned {
+    Object(Ref),
+    Null,
+    Primitive { et: u32, bytes: Vec<u8> },
+}
+
+impl DebuggeeMemory<'_> {
+    /// `EVALUATOR.md` section 8 question 10: a call the interpreter cannot make itself -- a
+    /// JIT placeholder, a method with no IL body -- made in the debuggee instead, by
+    /// replay. `Ok(None)` means "not made": no replay is open (`never`, a breakpoint
+    /// condition, a value being rendered), or this run has recorded the call for the
+    /// session to make and the caller refuses with its own sentence, which the session
+    /// replaces. A call that cannot be made at all is refused here, by name and reason.
+    fn made_in_debuggee(&mut self, method: MethodId, inst: &Instantiation, args: &[Value], refusal: &str) -> R<Option<Made>> {
+        if !crate::funceval::replaying() {
+            return Ok(None);
+        }
+        let name = self.method_name(method);
+        let planned = match self.plan_call(method, inst, args, &name)? {
+            Ok(planned) => planned,
+            Err(why) => return err(format!("{refusal}; it is not run in the program instead: {why}")),
+        };
+        let (module_idx, token) = unpack(method);
+        match crate::funceval::next_call((module_idx, token), args.len(), &name) {
+            crate::funceval::Next::Memo(answer) => self.answered(answer, refusal).map(Some),
+            crate::funceval::Next::Mismatch(why) => err(format!("{refusal}; {why}")),
+            crate::funceval::Next::Unmade { first } => {
+                if first {
+                    let call = self.recorded(method, inst, planned, name)?;
+                    crate::funceval::record(call);
+                }
+                Ok(None)
+            }
+        }
+    }
+
+    /// Whether this call can be made in the debuggee, and its arguments if so. The
+    /// refusals are the design's: a call is made with what the *program* holds, and
+    /// nothing the interpreter made can be handed to it.
+    fn plan_call(&mut self, method: MethodId, inst: &Instantiation, args: &[Value], name: &str) -> R<std::result::Result<Vec<Planned>, String>> {
+        let (module_idx, token) = unpack(method);
+        let modules = self.modules;
+        let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+        let props = module.metadata.method_props(token)?;
+        let owner = module.metadata.type_def_full_name(props.class).unwrap_or_default();
+        // A lock taken by a call made alone stays held by this thread: the interpreted
+        // body that would release it goes on in *our* process, and if anything after the
+        // call is refused -- which is the common case -- nothing ever releases it, and
+        // every other thread that wants the lock waits forever. Running the whole method
+        // that takes and releases it is step 3's (a getter func-evaluated whole).
+        if matches!(owner.as_str(), "System.Threading.Monitor" | "System.Threading.Lock") {
+            return Ok(Err(format!(
+                "'{name}' takes or releases a lock that the rest of the interpreted body would release or had taken, and a lock taken by a call made on its own stays held by this thread if the interpretation stops before it is released"
+            )));
+        }
+        let Some((ret, params)) = types::method_sig_shapes(&module.metadata, &props.signature) else {
+            return Err(MemoryError(format!("the signature of '{name}' could not be read")));
+        };
+        if ret.et == ELEMENT_TYPE_BYREF {
+            return Ok(Err(format!("'{name}' returns a reference (a managed pointer), which a func-eval cannot hand back")));
+        }
+        let has_this = args.len() == params.len() + 1;
+        if !has_this && args.len() != params.len() {
+            return Err(MemoryError(format!("'{name}' takes {} argument(s) and was given {}", params.len(), args.len())));
+        }
+        let mut planned = Vec::with_capacity(args.len());
+        for (i, arg) in args.iter().enumerate() {
+            let what = if has_this && i == 0 { "its receiver".to_string() } else { format!("its argument {}", if has_this { i } else { i + 1 }) };
+            let param = if has_this && i == 0 { None } else { Some(params[if has_this { i - 1 } else { i }]) };
+            let plan = match arg {
+                Value::Obj(r) if r.is_null() => Planned::Null,
+                Value::Obj(r) => Planned::Object(*r),
+                Value::I32(_) | Value::I64(_) | Value::NativeInt(_) | Value::F(_) => {
+                    let Some(param) = param else {
+                        return Ok(Err(format!("{what} is a value of a value type, which is passed by reference")));
+                    };
+                    let Some(et) = self.primitive_parameter(module, param, inst)? else {
+                        return Ok(Err(format!("{what} is a number, and the parameter it is passed to is not one of the primitive types a func-eval argument is made of")));
+                    };
+                    match primitive_bytes(et, arg) {
+                        Some(bytes) => Planned::Primitive { et, bytes },
+                        None => return Ok(Err(format!("{what} does not fit the parameter's type"))),
+                    }
+                }
+                Value::ByRef(_) => {
+                    return Ok(Err(format!("{what} is a managed pointer the evaluation holds, which cannot be handed to the program")));
+                }
+                Value::Str(_) => {
+                    return Ok(Err(format!("{what} is a string this evaluation built rather than one the program holds, and making one in the program is an allocation")));
+                }
+                Value::Built(_) => {
+                    return Ok(Err(format!("{what} is an object this evaluation built (section 8 question 8), which exists nowhere in the program")));
+                }
+                Value::Struct { .. } => {
+                    return Ok(Err(format!("{what} is a copy of a struct the evaluation holds, not a value in the program")));
+                }
+                Value::Lambda(_) => {
+                    return Ok(Err(format!("{what} is a lambda written in the expression, which has no delegate in the program")));
+                }
+                Value::TypeHandle(_) | Value::FieldHandle(_) => {
+                    return Ok(Err(format!("{what} is a runtime handle the evaluation holds, not a value in the program")));
+                }
+            };
+            planned.push(plan);
+        }
+        Ok(Ok(planned))
+    }
+
+    /// The primitive element type a parameter takes a number as: the primitive itself, an
+    /// enum's underlying type (funceval normalises an enum parameter to it,
+    /// `MetaSig::NextArgNormalized`), a pointer as a native int, and a generic parameter
+    /// as what this call's instantiation makes it.
+    fn primitive_parameter(&mut self, module: &Module, param: types::SigShape, inst: &Instantiation) -> R<Option<u32>> {
+        let et = match param.et {
+            ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                let ids = if param.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
+                let Some(id) = param.index.and_then(|n| ids.get(n as usize)) else { return Ok(None) };
+                let ty = self.type_at(*id)?;
+                let mut et = 0u32;
+                com_call!(ty, GetType, &mut et)?;
+                if et == ELEMENT_TYPE_VALUETYPE {
+                    return Ok(self.enum_underlying_of_type(&ty));
+                }
+                et
+            }
+            ELEMENT_TYPE_VALUETYPE => {
+                let Some(token) = param.token else { return Ok(None) };
+                let Ok((_, class)) = super::instantiate::class_of_token(module, token, self.modules) else { return Ok(None) };
+                return Ok(self.enum_underlying(&class));
+            }
+            ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => ELEMENT_TYPE_I,
+            et => et,
+        };
+        Ok(types::is_primitive(et).then_some(et).filter(|et| *et != ELEMENT_TYPE_STRING && *et != ELEMENT_TYPE_OBJECT))
+    }
+
+    fn enum_underlying_of_type(&self, ty: &ComPtr<ICorDebugType>) -> Option<u32> {
+        let class = com_get!(ty, GetClass => ICorDebugClass).ok()?;
+        self.enum_underlying(&class)
+    }
+
+    /// An enum's underlying primitive: the element type of its one instance field,
+    /// `value__` (II.14.3).
+    fn enum_underlying(&self, class: &ComPtr<ICorDebugClass>) -> Option<u32> {
+        let (module, td) = self.modules.for_class(class).ok()?;
+        let fields = module.metadata.enum_fields(td).ok()?;
+        fields.into_iter().find_map(|fd| {
+            let f = module.metadata.field_props(fd).ok()?;
+            (f.name == "value__" && f.attrs & fdStatic == 0).then(|| f.signature.get(1).copied().map(u32::from)).flatten()
+        })
+    }
+
+    /// The call as the session will make it: the function, its type arguments, and every
+    /// argument converted to something that survives a `Continue` -- a strong handle on an
+    /// object, the bytes of a primitive -- plus a pinned handle on every object this
+    /// evaluation took an address inside, when a pointer is among the arguments.
+    fn recorded(&mut self, method: MethodId, inst: &Instantiation, planned: Vec<Planned>, name: String) -> R<crate::funceval::Call> {
+        let (module_idx, token) = unpack(method);
+        let (module, _) = self.method_module(method)?;
+        let function = module.function(token)?;
+        let (class, method_args) = self.instantiation_types(inst)?;
+        let type_args: Vec<ComPtr<ICorDebugType>> = class.into_iter().chain(method_args).collect();
+        let mut args = Vec::with_capacity(planned.len());
+        let mut pointer = false;
+        for plan in planned {
+            args.push(match plan {
+                Planned::Null => crate::funceval::CallArg::Null,
+                Planned::Primitive { et, bytes } => {
+                    pointer |= matches!(et, ELEMENT_TYPE_I | ELEMENT_TYPE_U);
+                    crate::funceval::CallArg::Primitive { et, bytes }
+                }
+                Planned::Object(r) => {
+                    let value = self.handle(r)?;
+                    crate::funceval::CallArg::Object(strong_handle(&value, HANDLE_STRONG)?)
+                }
+            });
+        }
+        let mut pins = Vec::new();
+        if pointer {
+            let mut seen: Vec<Ref> = Vec::new();
+            for (_, owner) in self.addressed.clone() {
+                if seen.contains(&owner) {
+                    continue;
+                }
+                seen.push(owner);
+                let value = self.handle(owner)?;
+                pins.push(strong_handle(&value, HANDLE_PINNED)?);
+            }
+        }
+        Ok(crate::funceval::Call { key: (module_idx, token), name, function, type_args, args, pins })
+    }
+
+    /// A memo entry, as the interpreted caller sees it.
+    fn answered(&mut self, answer: crate::funceval::Answer, refusal: &str) -> R<Made> {
+        use crate::funceval::Answer;
+        Ok(match answer {
+            Answer::Void => Made::Returned(None),
+            Answer::Null => Made::Returned(Some(Value::Obj(Ref::NULL))),
+            Answer::Object(handle) => {
+                let value = handle.cast::<ICorDebugValue>()?;
+                Made::Returned(Some(self.to_stack(&value)?))
+            }
+            Answer::Primitive { et, bytes } => Made::Returned(Some(stack_primitive(et, &bytes).ok_or_else(|| MemoryError(format!("{refusal}; it ran in the program and returned a value of element type 0x{et:x}, which the interpreter does not hold")))?)),
+            Answer::Threw { exception, type_name } => {
+                let value = exception.cast::<ICorDebugValue>()?;
+                Made::Threw { exception: self.intern(&value), type_name }
+            }
+            Answer::Failed(why) => return err(why),
+        })
+    }
+
+    fn address_of_inner(&mut self, ptr: &cil::value::ManagedPtr) -> R<Option<u64>> {
         use cil::value::ManagedPtr;
         let value = match ptr {
             ManagedPtr::Field { obj, field } => {
@@ -1604,21 +1868,6 @@ impl Memory for DebuggeeMemory<'_> {
         Ok(Some(address))
     }
 
-    fn read_memory(&mut self, address: u64, size: usize) -> R<Vec<u8>> {
-        let process = self.process()?;
-        let mut buf = vec![0u8; size];
-        let mut read = 0usize;
-        com_call!(process, ReadMemory, address, size as u32, buf.as_mut_ptr(), &mut read)?;
-        buf.truncate(read);
-        Ok(buf)
-    }
-
-    fn write_static(&mut self, _ty: TypeId, _field: FieldId, _value: Value) -> R<()> {
-        err("an evaluation does not write to the debuggee; the interpreter reached a static field store")
-    }
-}
-
-impl DebuggeeMemory<'_> {
     /// Whether a type is an interface (II.23.1.15 `tdInterface`).
     ///
     /// Only a `TypeDef` can say, so a type with no class behind it -- a primitive, an
@@ -2389,6 +2638,68 @@ fn explicit_impl_matches(module: &Module, body: u32, decl: u32, iface_full: &str
             Err(_) => false,
         },
     }
+}
+
+/// The debuggee object a managed pointer points into, where it points into one.
+fn ptr_owner(ptr: &cil::value::ManagedPtr) -> Option<Ref> {
+    use cil::value::ManagedPtr;
+    match ptr {
+        ManagedPtr::Field { obj, .. } | ManagedPtr::Unboxed { obj } => Some(*obj),
+        ManagedPtr::Element { array, .. } => Some(*array),
+        ManagedPtr::FieldOf { base, .. } => ptr_owner(base),
+        _ => None,
+    }
+}
+
+/// A handle of `kind` on the object a value is or refers to.
+pub(crate) fn strong_handle(value: &ComPtr<ICorDebugValue>, kind: CorDebugHandleType) -> R<ComPtr<ICorDebugHandleValue>> {
+    let peeled = values::peel(value)?;
+    let heap = peeled
+        .value
+        .cast::<ICorDebugHeapValue2>()
+        .or_else(|_| value.cast::<ICorDebugReferenceValue>().and_then(|r| com_get!(r, Dereference => ICorDebugValue)).and_then(|v| v.cast::<ICorDebugHeapValue2>()))
+        .map_err(|e| MemoryError(format!("a handle could not be made on an argument: {e}")))?;
+    Ok(com_get!(heap, CreateHandle => ICorDebugHandleValue, kind)?)
+}
+
+/// A stack value's bytes at a primitive element type, little-endian at the type's width.
+fn primitive_bytes(et: u32, value: &Value) -> Option<Vec<u8>> {
+    let int = |v: &Value| -> Option<i64> {
+        match v {
+            Value::I32(i) => Some(i64::from(*i)),
+            Value::I64(i) | Value::NativeInt(i) => Some(*i),
+            _ => None,
+        }
+    };
+    Some(match et {
+        ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_U1 => vec![int(value)? as u8],
+        ELEMENT_TYPE_CHAR | ELEMENT_TYPE_I2 | ELEMENT_TYPE_U2 => (int(value)? as u16).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I4 | ELEMENT_TYPE_U4 => (int(value)? as u32).to_le_bytes().to_vec(),
+        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 | ELEMENT_TYPE_I | ELEMENT_TYPE_U => int(value)?.to_le_bytes().to_vec(),
+        ELEMENT_TYPE_R4 => match value {
+            Value::F(f) => (*f as f32).to_le_bytes().to_vec(),
+            _ => return None,
+        },
+        ELEMENT_TYPE_R8 => match value {
+            Value::F(f) => f.to_le_bytes().to_vec(),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// A primitive's bytes as the evaluation stack holds it (III.1.1): narrower than four
+/// bytes widens to `I32` by the type's own sign.
+fn stack_primitive(et: u32, bytes: &[u8]) -> Option<Value> {
+    Some(match et {
+        ELEMENT_TYPE_BOOLEAN | ELEMENT_TYPE_I1 | ELEMENT_TYPE_I2 | ELEMENT_TYPE_I4 => Value::I32(values::le_i64(bytes) as i32),
+        ELEMENT_TYPE_CHAR | ELEMENT_TYPE_U1 | ELEMENT_TYPE_U2 | ELEMENT_TYPE_U4 => Value::I32(values::le_u64(bytes) as u32 as i32),
+        ELEMENT_TYPE_I8 | ELEMENT_TYPE_U8 => Value::I64(values::le_i64(bytes)),
+        ELEMENT_TYPE_I | ELEMENT_TYPE_U | ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR => Value::NativeInt(values::le_i64(bytes)),
+        ELEMENT_TYPE_R4 => Value::F(f64::from(f32::from_le_bytes(bytes.get(..4)?.try_into().ok()?))),
+        ELEMENT_TYPE_R8 => Value::F(f64::from_le_bytes(bytes.get(..8)?.try_into().ok()?)),
+        _ => return None,
+    })
 }
 
 /// The address a reference value points at, or `None` for a value that is not a

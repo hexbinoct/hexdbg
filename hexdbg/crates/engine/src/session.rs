@@ -1778,6 +1778,12 @@ const RUDE_ABORT_GRACE: Duration = Duration::from_millis(3000);
 /// but not without end, and each type runs at most once per session anyway.
 const INIT_ROUNDS: usize = 4;
 
+/// How many calls one request makes in the program before the rest stay refused
+/// (section 8 question 10). Each is a func-eval and a re-run of the whole evaluation; no
+/// corpus row has needed more than a handful, and a listing that needs more than this is
+/// one an implicit read should not be paying for.
+const MAX_CALLS: usize = 16;
+
 /// What an event that arrived during a func-eval meant to it.
 enum DuringEval {
     Continue,
@@ -1813,8 +1819,9 @@ impl Stopped {
             }
             Node::Lazy { .. } => Ok(Vec::new()),
             Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } => {
-                // The value is fetched fresh, along its path.
-                let resolved = self.resolve(source)?;
+                // The value is fetched fresh, along its path: a read a call may serve, since
+                // the path may run a getter (section 8 question 10).
+                let resolved = funceval::with_calls(|| self.resolve(source))?;
                 values::children(node, &resolved, &self.process.modules, &mut self.values, start, count)
             }
         }
@@ -1849,7 +1856,17 @@ impl Controller {
         };
         let allow = Self::allow(s, context.is_request());
         let thread_id = s.frames[idx].0;
-        let (result, noted) = self.with_initializers(s, thread_id, allow, Some(&expression), Vec::new(), |s| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules));
+        // The request's replay (section 8 question 10): what calls it makes in the program
+        // are held until the answer below has been read, and let go with the guard.
+        let _replay = funceval::ReplayGuard::open();
+        let (result, noted, calls) = self.with_initializers(s, thread_id, allow, Some(&expression), Vec::new(), |s| {
+            funceval::with_calls(|| eval::evaluate_reported(&expression, &s.frames[idx].1, &s.process.modules))
+        });
+        // The user asked for this value: reading its parts again later (expanding it) is
+        // the same request, so under `onRequest` those reads may make the calls it made.
+        if allow == Allow::Run && s.process.func_eval.mode == FuncEvalMode::OnRequest {
+            s.values.authorise(Source::Expression { frame: idx, expression: expression.clone() });
+        }
         // `onRequest`, implicitly: every static the evaluation read as its type's default
         // where that type's initializer may not have run -- **at any depth**: the chain's
         // root, a static the binder read (`decimal.One`), or one an interpreted body read on
@@ -1895,18 +1912,31 @@ impl Controller {
                 let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: noted });
                 Ok(Variable { name: expression, value: lazy_eval_text(&owners), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
             }
+            // `onRequest`, implicitly: the answer is a call in the program away (a JIT
+            // placeholder, a method with no IL body), so it is offered; expanding the offer
+            // runs the evaluation again with its calls made, as a replay.
+            Err(_) if allow == Allow::Offer && !calls.is_empty() => {
+                let reference = s.values.add(Node::Lazy { source, name: expression.clone(), pending: Vec::new() });
+                Ok(Variable { name: expression, value: values::lazy_call_text(&calls), type_name: String::new(), reference, named: None, indexed: None, may_be_uninitialised: false, lazy: true })
+            }
             Err(e) => Err(e),
         }
     }
 
     fn variables(&mut self, s: &mut Stopped, reference: u32, start: usize, count: Option<usize>) -> Result<Vec<Variable>> {
         let node = s.values.get(reference).cloned().ok_or_else(|| Error::State("unknown or stale variablesReference".into()))?;
+        let _replay = funceval::ReplayGuard::open();
         if let Node::Lazy { source, name, pending } = node {
             // The user's request, in any mode that offered it: run what the value was
-            // waiting on, read it, and answer it as the one child DAP asks for.
+            // waiting on -- type initializers, and the calls a replay of the read makes --
+            // read it, and answer it as the one child DAP asks for. Its parts, read again
+            // when the child is expanded, are the same request.
             let frame = source.frame();
             let thread_id = s.frames[frame].0;
-            let (read, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), pending, |s| s.resolve(&source));
+            if s.process.func_eval.mode == FuncEvalMode::OnRequest {
+                s.values.authorise(source.clone());
+            }
+            let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), pending, |s| funceval::with_calls(|| s.resolve(&source)));
             let raw_frame = s.frames[frame].1.frame.clone();
             return Ok(vec![match read {
                 Ok(v) => values::variable(name, &v, source, &s.process.modules, &mut s.values, Some(&raw_frame)),
@@ -1914,18 +1944,20 @@ impl Controller {
                 Err(e) => Variable { name, value: format!("<unavailable: {e}>"), type_name: String::new(), reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false },
             }]);
         }
-        // Listing a tree is never the user asking for program code to run.
-        let allow = Self::allow(s, false);
-        let frame = match &node {
-            Node::Locals { frame } => *frame,
-            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } | Node::Lazy { source, .. } => source.frame(),
+        // Listing a tree is never the user asking for program code to run -- unless it
+        // lists the parts of a value the user did ask for (`ValueTable::authorise`).
+        let (frame, source) = match &node {
+            Node::Locals { frame } => (*frame, None),
+            Node::Object { source, .. } | Node::Array { source } | Node::Statics { source, .. } | Node::Raw { source, .. } | Node::Lazy { source, .. } => (source.frame(), Some(source)),
         };
+        let asked = source.is_some_and(|source| s.values.authorised(source));
+        let allow = Self::allow(s, asked);
         let thread_id = s.frames[frame].0;
         s.values.lazy_statics = allow == Allow::Offer;
         if allow == Allow::Offer {
             s.values.initialised = s.process.initialised.clone();
         }
-        let (listed, _) = self.with_initializers(s, thread_id, allow, None, Vec::new(), |s| s.children_of(&node, start, count));
+        let (listed, _, _) = self.with_initializers(s, thread_id, allow, None, Vec::new(), |s| s.children_of(&node, start, count));
         s.values.lazy_statics = false;
         listed
     }
@@ -1934,6 +1966,13 @@ impl Controller {
     /// run, run those initializers and run `f` again (`funceval.rs`). `seed` is run first:
     /// a lazy node's own initializers. Returns the last answer and what it noted, which an
     /// `Offer` turns into a lazy node.
+    ///
+    /// **And the calls** (section 8 question 10): where `f`'s interpretation recorded a call
+    /// it could not make (`funceval::Call`) and `allow` says run, the call is made as a
+    /// func-eval, its answer kept in the request's memo at its ordinal, and `f` run again --
+    /// one call per round, initializers first (they change what the program holds, so the
+    /// memo is forgotten after one runs). The third value is the calls the last run wanted
+    /// and did not get, which an `Offer` turns into a lazy node.
     fn with_initializers<T>(
         &mut self,
         s: &mut Stopped,
@@ -1942,29 +1981,130 @@ impl Controller {
         subject: Option<&str>,
         seed: Vec<Pending>,
         mut f: impl FnMut(&mut Stopped) -> Result<T>,
-    ) -> (Result<T>, Vec<Pending>) {
+    ) -> (Result<T>, Vec<Pending>, Vec<String>) {
         if !seed.is_empty() {
             if let Err(e) = self.run_initializers(s, thread_id, subject, &seed) {
-                return (Err(e), Vec::new());
+                return (Err(e), Vec::new(), Vec::new());
             }
         }
         // `never` is the engine before the setting: no watch, nothing noted, nothing offered.
         if allow == Allow::Refuse {
-            return (f(s), Vec::new());
+            return (f(s), Vec::new(), Vec::new());
         }
         let mut rounds = 0;
+        let mut made = 0;
         loop {
-            let (result, noted) = funceval::watch(|| f(s));
-            if allow != Allow::Run || rounds == INIT_ROUNDS || noted.is_empty() {
-                return (result, noted);
+            funceval::replay_round();
+            let (result, noted, calls) = funceval::watch_all(|| f(s));
+            let call = funceval::take_pending();
+            if allow != Allow::Run {
+                if let Some(call) = call {
+                    call.release();
+                }
+                return (result, noted, calls);
             }
-            rounds += 1;
-            match self.run_initializers(s, thread_id, subject, &noted) {
-                Ok(true) => continue,
-                Ok(false) => return (result, noted),
-                Err(e) => return (Err(e), Vec::new()),
+            if rounds < INIT_ROUNDS && !noted.is_empty() {
+                match self.run_initializers(s, thread_id, subject, &noted) {
+                    Ok(true) => {
+                        rounds += 1;
+                        if let Some(call) = call {
+                            call.release();
+                        }
+                        funceval::forget();
+                        continue;
+                    }
+                    Ok(false) => {}
+                    Err(e) => {
+                        if let Some(call) = call {
+                            call.release();
+                        }
+                        return (Err(e), Vec::new(), Vec::new());
+                    }
+                }
+            }
+            let Some(call) = call else { return (result, noted, calls) };
+            if made == MAX_CALLS {
+                trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; '{}' is not made", call.name));
+                call.release();
+                return (result, noted, calls);
+            }
+            made += 1;
+            if let Err(e) = self.make_call(s, thread_id, call) {
+                return (Err(e), Vec::new(), Vec::new());
             }
         }
+    }
+
+    /// Make one recorded call in the debuggee (`ICorDebugEval2::CallParameterizedFunction`,
+    /// receiver and arguments as the strong handles and bytes the record holds), and keep
+    /// what it answered at its ordinal: a strong handle on an object (the runtime hands one
+    /// back; one is made where it does not), the bytes of a primitive, the exception it
+    /// threw. A call that cannot be made or does not finish is remembered as that failure,
+    /// so the replay refuses at exactly that call with the reason. `Err` only where the
+    /// session itself cannot go on (the program exited).
+    fn make_call(&mut self, s: &mut Stopped, thread_id: u32, call: funceval::Call) -> Result<()> {
+        let key = call.key;
+        let argc = call.args.len();
+        let name = call.name.clone();
+        let thread = s.thread_by_id(thread_id)?;
+        let what = format!("'{name}'");
+        let outcome = {
+            let call = &call;
+            self.func_eval(s, &thread, &what, |eval| {
+                let eval2 = eval.cast::<ICorDebugEval2>()?;
+                let mut held: Vec<ComPtr<ICorDebugValue>> = Vec::with_capacity(call.args.len());
+                for arg in &call.args {
+                    held.push(match arg {
+                        funceval::CallArg::Object(handle) => handle.cast::<ICorDebugValue>()?,
+                        funceval::CallArg::Null => com_get!(eval, CreateValue => ICorDebugValue, ELEMENT_TYPE_CLASS, std::ptr::null_mut())?,
+                        funceval::CallArg::Primitive { et, bytes } => {
+                            // `CreateValue` makes nothing wider than the primitives up to `R8`:
+                            // "we don't support IntPtr and UIntPtr types as arguments here"
+                            // (`CordbEval::CreateValueForType`). A native int or a pointer is
+                            // passed as the 64-bit integer it is on a 64-bit process, which the
+                            // left side copies into the argument slot by width.
+                            let created = match *et {
+                                ELEMENT_TYPE_I if bytes.len() == 8 => ELEMENT_TYPE_I8,
+                                ELEMENT_TYPE_U if bytes.len() == 8 => ELEMENT_TYPE_U8,
+                                other => other,
+                            };
+                            let value = com_get!(eval, CreateValue => ICorDebugValue, created, std::ptr::null_mut())?;
+                            let generic = value.cast::<ICorDebugGenericValue>()?;
+                            com_call!(generic, SetValue, bytes.as_ptr() as *mut c_void)?;
+                            value
+                        }
+                    });
+                }
+                let mut types: Vec<*mut c_void> = call.type_args.iter().map(|t| t.as_raw()).collect();
+                let mut raw: Vec<*mut c_void> = held.iter().map(|v| v.as_raw()).collect();
+                com_call!(eval2, CallParameterizedFunction, call.function.as_raw(), types.len() as u32, types.as_mut_ptr(), raw.len() as u32, raw.as_mut_ptr())?;
+                Ok(())
+            })
+        };
+        call.release();
+        let answer = match outcome {
+            Ok(EvalOutcome::Value(None)) => funceval::Answer::Void,
+            Ok(EvalOutcome::Value(Some(value))) => kept_answer(&value, &name),
+            Ok(EvalOutcome::Threw(exception)) => match exception {
+                Some(exception) => {
+                    let type_name = exception_details(&exception, &s.process.modules, 0).full_type_name;
+                    match kept_answer(&exception, &name) {
+                        funceval::Answer::Object(handle) => funceval::Answer::Threw { exception: handle, type_name },
+                        _ => funceval::Answer::Failed(format!("running '{name}' in the program threw {type_name}, and the exception could not be held")),
+                    }
+                }
+                None => funceval::Answer::Failed(format!("running '{name}' in the program threw, and the runtime did not hand the exception over")),
+            },
+            Err(e) => {
+                // The program went away while the call ran: nothing is left to answer.
+                if !matches!(self.state, State::Transition) {
+                    return Err(e);
+                }
+                funceval::Answer::Failed(e.to_string())
+            }
+        };
+        funceval::remember(key, argc, name, answer);
+        Ok(())
     }
 
     /// Run the type initializer of each type in `notes` that may answer a read and has not
@@ -2236,6 +2376,44 @@ fn refresh_after_eval(s: &mut Stopped) {
     }
     let fresh: Vec<ComPtr<ICorDebugFrame>> = s.frames.iter().map(|(_, f)| f.frame.clone()).collect();
     s.values.refresh_frames(|i| fresh.get(i).cloned());
+}
+
+/// A made call's result, held so it outlives the next `Continue`: the strong handle the
+/// runtime hands back for an object (one is made where it is not a handle already), the
+/// bytes of a primitive, read now because a non-handle value is neutered by the next run.
+fn kept_answer(value: &ComPtr<ICorDebugValue>, name: &str) -> funceval::Answer {
+    let et = values::element_type(value);
+    if !matches!(et, Ok(ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR)) {
+        if values::is_null_reference(value) {
+            return funceval::Answer::Null;
+        }
+        if let Ok(handle) = value.cast::<ICorDebugHandleValue>() {
+            return funceval::Answer::Object(handle);
+        }
+    }
+    if let Ok(et) = et {
+        // An unmanaged pointer (`RuntimeHelpers.GetMethodTable` answers a `MethodTable*`)
+        // is a reference value in ICorDebug, not a generic one: its value is the address.
+        if matches!(et, ELEMENT_TYPE_PTR | ELEMENT_TYPE_FNPTR) {
+            if let Ok(reference) = value.cast::<ICorDebugReferenceValue>() {
+                let mut address = 0u64;
+                if com_call!(reference, GetValue, &mut address).is_ok() {
+                    return funceval::Answer::Primitive { et, bytes: address.to_le_bytes().to_vec() };
+                }
+            }
+        }
+        let primitive = matches!(et, ELEMENT_TYPE_I | ELEMENT_TYPE_U)
+            || (crate::types::is_primitive(et) && et != ELEMENT_TYPE_STRING && et != ELEMENT_TYPE_OBJECT);
+        if primitive {
+            if let Ok(bytes) = values::read_generic(value) {
+                return funceval::Answer::Primitive { et, bytes };
+            }
+        }
+    }
+    match eval::memory::strong_handle(value, HANDLE_STRONG) {
+        Ok(handle) => funceval::Answer::Object(handle),
+        Err(e) => funceval::Answer::Failed(format!("'{name}' ran in the program, and what it returned could not be held for the evaluation: {e}")),
+    }
 }
 
 /// The `Default` notes of `noted` whose type declares an initializer this session has not

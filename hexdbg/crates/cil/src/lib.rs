@@ -38,5 +38,5 @@ pub mod value;
 
 pub use arena::Arena;
 pub use interp::{Budget, ExecError, Frame, Interpreter};
-pub use memory::{Body, Delegate, ExceptionRegion, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+pub use memory::{Body, Delegate, ExceptionRegion, FieldId, JitIntrinsic, Made, Memory, MethodId, Resolved, Token, TypeId};
 pub use value::{Instantiation, Ref, Value, ValueKind};

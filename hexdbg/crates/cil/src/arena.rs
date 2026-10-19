@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::memory::{Body, Delegate, FieldId, JitIntrinsic, Memory, MethodId, Resolved, Token, TypeId};
+use crate::memory::{Body, Delegate, FieldId, JitIntrinsic, Made, Memory, MethodId, Resolved, Token, TypeId};
 use crate::value::{Instantiation, Ref, Value};
 
 #[derive(Debug, Default)]
@@ -56,6 +56,10 @@ pub struct Arena {
     pub call_out_results: Vec<Value>,
     pub delegate_invocations: Vec<(Delegate, Vec<Value>)>,
     pub delegate_results: Vec<Value>,
+    /// Every placeholder the interpreter offered to `placeholder_call`, and what to answer,
+    /// in order. Empty means "not made", and the interpreter refuses as it always has.
+    pub placeholder_calls: Vec<(MethodId, Vec<Value>)>,
+    pub placeholder_results: Vec<Made>,
 }
 
 #[derive(Debug, Default)]
@@ -326,12 +330,20 @@ impl Memory for Arena {
         Err(ArenaError(format!("no memory at {address:#x}")))
     }
 
-    fn call_out(&mut self, method: MethodId, args: &[Value]) -> Result<Value, ArenaError> {
+    fn call_out(&mut self, method: MethodId, _instantiation: &Instantiation, args: &[Value]) -> Result<Made, ArenaError> {
         self.call_outs.push((method, args.to_vec()));
         if self.call_out_results.is_empty() {
             return Err(ArenaError(format!("no func-eval result staged for method {}", method.0)));
         }
-        Ok(self.call_out_results.remove(0))
+        Ok(Made::Returned(Some(self.call_out_results.remove(0))))
+    }
+
+    fn placeholder_call(&mut self, method: MethodId, _instantiation: &Instantiation, args: &[Value], _refusal: &str) -> Result<Option<Made>, ArenaError> {
+        self.placeholder_calls.push((method, args.to_vec()));
+        if self.placeholder_results.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(self.placeholder_results.remove(0)))
     }
 
     fn invoke_delegate(&mut self, d: &Delegate, args: &[Value]) -> Result<Value, ArenaError> {

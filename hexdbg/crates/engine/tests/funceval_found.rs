@@ -151,9 +151,10 @@ fn an_index_expression_passes_the_programs_own_string() {
     assert_eq!(s.answer("dictsi[str[ 2+2 ]]"), "4");
     assert_eq!(s.answer("dictsi[str[1 + 1]]"), "2");
     // A `SortedList` compares with the culture's collation, a native call the interpreter
-    // does not make: still refused, and now for that reason, the same as `slist[str[4]]`.
-    let err = s.eval("slist[str[2 + 2]]", EvalContext::Watch).unwrap_err().to_string();
-    assert!(!err.contains("a string this evaluation built"), "{err}");
-    let direct = s.eval("slist[str[4]]", EvalContext::Watch).unwrap_err().to_string();
-    assert_eq!(err.replace("slist[str[2 + 2]]", "X"), direct.replace("slist[str[4]]", "X"));
+    // does not make. Until the second slice that was the refusal, for the same reason as
+    // `slist[str[4]]`; since it (section 8 question 10, step 2) `always` makes the call
+    // with the program's own strings pinned, and both answer -- which a copy of the text
+    // could not have done (`tests/funceval_calls.rs`).
+    assert_eq!(s.answer("slist[str[2 + 2]]"), "4");
+    assert_eq!(s.answer("slist[str[4]]"), "4");
 }

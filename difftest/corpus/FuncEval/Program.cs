@@ -204,3 +204,93 @@ public static class Worker
         }
     }
 }
+
+/// <summary>
+/// Func-eval's second slice (EVALUATOR.md section 8 question 10): methods with no IL body,
+/// which the interpreter cannot run and the debugger may make in the program instead, and
+/// the replay that hands their answers back. Appended, so no line above moves: every name
+/// is fully qualified rather than imported.
+///
+/// <c>libc</c> and <c>msvcrt</c> both export <c>abs</c> and <c>memset</c>; the runtime
+/// maps <c>libc</c> to the platform's C library on Linux and macOS.
+/// </summary>
+public static unsafe class Calls
+{
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "abs")]
+    private static extern int AbsUnix(int value);
+
+    [System.Runtime.InteropServices.DllImport("msvcrt", EntryPoint = "abs")]
+    private static extern int AbsWindows(int value);
+
+    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "memset")]
+    private static extern IntPtr MemsetUnix(int* destination, int value, nuint count);
+
+    [System.Runtime.InteropServices.DllImport("msvcrt", EntryPoint = "memset")]
+    private static extern IntPtr MemsetWindows(int* destination, int value, nuint count);
+
+    /// <summary>No such library anywhere: calling it throws <c>DllNotFoundException</c>.</summary>
+    [System.Runtime.InteropServices.DllImport("hexdbg_no_such_library")]
+    private static extern int Absent();
+
+    /// <summary>A P/Invoke with a primitive argument and a primitive result.</summary>
+    public static int Abs(int value) => OperatingSystem.IsWindows() ? AbsWindows(value) : AbsUnix(value);
+
+    /// <summary>Two calls in one evaluation: the replay answers the first from its memo
+    /// while the second is made.</summary>
+    public static int AbsSum(int a, int b) => Abs(a) + Abs(b);
+
+    /// <summary>A P/Invoke that throws, under a <c>finally</c> the interpreter runs.</summary>
+    public static int Throws()
+    {
+        try
+        {
+            return Absent();
+        }
+        finally
+        {
+            Thread.MemoryBarrier();
+        }
+    }
+
+    /// <summary>A P/Invoke that throws under a <c>catch</c>: the program would handle it.</summary>
+    public static int Caught()
+    {
+        try
+        {
+            return Absent();
+        }
+        catch (DllNotFoundException)
+        {
+            return -1;
+        }
+    }
+
+    /// <summary>
+    /// The replay's mismatch, on purpose. The first run reads <c>holder.Field</c> as 3 and
+    /// asks for <c>memset</c> on it -- a native call handed a pointer into the holder, which
+    /// the debugger must pin -- and that call zeroes the field. The replay then reads 0,
+    /// takes the other branch, and its first call is <c>abs</c> where the memo's first is
+    /// <c>memset</c>: answered from the memo, it would return <c>memset</c>'s result as
+    /// <c>abs</c>'s. A replay is only an answer while the program is the one the first run
+    /// read, and this one is not.
+    /// </summary>
+    public static int Mismatch(Holder holder)
+    {
+        if (holder.Field != 0)
+        {
+            fixed (int* field = &holder.Field)
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    MemsetWindows(field, 0, sizeof(int));
+                }
+                else
+                {
+                    MemsetUnix(field, 0, sizeof(int));
+                }
+            }
+            return -1;
+        }
+        return Abs(-5);
+    }
+}
