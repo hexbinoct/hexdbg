@@ -97,6 +97,16 @@ judgement file that gained something. An archive's `_meta.json` records the inst
 sides differ, or when neither side recorded them: a CoreLib frame at a different line is
 the patch axis before it is the platform axis.
 
+**An arm one archive has and the other does not** (`hexdbg-always/net10.0`, until every
+machine has re-dumped with it) is never compared and never dropped silently: `crossdiff`
+prints `NOTE <scenario>: <arm> is only in <archive>; not compared` per scenario and a
+closing line per arm with the count, and the shared arms are compared as usual. It also
+notes a hexdbg arm whose `_meta.json` records a func-eval mode on one side only (an archive
+dumped before the setting, whose engine had none) or two different modes. `run.py
+--from-dump` over such an archive compares the arms it has, names the absent one, and exits
+`unavailable` (2), not green; `difftest.stale` judges that pairing's entries only from the
+archives that have the arm and lists them as not judged where none does.
+
 `run.py --baseline DIR` does the same comparison but captures fresh first, which is the
 developer's version of the question — "does this machine agree with the recorded one?"
 `crossdiff` is CI's version, and re-runs nothing.
@@ -304,9 +314,16 @@ mode in the launch arguments -- `onRequest`, the engine default, unless the arm 
 scenario says `"func_eval": "..."` (and `"func_eval_timeout_ms"`) -- because hexdbg also reads a
 per-user settings file, and an archive whose mode came from whatever file the box had would
 not say what it measured. `run.py` prints the mode beside the arm and `--dump` records it in
-`_meta.json` (`"func_eval": {"hexdbg/net10.0": "onRequest"}`). An `always` arm is what will
-diff hexdbg's func-eval answers against the oracles'; it is not added yet, and it needs its
-own arm name, since adjudications are keyed on the pair.
+`_meta.json` (`"func_eval": {"hexdbg/net10.0": "onRequest"}`).
+
+**An arm in another mode is another arm** (2026-10-19). `{"adapter": "hexdbg", "framework":
+"net10.0", "func_eval": "always"}` is named `hexdbg-always/net10.0` (`adapters.arm_name`: the
+resolved mode is in the name whenever it is not the default), so its dump file
+(`hexdbg-always_net10.0.json`), its pairing and its adjudications are its own, and a note
+written about one mode can never cover the other -- in either direction, and no verdict is
+inherited between them. Two arms that would share a name are refused. Six scenarios carry
+it (the section below says which and why); `tools/func_eval_reach.py` re-measures where a
+mode reaches.
 
 **Legal, carried from ROADMAP §6:** netcoredbg and sharpdbg are MIT, so diffing against
 them is fine as long as attribution is preserved. **vsdbg is not** — read its EULA before
@@ -3809,6 +3826,74 @@ across a 300 ms initializer frozen, 2 -> 269 with the freeze off; a gentle `Abor
 a type initializer (a safe abort is deferred inside a `.cctor`) and `RudeAbort` does, about a
 second later; a breakpoint inside an initializer the debugger runs is skipped, as both oracles
 skip it. vscode-smoke has a fifth session for it, 88/88.
+
+### hexdbg in `funcEval: always`, an arm of its own (2026-10-19, linux-x64)
+
+The arm the section above asked for: `hexdbg-always/net10.0`, beside `hexdbg/net10.0`
+(`onRequest`, unchanged), named for its mode so that its judgements are its own (see Arms).
+**Where it runs: the six scenarios the mode reaches** -- `comparer`, `usings`, `nc-evaluate`,
+`nc-evalarraysindexers`, `nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint`.
+`tools/func_eval_reach.py` ran hexdbg alone in `always` over all 41 and diffed it against the
+default arm in `captures-linux-x64` (dumped on the same engine an hour before): rows in those
+six, and in `graphs`, `stepping` and `threads`, which a second run showed are not the mode
+(the raw bytes of an exception's `_stackTrace`, the await-continuation frame split, and
+nothing). In the other 32 the arm's capture is the default arm's, so it would only duplicate
+every judgement for no information, at roughly 4 s of hexdbg per scenario plus a re-triage of
+each class whenever one moves. The price is that a scenario the mode starts to reach is not
+covered until someone looks: **re-run `func_eval_reach.py` when func-eval grows** (getters and
+calls, EVALUATOR.md section 8 question 10, will reach the `$exception` property rows first)
+and add the arm where rows appear.
+
+**The default arm is untouched**: 23 of its 24 captures in the six were byte-identical to the
+archive's, and `nc-evaluate`'s differed only in the ten `_methodPtr` native pointers that move
+on every run, in every arm.
+
+**What `always` measured.** 122 rows the `onRequest` arm diverges on are agreement under
+`always` (117 of them with both oracles): `comparer` 8 (`dict[2]`, `dict[4]`,
+`ContainsKey` at both stops, once `EqualityComparer<int>`'s initializer runs), `nc-evaluate`
+68 (every nested and parent/child static the oracles answer 5, 3, 253, 353, 401, 301 for;
+`static_property_i2` 7 and 6; `member1.Calc2()` 6; a delegate's `Target`),
+`nc-evalarraysindexers` 46 (the `dictis[...]` spellings, `indexAsString[1|3|4, str[k]]`); and
+`usings`' `TimeSpan.MaxValue.Ticks` answers 9223372036854775807, sharpdbg's value. That is
+the first slice's value in numbers: running a type initializer the oracles' way gets the
+oracles' answer.
+
+**Triage: 3,049 entries, 104 notes, no inheritance.** Most of the arm's rows are answered word
+for word as the default arm answers them. They are recorded again under the always pairing,
+one class per note of the onRequest pairing, keeping its verdict and saying why the first
+slice -- which runs type initializers and nothing else -- cannot reach that class (a
+setBreakpoints answer, a rendering choice, a binder refusal, a call the second slice would
+make, netcoredbg's own behaviour). Inheriting the default arm's non-blessing verdicts was
+drafted and dropped: it would have judged, without anyone looking, exactly the row this arm
+exists to find -- one `always` should have moved and did not -- and `decimal.One` below is
+such a row. The rows the mode moved are classes of their own:
+
+- **Refused at a call the second slice would make** (`gap` on hexdbg): the missing key's
+  `KeyNotFoundException` message takes a lock, `Monitor.TryEnter_FastPath` (`comparer`
+  `dict[7]`, the lookups of absent keys, `$exception.Message` in both exception scenarios);
+  `RuntimeHelpers.TryGetHashCode` (`dictmims[...]`); `Interop.Globalization.CompareString`
+  (`slist[str[2]]`).
+- **A binder or tree answer now reached** (`gap` on netcoredbg): CS0176 for
+  `MethodCallTest2.member1.Calc1()` and CS1503 for `dictis[str[4]]` where netcoredbg says
+  `0xADDR`; the delegate `Target` row hexdbg offers to expand. `cl.cl`'s value, `expected`
+  as the binder rule it rides on.
+- **Three suspected engine bugs**, recorded as `gap` on hexdbg and reported rather than fixed
+  here. (1) **`decimal.One` is never initialised**: `mcTest3.Calc1(1.0M)` answers 1.0 in both
+  modes where both oracles answer 2.0; `decimal.One` reads 0 in `always` and is not offered in
+  `onRequest`, although `System.Decimal` declares a `.cctor` (reflection on 10.0.13) and
+  `HEXDBG_TRACE` shows no func-eval at all -- the struct-typed static's default is not noted, or
+  is dropped before the initializer runs. (2) **A string-keyed lookup of a present key answers a
+  throw**: `dictsi[str[2]]` "threw IndexOutOfRangeException", `indexAsString[2|5|6, str[k]]`
+  reach the KeyNotFoundException path, where the same lookups for other keys agree with both
+  oracles. (3) **`str[2 + 2]`** (the program's own string) is refused as "a string this
+  evaluation built", the literal-key sentence, while `str[4]` answers.
+
+The six live, twice, green; then the whole suite with the arm, 26 minutes on this box: 40 of 41
+green, `stepping` showing the recorded await-continuation race on the base arm and green on
+its re-run. `test_diffing` 177 -> 202: the name and the launch argument per mode, two arms
+under one name refused, a judgement under either pairing never covering the other, the dump
+file and `_meta.json`, and an archive without the arm through `--from-dump`, `stale` and
+`crossdiff`.
 
 ## Reported upstream
 

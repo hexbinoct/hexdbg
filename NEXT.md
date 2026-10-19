@@ -1,5 +1,48 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64), later still: item 2(a) done -- `hexdbg-always/net10.0`, hexdbg
+in `funcEval: always` as an arm of its own, in the six scenarios the mode reaches, triaged;
+three suspected engine bugs found.** difftest/README.md has the section ("hexdbg in
+`funcEval: always`, an arm of its own").
+
+**The harness.** A hexdbg arm whose resolved mode is not the default is named
+`hexdbg-<mode>/<framework>` (`adapters.arm_name`), so its dump file, pairing and adjudications
+are its own; the default arm keeps its name and its captures (23 of 24 byte-identical to
+`captures-linux-x64` in the six, the 24th only in the `_methodPtr` pointers every run moves).
+**No inheritance between arms**: a draft let the always arm inherit the onRequest arm's
+gap/flaky verdicts for word-for-word rows; dropped, because it would judge unseen exactly the
+row the arm exists to find (one `always` should have moved and did not -- `decimal.One` is
+one). `_meta.json` records each arm's mode. An archive without the arm: `crossdiff` names it
+per scenario and in a summary and compares the rest; `--from-dump` names it and exits
+`unavailable`; `stale` lists its entries as not judged. `tools/func_eval_reach.py` says where
+a mode reaches. `test_diffing` 177 -> **202**.
+
+**Where and what.** `comparer`, `usings`, `nc-evaluate`, `nc-evalarraysindexers`,
+`nc-exceptionbreakpoint`, `nc-nojmcexceptionbreakpoint` (the reach tool over all 41; `graphs`,
+`stepping`, `threads` showed rows that a re-run proved are races). **122 rows the onRequest arm
+diverges on agree under `always`** (117 with both oracles; comparer 8, nc-evaluate 68,
+nc-evalarraysindexers 46), and usings' `TimeSpan.MaxValue.Ticks` gives sharpdbg's value: the
+first slice's measured value. 3,049 entries, 104 notes: word-for-word rows re-recorded class
+by class with why the slice cannot reach each class; moved rows as their own classes
+(`Monitor.TryEnter_FastPath`, `TryGetHashCode`, `CompareString` -- second-slice calls, gap on
+hexdbg; CS0176/CS1503/`Target` now reached, gap on netcoredbg; `cl.cl`'s value, expected).
+
+**Suspected engine bugs, recorded as gaps on hexdbg, not fixed (no `crates` change here):**
+(1) `decimal.One` is never initialised -- `mcTest3.Calc1(1.0M)` 1.0 in both modes, oracles
+2.0; `decimal.One` reads 0 under `always`, is not offered under `onRequest`, `System.Decimal`
+does declare a `.cctor` (reflection), and `HEXDBG_TRACE` shows no func-eval: the struct-typed
+static's default is not noted (`values::note_static_read` / `reads_as_default`) or is dropped
+before `run_initializers`. (2) A string-keyed lookup of a present key answers a throw:
+`dictsi[str[2]]` "threw IndexOutOfRangeException", `indexAsString[2|5|6, str[k]]` reach
+KeyNotFoundException, while keys 0, 1, 3, 4 agree with both oracles at the same stop (an
+interpreter bug the mode exposed: `str` is null until Program's initializer runs). (3)
+`dictsi[str[2 + 2]]` is refused as "a string this evaluation built" although `str[4]` is the
+program's string and `dictsi[str[4]]` answers 4. Whole suite with the arm, on the commit (18:08Z-18:34Z, 26 min, to a scratch dump): **40 of 41
+green**, `stepping` the recorded await-continuation race (netcoredbg/net10.0 dispatched, 5
+frames; 6 rows on each pairing), green on its re-run. Not done: the other three machines get
+the arm when they re-dump (until then crossdiff says it is one-sided); vscode-smoke not run (no
+DAP-surface change).
+
 **Latest: 2026-10-19 (linux-x64): both of the day's branches merged (`landing_evaluate`,
 func-eval's first slice) and `captures-linux-x64` re-dumped whole on the merged engine
 (`ed3e406`, 16:54Z-17:20Z): 41 of 41 green with nothing to triage**, hexdbg's arm recorded
@@ -147,9 +190,10 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    rows and Locals move: `$returnValue` after each step out), crossdiff osx-vs-win from the
    Windows zip the user carries (`captures-win-x64.zip`, re-packed from the new engine), then
    Linux by `--docker`, then `difftest.stale` over the three.
-2. **Func-eval: the first slice is built (2026-10-19, above); next, in order:** (a) a hexdbg
+2. **Func-eval: the first slice is built (2026-10-19, above); next, in order:** ~~(a) a hexdbg
    arm in `funcEval: always` (its own arm name, so its adjudications are its own) to diff the
-   answers against the oracles, then (b) the second slice, getters and calls, as EVALUATOR.md
+   answers against the oracles~~ **done 2026-10-19** as `hexdbg-always/net10.0` in six
+   scenarios (the top entry); its three suspected engine bugs go first, then (b) the second slice, getters and calls, as EVALUATOR.md
    section 8 question 10 designs it (JIT placeholders first), and (c) the user's question
    whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
    same four classes (the entries name no HRESULT), then prune the old refusal entries with
