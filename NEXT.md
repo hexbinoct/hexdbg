@@ -14,9 +14,11 @@ method's own brace (`Program.cs:54`) rather than in `Object..ctor()` (win) or
 whole-suite run's own capture of that scenario timed out at step 1 on the sharpdbg arm
 (30 s, while an agent's `cargo build` shared the four cores) and was replaced in the
 archive by the fourth re-run; the timeout is not recorded. Packed as
-`captures-linux-x64.zip` (205 files). **Not done:** crossdiff of linux-x64 against the
-other three (wait for their re-dumps on one engine, item 1), and re-dumping `stepping` here
-with the landing rows.
+`captures-linux-x64.zip` (205 files). `stepping` re-dumped after the merge, green, so this
+archive carries the landing rows (hexdbg 5 and 10, 8, 8, 12). The SessionStart hook
+(`.claude/hooks/session-start.sh`) checked from a fresh clone: 1 min 25 s with .NET already
+present, then `basics` green. **Not done:** crossdiff of linux-x64 against the other three
+(wait for their re-dumps on one engine, item 1).
 
 **Latest: 2026-10-19 (linux-x64, harness): item 3 below done -- a step landing evaluates
 `landing_evaluate`, so `$returnValue` reaches the archive.** A breakpoint's (or the
