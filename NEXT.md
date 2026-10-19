@@ -1,11 +1,40 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64), night: func-eval's second slice, steps 1 and 2 built --
+the replay, JIT placeholders, and calls with no IL body.** EVALUATOR.md section 8 question 10
+("Built 2026-10-19") has the record and **what it changes for steps 3-5**; difftest/README.md
+the harness half. **The mechanism, as designed:** the n-th call an evaluation cannot make is
+recorded (receiver and arguments as strong handles or primitive bytes, objects a pointer
+argument points into pinned), made with `CallParameterizedFunction`, kept in a per-request
+memo by ordinal, and the evaluation replayed; a replay whose n-th call is not the memo's is
+refused naming both (measured live: `Calls.Mismatch`, a `memset` that changes what the replay
+reads). One call per round, 16 a request; an initializer run forgets the memo. Setting as the
+first slice: `never` byte for byte, `onRequest` a lazy node naming the call (and the parts of
+a value the user asked for are the same request), `always` made; conditions/logpoints and
+rendering never make one. **Counted first** (`survey_evaluator_gaps.py --walls`, new): default
+arm 310 placeholder rows, 89 no-IL-body; **297 of the 310 have a managed pointer in or out**
+(`Unsafe.AsPointer` 286) and are refused by name -- the design's "make the placeholder itself"
+holds only for `IsBitwiseEquatable`, `IsReferenceOrContainsReferences`, `GetMethodTable`.
+`Monitor.TryEnter_FastPath` is refused by name (a lock made alone stays held). Now answering:
+`System.Array.IndexOf(words, words[1])` 1, `slist[str[k]]` (CompareString, strings pinned;
+**48 rows agree with all three oracle arms** under `always`). **The lesson for step 3:** the
+leaf is usually the wrong call -- make the nearest enclosing frame whose arguments are program
+values (escalation). `cargo test` 270 -> **283** (cil +5, funceval unit +1,
+`tests/funceval_calls.rs` +7). difftest: ten scenarios moved, classes recorded (offers
+`expected`; refused-by-name, lock, `Data`'s store, `MyInt` `gap`; `TestTimeOut` `expected`);
+`func_eval_reach.py` puts the always arm in **`graphs` and `linq`** too (eight scenarios), their
+rows recorded with no inheritance. Whole suite on the triaged commit (`cef9494`, 21:10Z-21:36Z, to a scratch dump): **41 of
+41 green** (`stepping`'s race did not show this time).
+`test_diffing` 202, vscode-smoke **90/90** (a call offered and made through VS Code). Commits
+`bdfe03c` (engine), `cef9494` (difftest), and the docs. **Not done:** steps 3-5, the
+cross-thread-dependency notification, the user's question on conditions; the other machines
+get the new rows (and the graphs/linq always arm) when they re-dump.
+
 **Latest: 2026-10-19 (linux-x64): `captures-linux-x64` re-dumped whole on `87909d7` (the
 three always-arm bugs fixed), 19:41Z-20:07Z: 41 of 41 green with nothing to triage**, both
 hexdbg arms where they run (211 files). Checked on the merge first: `cargo test` 270,
 warning-free, `test_diffing` all controls. The `e82d0f8` generation kept aside as
-`captures-linux-x64-2026-10-19-e82d0f8.zip` / `-dir`. Second slice steps 1-2 (JIT
-placeholders, no-IL-body calls, the replay memo) in progress.
+`captures-linux-x64-2026-10-19-e82d0f8.zip` / `-dir`.
 
 **Latest: 2026-10-19 (linux-x64), evening: the always arm's three suspected engine bugs
 were engine bugs, all fixed, each as its class.** EVALUATOR.md section 8 question 3 ("Three
@@ -226,7 +255,11 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    scenarios (the top entry); ~~its three suspected engine bugs go first~~ **done
    2026-10-19 evening** (`decimal.One`, the `conv.u8` widening, the binder's string copy;
    the top entry), then (b) the second slice, getters and calls, as EVALUATOR.md
-   section 8 question 10 designs it (JIT placeholders first), and (c) the user's question
+   section 8 question 10 designs it (JIT placeholders first) -- **steps 1 and 2 done
+   2026-10-19 night** (the top entry); next is step 3 as *escalation* (make the nearest
+   enclosing frame whose arguments are program values, which also covers the lock and the
+   pointer placeholders), after asking the user whether `always` may make a getter the
+   interpreter has proved writes (`Exception.Data`, `Delegate.Method`), and (c) the user's question
    whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
    same four classes (the entries name no HRESULT), then prune the old refusal entries with
    `difftest.stale` over all three archives.

@@ -10,8 +10,10 @@ default arm's capture (`hexdbg_net10.0.json`) in ARCHIVE -- a whole-suite `--dum
 the same engine and the same box. A scenario with no rows is one the mode does not reach;
 the `hexdbg-always/net10.0` arm is declared only where this finds rows that are the mode's
 (2026-10-19: comparer, usings, nc-evaluate, nc-evalarraysindexers, nc-exceptionbreakpoint,
-nc-nojmcexceptionbreakpoint). Re-run it when func-eval grows (getters and calls, EVALUATOR.md
-section 8 question 10) and add the arm where new rows appear.
+nc-nojmcexceptionbreakpoint; the same night, with the second slice's calls, graphs and linq).
+Re-run it when func-eval grows (EVALUATOR.md section 8 question 10's steps 3-5) and add the
+arm where new rows appear. ARCHIVE must be dumped on the same engine as the run: the default
+arm moves too (an offer where a refusal was).
 
 Read the rows before believing a count: a race the default arm can lose on its own -- the
 await-continuation frame split in `stepping`, the thread list in `threads`, the raw bytes of

@@ -993,7 +993,7 @@ netcoredbg#239.
 
    **Built 2026-10-19 (linux-x64 container), the first slice: the setting, the func-eval
    primitive, and the static initializer as its first consumer.** Getters and calls are
-   question 10 below, designed and not built.
+   question 10 below (its steps 1 and 2 built the same evening).
 
    *The setting* (`engine/src/settings.rs`): `funcEval` = `never` | `onRequest` | `always`
    and `funcEvalTimeoutMs` (default 5000, netcoredbg's and Visual Studio's
@@ -1489,7 +1489,8 @@ netcoredbg#239.
    answering that one would be a new intrinsic and a question for this section, not asked
    yet. With a *literal* argument it still stops at the built-string address, unchanged.
 
-10. **Func-eval, the second slice: getters and calls. Designed 2026-10-19, not built.**
+10. **Func-eval, the second slice: getters and calls. Designed 2026-10-19; steps 1 and 2 built the
+   same evening (below, "Built 2026-10-19"), steps 3-5 not.**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -1561,6 +1562,140 @@ netcoredbg#239.
    controller's, exactly as at a user's stop. Whether a condition is "implicit" (so
    `onRequest` refuses it) or the user's own request (so it runs) is the user's question,
    not yet asked; Visual Studio runs it.
+
+   **Built 2026-10-19 (evening, linux-x64): steps 1 and 2, and the replay under them.**
+
+   *Counted first* (`survey_evaluator_gaps.py --walls`, new: every hexdbg answer in an archive
+   that names a call the interpreter could not make, by method; `captures-linux-x64` as
+   re-dumped at 19:59Z on `87909d7`). Default arm: **placeholders 310 rows** --
+   `Unsafe.AsPointer` 286 (the `$exception`/`Delegate` getters `StackTrace`, `Source`,
+   `TargetSite`, `SerializationStackTraceString`, `Method`), `GetMethodTable` 10 (body calls
+   itself; `GetType()`, the LINQ span fast path), `GetArrayDataReference` 9, `Unsafe.Add` 2,
+   `IsBitwiseEquatable` 2, `IsReferenceOrContainsReferences` 1; **no IL body 89** --
+   `Exception.IsImmutableAgileException` 69 (`Data`), `Monitor.TryEnter_FastPath` 9,
+   `RuntimeHelpers.TryGetHashCode` 6, `CurrentManagedThreadId` 4, `Thread.SleepInternal` 1.
+   The always arm (six scenarios): placeholders 278 (all `AsPointer`), no IL body 120
+   (`IsImmutableAgileException` 67, `TryEnter_FastPath` 28, `CompareString` 12,
+   `TryGetHashCode` 12, `SleepInternal` 1). **The count overturned the design's premise for
+   step 1**: 297 of the 310 placeholder rows are placeholders that take or return a managed
+   pointer, which no func-eval can stand in for (below).
+
+   *The mechanism, as designed.* `cil`: `Memory::call_out` now takes the call's
+   instantiation and returns `Made` (a value, none for `void`, or an exception thrown *at the
+   call site*, so a `finally` in the interpreted caller runs and a `catch` is the catch rule's);
+   `Memory::placeholder_call` is offered every placeholder -- a throwing body and a body that
+   calls itself -- before it is refused, and "not made" refuses with the old sentence.
+   `funceval.rs`: the n-th call a run could not make is recorded as a `Call` -- the function,
+   class then method type arguments, the receiver and arguments as **strong handles**
+   (`ICorDebugHeapValue2::CreateHandle`, made at record time, before any `Continue`) or a
+   primitive's bytes, and a **pinned** handle on every object the run took an address inside
+   when a pointer is among the arguments (the interpreter's `fixed` pins nothing in the
+   program; a GC during the call would move the string under `CompareString`). The session
+   (`with_initializers`, renamed in spirit, not in name) makes it with
+   `CallParameterizedFunction` through the first slice's `func_eval` (freeze, pump, skip
+   nested stops, timeout, gentle then rude abort, re-walk), keeps the `Answer` -- a strong
+   handle on an object (`GetResult`'s own handle, or one made), a primitive's bytes read at
+   once (a non-handle value is neutered by the next `Continue`), the exception's handle and
+   type, or the failure's sentence -- in the request's memo at its ordinal, and runs the
+   evaluation again. `next_call` answers the n-th call of the replay from the memo when the
+   method (`(module, token)`) and the argument count match, and refuses otherwise with a
+   sentence naming both calls. **One call per round**: a listing goes on past a refused row,
+   so a run's second recorded call may be another row's, and once the first is answered its
+   row can make a call *before* that one; one per round keeps ordinals true by
+   construction. A type initializer run between rounds forgets the memo (the program it was
+   read from is gone). At most 16 calls a request. Handles live for the request
+   (`ReplayGuard`, dropped after the answer is rendered); an answer's *parts*, read again on
+   expansion, replay their calls in their own request.
+
+   *The setting, exactly as the first slice.* `never`: no replay is open, every sentence is
+   the old one, byte for byte (`tests/funceval_calls.rs` asserts one). `onRequest`: an
+   implicit read records the call and offers a lazy node naming it (`<not evaluated: this
+   needs a call to 'X' run in the program; expand to run it>`; a property row likewise); the
+   expansion or a `repl` evaluate runs it; and **the parts of a value the user asked for are
+   the same request** (`ValueTable::authorise`: a `repl` result, an expanded lazy node, and
+   every path under them, list under `Run`) -- without it, expanding an object a call
+   returned would replay the call under `Offer` and fail. `always`: made. A call is recorded
+   only inside a `with_calls` scope -- an evaluation, a property row's getter, a node's value
+   read again -- so **rendering never makes one** (a `DebuggerDisplay` fragment or a view is
+   step 4). Breakpoint conditions and logpoints have no watch and no replay: refused as
+   before, in every mode (a test).
+
+   *Step 1, placeholders: what is made, what cannot be.* Made: `IsBitwiseEquatable<T>`,
+   `IsReferenceOrContainsReferences<T>` (no arguments; run in the program, the placeholder
+   is compiled with the body its IL stands in for, and answers), and
+   `GetMethodTable(object)` (a `MethodTable*` comes back as a pointer value; ICorDebug
+   presents it as a reference value, read with `GetValue`). **Refused by name, with the
+   reason appended** (`...; it is not run in the program instead: ...`): a **managed-pointer
+   argument** the interpretation holds (`Unsafe.AsPointer(ref T)`, `Unsafe.Add(ref T, int)`)
+   -- nothing in ICorDebug makes a byref to an interpreter's frame -- and a **byref return**
+   (`MemoryMarshal.GetArrayDataReference`, `Unsafe.Add`): a func-eval cannot hand one back.
+   That is the 297 rows: the design's "func-eval the placeholder itself" holds only for
+   placeholders with no pointer in or out. Now answering: **`System.Array.IndexOf(words,
+   words[1])` = 1** (sharpdbg's answer; netcoredbg `error: 0xADDR`). Moved to the next wall:
+   `List<int>.Contains` past `IsBitwiseEquatable<int>` to `GetArrayDataReference`;
+   `StartsWith(p.Home.City)` past `IsReferenceOrContainsReferences` to `Unsafe.Add`;
+   `GetType()` and the LINQ span fast path past `GetMethodTable` to "reading a field through
+   an unmanaged pointer is not implemented" -- CoreLib's own IL reading the runtime's
+   `MethodTable` struct, unfinished interpreter work rather than a rule.
+
+   *Step 2, no IL body: confirmed per candidate.* `Interop.Globalization.CompareString` is a
+   blittable `DllImport` (no IL) handed two `char*` into the program's strings: **made**,
+   strings pinned, and `slist[str[k]]` answers in all twelve spellings, **48 rows now agreeing
+   with all three oracle arms** under `always`. `ICorDebugEval::CreateValue` makes nothing
+   past `R8` ("we don't support IntPtr and UIntPtr types as arguments here",
+   `CordbEval::CreateValueForType`), so a native int or pointer goes as the `I8` it is on a
+   64-bit process (measured only by its result: `CompareString` answers right). `RuntimeHelpers.TryGetHashCode`
+   (FCall): made where the argument is a program object (`dictmsmi[myStrings[k]]`, then
+   stopped at an older wall: the `MyInt` struct result is not rendered), refused where it is
+   the interpreter's box of a struct key (`dictmims`, `ValueType.GetHashCode` on a copy).
+   `Environment.CurrentManagedThreadId` where the thread has no `Thread` object: made (the
+   FCall knows the id), and the LINQ iterator then stops as a built intermediate.
+   `Thread.SleepInternal` (`TestTimeOut()`): made, aborted at `funcEvalTimeoutMs` as
+   netcoredbg's is. `Exception.IsImmutableAgileException`: made, and `Data`'s getter then
+   stores into the exception (`_data ??= ...`), which the interpreter refuses -- the call
+   bought nothing (69 rows). **`Monitor.TryEnter_FastPath` is refused by name, not made**: it
+   is a no-IL call, but a lock taken by a call made alone stays held by the evaluating thread
+   if the interpretation stops before the body that releases it, and every other thread that
+   wants it then waits forever; `Monitor` and `Lock` are refused as a class. An argument the
+   interpreter built -- a string, a heap object, a struct copy, a lambda, a runtime handle,
+   a managed pointer -- is refused by name, as designed.
+
+   *Measured with the corpus written for it* (`corpus/FuncEval`'s appended `Calls`: `abs`
+   and `memset` from the C library, a P/Invoke to a library that does not exist): two calls in
+   one evaluation (`AbsSum`) answered from the memo while the next is made; a call that
+   throws (`DllNotFoundException`) thrown at the call site, through a `finally`, and refused
+   by the catch rule under a `catch`; **the mismatch, live**: `Calls.Mismatch(holder)` makes
+   `memset` on `holder.Field` the first time, the replay reads the zero it wrote, takes the
+   other branch, and its call number 1 is `abs` where the memo's is `memset` -- refused,
+   naming both. That is the replay's one real hazard, and it is a call with a side effect on
+   what the interpretation read *before* it; the ordinal check catches it rather than
+   answering `abs` with `memset`'s result.
+
+   **What steps 1 and 2 taught, which changes the plan for 3-5:**
+   - *The leaf is usually the wrong call to make.* Most walls are a placeholder with a
+     pointer in or out, a lock, or a call followed by a store into the program -- none of
+     which a leaf func-eval can serve. The call to make is the **nearest enclosing frame
+     whose receiver and arguments are all program values**: `Exception.StackTrace`,
+     `String.get_Chars`, `List<T>.Contains`, `SR.GetResourceString` (the lock), `Exception.Data`
+     (the store), `Object.GetType()` (the `MethodTable` walk). So step 3 should be
+     **escalation**, not only "a property the binder refuses outright": on a refusal the
+     replay records the innermost interpreted frame it can hand to the program and makes that,
+     answering the frame's return as `Made`. The memo, the ordinal check and the handles carry
+     over unchanged; the record moves up the interpreter's frame stack.
+   - *A getter that writes is the user's question, not the engine's.* `Exception.Data`
+     (`_data ??= ...`) and `Delegate.Method` (a cache field) are exactly netcoredbg#238: made
+     whole they answer and mutate the program. `always` says "run program code"; whether that
+     includes a getter the interpreter has *proved* writes should be asked before step 3
+     makes them.
+   - *An offer cannot promise.* Under `onRequest` a call is offered before the run knows what
+     follows it, so `Data`'s offer expands to a store refusal and `GetType()`'s to the
+     unmanaged-pointer wall. Escalation would turn most of these into real answers; until
+     then the offer is honest about the call and silent about the next wall.
+   - *Rendering stayed out by scope, not by luck* (`with_calls`): step 4 enables it per
+     rendering site, with a lazy row under `onRequest`, and inherits the one-per-round
+     ordinal rule -- a listing is where several rows' calls interleave.
+   - *Writes (step 5)* need `NewString`/`CreateValue` the way calls needed them here: the
+     `I8` rule for native ints and the pinning of interior pointers are already in place.
 
 ## 9. Kick-off checklist, 2026-09-11
 

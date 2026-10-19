@@ -321,9 +321,9 @@ not say what it measured. `run.py` prints the mode beside the arm and `--dump` r
 resolved mode is in the name whenever it is not the default), so its dump file
 (`hexdbg-always_net10.0.json`), its pairing and its adjudications are its own, and a note
 written about one mode can never cover the other -- in either direction, and no verdict is
-inherited between them. Two arms that would share a name are refused. Six scenarios carry
-it (the section below says which and why); `tools/func_eval_reach.py` re-measures where a
-mode reaches.
+inherited between them. Two arms that would share a name are refused. Eight scenarios carry
+it -- six from the first slice, `graphs` and `linq` since the second (the sections below say
+which and why); `tools/func_eval_reach.py` re-measures where a mode reaches.
 
 **Legal, carried from ROADMAP §6:** netcoredbg and sharpdbg are MIT, so diffing against
 them is fine as long as attribution is preserved. **vsdbg is not** — read its EULA before
@@ -3931,6 +3931,70 @@ str[k]]`). Their old `gap` entries are stale and stay until the prune. Three new
   is false in this mode, becomes the lazy offer a refused static gets.
 - **`slist[str[2 + 2]]` refused at `CompareString`** (8 rows, always pairing, `gap` on
   hexdbg): the true reason now, the class `slist[str[2]]` records.
+
+### Func-eval's second slice: calls made in the program, and replayed (2026-10-19, night, linux-x64)
+
+EVALUATOR.md section 8 question 10, steps 1 and 2: a call the interpreter cannot make itself
+-- a JIT placeholder, a method with no IL body -- is recorded, made in the debuggee as a
+func-eval, kept in a per-request memo by ordinal, and the evaluation replayed; the replay's
+n-th call is answered from the memo, refused if it is not the same call. The setting governs
+it as it governs the first slice: `never` the old sentences, `onRequest` a lazy offer naming
+the call, `always` made.
+
+**Counted before building** (`tools/survey_evaluator_gaps.py --walls`, new; on
+`captures-linux-x64` as re-dumped at 19:59Z): the default arm's answers named a placeholder in
+310 rows and a method with no IL body in 89; the always arm's, 278 and 120. 297 of the 310 are
+placeholders with a managed pointer in or out (`Unsafe.AsPointer` alone is 286), which no
+func-eval can stand in for -- the count that changed the plan (EVALUATOR.md has it).
+
+**The whole suite on `bdfe03c`** (20:15Z-20:41Z, to a scratch dump): 31 of 41 green; ten
+scenarios moved, recorded class by class, one note per pairing:
+
+- **An evaluate offer for a call** (onRequest pairing, `expected`; `linq` 16 expressions,
+  `graphs`' `error.GetType().Name`, `nc-evalarraysindexers`' `dictmsmi[...]`,
+  `nc-evaluate`'s `TestTimeOut()`): `<not evaluated: this needs a call to 'X' run in the
+  program; expand to run it>`, success with an empty type, where the row was a refusal. The
+  mode's contract: an implicit read never runs a call.
+- **`Exception.Data` offered as a lazy row** (onRequest, `expected`; `graphs` and both
+  exception scenarios); **its expansion, and the always arm's row, end at the getter's store**
+  (`_data ??= ...`, which the interpreter refuses: `gap` on hexdbg; the call it needed,
+  `IsImmutableAgileException`, is made and buys nothing -- a getter made whole is step 3's).
+- **A placeholder refused by name, saying why it is not made instead** (both pairings, `gap`
+  on hexdbg; 284 + 285 rows): `Unsafe.AsPointer` (a managed-pointer argument),
+  `Unsafe.Add` and `GetArrayDataReference` (a byref return).
+- **`Monitor.TryEnter_FastPath` refused by name** (both pairings, `gap`): a lock made alone
+  stays held if the interpretation stops before the release.
+- **always only**: `dictmsmi[myStrings[k]].i` stops at the `MyInt` struct result after
+  `TryGetHashCode` is made (`gap`); `TestTimeOut()`'s `SleepInternal` is aborted at
+  `funcEvalTimeoutMs`, as netcoredbg's evaluation times out (`expected`).
+
+`stepping` showed the recorded await-continuation race (netcoredbg dispatched, 5 frames) and
+was green on its re-run.
+
+**Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against that dump:
+rows in `comparer`, `usings`, `nc-evaluate`, `nc-evalarraysindexers`, both exception
+scenarios (the six), **and `graphs` and `linq`**, where the mode is now real
+(`GetMethodTable` made and the `MethodTable*` then read; `IndexOf` answered;
+`CurrentManagedThreadId` made and the LINQ iterator then a built intermediate) -- plus
+`stepping`, the race. Both carry `hexdbg-always/net10.0` from this commit; their 63 and 175
+always rows were recorded with no inheritance, the word-for-word ones under the onRequest
+note they match (reusing the first always triage's wording where that note had one) plus why
+the mode cannot move them, the moved ones as four classes of their own: IndexOf answered
+(`gap` on netcoredbg), the `MethodTable*` wall, the built iterator, and the refused-by-name
+placeholders (`gap` on hexdbg).
+
+**Rows that now agree with the oracles**, per scenario and arm, against the archive: under
+`always`, **`nc-evalarraysindexers` 48** -- `slist[str[k]]` in all twelve spellings,
+`CompareString` made with the program's strings pinned, agreeing with all three oracle arms;
+`linq`'s `IndexOf` (4 rows) agrees with sharpdbg, netcoredbg cannot evaluate it. Under
+`onRequest`, nothing agrees by value -- an offer is not an answer -- although some `.success`
+and `.message` rows now match an oracle's shape (`graphs` 2, `linq` 10, `nc-evalarraysindexers`
+12 against both; counted here so nobody mistakes them for answers). The old entries of the
+rows that moved are stale, left for the prune.
+
+**Then the whole suite once, on the triaged commit with the two new arms** (`cef9494`,
+21:10Z-21:36Z, 26 min, to a scratch dump): **41 of 41 green**. `test_diffing` 202, all pass;
+vscode-smoke 90/90 (session 5 now offers and makes a P/Invoke through VS Code).
 
 ## Reported upstream
 
