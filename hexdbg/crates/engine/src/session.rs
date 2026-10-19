@@ -1779,10 +1779,13 @@ const RUDE_ABORT_GRACE: Duration = Duration::from_millis(3000);
 const INIT_ROUNDS: usize = 4;
 
 /// How many calls one request makes in the program before the rest stay refused
-/// (section 8 question 10). Each is a func-eval and a re-run of the whole evaluation; no
-/// corpus row has needed more than a handful, and a listing that needs more than this is
-/// one an implicit read should not be paying for.
-const MAX_CALLS: usize = 16;
+/// (section 8 question 10). Each is a func-eval and a re-run of the whole evaluation. 16
+/// until step 3 (escalation), when an exception's listing measured 28 -- `StackTrace` and
+/// `SerializationStackTraceString` about ten each (the `StackTrace` constructor, a
+/// `StringBuilder`, three `SR` resource properties, `ShowInStackTrace`, `ToString`) and
+/// `TargetSite`, `Source`, `Data` the rest -- in 357 ms on linux-x64; at 16 the last two rows
+/// stopped mid-way at whatever wall the budget left them on.
+const MAX_CALLS: usize = 64;
 
 /// What an event that arrived during a func-eval meant to it.
 enum DuringEval {
