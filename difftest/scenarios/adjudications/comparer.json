@@ -16,6 +16,14 @@
       "right": "<absent>",
       "verdict": "expected"
     },
+    "069856eb0d9d0fb0": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Monitor.TryEnter_FastPath (a `lock` in SR.GetResourceString, under a missing key's KeyNotFoundException message and $exception.Message) is a method with no IL body, and is refused by name rather than made: a lock taken by a call made on its own stays held by the evaluating thread if the interpretation stops before the body that releases it -- and every other thread that wants it then waits forever. The refusal says so where it said only 'no IL body'. Making the whole method that takes and releases the lock is step 3's. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[0].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: 'System.Threading.Monitor.TryEnter_FastPath' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: 'System.Threading.Monitor.TryEnter_FastPath' takes or releases a lock that the rest of the interpreted body would release or had taken, and a lock taken by a call made on its own stays held by this thread if the interpretation stops before it is released\"",
+      "verdict": "gap"
+    },
     "0b715ca1059bb49d": {
       "left": "'{System.Collections.Generic.KeyNotFoundException}'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19), a row the mode moved: dict[7], a missing key. Under always hexdbg runs the type initializer the onRequest arm offers here (EqualityComparer<int>), and that is why dict[2], dict[4] and both ContainsKey rows now agree with both oracles and leave no row under this pairing. The missing key's KeyNotFoundException then needs its message, the interpreted SR.GetResourceString path takes a lock, and System.Threading.Monitor.TryEnter_FastPath is an FCall with no IL body: running it would be a call by func-eval, which the first slice does not make (it runs initializers only; calls are the second slice, EVALUATOR.md section 8 question 10). So hexdbg refuses and names the method where netcoredbg answers the exception object (success:true, its convention) and sharpdbg its error-as-result. gap on hexdbg, honestly refused. Same cause as $exception.Message in nc-exceptionbreakpoint and nc-nojmcexceptionbreakpoint and the KeyNotFoundException lookups in nc-evalarraysindexers under this arm.",
@@ -358,6 +366,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
       "path": ".stops[0].evaluate.dict.ContainsKey(9).type",
       "right": "<absent>",
+      "verdict": "gap"
+    },
+    "901519868ea605a7": {
+      "left": "<absent>",
+      "note": "EVALUATOR.md section 8 question 10, func-eval's second slice, steps 1 and 2, built 2026-10-19: a call the interpreter cannot make itself -- a JIT placeholder, or a method with no IL body (an FCall, a P/Invoke) -- is recorded, made in the debuggee as a func-eval (CallParameterizedFunction), its answer kept in a per-request memo by ordinal, and the evaluation replayed; the replay's n-th call is answered from the memo and refused if it is not the same call. Monitor.TryEnter_FastPath (a `lock` in SR.GetResourceString, under a missing key's KeyNotFoundException message and $exception.Message) is a method with no IL body, and is refused by name rather than made: a lock taken by a call made on its own stays held by the evaluating thread if the interpretation stops before the body that releases it -- and every other thread that wants it then waits forever. The refusal says so where it said only 'no IL body'. Making the whole method that takes and releases the lock is step 3's. gap on hexdbg.",
+      "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
+      "path": ".stops[1].evaluate.dict[7].message",
+      "right": "\"'dict[7]' is not evaluated: 'System.Threading.Monitor.TryEnter_FastPath' has no IL body to interpret, and running it would be a func-eval; it is not run in the program instead: 'System.Threading.Monitor.TryEnter_FastPath' takes or releases a lock that the rest of the interpreted body would release or had taken, and a lock taken by a call made on its own stays held by this thread if the interpretation stops before it is released\"",
       "verdict": "gap"
     },
     "9075d7588079bc7a": {

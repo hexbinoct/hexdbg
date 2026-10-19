@@ -467,11 +467,75 @@ def self_test():
     return 1 if failures else 0
 
 
+# ---------------------------------------------------------------------------
+# --walls: func-eval's second slice (EVALUATOR.md section 8 question 10) counts its
+# targets by the wall the engine's live answer names, not by a note: every string in
+# every hexdbg arm's capture that is one of the interpreter's call refusals.
+
+WALLS = (
+    ("placeholder", re.compile(r"the IL body of '([^']+)' is a placeholder")),
+    ("placeholder (calls itself)", re.compile(r"the IL body of '([^']+)' calls itself")),
+    ("no IL body", re.compile(r"'([^']+)' has no IL body to interpret")),
+    ("thread id", re.compile(r"(Environment\.CurrentManagedThreadId) is read from the stopped thread's")),
+)
+
+
+def survey_walls(captures):
+    """(arm, kind, method) -> [rows, scenarios], from every hexdbg arm in the archive."""
+    out = collections.defaultdict(lambda: [0, set()])
+
+    def walk(node, scenario, arm):
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v, scenario, arm)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, scenario, arm)
+        elif isinstance(node, str):
+            for kind, pattern in WALLS:
+                m = pattern.search(node)
+                if m:
+                    # a refusal the second slice has since worded is still that wall
+                    if "it is not run in the program instead" in node:
+                        kind += ", not made"
+                    entry = out[(arm, kind, m.group(1))]
+                    entry[0] += 1
+                    entry[1].add(scenario)
+                    break
+
+    for path in sorted(glob.glob(os.path.join(captures, "*", "hexdbg*_net*.json"))):
+        scenario = os.path.basename(os.path.dirname(path))
+        arm = os.path.basename(path)[:-5]
+        with open(path, encoding="utf-8") as fh:
+            walk(json.load(fh), scenario, arm)
+    return out
+
+
+def print_walls(captures):
+    walls = survey_walls(captures)
+    print("Func-eval's second slice: the call walls in %s" % os.path.basename(captures))
+    print("(rows: every evaluate result and tree value that names the wall)")
+    for arm in sorted({k[0] for k in walls}):
+        print("\n  %s" % arm)
+        rows = sorted(((v[0], k[1], k[2], v[1]) for k, v in walls.items() if k[0] == arm),
+                      key=lambda r: (r[1], -r[0]))
+        for kind in sorted({r[1] for r in rows}):
+            total = sum(r[0] for r in rows if r[1] == kind)
+            print("    %-34s %5d" % (kind, total))
+            for count, _, method, scenarios in (r for r in rows if r[1] == kind):
+                print("      %5d  %-62s %s" % (count, method, ",".join(sorted(scenarios))))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--self-test", action="store_true",
                     help="check the classifier against known readings and exit")
+    ap.add_argument("--walls", action="store_true",
+                    help="count the calls the interpreter could not make (JIT placeholders, "
+                         "methods with no IL body), by method, per hexdbg arm, from the "
+                         "archive's live answers: func-eval's second slice's targets")
     ap.add_argument("--captures", default="captures-win-x64",
                     help="archive of captures to read hexdbg's live answers from. The "
                          "numbers are only as current as the archive: this survey read "
@@ -488,6 +552,8 @@ def main(argv=None):
     captures = args.captures
     if not os.path.isabs(captures):
         captures = os.path.join(ROOT, captures)
+    if args.walls:
+        return print_walls(captures)
 
     total, exprs, off_path = collect_entries()
 

@@ -516,6 +516,18 @@ async function funcEvalSession(check) {
   const repl = await session.customRequest("evaluate", { expression: "Later.Value", frameId: top.id, context: "repl" });
   check("a Debug Console evaluation is a request and answers", repl.result === "7" && !(repl.presentationHint || {}).lazy, repl);
 
+  // The second slice (section 8 question 10): a value that needs a call made in the program
+  // -- here a P/Invoke, which has no IL to interpret -- is offered the same way, naming the
+  // call, and the expansion makes it and replays the evaluation with its answer.
+  const call = await session.customRequest("evaluate", { expression: "Calls.Abs(-7)", frameId: top.id, context: "watch" });
+  check(
+    "a watch that needs a call is a lazy node naming it",
+    call.presentationHint && call.presentationHint.lazy === true && call.variablesReference > 0 && /needs a call to 'FuncEval\.Calls\.Abs/.test(call.result),
+    call
+  );
+  const made = await session.customRequest("variables", { variablesReference: call.variablesReference });
+  check("expanding it makes the call and answers", made.variables.length === 1 && made.variables[0].value === "7" && !(made.variables[0].presentationHint || {}).lazy, made.variables);
+
   const scopes = await session.customRequest("scopes", { frameId: top.id });
   const locals = await session.customRequest("variables", { variablesReference: scopes.scopes[0].variablesReference });
   const holder = locals.variables.find((v) => v.name === "holder");

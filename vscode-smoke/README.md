@@ -33,7 +33,7 @@ renamed the macOS executable from `Contents/MacOS/Electron` to `Code`, and 2.x s
 spawns the old name (`spawn .../Electron ENOENT`, measured 2026-09-25 on the first Mac
 run). 3.x wants Node 22.
 
-The result is the exit code, one line on the console (`[hexdbg smoke] 88/88 checks
+The result is the exit code, one line on the console (`[hexdbg smoke] 90/90 checks
 passed`), and three files in `out/`:
 
 - `report.json`: every check with its evidence, every response with `success: false`, any
@@ -90,6 +90,9 @@ the initializer's line appears; a `repl` evaluation runs one directly; a `Static
 that needs its initializer is lazy in the tree and answers when expanded; the program runs to
 its end with each initializer run once and the object made to force it never finalized. The
 launch attributes `funcEval` and `funcEvalTimeoutMs` are declared in `package.json`. 88 checks.
+Since the second slice (§8 question 10, 2026-10-19) the session also watches `Calls.Abs(-7)`, a
+P/Invoke the interpreter cannot run: a lazy node naming the call, whose expansion makes it in
+the program and answers `7`. 90 checks.
 
 **What the two new sessions found on their first run (2026-09-28, Mac):** two threads hitting
 one breakpoint at one synchronisation point were reported as **one** stop. The engine held a
