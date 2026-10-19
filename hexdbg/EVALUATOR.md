@@ -791,6 +791,8 @@ Re-triage them when that scenario is next triaged, or after the Mac re-dumps.
   `1.0`, not `2.0`, and the arithmetic is right: `d + 1` lowers to `d + decimal.One`, and
   `decimal.One` is a static whose `.cctor` has not run at that stop, so it reads as its
   actual storage, `0` — the same §8 question 3 gap as `static_property_i2`, one level in.
+  (Closed 2026-10-19: `always` answers 2.0, `onRequest` offers it; §8 question 3, "Three
+  bugs the always arm found".)
   `Delegate.Method`, `SortedSet.Min` and `LinkedListNode.ValueRef` all now *run* where M3b
   stopped at a struct receiver, and each reaches an allocation, a struct-with-children, or a
   byref the value layer cannot spell — every one a `gap` where netcoredbg func-evals. `point.
@@ -1038,8 +1040,10 @@ netcoredbg#239.
    (`presentationHint.lazy`, text `<not read: this static may need the type initializer of
    'T' to run first; expand to run it>` or `<reads 0, but the type initializer of 'T' may not
    have run yet; expand to run it>`); `variables` on it runs the initializer and answers one
-   child, and a `repl` evaluate runs it directly. A default read deep inside a CoreLib body
-   is not offered: only the chain's own root is that value's doubt. `always` runs every
+   child, and a `repl` evaluate runs it directly. ~~A default read deep inside a CoreLib body
+   is not offered: only the chain's own root is that value's doubt.~~ Overturned the same
+   evening: a default read at any depth is offered where its type shows no other evidence of
+   having been initialised (below, "Three bugs the always arm found"). `always` runs every
    noted initializer, `Default` ones included where the type declares a `.cctor`. Breakpoint
    conditions and logpoints never run one, in any mode (no watch is open there); see
    question 10.
@@ -1087,6 +1091,59 @@ netcoredbg#239.
    resolve the name. The seventh, `nc-nojmcasyncstepping`, is netcoredbg against sharpdbg
    only and not this change. The diffing against the oracles of what `always` answers is
    the next harness item: a second hexdbg arm.
+
+   **Three bugs the always arm found, fixed 2026-10-19 (evening), each as its class.**
+   The `hexdbg-always/net10.0` arm (difftest/README.md) showed three rows where running the
+   oracles' initializers still did not give the oracles' answers. None was the mode's fault.
+   - *`decimal.One` was never initialised -- the class: a value computed from a static in
+     this question's doubt answered silently.* `d + 1` lowers to `decimal.op_Addition(d,
+     decimal.One)`, and C#'s `const decimal` is a `static readonly` the `.cctor` of
+     `System.Decimal` fills (`[DecimalConstant]` on the field). Reading the attribute as a
+     constant was considered and not done: it would answer `decimal.One` and nothing else,
+     where the cause was general. **A non-primitive struct static (not at an RVA, not a
+     thread static) arrives from `GetStaticFieldValue` as a reference to its box**,
+     `ELEMENT_TYPE_CLASS` (`debug/di/rsclass.cpp`, `CordbClass::GetStaticFieldValue2`,
+     `fIsBoxed`), and `values::reads_as_default` judged the reference -- which exists before
+     the initializer has run -- so the zero bytes behind it were never noted: no initializer
+     under `always`, no offer under `onRequest`. Measured: element type 18, exact type 17,
+     sixteen zero bytes. It now reads the box when the reference's exact type is a value
+     type. Fixing that alone left `onRequest` answering `mcTest3.Calc1(1.0M)` 1.0 in a
+     watch, because only the chain's root was doubted, and only on the Phase 1 walk: so
+     `static_property_i2` (2 where the oracles say 7 and 6), `this_static_i` (0 for 3, a
+     static through `this`) and `nested_static_i` (0 for 253, a bare identifier) were
+     silently wrong too. **The rule now: a doubt noted at any depth makes the answer an
+     offer**, with what it reads (`<reads 1.0, but the type initializer of 'decimal' may not
+     have run yet; expand to run it>`), in `evaluate` and on a property row; and a refusal
+     *grown by* the root's doubt (the item-11 null-reference sentence, `str[2]` on a `str`
+     that reads null) is offered like a refused static. A refusal for any other reason
+     stays one. To keep deep reads honest, a `Default` note counts only where the type
+     shows no non-default static (`funceval::initialised_by_evidence`: program code that
+     touches a static runs the initializer first, so one non-default static proves it has
+     run); the first draft without it offered `people.Exists(p => p.Name.StartsWith(...))`
+     because `GlobalizationMode.Settings.Invariant` read `false`. `always` skips running such
+     types too. The item-11 sentence's last clause is now the mode's: under `never` it is
+     unchanged, otherwise it says the default is the program's own.
+   - *`dictsi[str[2]]` threw `IndexOutOfRangeException` -- the class: integer widening.*
+     Not `str` being null (the initializer had run and `str[2]` read `"two"`). `conv.u8`,
+     `conv.u` and `conv.r.un` sign-extended an `int32`; ECMA-335 Table III.8 has them
+     zero-extend / read it unsigned. `Dictionary` computes its bucket with
+     `HashHelpers.FastMod(uint hashCode, ...)` over `ulong`s, so every key whose
+     non-randomized hash has bit 31 set landed outside the bucket array or on the wrong
+     chain: "two" (0x956f05bb), "five", "six" of `nc-evalarraysindexers`' keys, exactly the
+     ones that failed. Fixed in `cil::interp::convert`, with a float in `[2^63, 2^64)` no
+     longer saturating under `conv.u8` and `conv.r4` of an integer rounded once.
+   - *`dictsi[str[2 + 2]]` refused as "a string this evaluation built" -- the class: a live
+     value's provenance lost on the way to a call.* `2 + 2` sends the read through the
+     binder, whose argument path read the live result as a C# primitive -- for a string, its
+     text, rebuilt as the evaluation's own -- and the indexer's hashing refuses to take the
+     address of a built string's characters. `binder::argument` keeps a live string or
+     object live; a value-type primitive is still passed computed. `dictsi[str[2 + 2]]`
+     answers 4; `slist[str[2 + 2]]` is now refused for its true reason, the culture's
+     `CompareString`, a call the second slice would make.
+
+   `tests/funceval_found.rs` holds all three at the harness's own stops in the ported
+   corpora (four tests, all failing before), and `cil`'s
+   `widening_an_int32_follows_the_targets_sign` runs `FastMod` as Roslyn emits it.
 
    **Built 2026-09-18 (item 11), and the flag was the smaller half.** `Variable` carries
    `may_be_uninitialised`, set on an evaluated expression and on every static row in the

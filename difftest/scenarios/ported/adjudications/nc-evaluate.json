@@ -880,6 +880,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "0d22cdf6b237c712": {
+      "left": "'7.1'",
+      "note": "funcEval onRequest (this arm's mode, 2026-10-19 evening): a refusal GROWN BY the root's own section 8 question 3 doubt is offered instead of refused. Program.str (nc-evalarraysindexers) and test_static_class1_t.cl (nc-evaluate) are statics of types whose initializer has not run at the stop; they read null, and an index or member on them was refused 'Object reference not set to an instance of an object. 'str' is a static field of ..., which declares a static constructor, and its storage reads as the default ... hexdbg reads static storage as it is and will not run a type initializer to find out' -- the item-11 hedge, whose last clause is false in this mode, where hexdbg does run it on request. The read is one initializer away, so it is offered the way a refused static is ('<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>'); expanding runs the initializer and evaluates again, and the always arm answers these rows outright (dictsi[str[2]] 2, indexAsString[2, str[2]] 4, dictsi[str[2 + 2]] 4, agreeing with both oracles). A refusal for any other reason stays a refusal, whatever the evaluation read on the way. Each arm right for its own mode: expected. Supersedes, for these rows, the 35-row item-11 gap entries keyed on the hedge's text.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.cl.field_d1.result",
+      "right": "\"<not evaluated: this may need the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' to run first; expand to run it>\"",
+      "verdict": "expected"
+    },
     "0d424b030a95fb60": {
       "left": "5",
       "note": "netcoredbg puts an array's element count in namedVariables; hexdbg puts it in indexedVariables (the DAP field for indexed children) and leaves namedVariables unset for arrays. The other half of the indexedVariables rule.",
@@ -2056,6 +2064,14 @@
       "right": "\"Operator '&&' cannot be applied to operands of type 'decimal' and 'decimal'\"",
       "verdict": "expected"
     },
+    "1d8f4d6c1d18f91b": {
+      "left": "'253'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[4].evaluate.nested_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_nested.test_nested_1.test_nested_2' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "1dcbbc5fbaebfd99": {
       "left": "<absent>",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -2599,6 +2615,14 @@
       "path": ".stops[13].evaluate.1??A_class.result",
       "right": "\"error: Operator '??' cannot be applied to operands of type 'int' and 'coalesce_test_A'\"",
       "verdict": "gap"
+    },
+    "270b41846826e6af": {
+      "left": "'7'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_static_class1_t.static_property_i2.result",
+      "right": "\"<reads 2, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "2713088f02f20d89": {
       "left": "<absent>",
@@ -3616,6 +3640,14 @@
       "right": "<absent>",
       "verdict": "gap"
     },
+    "3789e69220bc4686": {
+      "left": "'401'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[6].evaluate.static_i_f_child.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_child' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "37947ac5d0f45681": {
       "left": "'System.Reflection.RuntimeMethodInfo'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A property row whose getter hexdbg does not run. Running a getter is a call by func-eval, the second slice (EVALUATOR.md section 8 question 10), not a type initializer, so the mode leaves the row as it was. The onRequest pairing's note for the same row: M2b lists a property row and REFUSES it where netcoredbg func-evaluates it. This is the milestone's central trade and it is deliberate, so it is recorded as a gap rather than blessed: a reader does want to see Data, StackTrace, Source and TargetSite, and hexdbg does not show them. What hexdbg shows instead is the row, by name, with the reason it cannot be read - not silence, and not a value obtained by running code in the debuggee.\n\nRead it next to what the same expansion costs on the other arm. netcoredbg's func-eval of these getters MUTATES the exception it is being asked to display, and this suite measures that directly: after netcoredbg expands $exception, its own _source holds \"VSCodeTestExceptionBreakpoint\", its _data holds a freshly allocated ListDictionaryInternal, and its _exceptionMethod holds a RuntimeMethodInfo - all three of which read null on hexdbg, because they ARE null in the program. That is 38 further divergences in this run, on the fields rather than the properties, and it is netcoredbg#238, which we filed. So the arms do not differ by one being more complete: they differ by one of them changing the object under inspection to fill the rows.\n\nWhere the getter needs nothing forbidden, hexdbg answers and the arms agree - Message, HResult, InnerException, HelpLink, HasBeenThrown and SerializationWatsonBuckets on System.Exception all match netcoredbg exactly, computed by interpreting the IL with no func-eval. Message is the one to notice: its getter is _message ?? <build a string>, and interpreting it takes the branch the program would take, so the allocation on the other side of the ?? never happens. A func-eval cannot make that distinction, because it runs whatever the method does.\n\nThe refusals divide into three real causes and each names itself in the row:\n  - the getter would ALLOCATE (StackTrace, SerializationStackTraceString build a string; Data news up a ListDictionaryInternal). No number of added opcodes reaches these - the interpreter not allocating is the rule, so the answer is an intrinsic that builds the value in our own process, the same way the fold already answers \"test\" + \"\".\n  - the getter calls a method with NO IL BODY (Data reaches Exception.IsImmutableAgileException, an internal call). Running it is a func-eval by definition.\n  - the getter uses an opcode not implemented yet (TargetSite and Source open with ldloca). This one is ordinary unfinished work, not a rule.\n\nDelegate rows (Method, Target, HasSingleTarget) are the same trade: netcoredbg's Delegate.Method func-eval is what populates _methodBase in its own tree.\n\nJudged on the hexdbg pairing only, and value-fingerprinted, so each row re-opens by itself when its reason changes - which is what makes this a live worklist rather than a blanket. The netcoredbg-vs-sharpdbg entries on these paths have their own causes and keep their own notes.",
@@ -3744,6 +3776,14 @@
       "right": "\"<unavailable: the IL body of 'System.Runtime.CompilerServices.Unsafe.AsPointer' is a placeholder the runtime replaces when it compiles the method (it only throws System.PlatformNotSupportedException), so there is nothing here to interpret>\"",
       "verdict": "gap"
     },
+    "3a3dbb432a7b6075": {
+      "left": "'7'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.static_property_i2.result",
+      "right": "\"<reads 2, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "3a9b4116e4e913f2": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'decimal' and 'string'\"",
       "note": "Both arms name a cause and word it differently, and neither is uniformly better. sharpdbg is right about `this` in a static method (\"Keyword 'this' is not valid in a static property, static method, or static field initializer\") where netcoredbg says \"The name 'this' does not exist in the current context\", which is misleading. netcoredbg is right about type names in diagnostics, using the fully-qualified 'VSCodeTestEvaluate.TestOperators1' where sharpdbg's short 'TestOperators1' can be ambiguous. netcoredbg also leaks raw Roslyn text including the CS code and a trailing newline (\"error CS1519: Invalid token '' in class, struct, or interface member declaration\"), which is a compiler's message about a synthesised snippet, not a debugger's message about the user's expression. Recorded rather than blessed because the wording is the agent-facing surface, and the transport bug from eval-transport applies to every one of these as well.",
@@ -3775,6 +3815,14 @@
       "path": ".stops[1].evaluate.testStruct << 1.type",
       "right": "<absent>",
       "verdict": "gap"
+    },
+    "3aecbf490310e392": {
+      "left": "<absent>",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.cl.cl.result",
+      "right": "\"<reads null, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "3b4590d05ec927cd": {
       "left": "\"error: Operator '>>' cannot be applied to operands of type 'float' and 'int'\"",
@@ -4191,6 +4239,14 @@
       "path": ".stops[1].evaluate.testClass << 1.message",
       "right": "\"'testClass << 1' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "4167c168fd7195f7": {
+      "left": "<absent>",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.cl.st.result",
+      "right": "\"<reads {VSCodeTestEvaluate.test_struct1_t}, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "417f92c9aafaf1c5": {
       "left": "76",
@@ -5984,6 +6040,14 @@
       "right": "'VSCodeTestEvaluate.test_array[4]'",
       "verdict": "gap"
     },
+    "60d2fb17a50594f5": {
+      "left": "'6'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.test_static_struct1_t.static_property_i2.result",
+      "right": "\"<reads 2, but the type initializer of 'VSCodeTestEvaluate.test_static_struct1_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "60e9a15ce654d7ab": {
       "left": "'The breakpoint is pending and will be resolved when debugging starts.'",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A setBreakpoints answer, given before the launch completes: no debuggee code runs to produce it, so the mode cannot reach it. The onRequest pairing's note for the same row: hexdbg resolves setBreakpoints through the launched program's PDB before its module has loaded, so it answers verified:true with the line it will stop on (for a request inside a multi-line statement, the statement's first line); netcoredbg answers verified:false 'pending', echoing the requested line, and binds later. Both are legitimate DAP answers to a breakpoint set before configurationDone.",
@@ -6255,6 +6319,14 @@
       "path": ".stops[1].evaluate.testClass << 1.success",
       "right": "False",
       "verdict": "gap"
+    },
+    "65f897eeb7899c51": {
+      "left": "'double'",
+      "note": "funcEval onRequest (this arm's mode, 2026-10-19 evening): a refusal GROWN BY the root's own section 8 question 3 doubt is offered instead of refused. Program.str (nc-evalarraysindexers) and test_static_class1_t.cl (nc-evaluate) are statics of types whose initializer has not run at the stop; they read null, and an index or member on them was refused 'Object reference not set to an instance of an object. 'str' is a static field of ..., which declares a static constructor, and its storage reads as the default ... hexdbg reads static storage as it is and will not run a type initializer to find out' -- the item-11 hedge, whose last clause is false in this mode, where hexdbg does run it on request. The read is one initializer away, so it is offered the way a refused static is ('<not evaluated: this may need the type initializer of 'T' to run first; expand to run it>'); expanding runs the initializer and evaluates again, and the always arm answers these rows outright (dictsi[str[2]] 2, indexAsString[2, str[2]] 4, dictsi[str[2 + 2]] 4, agreeing with both oracles). A refusal for any other reason stays a refusal, whatever the evaluation read on the way. Each arm right for its own mode: expected. Supersedes, for these rows, the 35-row item-11 gap entries keyed on the hedge's text.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.cl.field_d1.type",
+      "right": "''",
+      "verdict": "expected"
     },
     "66166c4f30b75f4d": {
       "left": "\"error: The name 'VSCodeTestEvaluate.test_static_struct1_t.not_declared' does not exist in the current context\"",
@@ -9040,6 +9112,14 @@
       "right": "\"'testStruct2 + 1' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
     },
+    "905bc5888bd7a21a": {
+      "left": "'301'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[6].evaluate.static_i_f_parent.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_parent' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
+    },
     "9069f10379a2fe93": {
       "left": "\"error CS0019: Operator ?? cannot be applied to operands of type 'int' and 'VSCodeTestEvaluate.coalesce_test_A'\"",
       "note": "hexdbg-always/net10.0 (funcEval always, 2026-10-19): answered word for word as hexdbg/net10.0 answers it under onRequest. A refusal the parser or binder makes before any value is read, so there is no static read for the mode to act on. The onRequest pairing's note for the same row: Both arms refuse the expression. netcoredbg parsed and bound it and names the actual fault (CS0019 operator not applicable to these operand types, CS0023, CS1519, a conversion that does not exist, an undeclared name inside a larger expression); hexdbg's Phase 1 evaluator refuses the whole form as Phase 3 without looking inside, so its message is honest but less specific. Gap on hexdbg; re-opens with the Phase 3 evaluator, which must diagnose at least as precisely as this.",
@@ -9639,6 +9719,14 @@
       "path": ".stops[1].evaluate.1m || 1m.success",
       "right": "True",
       "verdict": "gap"
+    },
+    "9ab079fbd51fa737": {
+      "left": "'2.0'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[10].evaluate.mcTest3.Calc1(1.0M).result",
+      "right": "\"<reads 1.0, but the type initializer of 'decimal' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "9b96363168ea934a": {
       "left": "'{int[2, 3]}'",
@@ -10358,6 +10446,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[13].scopes[0:Locals].variables[25:lambda2].children[6:_methodPtrAux].type",
       "right": "'nint'",
+      "verdict": "expected"
+    },
+    "a63859a8ba8858af": {
+      "left": "'8'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_class1_t.st.field_i1.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_static_class1_t' may not have run yet; expand to run it>\"",
       "verdict": "expected"
     },
     "a6688f7c8d9d966b": {
@@ -12454,6 +12550,14 @@
       "pair": "netcoredbg/net10.0 vs hexdbg-always/net10.0",
       "path": ".stops[9].frames[0:VSCodeTestEvaluate.Program.Main()].name",
       "right": "'VSCodeTestEvaluate.Program.Main(string[] args)'",
+      "verdict": "expected"
+    },
+    "c7e021d4a602cc07": {
+      "left": "'6'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[2].evaluate.VSCodeTestEvaluate.test_static_struct1_t.static_property_i2.result",
+      "right": "\"<reads 2, but the type initializer of 'VSCodeTestEvaluate.test_static_struct1_t' may not have run yet; expand to run it>\"",
       "verdict": "expected"
     },
     "c7e70ed9d4881a06": {
@@ -15375,6 +15479,14 @@
       "path": ".stops[13].evaluate.test_struct??test_struct.message",
       "right": "\"'test_struct??test_struct' is not evaluated: Phase 1 supports identifiers, field access (a.b.c), array Length and indexing by integers (a[0], g[1, 2]); properties, method calls, operators and literals are Phase 3\"",
       "verdict": "gap"
+    },
+    "f9ee38446cbaeb07": {
+      "left": "'3'",
+      "note": "funcEval onRequest (this arm's mode; the class the 2026-10-19 default-reading-doubt entries record, widened the same evening): a value COMPUTED FROM a static that read as its type's default, where that type declares an initializer the session has not run and nothing proves the program has, is offered with what it reads -- '<reads 2, but the type initializer of 'T' may not have run yet; expand to run it>' -- instead of answered. Until then only the chain's own root static was doubted, so these rows were silently wrong numbers: static_property_i2 answered 2 where both oracles answer 7 and 6 (the getter reads the unrun static), this_static_i 0 for 3 (a static read through 'this'), nested_static_i 0 for 253 and static_i_f_child/parent 0 for 401/301 (bare identifiers), st.field_i1 0 for 8 and cl.cl / cl.st (members of an unrun static), and mcTest3.Calc1(1.0M) 1.0 for 2.0 -- 'd + 1' reads decimal.One, a static readonly the .cctor of System.Decimal fills, which also arrived as a reference to its box and so was never seen as a default at all (values::reads_as_default, fixed the same commit). A silently wrong value is worse than an offer: expanding runs the initializer and answers the oracles' value (crates/engine/tests/funceval_found.rs), and the always arm answers them outright. A default read inside an interpreted body counts only where the type shows no non-default static (funceval::initialised_by_evidence), so a culture switch that reads false in a type the program initialised long ago is not offered. Each arm right for its own mode: expected.",
+      "pair": "netcoredbg/net10.0 vs hexdbg/net10.0",
+      "path": ".stops[3].evaluate.this_static_i.result",
+      "right": "\"<reads 0, but the type initializer of 'VSCodeTestEvaluate.test_this_t' may not have run yet; expand to run it>\"",
+      "verdict": "expected"
     },
     "fa32f78376dbbfba": {
       "left": "<absent>",

@@ -3886,7 +3886,8 @@ such a row. The rows the mode moved are classes of their own:
   throw**: `dictsi[str[2]]` "threw IndexOutOfRangeException", `indexAsString[2|5|6, str[k]]`
   reach the KeyNotFoundException path, where the same lookups for other keys agree with both
   oracles. (3) **`str[2 + 2]`** (the program's own string) is refused as "a string this
-  evaluation built", the literal-key sentence, while `str[4]` answers.
+  evaluation built", the literal-key sentence, while `str[4]` answers. **All three were
+  engine bugs and are fixed** (the next section).
 
 The six live, twice, green; then the whole suite with the arm, 26 minutes on this box: 40 of 41
 green, `stepping` showing the recorded await-continuation race on the base arm and green on
@@ -3894,6 +3895,42 @@ its re-run. `test_diffing` 177 -> 202: the name and the launch argument per mode
 under one name refused, a judgement under either pairing never covering the other, the dump
 file and `_meta.json`, and an archive without the arm through `--from-dump`, `stale` and
 `crossdiff`.
+
+### The always arm's three bugs, fixed (2026-10-19, evening, linux-x64)
+
+Each was an engine bug the mode exposed, not the mode, and each is fixed as its class
+(`hexdbg/EVALUATOR.md` section 8 question 3, "Three bugs the always arm found";
+`crates/engine/tests/funceval_found.rs` holds them at these very stops):
+
+1. **`decimal.One`**: a struct-typed static arrives as a reference to its box, and the
+   default test judged the reference, so the zero storage was never noted. Fixed, and the
+   class with it: under `onRequest` a value computed from a static in that doubt is offered
+   at any depth, not only at the chain's root.
+2. **`dictsi[str[2]]`**: `conv.u8` sign-extended the `uint` hash in `HashHelpers.FastMod`, so
+   the keys whose hash has bit 31 set ("two", "five", "six") fell outside the bucket array or
+   on the wrong chain. Not `str` being null: the initializer had run.
+3. **`dictsi[str[2 + 2]]`**: the binder rebuilt the program's string as text of its own.
+
+**Measured, the six scenarios then the whole suite (19:10Z-19:37Z, 26 min): 40 of 41 green,
+`stepping` the recorded await-continuation race on the netcoredbg/net10.0 arm, green on its
+re-run.** Nothing outside `nc-evaluate` and `nc-evalarraysindexers` moved (`graphs` and
+`stepping` differ from the archive only in the `_stackTrace` bytes and the frame split that
+move every run). **Rows that now agree with all three oracle arms, under `always`: 61** --
+`nc-evaluate` 1 (`mcTest3.Calc1(1.0M)`, 2.0), `nc-evalarraysindexers` 60 (15 expressions:
+`dictsi[str[2]]` in six spellings, `dictsi[str[2 + 2]]` in six, `indexAsString[2|5|6,
+str[k]]`). Their old `gap` entries are stale and stay until the prune. Three new classes:
+
+- **The doubt offered at any depth** (`nc-evaluate`, 12 rows, `onRequest` pairing,
+  `expected`): rows the arm used to answer silently wrong -- `static_property_i2` 2 for 7
+  and 6, `this_static_i` 0 for 3, `nested_static_i` 0 for 253, `static_i_f_child/parent` 0
+  for 401/301, `st.field_i1` 0 for 8, `cl.cl`, `cl.st`, and `mcTest3.Calc1(1.0M)` 1.0 for
+  2.0 -- now offered with what they read.
+- **A refusal grown by the root's doubt, offered** (`nc-evalarraysindexers` 74 rows, the
+  35 `str[...]` expressions, and `nc-evaluate`'s `cl.field_d1`, 2; `onRequest` pairing,
+  `expected`): the item-11 null-reference sentence, whose "will not run a type initializer"
+  is false in this mode, becomes the lazy offer a refused static gets.
+- **`slist[str[2 + 2]]` refused at `CompareString`** (8 rows, always pairing, `gap` on
+  hexdbg): the true reason now, the class `slist[str[2]]` records.
 
 ## Reported upstream
 

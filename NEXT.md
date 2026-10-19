@@ -1,5 +1,27 @@
 # Resume here
 
+**Latest: 2026-10-19 (linux-x64), evening: the always arm's three suspected engine bugs
+were engine bugs, all fixed, each as its class.** EVALUATOR.md section 8 question 3 ("Three
+bugs the always arm found") has the record; difftest/README.md the harness half.
+(1) `decimal.One`: a struct-typed static arrives as a reference to its box
+(`rsclass.cpp`, `fIsBoxed`) and `reads_as_default` judged the reference, so no doubt was
+noted. Fixed, and the class: under `onRequest` a value *computed from* a static in the doubt
+is now offered at any depth (binder, through `this`, inside an interpreted body, a property
+getter), and a refusal grown by the root's doubt is offered like a refused static; a
+default read counts only in a type with no non-default static
+(`funceval::initialised_by_evidence`). `[DecimalConstant]` as a constant was considered and
+not done: it would have fixed one field. (2) `dictsi[str[2]]`: not `str` being null --
+`conv.u8`/`conv.u`/`conv.r.un` sign-extended an int32, so `HashHelpers.FastMod` misplaced
+every key whose hash has bit 31 set ("two", "five", "six"). (3) `str[2 + 2]`: the binder
+rebuilt the program's string as its own text; a live argument stays live now. `cargo test`
+265 -> **270** (cil `widening_an_int32_follows_the_targets_sign`, `tests/funceval_found.rs`
+x4, all failing before). difftest: the six, then the whole suite (19:10Z-19:37Z): **40 of 41
+green**, `stepping` the recorded race, green on its re-run; **61 rows now agree with all
+three oracle arms under `always`** (nc-evaluate 1, nc-evalarraysindexers 60); three classes
+recorded (doubt offered at any depth, 12, expected; refusal grown by the doubt offered, 76,
+expected; `slist[str[2 + 2]]` at `CompareString`, 8, gap). The old always-arm gap entries for
+these rows are stale, left for the prune. `test_diffing` 202, vscode-smoke **88/88**.
+
 **Latest: 2026-10-19 (linux-x64), later still: item 2(a) done -- `hexdbg-always/net10.0`, hexdbg
 in `funcEval: always` as an arm of its own, in the six scenarios the mode reaches, triaged;
 three suspected engine bugs found.** difftest/README.md has the section ("hexdbg in
@@ -27,7 +49,8 @@ by class with why the slice cannot reach each class; moved rows as their own cla
 (`Monitor.TryEnter_FastPath`, `TryGetHashCode`, `CompareString` -- second-slice calls, gap on
 hexdbg; CS0176/CS1503/`Target` now reached, gap on netcoredbg; `cl.cl`'s value, expected).
 
-**Suspected engine bugs, recorded as gaps on hexdbg, not fixed (no `crates` change here):**
+**Suspected engine bugs, recorded as gaps on hexdbg, not fixed (no `crates` change here;
+all three fixed since, the entry above):**
 (1) `decimal.One` is never initialised -- `mcTest3.Calc1(1.0M)` 1.0 in both modes, oracles
 2.0; `decimal.One` reads 0 under `always`, is not offered under `onRequest`, `System.Decimal`
 does declare a `.cctor` (reflection), and `HEXDBG_TRACE` shows no func-eval: the struct-typed
@@ -193,7 +216,9 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
 2. **Func-eval: the first slice is built (2026-10-19, above); next, in order:** ~~(a) a hexdbg
    arm in `funcEval: always` (its own arm name, so its adjudications are its own) to diff the
    answers against the oracles~~ **done 2026-10-19** as `hexdbg-always/net10.0` in six
-   scenarios (the top entry); its three suspected engine bugs go first, then (b) the second slice, getters and calls, as EVALUATOR.md
+   scenarios (the top entry); ~~its three suspected engine bugs go first~~ **done
+   2026-10-19 evening** (`decimal.One`, the `conv.u8` widening, the binder's string copy;
+   the top entry), then (b) the second slice, getters and calls, as EVALUATOR.md
    section 8 question 10 designs it (JIT placeholders first), and (c) the user's question
    whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
    same four classes (the entries name no HRESULT), then prune the old refusal entries with
