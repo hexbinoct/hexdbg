@@ -691,6 +691,41 @@ impl Stopped {
         values::assign_from(target, &rhs, &self.process.modules)
     }
 
+    /// The property a write to `source` assigns through its setter (step 5), read fresh: a
+    /// row of an object or of its static members, or a `setExpression` naming a property.
+    /// `None` for a field, a local, an element, or a property with no setter, which are
+    /// written (or refused) as before.
+    fn setter_for(&mut self, source: &Source) -> Result<Option<eval::getter::Setter>> {
+        match source {
+            Source::Member { parent, name } => {
+                let raw_frame = self.frames[parent.frame()].1.frame.clone();
+                let value = self.resolve(parent)?;
+                eval::getter::setter_of(&value, name, &self.process.modules, Some(&raw_frame))
+            }
+            Source::Expression { frame, expression } => eval::setter_target(expression, &self.frames[*frame].1, &self.process.modules),
+            _ => Ok(None),
+        }
+    }
+
+    /// The text of the string an assignment of `text` stores, when it is a string the
+    /// program does not hold -- a literal, or an expression the evaluator computed a string
+    /// for (`"a" + b`) -- and so needs a new string object made in the program (step 5).
+    /// `None` for everything else, which `assign` writes or refuses as before.
+    fn string_to_make(&mut self, frame: usize, text: &str) -> Option<String> {
+        if let Some(literal) = eval::string_literal(text) {
+            return Some(literal);
+        }
+        // `values::is_literal` takes anything that starts with a quote for a string literal;
+        // `"a" + "b"` is an expression.
+        if values::is_literal(text) && !text.trim_start().starts_with('"') {
+            return None;
+        }
+        match self.resolve(&Source::Expression { frame, expression: text.to_string() }) {
+            Err(Error::Synthetic { value, type_name }) if type_name == "string" => eval::string_literal(&value),
+            _ => None,
+        }
+    }
+
     /// The path to a named child of a node, for a `setVariable`.
     fn child_source(&mut self, reference: u32, name: &str) -> Result<Source> {
         match self.values.get(reference).cloned() {
@@ -1266,6 +1301,21 @@ impl Controller {
             Request::Evaluate { expression, frame_id, context } => {
                 let mut s = self.take_stopped()?;
                 let r = self.evaluate(&mut s, expression, frame_id, context);
+                self.put_back(s);
+                r.map(Reply::Evaluate)
+            }
+            // Step 5 of section 8 question 10: a set is the user's explicit act, so in a mode
+            // that makes calls what it needs run in the program runs (a setter, a new
+            // string). Under `never` the engine's own path below, refusals word for word.
+            Request::SetVariable { reference, name, value } if self.stopped_mut()?.process.func_eval.mode != FuncEvalMode::Never => {
+                let mut s = self.take_stopped()?;
+                let r = self.set_variable(&mut s, reference, name, value);
+                self.put_back(s);
+                r.map(Reply::Evaluate)
+            }
+            Request::SetExpression { expression, value, frame_id } if self.stopped_mut()?.process.func_eval.mode != FuncEvalMode::Never => {
+                let mut s = self.take_stopped()?;
+                let r = self.set_expression(&mut s, expression, value, frame_id);
                 self.put_back(s);
                 r.map(Reply::Evaluate)
             }
@@ -2059,52 +2109,417 @@ impl Controller {
             funceval::replay_round();
             let (result, noted, calls) = funceval::watch_all(|| f(s));
             let call = funceval::take_pending();
+            // Step 5: a string a call takes is made before the call, in a round of its own
+            // (never both in one round: either is the round's one thing to make).
+            let string = funceval::take_wanted_string();
+            // And a struct copy a call takes is boxed first, the same way.
+            let boxed = funceval::take_wanted_box();
             if allow != Allow::Run {
                 if let Some(call) = call {
                     call.release();
                 }
+                if let Some(spec) = boxed {
+                    spec.release();
+                }
                 return (result, noted, calls);
             }
+            // At most one of the three: whichever is the round's one thing to make.
+            let next = match (call, string, boxed) {
+                (Some(call), _, _) => Some(ToMake::Call(call)),
+                (None, Some(text), _) => Some(ToMake::String(text)),
+                (None, None, Some(spec)) => Some(ToMake::Box(spec)),
+                (None, None, None) => None,
+            };
             if rounds < INIT_ROUNDS && !noted.is_empty() {
                 match self.run_initializers(s, thread_id, subject, &noted) {
                     Ok(true) => {
                         rounds += 1;
-                        if let Some(call) = call {
-                            call.release();
+                        if let Some(next) = next {
+                            next.release();
                         }
                         funceval::forget();
                         continue;
                     }
                     Ok(false) => {}
                     Err(e) => {
-                        if let Some(call) = call {
-                            call.release();
+                        if let Some(next) = next {
+                            next.release();
                         }
                         return (Err(e), Vec::new(), Vec::new());
                     }
                 }
             }
-            let Some(call) = call else { return (result, noted, calls) };
+            let Some(next) = next else { return (result, noted, calls) };
             if made == MAX_CALLS {
                 // Past the budget nothing is truncated silently: the read runs once more
                 // with the table offering what still needs a call, so every row (or the
                 // result) that waits is offered by name, and its expansion is a request of
                 // its own with a budget of its own (step 4: a listing can hold many values
-                // that each need one).
-                trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; '{}' is not made, and what still needs a call is offered", call.name));
-                call.release();
+                // that each need one). A string or a box made for a call counts as one.
+                let named = next.named();
+                trace(|| format!("FuncEval call budget ({MAX_CALLS}) spent; {named} is not made, and what still needs a call is offered"));
+                next.release();
                 s.values.offer_calls = true;
                 funceval::replay_round();
                 let (result, noted, calls) = funceval::watch_all(|| f(s));
                 if let Some(call) = funceval::take_pending() {
                     call.release();
                 }
+                let _ = funceval::take_wanted_string();
+                if let Some(spec) = funceval::take_wanted_box() {
+                    spec.release();
+                }
                 return (result, noted, calls);
             }
             made += 1;
-            if let Err(e) = self.make_call(s, thread_id, call) {
+            let done = match next {
+                ToMake::Call(call) => self.make_call(s, thread_id, call),
+                ToMake::String(text) => self.make_string(s, thread_id, text),
+                ToMake::Box(spec) => self.make_box(s, thread_id, spec),
+            };
+            if let Err(e) = done {
                 return (Err(e), Vec::new(), Vec::new());
             }
+        }
+    }
+
+    /// Make a string the interpretation built in the program, for a call that takes it
+    /// (step 5), and keep it in the request's pool: the next round passes it to the call.
+    fn make_string(&mut self, s: &mut Stopped, thread_id: u32, text: String) -> Result<()> {
+        let thread = s.thread_by_id(thread_id)?;
+        let handle = self.new_string(s, &thread, &text)?;
+        funceval::remember_string(text, handle);
+        Ok(())
+    }
+
+    /// Box a struct copy the interpretation holds in the program, for a call that takes it
+    /// (step 5), and keep the box in the request's pool. Measured on 10.0.13: no right-side
+    /// value can hold a struct -- `CreateValue(ELEMENT_TYPE_VALUETYPE)` is `E_INVALIDARG`, and
+    /// `CreateValueForType` on a struct's type answers `S_OK` with a null *reference* (the
+    /// runtime's `CordbType` keeps a struct as `E_T_CLASS`) -- but
+    /// `NewParameterizedObjectNoConstructor` on the struct's class allocates a box of its
+    /// default, whose struct (`ICorDebugBoxValue::GetObject`) takes the fields.
+    fn make_box(&mut self, s: &mut Stopped, thread_id: u32, spec: funceval::BoxSpec) -> Result<()> {
+        let thread = s.thread_by_id(thread_id)?;
+        let what = format!("a box of {}", spec.key);
+        let outcome = self.func_eval(s, &thread, &what, |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            let mut types: Vec<*mut c_void> = spec.type_args.iter().map(|t| t.as_raw()).collect();
+            com_call!(eval2, NewParameterizedObjectNoConstructor, spec.class.as_raw(), types.len() as u32, types.as_mut_ptr())?;
+            Ok(())
+        });
+        let made = match outcome {
+            Ok(EvalOutcome::Value(Some(value))) => match kept_answer(&value, &what) {
+                funceval::Answer::Object(handle) => Ok(handle),
+                funceval::Answer::Failed(why) => Err(Error::Message(why)),
+                _ => Err(Error::Message(format!("making {what} answered no object"))),
+            },
+            Ok(EvalOutcome::Value(None)) => Err(Error::Message(format!("making {what} answered no object"))),
+            Ok(EvalOutcome::Threw(exception)) => {
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                Err(Error::Message(format!("making {what} threw")))
+            }
+            Err(e) => Err(e),
+        };
+        let written = made.and_then(|handle| {
+            let filled = (|| -> Result<()> {
+                let reference = handle.cast::<ICorDebugReferenceValue>()?;
+                let boxed = com_get!(reference, Dereference => ICorDebugValue)?.cast::<ICorDebugBoxValue>()?;
+                let object = com_get!(boxed, GetObject => ICorDebugObjectValue)?;
+                write_fields(&object, &spec.fields)
+            })();
+            match filled {
+                Ok(()) => Ok(handle),
+                Err(e) => {
+                    let _ = com_call!(handle, Dispose);
+                    Err(e)
+                }
+            }
+        });
+        let key = spec.key.clone();
+        spec.release();
+        funceval::remember_box(key, written?);
+        Ok(())
+    }
+
+    /// `ICorDebugEval2::NewStringWithLength`: a new string object in the program, with this
+    /// text (embedded NULs included), held by a strong handle the caller disposes. An
+    /// allocation: nothing the program holds is written, and nothing refers to the string
+    /// until it is passed to a call or stored by a write the user asked for. Unlike an
+    /// `ldstr` literal it is not interned, so it is never the same object as the program's
+    /// own literal of the same text -- only a reference comparison could tell.
+    fn new_string(&mut self, s: &mut Stopped, thread: &ComPtr<ICorDebugThread>, text: &str) -> Result<ComPtr<ICorDebugHandleValue>> {
+        let mut units: Vec<u16> = text.encode_utf16().collect();
+        let length = units.len() as u32;
+        // NUL-terminated as well, so an empty string is still a valid pointer.
+        units.push(0);
+        let outcome = self.func_eval(s, thread, "a new string (NewStringWithLength)", |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            com_call!(eval2, NewStringWithLength, units.as_ptr(), length)?;
+            Ok(())
+        })?;
+        match outcome {
+            EvalOutcome::Value(Some(value)) => match kept_answer(&value, "NewStringWithLength") {
+                funceval::Answer::Object(handle) => Ok(handle),
+                funceval::Answer::Failed(why) => Err(Error::Message(why)),
+                _ => Err(Error::Message("making a string in the program answered something that is not a string".into())),
+            },
+            EvalOutcome::Value(None) => Err(Error::Message("making a string in the program answered no object".into())),
+            EvalOutcome::Threw(exception) => {
+                let described = exception.as_ref().map(|e| describe_exception(&exception_details(e, &s.process.modules, 0))).unwrap_or_else(|| "an exception".into());
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                Err(Error::Message(format!("making a string in the program threw {described}")))
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- writes (step 5)
+    //
+    // Section 8 question 10, step 5: a `setVariable` or `setExpression` is the user's own
+    // write, asked for by name, so what it needs run in the program runs under `onRequest`
+    // as well as `always`: a property's setter, and a new string for a string the program
+    // does not hold. Under `never` none of this is reached (the handlers keep the engine's
+    // old path, whose refusals say what would have run).
+
+    /// `setVariable`, in a mode that makes calls.
+    fn set_variable(&mut self, s: &mut Stopped, reference: u32, name: String, text: String) -> Result<Variable> {
+        let source = s.child_source(reference, &name)?;
+        self.write(s, &source, &name, &text, false)?;
+        self.read_back(s, name, source)
+    }
+
+    /// `setExpression`, in a mode that makes calls.
+    fn set_expression(&mut self, s: &mut Stopped, expression: String, text: String, frame_id: Option<u32>) -> Result<Variable> {
+        let idx = match frame_id {
+            Some(id) => s.frame_index(id).ok_or_else(|| Error::State("unknown or stale frameId".into()))?,
+            None => {
+                let tid = s.thread_id;
+                *s.walk(tid)?.first().ok_or_else(|| Error::State("no frame to evaluate in".into()))?
+            }
+        };
+        let source = Source::Expression { frame: idx, expression: expression.clone() };
+        self.write(s, &source, &expression, &text, true)?;
+        self.read_back(s, expression, source)
+    }
+
+    /// Write `text` to what `source` names: through a property's setter, made in the program;
+    /// a string the program does not hold, made first and then stored; anything else as the
+    /// engine always has (`Stopped::assign`).
+    fn write(&mut self, s: &mut Stopped, source: &Source, quoted: &str, text: &str, expression: bool) -> Result<()> {
+        if let Some(setter) = s.setter_for(source)? {
+            return self.call_setter(s, source, quoted, text, setter);
+        }
+        let target = match s.resolve_target(source) {
+            Ok(v) => v,
+            Err(Error::Synthetic { .. }) if expression => return Err(Error::Message(format!("'{quoted}' is not assignable"))),
+            Err(e) => return Err(e),
+        };
+        if values::holds_string(&target) {
+            if let Some(made_text) = s.string_to_make(source.frame(), text) {
+                let thread = s.thread_by_id(s.frames[source.frame()].0)?;
+                let made = self.new_string(s, &thread, &made_text)?;
+                // The string's making was a `Continue`: the target is read again.
+                let written = s.resolve_target(source).and_then(|target| values::assign_object(&target, &made));
+                let _ = com_call!(made, Dispose);
+                return written;
+            }
+        }
+        s.assign(source, &target, text)
+    }
+
+    /// Run a property's setter in the program with the value `text` names (step 5). The
+    /// value is converted as an assignment converts it -- a literal by the language's rules,
+    /// an expression evaluated and converted implicitly -- and a string the program does not
+    /// hold is made first; the receiver is read after that, since making it was a `Continue`
+    /// (a struct receiver is the program's struct in place, and its setter changes it). A
+    /// setter that throws is the answer: the assignment is refused with what it threw, and
+    /// whatever the setter wrote before throwing stays written, as in the program.
+    fn call_setter(&mut self, s: &mut Stopped, source: &Source, quoted: &str, text: &str, setter: eval::getter::Setter) -> Result<()> {
+        let thread_id = s.frames[source.frame()].0;
+        let thread = s.thread_by_id(thread_id)?;
+        let mut owned: Vec<ComPtr<ICorDebugHandleValue>> = Vec::new();
+        let made = self.setter_argument(s, &thread, source.frame(), &setter, text, &mut owned);
+        let (setter, value) = match made {
+            Ok(SetterArg::Ready(value)) => (setter, value),
+            Ok(SetterArg::String(made_text)) => match self.new_string(s, &thread, &made_text) {
+                Ok(handle) => {
+                    owned.push(handle.clone());
+                    // Read again: the string's making ran the program.
+                    match s.setter_for(source) {
+                        Ok(Some(fresh)) => (fresh, funceval::CallArg::Object(handle)),
+                        Ok(None) => {
+                            release_handles(&owned);
+                            return Err(Error::Message(format!("'{quoted}' is no longer a property with a setter after its string was made")));
+                        }
+                        Err(e) => {
+                            release_handles(&owned);
+                            return Err(e);
+                        }
+                    }
+                }
+                Err(e) => {
+                    release_handles(&owned);
+                    return Err(e);
+                }
+            },
+            Err(e) => {
+                release_handles(&owned);
+                return Err(e);
+            }
+        };
+        let mut args = Vec::with_capacity(2);
+        if let Some(receiver) = &setter.receiver {
+            match eval::memory::in_place_struct(receiver) {
+                Some((address, bytes)) => args.push(funceval::CallArg::InPlace { value: receiver.clone(), address, bytes }),
+                None => match eval::memory::strong_handle(receiver, HANDLE_STRONG) {
+                    Ok(handle) => {
+                        owned.push(handle.clone());
+                        args.push(funceval::CallArg::Object(handle));
+                    }
+                    Err(e) => {
+                        release_handles(&owned);
+                        return Err(Error::Message(format!("'{quoted}' is not set: its receiver could not be held for the setter: {e}")));
+                    }
+                },
+            }
+        }
+        args.push(value);
+        let what = format!("'{}'", setter.name);
+        let outcome = self.func_eval(s, &thread, &what, |eval| {
+            let eval2 = eval.cast::<ICorDebugEval2>()?;
+            let held = call_values(eval, &args)?;
+            let mut types: Vec<*mut c_void> = setter.type_args.iter().map(|t| t.as_raw()).collect();
+            let mut raw: Vec<*mut c_void> = held.iter().map(|v| v.as_raw()).collect();
+            com_call!(eval2, CallParameterizedFunction, setter.function.as_raw(), types.len() as u32, types.as_mut_ptr(), raw.len() as u32, raw.as_mut_ptr())?;
+            Ok(())
+        });
+        release_handles(&owned);
+        match outcome? {
+            EvalOutcome::Value(result) => {
+                if let Some(result) = &result {
+                    dispose(result);
+                }
+                Ok(())
+            }
+            EvalOutcome::Threw(exception) => {
+                let described = exception.as_ref().map(|e| describe_exception(&exception_details(e, &s.process.modules, 0))).unwrap_or_else(|| "an exception".into());
+                if let Some(e) = &exception {
+                    dispose(e);
+                }
+                Err(Error::Message(format!("'{quoted}' is not set: its setter '{}' threw {described}", setter.name)))
+            }
+        }
+    }
+
+    /// The value a setter is given, from what the user typed: converted to the parameter's
+    /// type as an assignment converts it, or the text of a string to make first. Handles it
+    /// makes go in `owned`, for the caller to let go once the setter has run.
+    fn setter_argument(
+        &mut self,
+        s: &mut Stopped,
+        thread: &ComPtr<ICorDebugThread>,
+        frame: usize,
+        setter: &eval::getter::Setter,
+        text: &str,
+        owned: &mut Vec<ComPtr<ICorDebugHandleValue>>,
+    ) -> Result<SetterArg> {
+        use eval::getter::SetterParam;
+        let text = text.trim();
+        let cannot = || Error::Message(format!("cannot convert '{text}' to '{}'", setter.param_name));
+        let takes_string = matches!(setter.param, SetterParam::String | SetterParam::Object);
+        if text == "null" {
+            return match setter.param {
+                SetterParam::Primitive { .. } | SetterParam::Struct(_) => Err(cannot()),
+                _ => Ok(SetterArg::Ready(funceval::CallArg::Null)),
+            };
+        }
+        if takes_string {
+            if let Some(made) = s.string_to_make(frame, text) {
+                return Ok(SetterArg::String(made));
+            }
+        }
+        // The value the text names in the program, when it is not a literal.
+        let live = if values::is_literal(text) { None } else { Some(s.resolve(&Source::Expression { frame, expression: text.to_string() })) };
+        let modules = &s.process.modules;
+        // A value of the parameter's own type is passed as it is: an enum by its bytes, a
+        // struct in place, an object by a handle.
+        if let Some(Ok(v)) = &live {
+            if values::is_null_reference(v) && !matches!(setter.param, SetterParam::Primitive { .. } | SetterParam::Struct(_)) {
+                return Ok(SetterArg::Ready(funceval::CallArg::Null));
+            }
+            let peeled = values::peel(v)?;
+            let named = crate::types::type_name(&peeled.ty, modules).unwrap_or_default();
+            if named == setter.param_name || assignable_to(&peeled, &setter.param, modules) {
+                let mut et = 0u32;
+                com_call!(peeled.ty, GetType, &mut et)?;
+                return Ok(SetterArg::Ready(match &setter.param {
+                    SetterParam::Primitive { et: param_et } => funceval::CallArg::Primitive { et: *param_et, bytes: values::read_generic(&peeled.value)? },
+                    SetterParam::Struct(_) => match eval::memory::in_place_struct(&peeled.value) {
+                        Some((address, bytes)) => funceval::CallArg::InPlace { value: peeled.value.clone(), address, bytes },
+                        None => return Err(cannot()),
+                    },
+                    _ => {
+                        let handle = eval::memory::strong_handle(v, HANDLE_STRONG).map_err(|e| Error::Message(format!("'{text}' could not be held for the setter: {e}")))?;
+                        owned.push(handle.clone());
+                        funceval::CallArg::Object(handle)
+                    }
+                }));
+            }
+        }
+        match &setter.param {
+            // A primitive by the assignment rules: written into a value of the parameter's
+            // type the runtime makes for an argument, as an assignment writes a local.
+            SetterParam::Primitive { et } => {
+                let created = match *et {
+                    ELEMENT_TYPE_I => ELEMENT_TYPE_I8,
+                    ELEMENT_TYPE_U => ELEMENT_TYPE_U8,
+                    other => other,
+                };
+                let scratch = com_get!(thread, CreateEval => ICorDebugEval)?;
+                let temp = com_get!(scratch, CreateValue => ICorDebugValue, created, std::ptr::null_mut())?;
+                match live {
+                    None => values::assign(&temp, text, modules)?,
+                    Some(Ok(v)) => values::assign_from(&temp, &v, modules)?,
+                    Some(Err(Error::Synthetic { value, type_name })) => {
+                        let literal = if type_name == "char" { value.split(' ').next().unwrap_or(&value).to_string() } else { value };
+                        values::assign(&temp, &literal, modules)?
+                    }
+                    Some(Err(e)) => return Err(e),
+                }
+                Ok(SetterArg::Ready(funceval::CallArg::Primitive { et: *et, bytes: values::read_generic(&temp)? }))
+            }
+            SetterParam::Struct(name) => Err(Error::Unsupported(format!(
+                "'{text}' is not a '{name}' the program holds, and passing a '{name}' made from it to a setter is not built"
+            ))),
+            _ => match live {
+                Some(Err(e)) if !matches!(e, Error::Synthetic { .. }) => Err(e),
+                _ => Err(cannot()),
+            },
+        }
+    }
+
+    /// Read a written value back for the response, as a request: what the user set is what
+    /// they asked to see, so a getter that needs a call makes it here too.
+    fn read_back(&mut self, s: &mut Stopped, name: String, source: Source) -> Result<Variable> {
+        let thread_id = s.frames[source.frame()].0;
+        let _replay = funceval::ReplayGuard::open();
+        let (read, _, _) = self.with_initializers(s, thread_id, Allow::Run, Some(&name), Vec::new(), |s| {
+            let fresh = funceval::with_calls(|| s.resolve(&source))?;
+            let raw_frame = s.frames[source.frame()].1.frame.clone();
+            Ok(values::variable(name.clone(), &fresh, source.clone(), &s.process.modules, &mut s.values, Some(&raw_frame)))
+        });
+        s.values.offer_calls = false;
+        if s.process.func_eval.mode == FuncEvalMode::OnRequest {
+            s.values.authorise(source.clone());
+        }
+        match read {
+            // A property whose getter computes its value answers with no live value behind it.
+            Err(Error::Synthetic { value, type_name }) => Ok(Variable { name, value, type_name, reference: 0, named: None, indexed: None, may_be_uninitialised: false, lazy: false }),
+            other => other,
         }
     }
 
@@ -2125,29 +2540,7 @@ impl Controller {
             let call = &call;
             self.func_eval(s, &thread, &what, |eval| {
                 let eval2 = eval.cast::<ICorDebugEval2>()?;
-                let mut held: Vec<ComPtr<ICorDebugValue>> = Vec::with_capacity(call.args.len());
-                for arg in &call.args {
-                    held.push(match arg {
-                        funceval::CallArg::Object(handle) => handle.cast::<ICorDebugValue>()?,
-                        funceval::CallArg::Null => com_get!(eval, CreateValue => ICorDebugValue, ELEMENT_TYPE_CLASS, std::ptr::null_mut())?,
-                        funceval::CallArg::Primitive { et, bytes } => {
-                            // `CreateValue` makes nothing wider than the primitives up to `R8`:
-                            // "we don't support IntPtr and UIntPtr types as arguments here"
-                            // (`CordbEval::CreateValueForType`). A native int or a pointer is
-                            // passed as the 64-bit integer it is on a 64-bit process, which the
-                            // left side copies into the argument slot by width.
-                            let created = match *et {
-                                ELEMENT_TYPE_I if bytes.len() == 8 => ELEMENT_TYPE_I8,
-                                ELEMENT_TYPE_U if bytes.len() == 8 => ELEMENT_TYPE_U8,
-                                other => other,
-                            };
-                            let value = com_get!(eval, CreateValue => ICorDebugValue, created, std::ptr::null_mut())?;
-                            let generic = value.cast::<ICorDebugGenericValue>()?;
-                            com_call!(generic, SetValue, bytes.as_ptr() as *mut c_void)?;
-                            value
-                        }
-                    });
-                }
+                let held = call_values(eval, &call.args)?;
                 let mut types: Vec<*mut c_void> = call.type_args.iter().map(|t| t.as_raw()).collect();
                 let mut raw: Vec<*mut c_void> = held.iter().map(|v| v.as_raw()).collect();
                 // An escalated `newobj` (step 3) is the allocation and the constructor
@@ -2511,6 +2904,141 @@ fn refresh_after_eval(s: &mut Stopped) {
     }
     let fresh: Vec<ComPtr<ICorDebugFrame>> = s.frames.iter().map(|(_, f)| f.frame.clone()).collect();
     s.values.refresh_frames(|i| fresh.get(i).cloned());
+}
+
+
+/// What a round of a request's replay found to make in the program: a call, or (step 5) a
+/// string or a box that a call takes.
+enum ToMake {
+    Call(funceval::Call),
+    String(String),
+    Box(funceval::BoxSpec),
+}
+
+impl ToMake {
+    fn release(self) {
+        match self {
+            ToMake::Call(call) => call.release(),
+            ToMake::String(_) => {}
+            ToMake::Box(spec) => spec.release(),
+        }
+    }
+
+    fn named(&self) -> String {
+        match self {
+            ToMake::Call(call) => format!("'{}'", call.name),
+            ToMake::String(text) => format!("a string {text:?}"),
+            ToMake::Box(spec) => format!("a box of {}", spec.key),
+        }
+    }
+}
+
+/// Write a struct copy's fields into a value in the program (a box's struct, or a struct
+/// field of it), field by field through the value's own object (step 5): a number at the
+/// field's width, a reference by its object's address.
+fn write_fields(object: &ComPtr<ICorDebugObjectValue>, fields: &[funceval::FieldWrite]) -> Result<()> {
+    for field in fields {
+        let target = com_get!(object, GetFieldValue => ICorDebugValue, field.class.as_raw(), field.token)?;
+        match &field.value {
+            funceval::BoxField::Number(number) => {
+                let mut et = 0u32;
+                com_call!(target, GetType, &mut et)?;
+                let mut size = 0u32;
+                com_call!(target, GetSize, &mut size)?;
+                let mut bytes = match number {
+                    cil::Value::F(f) if et == ELEMENT_TYPE_R4 => (*f as f32).to_le_bytes().to_vec(),
+                    cil::Value::F(f) => f.to_le_bytes().to_vec(),
+                    cil::Value::I32(i) => i64::from(*i).to_le_bytes().to_vec(),
+                    cil::Value::I64(i) | cil::Value::NativeInt(i) => i.to_le_bytes().to_vec(),
+                    _ => return Err(Error::Message("a field of a struct copy is not a number".into())),
+                };
+                bytes.resize(size as usize, 0);
+                let generic = target.cast::<ICorDebugGenericValue>()?;
+                com_call!(generic, SetValue, bytes.as_mut_ptr() as *mut c_void)?;
+            }
+            funceval::BoxField::Null => {
+                let reference = target.cast::<ICorDebugReferenceValue>()?;
+                com_call!(reference, SetValue, 0)?;
+            }
+            funceval::BoxField::Object(handle) | funceval::BoxField::Pooled(handle) => {
+                let made = handle.cast::<ICorDebugReferenceValue>()?;
+                let mut address = 0u64;
+                com_call!(made, GetValue, &mut address)?;
+                let reference = target.cast::<ICorDebugReferenceValue>()?;
+                com_call!(reference, SetValue, address)?;
+            }
+            funceval::BoxField::Struct(inner) => {
+                let nested = target.cast::<ICorDebugObjectValue>()?;
+                write_fields(&nested, inner)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The value a setter is given (step 5): ready to pass, or a string to make first.
+enum SetterArg {
+    Ready(funceval::CallArg),
+    String(String),
+}
+
+fn release_handles(handles: &[ComPtr<ICorDebugHandleValue>]) {
+    for handle in handles {
+        let _ = com_call!(handle, Dispose);
+    }
+}
+
+/// Whether a live value converts implicitly to a setter's reference parameter: anything
+/// that is an object to an `object`, a string to a `string`, an object whose class or a
+/// base class is the parameter's type. An interface parameter is not looked for: a value
+/// of another type is refused with `cannot convert`, never passed on a guess.
+fn assignable_to(peeled: &values::Peeled, param: &eval::getter::SetterParam, modules: &Modules) -> bool {
+    use eval::getter::SetterParam;
+    let mut et = 0u32;
+    if com_call!(peeled.ty, GetType, &mut et).is_err() {
+        return false;
+    }
+    let reference = matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_OBJECT | ELEMENT_TYPE_STRING | ELEMENT_TYPE_SZARRAY | ELEMENT_TYPE_ARRAY);
+    match param {
+        SetterParam::Object => reference,
+        SetterParam::String => et == ELEMENT_TYPE_STRING,
+        SetterParam::Reference(name) => {
+            reference && values::hierarchy(&peeled.ty, modules).is_ok_and(|chain| chain.iter().any(|(t, _, _, _)| crate::types::type_name(t, modules).is_ok_and(|n| &n == name)))
+        }
+        _ => false,
+    }
+}
+
+/// A call's arguments as the values `CallParameterizedFunction` takes, made on the eval that
+/// will run it.
+fn call_values(eval: &ComPtr<ICorDebugEval>, args: &[funceval::CallArg]) -> Result<Vec<ComPtr<ICorDebugValue>>> {
+    let mut held: Vec<ComPtr<ICorDebugValue>> = Vec::with_capacity(args.len());
+    for arg in args {
+        held.push(match arg {
+            funceval::CallArg::Object(handle) | funceval::CallArg::Made { handle, .. } | funceval::CallArg::Boxed { handle, .. } => handle.cast::<ICorDebugValue>()?,
+            // Valid until this evaluation's `Continue`: recorded in the round just run (or
+            // read for the write), with nothing run in the program since.
+            funceval::CallArg::InPlace { value, .. } => value.clone(),
+            funceval::CallArg::Null => com_get!(eval, CreateValue => ICorDebugValue, ELEMENT_TYPE_CLASS, std::ptr::null_mut())?,
+            funceval::CallArg::Primitive { et, bytes } => {
+                // `CreateValue` makes nothing wider than the primitives up to `R8`:
+                // "we don't support IntPtr and UIntPtr types as arguments here"
+                // (`CordbEval::CreateValueForType`). A native int or a pointer is
+                // passed as the 64-bit integer it is on a 64-bit process, which the
+                // left side copies into the argument slot by width.
+                let created = match *et {
+                    ELEMENT_TYPE_I if bytes.len() == 8 => ELEMENT_TYPE_I8,
+                    ELEMENT_TYPE_U if bytes.len() == 8 => ELEMENT_TYPE_U8,
+                    other => other,
+                };
+                let value = com_get!(eval, CreateValue => ICorDebugValue, created, std::ptr::null_mut())?;
+                let generic = value.cast::<ICorDebugGenericValue>()?;
+                com_call!(generic, SetValue, bytes.as_ptr() as *mut c_void)?;
+                value
+            }
+        });
+    }
+    Ok(held)
 }
 
 /// A made call's result, held so it outlives the next `Continue`: the strong handle the

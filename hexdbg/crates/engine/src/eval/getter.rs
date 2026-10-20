@@ -559,3 +559,158 @@ pub(crate) fn property_is_public(module: &Module, td: u32, name: &str) -> bool {
         })
     })
 }
+
+// ------------------------------------------------------------------ writes (step 5)
+
+/// What a setter's one parameter takes, for converting the value assigned to it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SetterParam {
+    /// A primitive -- bool, char, the integers, float, double -- or an enum, as its
+    /// underlying primitive (funceval normalises an enum argument to it).
+    Primitive { et: u32 },
+    String,
+    Object,
+    /// A class, an interface or an array, by its C# name.
+    Reference(String),
+    /// A struct (`decimal`, a `Nullable`, a user struct), by its C# name.
+    Struct(String),
+}
+
+/// A property assigned through its setter: section 8 question 10's step 5. Assigning to a
+/// property runs its `set` accessor in the program, a func-eval -- the user's own write,
+/// asked for by name, so it runs under `onRequest` as well as `always`.
+pub struct Setter {
+    /// `Ns.Type.set_Name`, for messages.
+    pub name: String,
+    pub function: ComPtr<ICorDebugFunction>,
+    /// The declaring level's type arguments, `CallParameterizedFunction`'s first ones.
+    pub type_args: Vec<ComPtr<ICorDebugType>>,
+    /// The object or struct whose property it is (the struct in place, so its setter changes
+    /// the program's struct); `None` for a static property.
+    pub receiver: Option<ComPtr<ICorDebugValue>>,
+    pub param: SetterParam,
+    /// The parameter's type as C# names it, for a `cannot convert` refusal.
+    pub param_name: String,
+}
+
+/// The setter an assignment to `name` on `parent` runs: a property of the value's type or of
+/// a base (generic bases included, through the type hierarchy) with a `set` accessor taking
+/// only the value. `None` where a field of that name answers first -- an auto-property's
+/// backing field is written in place, which is all its setter would do, and what hexdbg has
+/// always done -- or where the type declares no such property, so the caller keeps its own
+/// sentence.
+pub fn setter_of(parent: &ComPtr<ICorDebugValue>, name: &str, modules: &Modules, frame: Option<&ComPtr<ICorDebugFrame>>) -> Result<Option<Setter>> {
+    if values::member(parent, name, modules, frame).is_ok() {
+        return Ok(None);
+    }
+    let peeled = values::peel(parent)?;
+    for (t, _, module_idx, td) in values::hierarchy(&peeled.ty, modules)? {
+        let Some(module) = modules.get(module_idx) else { continue };
+        let inst = types::type_parameters(&t)?;
+        let Some((mut setter, is_static)) = setter_on_type_def(module, td, name, &inst, modules)? else { continue };
+        if !is_static {
+            if peeled.is_null {
+                return Err(Error::Message(values::NULL_REFERENCE.into()));
+            }
+            setter.receiver = Some(peeled.value.clone());
+        }
+        return Ok(Some(setter));
+    }
+    Ok(None)
+}
+
+/// A static property's setter on a type named in the expression (`Type.Name = ...`), for a
+/// type with no generic parameters (a generic type's static needs the arguments written,
+/// which the binder resolves for a read and nothing resolves for a write yet).
+pub fn static_setter(module_idx: usize, td: u32, name: &str, modules: &Modules) -> Result<Option<Setter>> {
+    let Some(module) = modules.get(module_idx) else { return Ok(None) };
+    if !module.metadata.generic_param_names(td).unwrap_or_default().is_empty() {
+        return Ok(None);
+    }
+    Ok(setter_on_type_def(module, td, name, &[], modules)?.filter(|(_, is_static)| *is_static).map(|(setter, _)| setter))
+}
+
+/// The `set` accessor of `name` declared by this type, with whether it is static. `inst`
+/// instantiates the type (section 8 question 2: never defaulted).
+fn setter_on_type_def(module: &Module, td: u32, name: &str, inst: &[ComPtr<ICorDebugType>], modules: &Modules) -> Result<Option<(Setter, bool)>> {
+    if module.metadata.generic_param_names(td).unwrap_or_default().len() != inst.len() {
+        return Ok(None);
+    }
+    for pd in module.metadata.enum_properties(td)? {
+        let Ok(property) = module.metadata.property_props(pd) else { continue };
+        if property.name != name {
+            continue;
+        }
+        let Some(token) = property.setter else { return Ok(None) };
+        let props = module.metadata.method_props(token)?;
+        const MD_STATIC: u32 = 0x0010;
+        let is_static = props.attrs & MD_STATIC != 0;
+        // An indexer's setter takes its indices too: not this.
+        if types::method_arg_count(&props.signature) != Some(1 + usize::from(!is_static)) {
+            return Ok(None);
+        }
+        let Some((_, params)) = types::method_sig_shapes(&module.metadata, &props.signature) else { return Ok(None) };
+        let Some(shape) = params.first().copied() else { return Ok(None) };
+        let inst_names: Vec<String> = inst.iter().map(|t| types::type_name(t, modules).unwrap_or_else(|_| "?".into())).collect();
+        let param_name = types::method_param_types(&module.metadata, &props.signature, &inst_names, &[]).into_iter().next().unwrap_or_default();
+        let param = setter_param(module, shape, &param_name, inst, modules);
+        let owner = module.metadata.type_def_full_name(td)?;
+        let setter = Setter { name: format!("{owner}.{}", props.name), function: module.function(token)?, type_args: inst.to_vec(), receiver: None, param, param_name };
+        return Ok(Some((setter, is_static)));
+    }
+    Ok(None)
+}
+
+/// What a setter parameter of this signature shape takes.
+fn setter_param(module: &Module, shape: types::SigShape, name: &str, inst: &[ComPtr<ICorDebugType>], modules: &Modules) -> SetterParam {
+    let of_struct = |class: Option<ComPtr<ICorDebugClass>>| -> SetterParam {
+        let Some((m, td)) = class.as_ref().and_then(|c| modules.for_class(c).ok()) else { return SetterParam::Struct(name.to_string()) };
+        if let Some(et) = m.metadata.type_def_full_name(td).ok().and_then(|full| types::primitive_element_type(&full)) {
+            return SetterParam::Primitive { et };
+        }
+        match enum_underlying(m, td) {
+            Some(et) => SetterParam::Primitive { et },
+            None => SetterParam::Struct(name.to_string()),
+        }
+    };
+    match shape.et {
+        ELEMENT_TYPE_STRING => SetterParam::String,
+        ELEMENT_TYPE_OBJECT => SetterParam::Object,
+        et if types::is_primitive(et) => SetterParam::Primitive { et },
+        ELEMENT_TYPE_VALUETYPE => of_struct(shape.token.and_then(|t| super::instantiate::class_of_token(module, t, modules).ok()).map(|(_, c)| c)),
+        ELEMENT_TYPE_VAR => {
+            let Some(t) = shape.index.and_then(|i| inst.get(i as usize)) else { return SetterParam::Struct(name.to_string()) };
+            let mut et = 0u32;
+            if com_call!(t, GetType, &mut et).is_err() {
+                return SetterParam::Struct(name.to_string());
+            }
+            match et {
+                ELEMENT_TYPE_STRING => SetterParam::String,
+                ELEMENT_TYPE_OBJECT => SetterParam::Object,
+                et if types::is_primitive(et) => SetterParam::Primitive { et },
+                ELEMENT_TYPE_VALUETYPE => of_struct(com_get!(t, GetClass => ICorDebugClass).ok()),
+                _ => SetterParam::Reference(name.to_string()),
+            }
+        }
+        // A generic instantiation's shape is its generic type's kind (`types::SigShape`), so
+        // `Nullable<T>` arrives above as a struct and a `List<T>` here as a reference.
+        _ => SetterParam::Reference(name.to_string()),
+    }
+}
+
+/// An enum's underlying primitive: the element type of its one instance field, `value__`.
+fn enum_underlying(module: &Module, td: u32) -> Option<u32> {
+    let props = module.metadata.type_def_props(td).ok()?;
+    let base = match props.extends >> 24 {
+        0x01 => module.metadata.type_ref_full_name(props.extends).ok()?,
+        0x02 => module.metadata.type_def_full_name(props.extends).ok()?,
+        _ => return None,
+    };
+    if base != "System.Enum" {
+        return None;
+    }
+    module.metadata.enum_fields(td).ok()?.into_iter().find_map(|fd| {
+        let f = module.metadata.field_props(fd).ok()?;
+        (f.name == "value__" && f.attrs & fdStatic == 0).then(|| f.signature.get(1).copied().map(u32::from)).flatten()
+    })
+}

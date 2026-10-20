@@ -204,6 +204,72 @@ pub fn evaluate_target(expr: &str, frame: &FrameInfo, modules: &Modules) -> Resu
     evaluate(expr, frame, modules)
 }
 
+/// The property a `setExpression` assigns through its setter (section 8 question 10, step
+/// 5): `obj.Name`, `Type.Name`, or a bare `Name` of `this` or of the frame's own type --
+/// where no local or field of that name answers first. `None` for anything else, which is
+/// then a write target as before ([`evaluate_target`]). Only consulted in a mode that makes
+/// calls; under `never` the refusal is the old sentence, word for word.
+pub fn setter_target(expr: &str, frame: &FrameInfo, modules: &Modules) -> Result<Option<getter::Setter>> {
+    let parsed = parse(expr);
+    let (Some(tree), true) = (parsed.expr.as_ref(), parsed.diagnostics.is_empty()) else { return Ok(None) };
+    match &tree.kind {
+        ExprKind::Member { receiver, name, type_args, null_conditional: false } if type_args.is_empty() => {
+            if let Ok(parent) = evaluate_tree(receiver, expr, frame, modules) {
+                return getter::setter_of(&parent, name, modules, Some(&frame.frame));
+            }
+            // `Type.Name`: the receiver names a type, not a value.
+            let Some(mut chain) = dotted_names(receiver) else { return Ok(None) };
+            chain.push(name.clone());
+            match type_prefix(&chain, frame, modules)? {
+                TypePrefix::Found { module, td, next } if next + 1 == chain.len() => getter::static_setter(module, td, name, modules),
+                _ => Ok(None),
+            }
+        }
+        ExprKind::Ident { name, type_args } if type_args.is_empty() => {
+            let locals = frames::locals(frame, modules)?;
+            if locals.iter().any(|(n, _)| n == name) {
+                return Ok(None);
+            }
+            if let Some((_, this)) = locals.iter().find(|(n, _)| n == "this") {
+                if let Some(setter) = getter::setter_of(this, name, modules, Some(&frame.frame))? {
+                    return Ok(Some(setter));
+                }
+            }
+            let (Some(module_idx), Some(function)) = (frame.module, &frame.function) else { return Ok(None) };
+            let class = com_get!(function, GetClass => ICorDebugClass)?;
+            if values::static_of_class(&class, name, modules, Some(&frame.frame)).ok().flatten().is_some() {
+                return Ok(None);
+            }
+            let (_, td) = modules.for_class(&class)?;
+            getter::static_setter(module_idx, td, name, modules)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// The text of a C# string literal (`"a\tb"`, `@"c:\x"`), escapes decoded; `None` for
+/// anything else. What an assignment of one stores is a new string in the program (step 5).
+pub fn string_literal(text: &str) -> Option<String> {
+    let parsed = parse(text.trim());
+    match (parsed.expr.as_ref().map(|e| &e.kind), parsed.diagnostics.is_empty()) {
+        (Some(ExprKind::Literal(Literal::String(s))), true) => Some(s.clone()),
+        _ => None,
+    }
+}
+
+/// `A.B.C` as its names, for an expression that is only identifiers and member accesses.
+fn dotted_names(expr: &Expr) -> Option<Vec<String>> {
+    match &expr.kind {
+        ExprKind::Ident { name, type_args } if type_args.is_empty() => Some(vec![name.clone()]),
+        ExprKind::Member { receiver, name, type_args, null_conditional: false } if type_args.is_empty() => {
+            let mut names = dotted_names(receiver)?;
+            names.push(name.clone());
+            Some(names)
+        }
+        _ => None,
+    }
+}
+
 /// A member of `parent` as a write target: the field, or a refusal that names the property.
 /// `quoted` is what the refusal calls it -- the whole expression from a `setExpression`,
 /// the row's name from a `setVariable`.

@@ -314,6 +314,76 @@ pub(crate) enum CallArg {
     Object(ComPtr<ICorDebugHandleValue>),
     Null,
     Primitive { et: u32, bytes: Vec<u8> },
+    /// A struct the program holds in place -- a local, an argument, a field of an object,
+    /// an element (step 5). No handle holds one, so the live value itself is passed: the
+    /// runtime reads it at its home when the call is set up (`CordbEval::GatherArgInfo`),
+    /// and a value class's `this` is passed *by reference* to that home (`funceval.cpp`:
+    /// "the 'this' parameter is always passed by reference"), so a method that mutates its
+    /// receiver mutates the program's struct, as the same call in the program would. The
+    /// value is valid only until the next `Continue` -- the call's own -- so it is passed in
+    /// the round that recorded it and never kept: an escalated frame is recognised later by
+    /// `address` (the home; 0 in a register) and the struct's `bytes`.
+    InPlace { value: ComPtr<ICorDebugValue>, address: u64, bytes: Vec<u8> },
+    /// A string the request made in the program (`ICorDebugEval2::NewStringWithLength`) for
+    /// a string the interpretation built: held by the request's string pool, which disposes
+    /// it, never by the call.
+    Made { text: String, handle: ComPtr<ICorDebugHandleValue> },
+    /// A copy of a struct the interpretation holds, boxed in the program for the call
+    /// (step 5): a box the request made and holds in its pool (`key` is what a replay knows
+    /// the copy by). The runtime unboxes it for a struct parameter or a value class's `this`
+    /// (`funceval.cpp`, `BoxFuncEvalArguments`), so the callee sees a copy, as a by-value
+    /// struct is in the program.
+    Boxed { key: String, handle: ComPtr<ICorDebugHandleValue> },
+}
+
+/// A copy of a struct the interpretation holds, to be boxed in the program before a call that
+/// takes it (step 5): `ICorDebugEval2::NewParameterizedObjectNoConstructor` on the struct's
+/// class allocates a box of its default (measured on 10.0.13: a strong handle whose referent
+/// is an `ICorDebugBoxValue`), and its fields are then written one by one through the box's
+/// own object value -- no layout is needed, only the field tokens.
+pub(crate) struct BoxSpec {
+    /// The copy's identity: its type and every field's value, objects by address.
+    pub key: String,
+    pub class: ComPtr<ICorDebugClass>,
+    pub type_args: Vec<ComPtr<ICorDebugType>>,
+    pub fields: Vec<FieldWrite>,
+}
+
+/// One instance field of a struct copy to write into its box.
+pub(crate) struct FieldWrite {
+    pub class: ComPtr<ICorDebugClass>,
+    pub token: u32,
+    pub value: BoxField,
+}
+
+pub(crate) enum BoxField {
+    /// A number as the evaluation stack holds it, written at the field's own width.
+    Number(cil::Value),
+    Null,
+    /// An object the program holds, by a strong handle the spec owns.
+    Object(ComPtr<ICorDebugHandleValue>),
+    /// A string the request made, held by its pool.
+    Pooled(ComPtr<ICorDebugHandleValue>),
+    /// A struct field, written field by field in place inside the box.
+    Struct(Vec<FieldWrite>),
+}
+
+impl BoxSpec {
+    /// Let the handles the spec holds on the program's objects go.
+    pub(crate) fn release(self) {
+        fn release(fields: &[FieldWrite]) {
+            for f in fields {
+                match &f.value {
+                    BoxField::Object(h) => {
+                        let _ = com_call!(h, Dispose);
+                    }
+                    BoxField::Struct(inner) => release(inner),
+                    _ => {}
+                }
+            }
+        }
+        release(&self.fields);
+    }
 }
 
 /// A call the interpreter wanted made in the debuggee, recorded by the first run that
@@ -424,6 +494,65 @@ struct Replay {
     next: usize,
     /// The first call of this run the memo could not answer.
     pending: Option<Call>,
+    /// The strings this request made in the program for strings the interpretation built
+    /// (step 5), by their text: a call that takes one is passed the pool's object. Kept for
+    /// the whole request -- a type initializer run between rounds does not touch them -- and
+    /// equal texts share one object within a request, as `ldstr` literals (interned) do.
+    strings: Vec<(String, ComPtr<ICorDebugHandleValue>)>,
+    /// A string a call of this run needs and the pool does not have: made before the call,
+    /// in a round of its own (it takes the round, as a call does).
+    wanted_string: Option<String>,
+    /// The boxes this request made for struct copies the interpretation holds (step 5), by
+    /// the copy's identity.
+    boxes: Vec<(String, ComPtr<ICorDebugHandleValue>)>,
+    /// A struct copy a call of this run needs boxed, which the pool does not have.
+    wanted_box: Option<BoxSpec>,
+}
+
+impl Replay {
+    /// Whether this round already has something waiting to be made.
+    fn busy(&self) -> bool {
+        self.pending.is_some() || self.wanted_string.is_some() || self.wanted_box.is_some()
+    }
+}
+
+/// The box this request made for a struct copy with this identity, if it has made one.
+pub(crate) fn made_box(key: &str) -> Option<ComPtr<ICorDebugHandleValue>> {
+    REPLAY.with(|r| r.borrow().as_ref().and_then(|replay| replay.boxes.iter().find(|(k, _)| k == key).map(|(_, h)| h.clone())))
+}
+
+/// Ask for a struct copy to be boxed in the program before a call that takes it: the
+/// round's one thing to make, when nothing else of this round waits.
+pub(crate) fn want_box(spec: BoxSpec) {
+    let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
+        Some(replay) if !replay.busy() => {
+            replay.wanted_box = Some(spec);
+            None
+        }
+        _ => Some(spec),
+    });
+    if let Some(spec) = unkept {
+        spec.release();
+    }
+}
+
+/// The struct copy the last run wanted boxed, for the session to make.
+pub(crate) fn take_wanted_box() -> Option<BoxSpec> {
+    REPLAY.with(|r| r.borrow_mut().as_mut().and_then(|replay| replay.wanted_box.take()))
+}
+
+/// Keep a box the session made, for the rest of the request.
+pub(crate) fn remember_box(key: String, handle: ComPtr<ICorDebugHandleValue>) {
+    let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
+        Some(replay) => {
+            replay.boxes.push((key, handle));
+            None
+        }
+        None => Some(handle),
+    });
+    if let Some(handle) = unkept {
+        let _ = com_call!(handle, Dispose);
+    }
 }
 
 /// What [`next_call`] found for a call.
@@ -471,7 +600,7 @@ pub(crate) fn next_call(key: (usize, u32), argc: usize, name: &str) -> Next {
                 entry.name,
                 entry.argc
             )),
-            None => Next::Unmade { first: replay.pending.is_none() },
+            None => Next::Unmade { first: !replay.busy() },
         }
     });
     if matches!(next, Next::Unmade { .. }) {
@@ -483,7 +612,7 @@ pub(crate) fn next_call(key: (usize, u32), argc: usize, name: &str) -> Next {
 /// Keep the call this run could not make, for the session to make.
 pub(crate) fn record(call: Call) {
     let refused = REPLAY.with(|r| match r.borrow_mut().as_mut() {
-        Some(replay) if replay.pending.is_none() => {
+        Some(replay) if !replay.busy() => {
             replay.pending = Some(call);
             None
         }
@@ -526,6 +655,12 @@ impl Drop for ReplayGuard {
             if let Some(call) = replay.pending {
                 call.release();
             }
+            for (_, handle) in replay.strings.iter().chain(replay.boxes.iter()) {
+                let _ = com_call!(handle, Dispose);
+            }
+            if let Some(spec) = replay.wanted_box {
+                spec.release();
+            }
         }
     }
 }
@@ -542,16 +677,68 @@ pub(crate) fn replay_round() {
         let mut r = r.borrow_mut();
         let replay = r.as_mut()?;
         replay.next = 0;
-        replay.pending.take()
+        replay.wanted_string = None;
+        Some((replay.pending.take(), replay.wanted_box.take()))
     });
-    if let Some(call) = stale {
-        call.release();
+    if let Some((call, spec)) = stale {
+        if let Some(call) = call {
+            call.release();
+        }
+        if let Some(spec) = spec {
+            spec.release();
+        }
     }
 }
 
 /// The call the last run recorded, for the session to make.
 pub(crate) fn take_pending() -> Option<Call> {
     REPLAY.with(|r| r.borrow_mut().as_mut().and_then(|replay| replay.pending.take()))
+}
+
+// -----------------------------------------------------------------------------------------
+// Step 5: strings made for a call. A string the interpretation built -- an `ldstr` literal,
+// a concatenation -- exists nowhere in the program, so a call that takes one could not be
+// made (step 3 refused it by name). Making one is `NewStringWithLength`: an allocation that
+// writes nothing the program holds. So it is made exactly when, and only when, the call that
+// needs it is to be made -- the call's mode decides, and the string never on its own. It
+// takes a round of its own (one thing is made a round), and the next round finds it in the
+// pool and records the call with it.
+// -----------------------------------------------------------------------------------------
+
+/// The object this request made for `text`, if it has made one.
+pub(crate) fn made_string(text: &str) -> Option<ComPtr<ICorDebugHandleValue>> {
+    REPLAY.with(|r| r.borrow().as_ref().and_then(|replay| replay.strings.iter().find(|(t, _)| t == text).map(|(_, h)| h.clone())))
+}
+
+/// Ask for `text` to be made in the program before a call that takes it: the round's one
+/// thing to make, when nothing else of this round waits.
+pub(crate) fn want_string(text: &str) {
+    REPLAY.with(|r| {
+        if let Some(replay) = r.borrow_mut().as_mut() {
+            if !replay.busy() {
+                replay.wanted_string = Some(text.to_string());
+            }
+        }
+    });
+}
+
+/// The string the last run wanted made, for the session to make.
+pub(crate) fn take_wanted_string() -> Option<String> {
+    REPLAY.with(|r| r.borrow_mut().as_mut().and_then(|replay| replay.wanted_string.take()))
+}
+
+/// Keep a string the session made, for the rest of the request.
+pub(crate) fn remember_string(text: String, handle: ComPtr<ICorDebugHandleValue>) {
+    let unkept = REPLAY.with(|r| match r.borrow_mut().as_mut() {
+        Some(replay) => {
+            replay.strings.push((text, handle));
+            None
+        }
+        None => Some(handle),
+    });
+    if let Some(handle) = unkept {
+        let _ = com_call!(handle, Dispose);
+    }
 }
 
 /// What a made call answered, at the next ordinal.
@@ -598,13 +785,13 @@ pub(crate) fn mark() -> Option<usize> {
 /// read is waiting on a type initializer, which the session runs first.
 pub(crate) fn escalation_open() -> bool {
     replaying()
-        && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.pending.is_none()))
+        && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| !replay.busy()))
         && !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing)))
 }
 
 /// Whether this round already has a call waiting to be made.
 pub(crate) fn call_waiting() -> bool {
-    replaying() && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.pending.is_some()))
+    replaying() && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.busy()))
 }
 
 /// The memo entry at the next ordinal, when it is an escalated frame entered the way this
@@ -851,6 +1038,27 @@ mod tests {
         watch_all(|| with_calls(|| assert!(matches!(next_call((1, 7), 0, "A"), Next::Unmade { first: true }))));
         drop(guard);
         assert!(!with_calls(|| watch_all(replaying).0), "closed with the request");
+    }
+
+    /// Step 5's bookkeeping: a string wanted for a call is the round's one thing to make --
+    /// no call is recorded beside it, nor a second string -- and a new round forgets it.
+    #[test]
+    fn a_wanted_string_takes_the_round() {
+        let _guard = ReplayGuard::open();
+        watch_all(|| {
+            with_calls(|| {
+                assert!(escalation_open());
+                want_string("c");
+                assert!(!escalation_open() && call_waiting(), "the round is taken");
+                want_string("d");
+                assert!(matches!(next_call((1, 7), 1, "A"), Next::Unmade { first: false }), "no call is recorded beside it");
+            })
+        });
+        assert_eq!(take_wanted_string().as_deref(), Some("c"), "the first string asked for");
+        assert!(made_string("c").is_none(), "not made until the session makes it");
+        want_string("e");
+        replay_round();
+        assert!(take_wanted_string().is_none(), "a new round starts with nothing wanted");
     }
 
     /// Step 3's bookkeeping: an escalated frame's answer takes the ordinal the run had

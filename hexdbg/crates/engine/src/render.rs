@@ -87,16 +87,18 @@ pub(crate) struct ProxySpec {
 /// constructor taking one argument. A generic proxy takes the declaring level's type
 /// arguments (`ICollectionDebugView<T>` on `List<T>`).
 ///
-/// **A class only.** A struct the program holds in place -- a local, a field -- has no
-/// address a strong handle could hold across the constructor's call (step 3's rule), so a
-/// struct's proxy is not constructed and the struct expands raw, as before.
+/// **A struct too, since step 5.** A struct the program holds in place -- a local, a field --
+/// has no address a strong handle could hold, so step 4 constructed no struct's proxy; it is
+/// now passed to the constructor as the live value, at its home (`CallArg::InPlace`), in the
+/// round that recorded the construction, which copies it into the by-value parameter as the
+/// program's own `new Proxy(value)` would.
 pub(crate) fn proxy_for(peeled: &values::Peeled, modules: &Modules) -> Option<ProxySpec> {
     if funceval::mode() == crate::settings::FuncEvalMode::Never || peeled.is_null {
         return None;
     }
     let mut et = 0u32;
     com_call!(peeled.ty, GetType, &mut et).ok()?;
-    if et != ELEMENT_TYPE_CLASS {
+    if !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE) {
         return None;
     }
     for (t, _, module_idx, td) in values::hierarchy(&peeled.ty, modules).ok()? {
@@ -132,7 +134,7 @@ pub(crate) fn has_proxy(peeled: &values::Peeled, modules: &Modules) -> bool {
         return false;
     }
     let mut et = 0u32;
-    if com_call!(peeled.ty, GetType, &mut et).is_err() || et != ELEMENT_TYPE_CLASS {
+    if com_call!(peeled.ty, GetType, &mut et).is_err() || !matches!(et, ELEMENT_TYPE_CLASS | ELEMENT_TYPE_VALUETYPE) {
         return false;
     }
     values::hierarchy(&peeled.ty, modules)
@@ -160,13 +162,16 @@ pub(crate) enum Proxy {
 pub(crate) fn make_proxy(spec: &ProxySpec, value: &ComPtr<ICorDebugValue>) -> Proxy {
     let made = funceval::rendering_code(|| {
         funceval::engine_call(spec.key, 1, &spec.name, || {
-            let handle = crate::eval::memory::strong_handle(value, HANDLE_STRONG).map_err(|e| format!("the proxy '{}' could not be given the value: {e}", spec.name))?;
+            let arg = match crate::eval::memory::in_place_struct(value) {
+                Some((address, bytes)) => CallArg::InPlace { value: value.clone(), address, bytes },
+                None => CallArg::Object(crate::eval::memory::strong_handle(value, HANDLE_STRONG).map_err(|e| format!("the proxy '{}' could not be given the value: {e}", spec.name))?),
+            };
             Ok(funceval::Call {
                 key: spec.key,
                 name: spec.name.clone(),
                 function: spec.function.clone(),
                 type_args: spec.type_args.clone(),
-                args: vec![CallArg::Object(handle)],
+                args: vec![arg],
                 pins: Vec::new(),
                 escalation: None,
                 new_object: true,

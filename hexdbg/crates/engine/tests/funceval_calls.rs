@@ -137,11 +137,10 @@ fn always_makes_a_jit_placeholder_in_the_program() {
     assert_eq!(s.answer("nums.Contains(9)", EvalContext::Watch), "true");
     assert_eq!(s.answer("nums.Contains(4)", EvalContext::Watch), "false");
     assert_eq!(s.answer("people.Exists(p => p.Name.StartsWith(p.Home.City))", EvalContext::Watch), "false");
-    // Where no enclosing call takes only program values -- `"B"` is a string the
-    // interpretation made -- the wall is refused by name, and so is the call it was reached
-    // from, with why it could not be made in its place.
-    let err = s.refusal("people.Exists(p => p.Name.StartsWith(\"B\"))", EvalContext::Watch);
-    assert!(err.contains("and 'System.String.StartsWith', the call it was reached from, cannot be made in the program in its place: its argument 1 is a string this evaluation built"), "{err}");
+    // Step 3 refused this one -- `"B"` is a string the interpretation made, which no call
+    // could be handed. Step 5 makes the string in the program (`NewStringWithLength`) for
+    // the call that takes it, and `String.StartsWith` is made with it: sharpdbg's answer.
+    assert_eq!(s.answer("people.Exists(p => p.Name.StartsWith(\"B\"))", EvalContext::Watch), "true");
 }
 
 /// Step 1, under `onRequest`: a watch offers it, naming the call; the expansion is the

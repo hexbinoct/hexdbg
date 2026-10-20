@@ -533,3 +533,164 @@ public sealed class Proxied
         public int Doubled => _proxied.Real * 2;
     }
 }
+
+/// <summary>
+/// Func-eval's second slice, step 5 (EVALUATOR.md section 8 question 10): writes, and the
+/// struct values a made call takes. Appended, so no line above moves; reached through
+/// <c>Writes.Sample</c>, which a module initializer touches before <c>Main</c> runs, so it
+/// reads the same in every mode -- <c>never</c> included, where a set must refuse with the
+/// engine's old sentence rather than stop at a type initializer first.
+/// </summary>
+public static class Writes
+{
+    public static readonly Written Sample = new Written();
+
+    /// <summary>A struct static: the runtime keeps it in a box, so it is a struct in place.</summary>
+    public static Spot Origin = new Spot(5, 6);
+
+    /// <summary>A struct with a <c>[DebuggerTypeProxy]</c>: the proxy is constructed with the
+    /// struct in place. <c>Doubled</c> 14, then <c>Raw View</c> with <c>Raw</c> 7.</summary>
+    public static Gauge Level = new Gauge(7);
+
+    /// <summary>Structs in an array: an interpreted <c>ldelem</c> reads a copy of one.</summary>
+    public static Spot[] Spots = { new Spot(1, 2), new Spot(3, 4) };
+
+    /// <summary>A struct *copy* passed to a call the interpreter cannot make alone: the
+    /// lambda makes this frame one no call can stand in for, and <c>Format</c> takes the
+    /// lock, so <c>Format</c> is made with the copy boxed in the program.
+    /// <c>Pick(Spots, i =&gt; i == 1)</c> is <c>"[(3,4)]"</c>.</summary>
+    public static string Pick(Spot[] spots, Func<int, bool> keep)
+    {
+        for (var i = 0; i < spots.Length; i++)
+        {
+            if (keep(i))
+            {
+                return Format(spots[i]);
+            }
+        }
+        return "none";
+    }
+
+    private static string Format(Spot spot)
+    {
+        lock (Sample)
+        {
+            return "[" + spot.ToString() + "]";
+        }
+    }
+
+    private static int _scaled;
+
+    /// <summary>A static property with a setter that does more than store: 4 reads back 8.</summary>
+    public static int Scaled
+    {
+        get => _scaled;
+        set => _scaled = value * 2;
+    }
+
+    /// <summary>Not <c>beforefieldinit</c>, so <c>Touch</c> runs the initializer.</summary>
+    static Writes()
+    {
+    }
+
+    internal static void Touch()
+    {
+    }
+}
+
+internal static class WritesInitializer
+{
+    [ModuleInitializer]
+    internal static void Initialize() => Writes.Touch();
+}
+
+public sealed class Written
+{
+    /// <summary>A string field: assigning a literal makes a new string in the program.</summary>
+    public string Text = "before";
+
+    private string _name = "unnamed";
+
+    /// <summary>A setter with a body the program can see ran: <c>"x"</c> reads back
+    /// <c>"set x"</c>.</summary>
+    public string Name
+    {
+        get => _name;
+        set => _name = "set " + value;
+    }
+
+    private int _count = 1;
+
+    /// <summary>A setter that throws for a negative value, having written nothing.</summary>
+    public int Count
+    {
+        get => _count;
+        set
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), "no negative counts");
+            }
+            _count = value;
+        }
+    }
+
+    /// <summary>A struct field: in place inside this object.</summary>
+    public Spot Spot = new Spot(1, 2);
+}
+
+[System.Diagnostics.DebuggerTypeProxy(typeof(Gauge.View))]
+public struct Gauge
+{
+    public int Raw;
+
+    public Gauge(int raw)
+    {
+        Raw = raw;
+    }
+
+    internal sealed class View
+    {
+        public View(Gauge gauge)
+        {
+            Doubled = gauge.Raw * 2;
+        }
+
+        public int Doubled { get; }
+    }
+}
+
+/// <summary>A struct whose presentation and members need calls the interpreter cannot make
+/// alone: its <c>ToString</c> is an interpolation (<c>(1,2)</c>, like <c>Generics.Point</c>).</summary>
+public struct Spot
+{
+    private int _x;
+    public int Y;
+
+    public Spot(int x, int y)
+    {
+        _x = x;
+        Y = y;
+    }
+
+    /// <summary>A setter on a struct: run on the struct in place, it changes the program's
+    /// struct (3 reads back 30).</summary>
+    public int X
+    {
+        get => _x;
+        set => _x = value * 10;
+    }
+
+    public override string ToString() => $"({_x},{Y})";
+
+    /// <summary>A struct receiver and a string argument, behind a lock the interpreter will
+    /// not take alone: the whole call is made in the program. <c>Origin.Describe("at")</c> is
+    /// <c>"at (5,6)"</c>.</summary>
+    public string Describe(string prefix)
+    {
+        lock (Writes.Sample)
+        {
+            return prefix + " " + ToString();
+        }
+    }
+}

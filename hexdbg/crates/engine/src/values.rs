@@ -2345,6 +2345,23 @@ pub fn array_element_at(v: &ComPtr<ICorDebugValue>, indices: &[u32], modules: &M
 
 // ---------------------------------------------------------------- assignment
 
+/// Whether a write target holds a string -- a `string`, or an `object` a string converts to
+/// -- so that assigning a string the program does not hold makes one first (step 5).
+pub(crate) fn holds_string(target: &ComPtr<ICorDebugValue>) -> bool {
+    let mut et = 0u32;
+    com_call!(target, GetType, &mut et).is_ok() && matches!(et, ELEMENT_TYPE_STRING | ELEMENT_TYPE_OBJECT)
+}
+
+/// Point a reference at an object the request made in the program (step 5: a new string),
+/// the way `assign` writes `null`: `ICorDebugReferenceValue::SetValue` with its address.
+pub(crate) fn assign_object(target: &ComPtr<ICorDebugValue>, object: &ComPtr<ICorDebugHandleValue>) -> Result<()> {
+    let reference = target.cast::<ICorDebugReferenceValue>().map_err(|_| crate::Error::Message("the target is not an assignable reference".into()))?;
+    let made = object.cast::<ICorDebugReferenceValue>()?;
+    let mut address = 0u64;
+    com_call!(made, GetValue, &mut address)?;
+    Ok(com_call!(reference, SetValue, address)?)
+}
+
 /// Assign `text` (a C# literal) to a value in place. Primitives, enums, `Nullable<T>` and
 /// `null` are written with `ICorDebugGenericValue::SetValue` / `ICorDebugReferenceValue::
 /// SetValue`. A string needs a new object in the debuggee (`ICorDebugEval::NewString`, a
