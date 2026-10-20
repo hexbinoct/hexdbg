@@ -1998,7 +1998,7 @@ netcoredbg#239.
    (`views` 40, `members` 18, `nc-nojmcexceptionbreakpoint` 16, `nc-exceptionbreakpoint` 13,
    `shapes` 3, `display` 1); under `onRequest`, **6** (`views`' `Count = N` 5, `display`'s
    `{Sum}` 42), with sharpdbg. None newly with netcoredbg, which renders none of these. Whole suite on
-   `3240fb8` (02:16Z-02:42Z): 41 of 41 green.
+   `f37466b` (02:16Z-02:42Z): 41 of 41 green.
 
    **What step 4 leaves:** a struct's presentation that needs a call (no handle holds a
    struct in place -- `CreateValue`/a box, step 5's machinery); `[DebuggerDisplay]`

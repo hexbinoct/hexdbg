@@ -20,8 +20,8 @@ scenarios moved, five classes (offers and `Proxy View` `expected`; `ToString`, d
 members, `Message` `gap` on netcoredbg); `func_eval_reach.py` adds the always arm to
 **`display`, `members`, `shapes`, `views`** (thirteen scenarios), their 158 rows recorded with
 no inheritance; **91 rows newly agree with sharpdbg under `always`, 6 under `onRequest`**.
-`test_diffing` 202, vscode-smoke **97/97**. Whole suite on `3240fb8` (02:16Z-02:42Z, to a scratch dump): **41 of 41 green**. Commits `cf623b2` (engine),
-`3240fb8` (difftest, smoke), and the docs. **Not done:** a struct's presentation that needs a
+`test_diffing` 202, vscode-smoke **97/97**. Whole suite on `f37466b` (02:16Z-02:42Z, to a scratch dump): **41 of 41 green**. Commits `26ab18d` (engine),
+`f37466b` (difftest, smoke), and the docs. **Not done:** a struct's presentation that needs a
 call (no handle holds a struct in place: step 5's `CreateValue`/box); display fragments with
 arguments or operators; step 5 (writes); the user's answer on writing calls.
 

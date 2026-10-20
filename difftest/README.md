@@ -4091,7 +4091,7 @@ exception values, 15 messages; always arm 11, 58, 15. After, on the step 4 dump:
 exception values deliberately unchanged, 15 messages unchanged (an implicit read); 16
 `ToString`s shown, 15 presentations offered; always arm 11 values (its scenarios), 0 messages.
 
-**The whole suite on `cf623b2`** (to a scratch dump), then the moved scenarios re-dumped with
+**The whole suite on `26ab18d`** (to a scratch dump), then the moved scenarios re-dumped with
 the always arm where it was added: seven scenarios moved, recorded class by class:
 
 - **A presentation that needs a call, offered** (onRequest, `expected`; 8 rows: `display`'s
@@ -4134,7 +4134,7 @@ under `always` **91**, all with sharpdbg (`views` 40, `members` 18,
 under `onRequest` **6** (`views` 5, `display` 1), with sharpdbg. None with netcoredbg, which
 renders none of these. The `ToString` rows differ from sharpdbg by the braces only.
 
-**Then the whole suite once, on the triaged commit** (`3240fb8`, 02:16Z-02:42Z, 26 min, to a
+**Then the whole suite once, on the triaged commit** (`f37466b`, 02:16Z-02:42Z, 26 min, to a
 scratch dump): **41 of 41 green**. `test_diffing` 202, all pass; vscode-smoke **97/97**
 (session 5 now offers a `ToString` and a proxy through VS Code, and expands both).
 
