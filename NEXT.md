@@ -31,7 +31,7 @@ answer, `IsCollectible` true** (recorded `gap`, not fixed) and three interpreter
 `test_diffing` 202, vscode-smoke **104/104** (a condition that makes a call, holding and not).
 Whole suite on the triaged tree (07:31Z-07:56Z): 40 of 41, `graphs` re-opening one row whose
 value embeds `m_handle`'s per-run pointer -- a narrow path rule -- then `graphs`, `gates`,
-`basics` live: green. Commits `9adca55` (engine), `efc71a3` (difftest, smoke), and the docs.
+`basics` live: green. Commits `fd75ab8` (engine), `672a255` (difftest, smoke), and the docs.
 **Not done:** `IsCollectible` and the three refusals; logpoint holes still render with plain
 `describe` (no `ToString`); the earlier follow-ups (op_Implicit, a struct a made call returns,
 `dictmims`' `ceq`, `DateTime.MaxValue`); the other machines re-dump.

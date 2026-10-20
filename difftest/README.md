@@ -4252,7 +4252,7 @@ under their existing notes, the `.stops` notes saying why `dequeue1` is in every
 `func_eval_reach.py` finds no `gates` row between the modes: conditions make the same calls
 under both.
 
-**Five scenarios moved** (whole suite on `9adca55` to a scratch dump, 06:48Z-07:15Z: 36 green,
+**Five scenarios moved** (whole suite on `fd75ab8` to a scratch dump, 06:48Z-07:15Z: 36 green,
 `gates`, `graphs`, `nc-evaluate` and both exception scenarios with rows), recorded class by
 class, each arm's rows its own:
 

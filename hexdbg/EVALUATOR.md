@@ -2320,7 +2320,7 @@ netcoredbg#239.
    pairings after they had come to bless 373 hexdbg rows. Under `always`, 763 rows newly agree
    with netcoredbg and 415 with sharpdbg. Whole suite on the triaged tree: green (one per-run
    row re-opened in `graphs` and was given a narrow rule; re-run live green). vscode-smoke
-   104/104. Commits `9adca55` (engine), `efc71a3` (difftest, smoke).
+   104/104. Commits `fd75ab8` (engine), `672a255` (difftest, smoke).
 
 ## 9. Kick-off checklist, 2026-09-11
 
