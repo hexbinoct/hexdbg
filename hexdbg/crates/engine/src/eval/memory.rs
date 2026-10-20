@@ -133,11 +133,11 @@ pub struct DebuggeeMemory<'a> {
     /// the object it points into. A call made in the debuggee with a pointer among its
     /// arguments pins these for its duration (section 8 question 10).
     addressed: Vec<(u64, Ref)>,
-    /// The refusal this evaluation is ending in is final: a call made in the program
-    /// failed or did not finish, a replay's call was not the memo's, the evaluation needs
-    /// other threads, or a frame was found to write to the program. No frame is escalated
-    /// after that (section 8 question 10, step 3): a frame enclosing a call that failed
-    /// would fail the same way, and one enclosing a store is the store.
+    /// No outer frame is offered any more (section 8 question 10, step 3): one has been taken
+    /// or named, or the refusal this evaluation is ending in is final -- a call made in the
+    /// program failed or did not finish, a replay's call was not the memo's, the evaluation
+    /// needs other threads, or a frame was found to write to the program. A frame enclosing
+    /// a call that failed would fail the same way, and one enclosing a store is the store.
     settled: bool,
 }
 
@@ -1390,6 +1390,14 @@ impl Memory for DebuggeeMemory<'_> {
             ));
         }
         if !crate::funceval::escalation_open() {
+            // Another call of this round is already waiting (one a round): this frame is
+            // named all the same, so an `onRequest` listing offers every row that needs a
+            // call -- as it does a leaf call -- and is recorded in a round of its own. No
+            // outer frame is offered after it.
+            if crate::funceval::call_waiting() {
+                self.settled = true;
+                crate::funceval::wanted(&name);
+            }
             return Ok(());
         }
         let recorded = self.instantiation_names(inst).and_then(|names| Ok((names, self.recorded(method, inst, planned, name.clone())?)));
@@ -1404,6 +1412,8 @@ impl Memory for DebuggeeMemory<'_> {
         crate::session::trace(|| format!("FuncEval escalation: '{name}' is to be made in place of: {refusal}"));
         crate::funceval::wanted(&name);
         crate::funceval::record(call);
+        // The nearest frame is taken: no outer one is offered after it.
+        self.settled = true;
         Ok(())
     }
 
@@ -1771,6 +1781,9 @@ impl DebuggeeMemory<'_> {
                     let call = self.recorded(method, inst, planned, name)?;
                     crate::funceval::record(call);
                 }
+                // This call is the one the evaluation needs (named either way): no enclosing
+                // frame is offered in its place.
+                self.settled = true;
                 Ok(None)
             }
         }

@@ -588,6 +588,11 @@ pub(crate) fn escalation_open() -> bool {
         && !WATCHES.with(|w| w.borrow().last().is_some_and(|n| n.inits.iter().any(|p| p.why == Why::Missing)))
 }
 
+/// Whether this round already has a call waiting to be made.
+pub(crate) fn call_waiting() -> bool {
+    replaying() && REPLAY.with(|r| r.borrow().as_ref().is_some_and(|replay| replay.pending.is_some()))
+}
+
 /// The memo entry at the next ordinal, when it is an escalated frame entered the way this
 /// one is: its instantiation and arguments, for the caller to compare with its own.
 pub(crate) fn peek_frame(key: (usize, u32), argc: usize, shape: cil::Shape) -> Option<(String, Vec<String>, Vec<CallArg>)> {

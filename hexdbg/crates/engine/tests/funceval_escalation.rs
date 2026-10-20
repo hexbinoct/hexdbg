@@ -196,6 +196,23 @@ fn a_wait_on_another_thread_is_refused_where_it_is_announced() {
     assert_eq!(s.answer("local", EvalContext::Watch), "1");
 }
 
+/// `onRequest`, a listing: every row whose getter needs a call is offered by name, not only
+/// the first -- one call is recorded a round, and the rows after it name theirs anyway, as a
+/// leaf call's rows do. Expanding a row makes its calls.
+#[test]
+fn on_request_offers_every_row_of_a_listing_that_needs_a_call() {
+    let s = Stop::in_project("Graphs", "caught", "onRequest");
+    let error = s.eval("error", EvalContext::Watch).unwrap();
+    let rows = s.expand(error.reference);
+    let row = |name: &str| rows.iter().find(|v| v.name == name).unwrap_or_else(|| panic!("no row {name}: {rows:?}")).clone();
+    for name in ["TargetSite", "StackTrace", "SerializationStackTraceString"] {
+        let r = row(name);
+        assert!(r.lazy && r.value.starts_with("<not evaluated: this needs a call to '"), "{name}: {}", r.value);
+    }
+    let trace = s.expand(row("StackTrace").reference);
+    assert!(trace[0].value.contains("at Graphs.Program.Boom(Int32 id) in "), "{:?}", trace[0].value);
+}
+
 /// The exception getters the always arm met (`corpus/Graphs`, a caught exception):
 /// `StackTrace` stops inside `new StackTrace(this, true)` at `Unsafe.AsPointer`, and the
 /// constructor -- its arguments the program's exception and a bool -- is made whole in the
