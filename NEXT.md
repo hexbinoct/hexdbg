@@ -1,11 +1,35 @@
 # Resume here
 
+**Latest: 2026-10-20 (linux-x64): func-eval's second slice, step 4 built -- rendering.**
+EVALUATOR.md section 8 question 10 ("Built ... step 4") has the record; difftest/README.md the
+harness half. A value's presentation that needs code -- a `ToString()` override, a
+`[DebuggerDisplay]` member with a body, a `[DebuggerTypeProxy]`, an exception's `Message` in
+`exceptionInfo` -- is **interpreted first**, and a call made only where that refuses
+(escalation): `never` byte for byte as before, `onRequest` offers the row by name (lazy; its
+expansion makes the call), `always` makes it in the listing's replay. `ToString` = a
+user-visible override only (below `Object`/`ValueType`, virtual not newslot, no parameters,
+returns string; never an exception's), after `[DebuggerDisplay]`, shown `{text}` as Visual
+Studio does (sharpdbg the same rule, no braces; netcoredbg calls none). Proxy: a class with no
+collection view ahead of it; made -> public members + `Raw View`; offered -> raw members + a
+lazy `Proxy View` row. A writing call shows its refusal by name in the value's place (both
+modes). **Past the 64-call budget** every row still waiting is offered by name (70 locked
+`ToString`s: 64 made, 6 offered). **Counted first** (`survey_evaluator_gaps.py --rendering`,
+new): 39 values shown `{Ns.Type}` where sharpdbg summarises, 58 exception values (left: by
+rule), 15 `exceptionInfo` messages. `cargo test` 297 -> **302**, warning-free. difftest: seven
+scenarios moved, five classes (offers and `Proxy View` `expected`; `ToString`, display
+members, `Message` `gap` on netcoredbg); `func_eval_reach.py` adds the always arm to
+**`display`, `members`, `shapes`, `views`** (thirteen scenarios), their 158 rows recorded with
+no inheritance; **91 rows newly agree with sharpdbg under `always`, 6 under `onRequest`**.
+`test_diffing` 202, vscode-smoke **97/97**. Whole suite on `3240fb8` (02:16Z-02:42Z, to a scratch dump): **41 of 41 green**. Commits `cf623b2` (engine),
+`3240fb8` (difftest, smoke), and the docs. **Not done:** a struct's presentation that needs a
+call (no handle holds a struct in place: step 5's `CreateValue`/box); display fragments with
+arguments or operators; step 5 (writes); the user's answer on writing calls.
+
 **Latest: 2026-10-20 (linux-x64): step 3 merged (`0805516`..`e3e47f8`) and
 `captures-linux-x64` re-dumped whole on it: 41 of 41 green with nothing to triage**, the
 always arm in nine scenarios. Checked on the merge first: `cargo test` 297, warning-free,
-`test_diffing` all controls, vscode-smoke 92/92. The `b388592` generation kept aside. Step 4
-(rendering) in progress; the writing-call question and the breakpoint-condition question
-are the user's.
+`test_diffing` all controls, vscode-smoke 92/92. The `b388592` generation kept aside. The writing-call question and the breakpoint-condition
+question are the user's.
 
 **Latest: 2026-10-19 (linux-x64), late night: func-eval's second slice, step 3 built -- as
 escalation -- with the writing-call refusal and the cross-thread wall.** EVALUATOR.md section 8
@@ -307,8 +331,11 @@ on those four breakpoints. `cargo test` **250**. vscode-smoke **76/76**.
    entry: the nearest enclosing call whose arguments are program values, which covered the
    lock and the pointer placeholders); **waiting on the user**: whether `always` may make a
    call the interpreter has proved writes (`Exception.Data`, `TargetSite`/`Source`,
-   `Delegate.Method`, `Dictionary.Keys` -- refused by name until then); next steps 4-5
-   (rendering, writes), the Type-identity hook and typing a void operand first; and (c) the
+   `Delegate.Method`, `Dictionary.Keys` -- refused by name until then; since step 4 a
+   `ToString` that writes shows the refusal in the value column too); ~~step 4
+   (rendering)~~ **done 2026-10-20** (the top entry: `ToString` overrides, display members,
+   type proxies, `exceptionInfo`'s `Message`; the always arm now in thirteen scenarios);
+   next step 5 (writes), the Type-identity hook and typing a void operand first; and (c) the
    user's question whether a breakpoint condition is a request. On the Mac and Windows: re-dump, expect the
    same four classes (the entries name no HRESULT), then prune the old refusal entries with
    `difftest.stale` over all three archives.

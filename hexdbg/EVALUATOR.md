@@ -1492,7 +1492,7 @@ netcoredbg#239.
 10. **Func-eval, the second slice: getters and calls. Designed 2026-10-19; steps 1 and 2 built the
    same evening (below, "Built 2026-10-19"); step 3 built late the same night, as escalation
    (below, "Built ... step 3"), with its one sub-case -- a call proved to write -- awaiting the
-   user; steps 4-5 not.**
+   user; step 4 (rendering) built 2026-10-20 (below, "Built ... step 4"); step 5 not.**
    Question 3's setting governs these too (the user's decision covers both halves), and the
    first slice built everything they share: the setting, `EvalContext`, the primitive
    (`Controller::func_eval`: freeze, pump, skip nested stops, timeout, gentle then rude
@@ -1870,6 +1870,140 @@ netcoredbg#239.
    between a `Type` the program returned and one the interpreter holds (9 `linq` rows); typing
    a void operand before its call is made; a string or a struct the interpretation built as an
    argument (`NewString`/`CreateValue`, step 5's machinery); rendering (step 4).
+
+   **Built 2026-10-20 (linux-x64): step 4, rendering** (`engine/src/render.rs`, `display.rs`,
+   `values.rs`, `session.rs`; `tests/funceval_rendering.rs`).
+
+   *Counted first.* Rendering never refused before this step -- a presentation that needed
+   code fell back to `{Ns.Type}` (or, for an exception, to `_message`) without a word -- so
+   `--walls` has nothing to count. `survey_evaluator_gaps.py --rendering` (new) counts where
+   an oracle that runs the code shows something hexdbg does not, on `captures-linux-x64` as
+   re-dumped at 01:27Z on the step 3 engine: default arm, **39** values shown `{Ns.Type}`
+   where sharpdbg summarises (`nc-variables` 15 ToString overrides, `nc-evalarraysindexers`
+   10 dictionary items, `generics` 4, `display` 3, `views` 3, `collections` 2, `members`,
+   `shapes`, `usings` 1 each), **58** exception values (sharpdbg shows their `ToString`),
+   **15** `exceptionInfo` messages absent where sharpdbg reads `Message` (`new Exception()`);
+   the always arm, 11, 58 and the same 15.
+
+   *The rule, as built.* `values::variable` is the one place a value is rendered *for a
+   client*; it opens a rendering scope (`funceval::as_rendering`), and only inside one does
+   `describe` run code for a presentation -- every other `describe` (a type name in a binder's
+   message, a logpoint's text, a breakpoint condition) renders as before, so none can record a
+   call in the middle of an evaluation. The code runs inside `funceval::rendering_code`, a
+   read a call may serve. It is **interpreted first** (`getter::interpret`, the property row's
+   machinery generalised to any parameterless method): most of it answers with nothing run in
+   the program. Where the interpretation refuses, escalation records the nearest enclosing call
+   that takes only program values (step 3, unchanged), and the setting decides:
+   - `never`: none of this; the output is the engine's before step 4 (`funceval::rendering`
+     is false, `proxy_for` answers none, `exception_message` reads `_message`).
+   - `onRequest`: a listing or a watch is never a request, so a value whose presentation
+     recorded or named a call is **offered by name** -- the first slice's `Node::Lazy` over the
+     value's own path, `<not evaluated: this needs a call to 'X' run in the program; expand to
+     run it>`, the type kept -- and its expansion (a request) reads the path again with the
+     call made. What interprets alone is shown.
+   - `always`: made, in the listing's own replay -- a listing is one request, its rows' calls
+     interleave in one ordinal sequence, one call a round, as for an evaluation.
+
+   **Which `ToString`.** Only a **user-visible override**: declared by the value's type or a
+   base below `System.Object`/`System.ValueType`, virtual and not `newslot` (an override, not a
+   method sharing the name), instance, no parameters, returning `string`; the most derived one,
+   which virtual dispatch would run (`getter::to_string_override`). `Object.ToString` and
+   `ValueType.ToString` never: they answer the type's name, which `{Ns.Type}` already shows.
+   That is Visual Studio's rule and sharpdbg's (`TypeOverridesToString`, read in `refs/`:
+   virtual, not newslot, no parameters, anywhere below `Object`); **netcoredbg calls no
+   `ToString`** (its `refs/` source has no such call). Three choices are hexdbg's own:
+   - **A `[DebuggerDisplay]` takes precedence** (Visual Studio's order and sharpdbg's), and a
+     known collection's view before either; a type hexdbg renders itself (primitives,
+     strings, enums, `decimal`, `Nullable`, arrays) never reaches it.
+   - **Braces**: `{text}`, as Visual Studio shows a `ToString` -- a summary the debugger
+     computed, told apart from a string (quoted) and from a display (as written). sharpdbg
+     shows the bare text, so every such row differs from it by the braces.
+   - **Not an exception.** `Exception.ToString` is the type, message and whole stack trace on
+     many lines; the message is already shown three times (the `Message` row, `exceptionInfo`,
+     the stop's description), and Visual Studio shows an exception's message, not its
+     `ToString`. sharpdbg shows the `ToString` (the 58 rows above stay as they were).
+   A struct's override is interpreted but never *made*: a struct the program holds in place
+   has no address a strong handle could keep across the call (step 3's rule), so where the
+   interpretation refuses (`Generics.Point`'s `$"({X},{Y})"`, `ValueTuple`, `DateTime`) the
+   default rendering stands, with no offer, since nothing could be made.
+
+   **`[DebuggerDisplay]` members.** A fragment naming a property with a body or a method spelt
+   `Name()` (parameterless) is interpreted (`getter::display_member`, over the value's type
+   hierarchy, generic bases included) instead of abandoning the display; a member path may run
+   through one (`Inner.Sum`). A getter that throws is the program's answer and takes the
+   fragment's place as `<error: ...>`, as a null on the path does; anything this evaluator
+   cannot do still abandons the whole display, as before. A fragment with arguments or an
+   operator is unchanged (abandoned): not this step.
+
+   **`[DebuggerTypeProxy]`.** The attribute on the type or the nearest base (`Inherited`),
+   its type resolved by name (nested types by `+`, the declaring module first, then every
+   loaded one), a constructor of one argument, a generic proxy taking the declaring level's
+   type arguments (`ICollectionDebugView<T>` on `LinkedList<T>`). **A class only, and only
+   where no collection view applies** -- the views stay the primary path. Construction is a
+   call the renderer makes itself (`funceval::engine_call`, `NewParameterizedObject` with the
+   value): it takes an ordinal in the replay like any other, and a store into the proxy is not
+   a write to the program (`made_objects` counts it). Made: the expansion is the proxy's
+   **public** members (Visual Studio's rule and sharpdbg's; its private state is how it
+   computes the view), then `Raw View` with the object's own. Offered (`onRequest`,
+   implicitly): the raw members exactly as before and one lazy row, `Proxy View`, naming the
+   constructor; its expansion makes the proxy and answers it as one child. Failed (the
+   constructor threw): the raw members and a `Proxy View` row saying so -- sharpdbg instead
+   shows the thrown exception's members as the value's. A path through a proxy is
+   `Source::Proxy`, which re-makes it through the replay when a child is read again. A
+   proxied object's `namedVariables` is no longer promised: what its expansion lists depends
+   on whether the proxy is made.
+
+   **`Exception.Message`.** `exceptionInfo` (and the description quoting the message) now reads
+   the `Message` property, at the request, on the stopped thread (`render::exception_message`):
+   interpreted, so a type that overrides it answers as the program would, and a null `_message`
+   gets the getter's own default -- which needs `SR`'s resource lookup and its lock, so under
+   `always` the `SR` property is made. A client asks for `exceptionInfo` at every exception
+   stop by itself, so it is an implicit read: under `onRequest` the property is interpreted
+   with no call and `_message` kept wherever it would need one; under `never`, `_message`. The
+   stop's own event text is unchanged (it is written in the callback, where nothing runs).
+
+   **The writing call** (step 3's open question) is refused by name in a value's place, both
+   modes: `<not evaluated: 'FuncEval.Caching.ToString' writes to the program (a store to
+   'FuncEval.Caching._text'), so it is not run in the program in the evaluation's place:
+   whether a call that writes to the program may be made is not decided>`; in a display, in
+   the fragment's place. Never a silent fallback: the user's question is visible where it
+   bites.
+
+   **The budget** (64 calls a request) now covers a whole listing, where many values can each
+   need a call. Past it nothing is truncated silently and nothing shows the wall it stopped
+   at: the read runs once more with the table offering what still waits (`ValueTable::
+   offer_calls`), so every such row -- a presentation, a property row, an evaluation's result
+   -- is a lazy offer naming its call, and its expansion is a request with a budget of its
+   own. Measured on `Rendering.Sample.Many`, 70 values whose `ToString` takes a lock: rows 0-63
+   made, 64-69 offered, row 69's expansion `{locked 69}`.
+
+   **Conditions and logpoints** make no call and run no rendering code: they render with the
+   plain `describe`, outside any rendering scope.
+
+   *Tests.* `cargo test` 297 -> **302**, warning-free: `tests/funceval_rendering.rs` +5 --
+   `always` renders each presentation (interpreted and made `ToString`, a display property
+   behind a lock, a display method, a proxy made with `Raw View`) and refuses the writing
+   `ToString` with the program unchanged; `onRequest` interprets what it can and offers each
+   presentation that needs a call, the proxy as `Proxy View`, every expansion making it;
+   the budget (64 made, 6 offered, one expanded); `never` word for word (`Display`'s
+   `{Sum}`/`{Describe()}` fall back, `Members`' `counted` raw with its count) beside
+   `onRequest`/`always` on the same corpora; `exceptionInfo`'s message in each mode on
+   `new Exception()`. `corpus/FuncEval` gains `Rendering` and its types, appended.
+   vscode-smoke 92 -> **97**.
+
+   *difftest* (difftest/README.md has the classes): seven scenarios moved, recorded class by
+   class, each pairing its own; `func_eval_reach.py` adds the always arm to **`display`,
+   `members`, `shapes`, `views`** (thirteen scenarios). Rows now agreeing with an oracle that
+   did not, by path, against the 01:27Z archive: under `always`, **91**, all with sharpdbg
+   (`views` 40, `members` 18, `nc-nojmcexceptionbreakpoint` 16, `nc-exceptionbreakpoint` 13,
+   `shapes` 3, `display` 1); under `onRequest`, **6** (`views`' `Count = N` 5, `display`'s
+   `{Sum}` 42), with sharpdbg. None newly with netcoredbg, which renders none of these. Whole suite on
+   `3240fb8` (02:16Z-02:42Z): 41 of 41 green.
+
+   **What step 4 leaves:** a struct's presentation that needs a call (no handle holds a
+   struct in place -- `CreateValue`/a box, step 5's machinery); `[DebuggerDisplay]`
+   fragments with arguments or operators; a proxy on a struct; the user's answer on writing
+   calls, which these rows now show; step 5 (writes).
 
 ## 9. Kick-off checklist, 2026-09-11
 

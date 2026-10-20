@@ -4068,6 +4068,76 @@ walls survey on that dump: the always arm's answers name 217 writing calls refus
 writing calls (`Dictionary.Keys`, `Source`'s expansion). No raw placeholder or no-IL wall is left
 in either arm's answers.
 
+### Func-eval's second slice, step 4: rendering (2026-10-20, linux-x64)
+
+EVALUATOR.md section 8 question 10 ("Built ... step 4"): a value's presentation that needs
+program code -- a `ToString()` override, a `[DebuggerDisplay]` member with a body, a
+`[DebuggerTypeProxy]`, an exception's `Message` in `exceptionInfo` -- is interpreted first,
+and a call is made only where that refuses (escalation), under the setting: `never` as before
+byte for byte, `onRequest` offers the row by name (a lazy node; its expansion makes the
+call), `always` makes it in the listing's own replay. A `ToString` is a user-visible override
+only (not `Object`'s or `ValueType`'s, never an exception's), after any `[DebuggerDisplay]`,
+shown in braces as Visual Studio shows one (`{12}`; sharpdbg shows `12`). A proxy applies to
+a class with no collection view ahead of it; made, the expansion is its public members then
+`Raw View`; offered, the raw members and a lazy `Proxy View` row. A call proved to write is
+refused by name in the value's place. Past the request's 64 calls every row still waiting is
+offered by name.
+
+**Counted before building** (`tools/survey_evaluator_gaps.py --rendering`, new: rows shown
+`{Ns.Type}` where sharpdbg summarises, by type, and `exceptionInfo` messages, on
+`captures-linux-x64` re-dumped at 01:27Z on the step 3 engine): default arm 39 values, 58
+exception values, 15 messages; always arm 11, 58, 15. After, on the step 4 dump: default arm
+17 values (structs whose override cannot be made, dictionary items, spans), the 58
+exception values deliberately unchanged, 15 messages unchanged (an implicit read); 16
+`ToString`s shown, 15 presentations offered; always arm 11 values (its scenarios), 0 messages.
+
+**The whole suite on `cf623b2`** (to a scratch dump), then the moved scenarios re-dumped with
+the always arm where it was added: seven scenarios moved, recorded class by class:
+
+- **A presentation that needs a call, offered** (onRequest, `expected`; 8 rows: `display`'s
+  `called` -- `{Describe()}` is `$"called {Value}"`, which reaches the interpolation handler --
+  and `shapes`' `person`, a record's `ToString` reaching `StringBuilder`): value, result, the
+  lazy row's one child, no `namedVariables`.
+- **A type proxy offered as `Proxy View`** (onRequest, `expected`; 33 rows: `members`'
+  five proxied locals, `shapes`' `bag`, `views`' `LinkedList`, `SortedDictionary`,
+  `SortedSet` and the same objects reached through their own fields): the children summary
+  gains the row, `namedVariables` is no longer promised.
+- **A `ToString` override interpreted** (onRequest, `gap` on netcoredbg; 44 rows,
+  `nc-variables`' `TestImplicitCast*`, values and set read-backs): `{12}`, nothing run in the
+  program.
+- **A `[DebuggerDisplay]` member interpreted** (onRequest, `gap` on netcoredbg; 20 rows):
+  `display`'s `{Sum}` 42, `Lazy<int>`'s display, CoreLib's `Count = {Count}` on the three
+  tree-backed collections (the views table does not have them).
+- **`exceptionInfo`'s message from `Message`** (always, `gap` on netcoredbg; 42 rows in the two
+  exception scenarios): `new Exception()`'s "Exception of type 'System.Exception' was
+  thrown.", the `SR` property made; sharpdbg's answer, netcoredbg reads `_message`.
+- **The always arm in `display`, `members`, `shapes`, `views`** (new there, 158 rows, no
+  inheritance): its moved rows as three classes, all `gap` on netcoredbg -- display members
+  interpreted or made (10; `called` made, `"called 5"`, quoted since the fragment has no
+  `,nq`), a record's `ToString` made (2, `{Person { First = Ada, ... }}`), proxies made (18:
+  `Count`/`First`, `Doubled`, `Sum`, `LazyDebugView`'s members, `Bag`'s `Total`,
+  `ICollectionDebugView`'s `Items` -- an array the proxy's getter builds in the program --
+  then `Raw View`; `angry`'s constructor throws: the raw member and a `Proxy View` row saying
+  so). The 128 word-for-word rows under the onRequest note they match, each group read, plus
+  why the mode cannot move it (a view reads fields, a display reads fields, a setBreakpoints
+  answer, browsability is metadata, a literal key is step 5's `NewString`, a shape of the
+  expansion).
+
+**Where the always arm runs now.** `tools/func_eval_reach.py` over all 41 against the step 4
+dump: rows in the nine scenarios that carry it, `stepping` (the await-continuation race), and
+**`display`, `members`, `shapes`, `views`**, which carry it from this commit (thirteen
+scenarios).
+
+**Rows that now agree with an oracle that did not**, by path, against the 01:27Z archive:
+under `always` **91**, all with sharpdbg (`views` 40, `members` 18,
+`nc-nojmcexceptionbreakpoint` 16, `nc-exceptionbreakpoint` 13, `shapes` 3, `display` 1);
+under `onRequest` **6** (`views` 5, `display` 1), with sharpdbg. None with netcoredbg, which
+renders none of these. The `ToString` rows differ from sharpdbg by the braces only.
+
+**Then the whole suite once, on the triaged commit** (`3240fb8`, 02:16Z-02:42Z, 26 min, to a
+scratch dump): **41 of 41 green**. `test_diffing` 202, all pass; vscode-smoke **97/97**
+(session 5 now offers a `ToString` and a proxy through VS Code, and expands both).
+
 ## Reported upstream
 
 Every sharpdbg finding above was filed on 2026-09-07, one issue per cause, with the corpus
