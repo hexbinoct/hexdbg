@@ -244,3 +244,22 @@ fn a_struct_to_string_renders_by_mode() {
         assert_eq!(s.value("FuncEval.Writes.Origin", EvalContext::Hover), "{FuncEval.Spot}");
     }
 }
+
+/// A box is handed only to a method with an IL body. A delegate's `Method` reaches
+/// `RuntimeMethodHandle.GetMethodTable(RuntimeMethodHandleInternal)`, an FCall, with a struct
+/// copy the interpretation read; made with the copy boxed it answered `MethodTable*`s of 0 and
+/// of heap words (measured 2026-10-20, 10.0.13), and the next call made with one took the
+/// program down -- nc-evaluate's always arm lost its last stops. Refused at the leaf, the
+/// frames that take the handle object are made instead, and the read stops where step 3
+/// stopped it: `GetMethodImpl`'s store into `_methodBase`, refused by name. Asked three times,
+/// since the garbage was not the same every run, and the program answers after each.
+#[test]
+fn a_box_is_never_handed_to_a_call_with_no_il_body() {
+    let s = Stop::at("always");
+    for _ in 0..3 {
+        let refused = s.eval("FuncEval.Writes.Doubler.Method", EvalContext::Repl).expect_err("a writing call");
+        let text = refused.to_string();
+        assert!(text.contains("'System.Delegate.GetMethodImpl' writes to the program (a store to 'System.Delegate._methodBase')"), "{text}");
+        assert_eq!(s.value(&format!("{SAMPLE}.Count"), EvalContext::Repl), "1", "the program is alive and unchanged");
+    }
+}

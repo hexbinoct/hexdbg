@@ -579,6 +579,12 @@ public static class Writes
         }
     }
 
+    /// <summary>A delegate the program holds: its <c>Method</c> reaches CoreLib's
+    /// <c>RuntimeMethodHandleInternal</c> struct copies, which a call with no IL body is never
+    /// handed boxed (measured: an FCall answered garbage), so it stops at
+    /// <c>GetMethodImpl</c>'s store, refused by name, and the program lives on.</summary>
+    public static Func<int, int> Doubler = x => x * 2;
+
     private static int _scaled;
 
     /// <summary>A static property with a setter that does more than store: 4 reads back 8.</summary>

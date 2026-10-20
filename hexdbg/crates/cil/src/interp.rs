@@ -950,7 +950,7 @@ impl Interpreter {
                         }
                         other => {
                             return Err(ExecError::Invalid(format!(
-                                "ldlen on a {}, which is not an array",
+                                "ldlen on {}, which is not an array",
                                 other.kind().describe()
                             )))
                         }
@@ -1012,7 +1012,7 @@ impl Interpreter {
                         Value::F(a) => Value::F(-a),
                         other => {
                             return Err(ExecError::Invalid(format!(
-                                "neg on a {}",
+                                "neg on {}",
                                 other.kind().describe()
                             )))
                         }
@@ -1026,7 +1026,7 @@ impl Interpreter {
                         Value::I64(a) => Value::I64(!a),
                         Value::NativeInt(a) => Value::NativeInt(!a),
                         other => {
-                            return Err(ExecError::Invalid(format!("not on a {}", other.kind().describe())))
+                            return Err(ExecError::Invalid(format!("not on {}", other.kind().describe())))
                         }
                     };
                     self.push(out);
@@ -1863,7 +1863,7 @@ impl Interpreter {
             Value::Obj(r) => r,
             other => {
                 return Err(ExecError::Invalid(format!(
-                    "an array accessor on a {}, which is not an array",
+                    "an array accessor on {}, which is not an array",
                     other.kind().describe()
                 )))
             }
@@ -1899,7 +1899,7 @@ impl Interpreter {
                 Ok(ArrayAt::Built(h, index as u32))
             }
             other => Err(ExecError::Invalid(format!(
-                "ldelem on a {}, which is not an array",
+                "ldelem on {}, which is not an array",
                 other.kind().describe()
             ))),
         }
@@ -2590,7 +2590,7 @@ impl Interpreter {
                 })
             }
             other => {
-                return Err(ExecError::Invalid(format!("{op} on a {}", other.kind().describe())))
+                return Err(ExecError::Invalid(format!("{op} on {}", other.kind().describe())))
             }
         };
         self.push(out);
@@ -2697,7 +2697,7 @@ impl Interpreter {
             }
             _ => {
                 return Err(ExecError::Invalid(format!(
-                    "comparing a {} with a {}",
+                    "comparing {} with {}",
                     a.kind().describe(),
                     b.kind().describe()
                 )))

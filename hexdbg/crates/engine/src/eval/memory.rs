@@ -1991,6 +1991,23 @@ impl DebuggeeMemory<'_> {
             Ok(planned) => planned,
             Err(why) => return err(format!("{refusal}; it is not run in the program instead: {why}")),
         };
+        if let Some(why) = self.struct_return(method, inst, &name)? {
+            return err(format!("{refusal}; it is not run in the program instead: {why}"));
+        }
+        // A box is handed only to a method with an IL body (an escalated frame, a
+        // presentation, a setter). Measured 2026-10-20 on 10.0.13: the FCall
+        // `RuntimeMethodHandle.GetMethodTable(RuntimeMethodHandleInternal)` made with the
+        // copy boxed answered `MethodTable*`s of 0 and of the heap's own words, though the
+        // box read back equal and a managed callee given the same box (a one-`IntPtr` struct)
+        // answers it exactly; a call made with what it answered took the program down.
+        // Refused here, the frame that called it is made in its place with the box instead.
+        if let Some(i) = planned.iter().position(|p| matches!(p, Planned::Box(_) | Planned::Boxed { .. })) {
+            let has_this = types_param_count(self.modules, method).is_some_and(|n| args.len() > n);
+            let what = if has_this && i == 0 { "its receiver".to_string() } else { format!("its argument {}", if has_this { i } else { i + 1 }) };
+            return err(format!(
+                "{refusal}; it is not run in the program instead: {what} is a copy of a struct the evaluation holds, and a box of one is handed only to a method with an IL body"
+            ));
+        }
         let (module_idx, token) = unpack(method);
         match crate::funceval::next_call((module_idx, token), args.len(), &name) {
             crate::funceval::Next::Memo(answer) => self.answered(answer, refusal).map(Some),
@@ -2045,33 +2062,45 @@ impl DebuggeeMemory<'_> {
             }
         }
         if shape == Shape::Call {
-            let (module_idx, token) = unpack(method);
-            let modules = self.modules;
-            let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
-            let props = module.metadata.method_props(token)?;
-            if let Some((ret, _)) = types::method_sig_shapes(&module.metadata, &props.signature) {
-                let value_type = match ret.et {
-                    ELEMENT_TYPE_VALUETYPE => true,
-                    ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
-                        let ids = if ret.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
-                        match ret.index.and_then(|n| ids.get(n as usize)) {
-                            Some(id) => {
-                                let ty = self.type_at(*id)?;
-                                let mut et = 0u32;
-                                com_call!(ty, GetType, &mut et)?;
-                                et == ELEMENT_TYPE_VALUETYPE
-                            }
-                            None => true,
-                        }
-                    }
-                    _ => false,
-                };
-                if value_type && self.primitive_parameter(module, ret, inst)?.is_none() {
-                    return Ok(Err(format!("'{name}' returns a struct, which a func-eval's answer cannot be held as")));
-                }
+            if let Some(why) = self.struct_return(method, inst, name)? {
+                return Ok(Err(why));
             }
         }
         Ok(Ok(planned))
+    }
+
+    /// Why a call cannot be made because of what it returns: a struct (not an enum, not a
+    /// primitive in a struct's clothing), which `GetResult` hands back as nothing a strong
+    /// handle holds as the struct -- measured 2026-10-20 on 10.0.13, a QCall returning a
+    /// `RuntimeMethodHandleInternal` (`RuntimeMethodHandle.GetStubIfNeededInternal`) kept
+    /// that way read back a field of native garbage, and the next call made with it took the
+    /// program down. Both a leaf call and an escalated frame ask this.
+    fn struct_return(&mut self, method: MethodId, inst: &Instantiation, name: &str) -> R<Option<String>> {
+        let (module_idx, token) = unpack(method);
+        let modules = self.modules;
+        let module = modules.get(module_idx).ok_or_else(|| MemoryError(format!("module {module_idx} is not loaded")))?;
+        let props = module.metadata.method_props(token)?;
+        let Some((ret, _)) = types::method_sig_shapes(&module.metadata, &props.signature) else { return Ok(None) };
+        let value_type = match ret.et {
+            ELEMENT_TYPE_VALUETYPE => true,
+            ELEMENT_TYPE_VAR | ELEMENT_TYPE_MVAR => {
+                let ids = if ret.et == ELEMENT_TYPE_VAR { &inst.class } else { &inst.method };
+                match ret.index.and_then(|n| ids.get(n as usize)) {
+                    Some(id) => {
+                        let ty = self.type_at(*id)?;
+                        let mut et = 0u32;
+                        com_call!(ty, GetType, &mut et)?;
+                        et == ELEMENT_TYPE_VALUETYPE
+                    }
+                    None => true,
+                }
+            }
+            _ => false,
+        };
+        if value_type && self.primitive_parameter(module, ret, inst)?.is_none() {
+            return Ok(Some(format!("'{name}' returns a struct, which a func-eval's answer cannot be held as")));
+        }
+        Ok(None)
     }
 
     /// Whether `args` are the arguments an escalated frame was made with: the same
